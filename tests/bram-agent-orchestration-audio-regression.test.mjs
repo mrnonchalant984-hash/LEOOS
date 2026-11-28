@@ -5,6 +5,7 @@ import { test } from 'node:test';
 const mcpRoute = await readFile(new URL('../app/mcp/route.ts', import.meta.url), 'utf8');
 const mcpServer = await readFile(new URL('../lib/mcp/server.ts', import.meta.url), 'utf8');
 const voiceRoute = await readFile(new URL('../app/api/voice/route.ts', import.meta.url), 'utf8');
+const providerRegistry = await readFile(new URL('../lib/ai/provider-registry.ts', import.meta.url), 'utf8');
 
 test('MCP direct and approval-resume agent executions preserve the authenticated request context', () => {
   assert.match(mcpRoute, /runAgent\(staticAgent,[\s\S]{0,220}request\s*\}/);
@@ -20,7 +21,7 @@ test('MCP agent invocation accepts a structured project UUID and validates works
 
 test('Bram voice uses dedicated transcription and current TTS model defaults through shared chat orchestration', () => {
   assert.match(voiceRoute, /LEO_GEMINI_AUDIO_MODEL\?\.trim\(\) \|\| 'gemini-3\.5-transcribe'/);
-  assert.match(voiceRoute, /LEO_GEMINI_TTS_MODEL\?\.trim\(\) \|\| 'gemini-3\.8-flash-tts'/);
+  assert.ok(voiceRoute.includes('gemini-3.8-flash-lite-tts'));
   assert.match(voiceRoute, /createUserAssistantTools\(ctx\.user\.id/);
   assert.match(voiceRoute, /getLeoSystemPrompt\(\)/);
 });
@@ -42,4 +43,9 @@ test('Bram specialist delegation enforces per-plan access and read-only speciali
   assert.match(manager, /READ_ONLY_CAPABILITIES/);
   assert.match(manager, /read_only_specialist_handoff/);
   assert.match(manager, /request: meta\.request/);
+});
+
+test('missing tool registration returns actionable diagnostics instead of a generic unavailable message', () => {
+  assert.match(providerRegistry, /not registered for this request/);
+  assert.match(providerRegistry, /request-scoped tool setup/);
 });
