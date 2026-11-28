@@ -449,7 +449,7 @@ export async function POST(request: NextRequest) {
           if (!projects.getProjectFiles) return { data: null, error: 'Owned project workspace access is unavailable.' };
           const ownedProject = await projects.getProjectFiles(userId, input.project_id);
           if (ownedProject.error || !ownedProject.data) return { data: null, error: 'Workspace was not found or is not owned by this account.' };
-          agentContext = `${agentContext}\\n\\n[SERVER-VERIFIED OWNED WORKSPACE]\nproject_id: ${input.project_id}\nUse this project_id with the available project file tools when workspace inspection is required.`.slice(0, 18_000);
+                    agentContext = `${agentContext.slice(0, 17_000)}\n\n[SERVER-VERIFIED OWNED WORKSPACE]\nproject_id: ${input.project_id}\nUse this project_id with the available project file tools when workspace inspection is required.`;
         }
         const limited = await enforceUserRateLimit(userId, 'mcp-agent-invoke', 10, 60);
         if (limited) return { data: null, error: 'Agent invocation rate limit reached. Retry after the indicated interval.' };
