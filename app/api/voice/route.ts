@@ -60,7 +60,7 @@ async function geminiSpeak(text: string) {
   if (!key) throw new Error('Gemini is not configured.');
   const client = new GoogleGenAI({ apiKey: key, httpOptions: { timeout: 30_000 } });
   const response = await client.models.generateContent({
-    model: process.env.LEO_GEMINI_TTS_MODEL?.trim() || 'gemini-3.8-flash-tts',
+    model: process.env.LEO_GEMINI_TTS_MODEL?.trim() || 'gemini-3.8-flash-lite-tts',
     contents: [{ role: 'user', parts: [{ text }] }],
     config: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } } },
   });
