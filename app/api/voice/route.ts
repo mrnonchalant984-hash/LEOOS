@@ -39,8 +39,7 @@ async function geminiTranscribe(audio: File) {
   if (!SUPPORTED_AUDIO_TYPES.has(mimeType)) throw new Error('Use a supported audio format: WebM, OGG, WAV, MP3, MP4, AAC, or FLAC.');
   const bytes = Buffer.from(await audio.arrayBuffer());
   const client = new GoogleGenAI({ apiKey: key, httpOptions: { timeout: 30_000 } });
-  const configuredAudioModel = process.env.LEO_GEMINI_AUDIO_MODEL?.trim() || '';
-  const audioModel = configuredAudioModel === 'gemini-3.5-flash-lite' ? configuredAudioModel : 'gemini-3.5-flash-lite';
+  const audioModel = process.env.LEO_GEMINI_AUDIO_MODEL?.trim() || 'gemini-3.5-transcribe';
   const response = await client.models.generateContent({
     model: normalizeGeminiModelId(audioModel),
     contents: [{ role: 'user', parts: [
@@ -61,7 +60,7 @@ async function geminiSpeak(text: string) {
   if (!key) throw new Error('Gemini is not configured.');
   const client = new GoogleGenAI({ apiKey: key, httpOptions: { timeout: 30_000 } });
   const response = await client.models.generateContent({
-    model: 'gemini-2.5-flash-preview-tts',
+    model: process.env.LEO_GEMINI_TTS_MODEL?.trim() || 'gemini-3.8-flash-tts',
     contents: [{ role: 'user', parts: [{ text }] }],
     config: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } } },
   });
