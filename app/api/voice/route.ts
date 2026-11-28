@@ -40,7 +40,7 @@ async function geminiTranscribe(audio: File) {
   const bytes = Buffer.from(await audio.arrayBuffer());
   const client = new GoogleGenAI({ apiKey: key, httpOptions: { timeout: 30_000 } });
   const configuredAudioModel = process.env.LEO_GEMINI_AUDIO_MODEL?.trim();
-  const audioModel = configuredAudioModel === 'gemini-3.5-transcribe' ? configuredAudioModel : 'gemini-3.5-transcribe';
+  const audioModel = 'gemini-3.5-transcribe';
   if (configuredAudioModel && configuredAudioModel !== audioModel) console.warn('Unsupported voice transcription model configured; using the free-tier Gemini model.');
   const response = await client.models.generateContent({
     model: normalizeGeminiModelId(audioModel),
