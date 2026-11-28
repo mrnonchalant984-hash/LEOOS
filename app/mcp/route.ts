@@ -454,11 +454,11 @@ export async function POST(request: NextRequest) {
         const limited = await enforceUserRateLimit(userId, 'mcp-agent-invoke', 10, 60);
         if (limited) return { data: null, error: 'Agent invocation rate limit reached. Retry after the indicated interval.' };
         const { data: previous, error: previousError } = await db.from('agent_runs')
-          .select('id,agent_id,task,status,result,error')
+          .select('id,agent_id,task,status,result,error,metadata')
           .eq('user_id', userId).eq('idempotency_key', input.idempotency_key).maybeSingle();
         if (previousError) return { data: null, error: 'Agent idempotency storage is unavailable. Apply the MCP gateway migration.' };
         if (previous) {
-          if (previous.agent_id !== input.agent_id || previous.task !== input.task || (input.project_id && (previous.metadata as Record<string, unknown> | null)?.project_id !== input.project_id)) return { data: null, error: 'Idempotency key was already used for a different agent request.' };
+          if (previous.agent_id !== input.agent_id || previous.task !== input.task || ((previous.metadata as Record<string, unknown> | null)?.project_id || null) !== (input.project_id || null)) return { data: null, error: 'Idempotency key was already used for a different agent request.' };
           return { data: { run_id: previous.id, status: previous.status, result: previous.status === 'completed' ? previous.result : null, error: previous.error, deduplicated: true }, error: null };
         }
 
