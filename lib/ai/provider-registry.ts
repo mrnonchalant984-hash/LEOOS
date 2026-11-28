@@ -97,7 +97,7 @@ async function executeProviderTool(
   const args = toolArguments(input);
   if (!args) return { text: 'Tool arguments must be a JSON object no larger than 16 KB.', isError: true };
   const tool = tools.find(item => item.name === name);
-  if (!tool) return { text: 'That tool is not available for this request.', isError: true };
+  if (!tool) return { text: 'The model requested tool "' + name + '", but it is not registered for this request. Check request-scoped tool setup and the agent\'s allowed permissions.', isError: true };
   try {
     return await executeTool(name, args, signal);
   } catch {
