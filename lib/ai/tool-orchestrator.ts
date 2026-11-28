@@ -223,7 +223,7 @@ export async function createUserAssistantTools(
     references.set('run_agent', { kind: 'run_agent' });
   }
   if (options?.allowSpecialistExecution && options.runSpecialists) {
-    const tool = { name: 'run_specialist_team', description: 'Delegate a read-only analysis task to up to four relevant specialist agents, wait for their actual outputs, and return each specialist result to Bram. Specialist handoffs are isolated, read-only, audited as child runs, and cannot merge, deploy, send messages, or write to connected systems.', inputSchema: { type: 'object', properties: { task: { type: 'string' }, agent_ids: { type: 'array', items: { type: 'string' } } }, required: ['task'], additionalProperties: false } };
+    const tool = { name: 'run_specialist_team', description: 'Delegate a read-only analysis task to up to four relevant specialist agents, wait for their actual outputs, and return each specialist result to Bram. Specialist handoffs are isolated, read-only, audited as child runs, and cannot merge, deploy, send messages, or write to connected systems.', inputSchema: { type: 'object', properties: { task: { type: 'string', minLength: 1, maxLength: 8000 }, agent_ids: { type: 'array', maxItems: 4, items: { type: 'string', minLength: 1, maxLength: 96 } } }, required: ['task'], additionalProperties: false } };
     tools.push(tool as AssistantTool);
     references.set('run_specialist_team', { kind: 'run_specialist_team' });
   }
