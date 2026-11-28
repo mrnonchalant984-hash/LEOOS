@@ -41,7 +41,7 @@ test('Leo voice uses dedicated Gemini transcription and current TTS models', () 
   assert.match(voice, /LEO_GEMINI_AUDIO_MODEL/);
   assert.ok(voice.includes('gemini-3.5-transcribe'));
   assert.match(voice, /LEO_GEMINI_TTS_MODEL/);
-  assert.ok(voice.includes('gemini-3.8-flash-tts'));
+  assert.ok(voice.includes('gemini-3.8-flash-lite-tts'));
   assert.match(voice, /responseModalities: \['AUDIO'\]/);
   assert.match(voice, /speechConfig:/);
 });
