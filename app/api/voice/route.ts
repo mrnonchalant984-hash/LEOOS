@@ -61,8 +61,11 @@ async function geminiSpeak(text: string) {
   const key = googleKey();
   if (!key) throw new Error('Gemini is not configured.');
   const client = new GoogleGenAI({ apiKey: key, httpOptions: { timeout: 30_000 } });
+  const configuredTtsModel = process.env.LEO_GEMINI_TTS_MODEL?.trim();
+  const ttsModel = 'gemini-3.8-flash-lite-tts';
+  if (configuredTtsModel && configuredTtsModel !== ttsModel) console.warn('Unsupported speech model configured; using the free-tier Gemini TTS model.');
   const response = await client.models.generateContent({
-    model: process.env.LEO_GEMINI_TTS_MODEL?.trim() === 'gemini-3.8-flash-lite-tts' ? 'gemini-3.8-flash-lite-tts' : 'gemini-3.8-flash-lite-tts',
+    model: ttsModel,
     contents: [{ role: 'user', parts: [{ text }] }],
     config: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } } },
   });
