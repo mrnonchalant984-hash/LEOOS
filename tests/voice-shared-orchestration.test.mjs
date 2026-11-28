@@ -34,6 +34,7 @@ test('voice UI no longer displays the obsolete Gemini quota and five-minute disc
   assert.doesNotMatch(widget, /Voice audio streams to Google Gemini/);
   assert.doesNotMatch(widget, /Free-tier quotas may apply/);
   assert.doesNotMatch(widget, /Calls stop after five minutes/);
+  assert.doesNotMatch(widget, /api\\.openai\\.com/);
 });
 
 
