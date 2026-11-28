@@ -743,6 +743,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
       }
       if (mode === "tools" || buildMode || repositoryWorkflow || webResearchWorkflow || websiteWriteWorkflow || accountReadWorkflow || browserWorkflow || agentOrchestrationWorkflow) {
         if (!ctx) return NextResponse.json({ error: "Sign in to use account and approved MCP tools." }, { status: 401 });
+        let specialistDelegationCount = 0;
         const available = await createUserAssistantTools(ctx.user.id, {
           request: req,
           sessionId: typeof session_id === 'string' ? session_id : undefined,
@@ -757,13 +758,17 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           allowAccountRead: !customAgent && (accountReadWorkflow || mode === 'tools'),
           allowComputerUse: browserWorkflow,
           allowSpecialistExecution: agentOrchestrationWorkflow,
-          runSpecialists: agentOrchestrationWorkflow ? (specialistTask, agentIds) => executeBramSpecialistTeam(
-            specialistTask,
-            agentIds,
-            [knowledgeContext, durableWorkspaceContext].filter(Boolean).join(' ').slice(0, 12_000),
-            owner,
-            { userId: ctx.user.id, request: req, allowedAgentIds, sessionId: typeof session_id === 'string' ? session_id : undefined },
-          ) : undefined,
+          runSpecialists: agentOrchestrationWorkflow ? (specialistTask, agentIds) => {
+            if (specialistDelegationCount >= 1) throw new Error('Bram can delegate one specialist batch per chat request.');
+            specialistDelegationCount += 1;
+            return executeBramSpecialistTeam(
+              specialistTask,
+              agentIds,
+              [knowledgeContext, durableWorkspaceContext].filter(Boolean).join(' ').slice(0, 12_000),
+              owner,
+              { userId: ctx.user.id, request: req, allowedAgentIds, sessionId: typeof session_id === 'string' ? session_id : undefined },
+            );
+          } : undefined,
         });
         const agentTools = customAgent
           ? available.tools.filter(tool => customAgent.allowed_tools.includes(tool.name))
