@@ -1630,57 +1630,8 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         await startHandsFreeVoiceLoop();
         return;
       }
-      setVoiceFallbackMode(false);
-      const secret = session.client_secret?.value;
-      if (!secret)
-        throw new Error("Realtime session did not return a client secret");
-      const connection = new RTCPeerConnection();
-      pc.current = connection;
-      connection.onconnectionstatechange = () => {
-        if (connection.connectionState === "connected")
-          setVoiceStatus("Listening");
-        if (connection.connectionState === "disconnected")
-          setVoiceStatus("Reconnecting");
-        if (connection.connectionState === "failed") setVoiceStatus("Error");
-      };
-      connection.ontrack = (e) => {
-        if (audio.current) audio.current.srcObject = e.streams[0];
-      };
-      const local = await navigator.mediaDevices.getUserMedia({ audio: true });
-      stream.current = local;
-      local.getTracks().forEach((track) => connection.addTrack(track, local));
-      const dc = connection.createDataChannel("oai-events");
-      dc.onmessage = (e) => {
-        try {
-          const event = JSON.parse(e.data);
-          if (event.type === "response.created") setVoiceStatus("Thinking");
-          if (
-            event.type === "response.audio.delta" ||
-            event.type === "response.output_audio.delta"
-          ) {
-            setVoiceLocked(true);
-            setVoiceStatus("Speaking");
-          }
-          if (event.type === "response.done") setVoiceStatus("Listening");
-          if (event.type === "input_audio_buffer.speech_started")
-            setVoiceStatus("Listening");
-        } catch {}
-      };
-      const offer = await connection.createOffer();
-      await connection.setLocalDescription(offer);
-      const sdp = await fetch("https://api.openai.com/v1/realtime/calls", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${secret}`,
-          "Content-Type": "application/sdp",
-        },
-        body: offer.sdp,
-      });
-      if (!sdp.ok) throw new Error("Realtime connection was rejected");
-      await connection.setRemoteDescription({
-        type: "answer",
-        sdp: await sdp.text(),
-      });
+      throw new Error("Braverton voice received an unsupported session mode. Restart the voice session and try again.");
+
     } catch (e) {
       setVoiceStatus("Error");
       setError(e instanceof Error ? e.message : "Voice chat could not connect");
