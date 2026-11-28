@@ -128,22 +128,31 @@ export function classifyAgents(message: string, owner: boolean, allowedAgentIds?
   return [...new Set(picks)].map(id => getAgent(id)).filter((agent): agent is AgentDefinition => Boolean(agent));
 }
 
-async function executeBramSpecialistTeam(
+export async function executeBramSpecialistTeam(
   task: string,
   requestedAgentIds: string[] | undefined,
   context: string,
   owner: boolean,
-  meta: { runId?: string; userId?: string; request?: Request; delegatedBy?: 'bram' },
+  meta: { runId?: string; userId?: string; request?: Request; delegatedBy?: 'bram'; allowedAgentIds?: string[] | null; sessionId?: string },
 ) {
-  if (!owner || !meta.userId || !meta.request) throw new Error('Owner-authenticated specialist execution is required.');
+  if (!meta.userId || !meta.request) throw new Error('Authenticated specialist execution is required.');
+  const allowedIds = owner ? null : (meta.allowedAgentIds || []);
+  if (!owner && !allowedIds.length) throw new Error('The current plan does not include specialist orchestration.');
+  const eligible = (agent: AgentDefinition) =>
+    !['bram', 'leo-manager', 'image', 'video'].includes(agent.id) &&
+    !isBrowserAgent(agent) &&
+    (!agent.ownerOnly || owner) &&
+    (owner || Boolean(allowedIds?.includes(agent.id)));
   const selected = requestedAgentIds?.length
     ? requestedAgentIds.map(id => getAgent(id)).filter((agent): agent is AgentDefinition => Boolean(agent))
-    : classifyAgents(task, owner);
+    : classifyAgents(task, owner, allowedIds || undefined);
   if (requestedAgentIds?.some(id => !getAgent(id))) throw new Error('One or more requested specialist IDs are unavailable.');
-  const candidates = [...new Map(selected
-    .filter(agent => !['bram','leo-manager','image','video'].includes(agent.id) && !isBrowserAgent(agent))
-    .map(agent => [agent.id, agent])).values()].slice(0, 4);
-  if (!candidates.length) throw new Error('No relevant specialist was selected for this task.');
+  if (requestedAgentIds?.some(id => {
+    const agent = getAgent(id);
+    return !agent || !eligible(agent);
+  })) throw new Error('One or more requested specialists are not included in this account plan.');
+  const candidates = [...new Map(selected.filter(eligible).map(agent => [agent.id, agent])).values()].slice(0, 4);
+  if (!candidates.length) throw new Error('No eligible specialist was selected for this task.');
   const results = await Promise.all(candidates.map(async specialist => {
     const db = adminSupabase();
     const { data: child, error: insertError } = await db.from('agent_runs').insert({
@@ -152,7 +161,12 @@ async function executeBramSpecialistTeam(
       task,
       status: 'running',
       started_at: new Date().toISOString(),
-      metadata: { parent_run_id: meta.runId || null, delegated_by: 'bram', execution_mode: 'read_only_specialist_handoff' },
+      metadata: {
+        parent_run_id: meta.runId || null,
+        parent_session_id: meta.sessionId || null,
+        delegated_by: 'bram',
+        execution_mode: 'read_only_specialist_handoff',
+      },
     }).select('id').single();
     if (insertError || !child) throw new Error(`Could not create an audited run for ${specialist.name}.`);
     const readOnlyAgent: AgentDefinition = {
