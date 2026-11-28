@@ -759,7 +759,7 @@ export async function POST(req: NextRequest) {
           runSpecialists: agentOrchestrationWorkflow ? (specialistTask, agentIds) => executeBramSpecialistTeam(
             specialistTask,
             agentIds,
-            [knowledgeContext, durableWorkspaceContext].filter(Boolean).join('\\n').slice(0, 12_000),
+            [knowledgeContext, durableWorkspaceContext].filter(Boolean).join('\n').slice(0, 12_000),
             owner,
             { userId: ctx.user.id, request: req, allowedAgentIds, sessionId: typeof session_id === 'string' ? session_id : undefined },
           ) : undefined,
