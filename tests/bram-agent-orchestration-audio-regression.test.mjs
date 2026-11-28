@@ -6,6 +6,7 @@ const mcpRoute = await readFile(new URL('../app/mcp/route.ts', import.meta.url),
 const mcpServer = await readFile(new URL('../lib/mcp/server.ts', import.meta.url), 'utf8');
 const voiceRoute = await readFile(new URL('../app/api/voice/route.ts', import.meta.url), 'utf8');
 const providerRegistry = await readFile(new URL('../lib/ai/provider-registry.ts', import.meta.url), 'utf8');
+const toolOrchestrator = await readFile(new URL('../lib/ai/tool-orchestrator.ts', import.meta.url), 'utf8');
 
 test('MCP direct and approval-resume agent executions preserve the authenticated request context', () => {
   assert.match(mcpRoute, /runAgent\(staticAgent,[\s\S]{0,220}request\s*\}/);
@@ -48,4 +49,10 @@ test('Bram specialist delegation enforces per-plan access and read-only speciali
 test('missing tool registration returns actionable diagnostics instead of a generic unavailable message', () => {
   assert.match(providerRegistry, /not registered for this request/);
   assert.match(providerRegistry, /request-scoped tool setup/);
+});
+
+test('specialist handoff payloads are bounded to four agents and eight thousand task characters', () => {
+  assert.match(toolOrchestrator, /maxLength: 8000/);
+  assert.match(toolOrchestrator, /maxItems: 4/);
+  assert.match(manager, /at most four specialists per task/);
 });
