@@ -24,3 +24,22 @@ test('Bram voice uses dedicated transcription and current TTS model defaults thr
   assert.match(voiceRoute, /createUserAssistantTools\(ctx\.user\.id/);
   assert.match(voiceRoute, /getLeoSystemPrompt\(\)/);
 });
+
+const manager = await readFile(new URL('../lib/agents/manager.ts', import.meta.url), 'utf8');
+const chatRoute = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
+
+test('main chat routes substantive tasks through Bram and the plan-authorized specialist team', () => {
+  assert.match(chatRoute, /agentOrchestrationWorkflow/);
+  assert.match(chatRoute, /allowSpecialistExecution: agentOrchestrationWorkflow/);
+  assert.match(chatRoute, /executeBramSpecialistTeam\(/);
+  assert.match(chatRoute, /BRAM SPECIALIST ORCHESTRATION/);
+  assert.match(manager, /export async function executeBramSpecialistTeam/);
+});
+
+test('Bram specialist delegation enforces per-plan access and read-only specialist execution', () => {
+  assert.match(manager, /meta\.allowedAgentIds/);
+  assert.match(manager, /not included in this account plan/);
+  assert.match(manager, /READ_ONLY_CAPABILITIES/);
+  assert.match(manager, /read_only_specialist_handoff/);
+  assert.match(manager, /request: meta\.request/);
+});
