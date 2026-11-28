@@ -58,3 +58,8 @@ test('specialist handoff payloads are bounded to four agents and eight thousand 
   assert.match(toolOrchestrator, /maxItems: 4/);
   assert.match(manager, /at most four specialists per task/);
 });
+
+test('Bram limits each chat request to one bounded specialist batch', () => {
+  assert.match(chatRoute, /specialistDelegationCount >= 1/);
+  assert.match(chatRoute, /one specialist batch per chat request/);
+});
