@@ -502,7 +502,7 @@ export async function POST(request: NextRequest) {
             .eq('id', run.id).eq('user_id', userId);
           if (startError) return { data: null, error: 'Agent run could not be started.' };
           try {
-            const result = await runAgent(staticAgent, input.task, input.context || '', platformOwner, { runId: run.id, userId });
+            const result = await runAgent(staticAgent, input.task, input.context || '', platformOwner, { runId: run.id, userId, request });
             const parsed = parseAgentExecutionResult(result);
             const waiting = parsed?.status === 'waiting_owner_input';
             const finalStatus = waiting ? 'waiting_approval' : 'completed';
@@ -706,7 +706,7 @@ export async function POST(request: NextRequest) {
           return { data: null, error: 'Approved agent run could not be started.' };
         }
         try {
-          const result = await runAgent(agent, String(approval.metadata?.task || ''), String(approval.metadata?.context || ''), platformOwner, { runId: approval.run_id, userId });
+          const result = await runAgent(agent, String(approval.metadata?.task || ''), String(approval.metadata?.context || ''), platformOwner, { runId: approval.run_id, userId, request });
           const parsed = parseAgentExecutionResult(result);
           const waiting = parsed?.status === 'waiting_owner_input';
           const { data: completedRun, error: resultError } = await db.from('agent_runs').update({
