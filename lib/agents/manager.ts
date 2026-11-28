@@ -136,6 +136,8 @@ export async function executeBramSpecialistTeam(
   meta: { runId?: string; userId?: string; request?: Request; delegatedBy?: 'bram'; allowedAgentIds?: string[] | null; sessionId?: string },
 ) {
   if (!meta.userId || !meta.request) throw new Error('Authenticated specialist execution is required.');
+  if (!task.trim() || task.length > 8_000) throw new Error('Specialist tasks must contain between 1 and 8,000 characters.');
+  if (requestedAgentIds && requestedAgentIds.length > 4) throw new Error('Bram can delegate to at most four specialists per task.');
   const allowedIds = owner ? null : (meta.allowedAgentIds || []);
   if (!owner && !allowedIds.length) throw new Error('The current plan does not include specialist orchestration.');
   const eligible = (agent: AgentDefinition) =>
