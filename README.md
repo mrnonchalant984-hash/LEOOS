@@ -177,6 +177,7 @@ Server configuration:
 - `GEMINI_API_KEY` (or `GOOGLE_API_KEY`) for transcription, assistant orchestration and speech generation.
 - `LEO_GEMINI_AUDIO_MODEL` for recorded-audio transcription (defaults to `gemini-3.5-transcribe`).
 - `LEO_GEMINI_TTS_MODEL` for speech generation (defaults to `gemini-3.8-flash-lite-tts`).
+- Voice model overrides are restricted to the free-tier Gemini 3.5 Transcribe and Gemini 3.8 Flash-Lite TTS models; unsupported model overrides are ignored.
 
 The voice session is handled by Braverton's authenticated server-side session and voice endpoints. Automatic speech detection keeps the conversation flowing without manual per-turn controls.
 
