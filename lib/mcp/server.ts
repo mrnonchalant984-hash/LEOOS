@@ -84,7 +84,7 @@ export type McpProjectReader = {
   leoExternalAssistComplete?(userId: string, input: { session_id: string; assistant_response: string }): Promise<{ data: unknown; error: unknown }>;
   leoAiGetExecutionStatus?(userId: string, requestId: string): Promise<{ data: unknown; error: unknown }>;
   listAvailableAgents?(userId: string): Promise<{ data: unknown; error: unknown }>;
-  invokeAgent?(userId: string, input: { agent_id: string; task: string; context?: string; idempotency_key: string }): Promise<{ data: unknown; error: unknown }>;
+  invokeAgent?(userId: string, input: { agent_id: string; task: string; context?: string; project_id?: string; idempotency_key: string }): Promise<{ data: unknown; error: unknown }>;
   getAgentExecutionStatus?(userId: string, runId: string): Promise<{ data: unknown; error: unknown }>;
   listAgentExecutions?(userId: string, limit: number): Promise<{ data: unknown; error: unknown }>;
   cancelAgentExecution?(userId: string, runId: string): Promise<{ data: unknown; error: unknown }>;
