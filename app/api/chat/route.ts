@@ -10,7 +10,7 @@ import { shouldUseWebSearch } from "@/lib/ai/web-search-policy";
 import { formatKnowledgeContext, retrieveLeoKnowledge } from "@/lib/leo-knowledge";
 import { adminSupabase, getProfile, isPlatformOwner } from "@/lib/auth";
 import { getPlanPriceNgn } from "@/lib/pricing";
-import { classifyAgents } from "@/lib/agents/manager";
+import { classifyAgents, executeBramSpecialistTeam } from "@/lib/agents/manager";
 import { getAllowedAgentIds } from "@/lib/agents/entitlements";
 import type { ProjectType } from "@/lib/pricing";
 import { getBuilderAvailability } from "@/lib/builders/providers";
@@ -474,6 +474,13 @@ export async function POST(req: NextRequest) {
       }
     }
     const allowedAgentIds = agentPlan ? getAllowedAgentIds(agentPlan.key, owner) : [];
+    const specialistActionIntent = /\\b(build|create|implement|fix|repair|debug|investigate|audit|review|test|research|refactor|migrate|integrate|architect|design|plan|deploy)\\b/i.test(message);
+    const specialistCandidates = classifyAgents(message, owner, allowedAgentIds || undefined).filter(agent => agent.id !== 'leo-manager');
+    const agentOrchestrationWorkflow = Boolean(ctx && !customAgent && specialistActionIntent && specialistCandidates.length > 0 && (owner || Boolean(allowedAgentIds?.length)));
+    if (agentOrchestrationWorkflow && ctx) {
+      const orchestrationLimit = await enforceUserRateLimit(ctx.user.id, 'leo-agent-orchestration', 8, 60);
+      if (orchestrationLimit) return orchestrationLimit;
+    }
     const agentSuggestions = ctx
       ? classifyAgents(message, owner, allowedAgentIds || undefined).map((a) => ({
           id: a.id,
@@ -575,6 +582,7 @@ export async function POST(req: NextRequest) {
       knowledgeContext +
       durableWorkspaceContext +
       capabilityContext +
+      (agentOrchestrationWorkflow ? '\\nBRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. For this substantive task, call run_specialist_team with a concise, bounded task and the relevant allowed specialist IDs. Wait for actual results, review their evidence and failures, and synthesize one response. Specialist work is read-only; after reviewing it, use your own currently available and authorized tools to perform only the actions explicitly requested by the user. Never claim a specialist or follow-up action succeeded without its returned result.' : '') +
       (accountReadWorkflow ? '\nACCOUNT BILLING READ: Use get_my_account_billing to answer the signed-in user’s own account, subscription, or payment-history question. Do not query another account or infer missing payment details.' : '') +
       (browserWorkflow ? '\nHOSTED BROWSER: The user explicitly requested browser interaction and supplied a public URL. Use the bounded read-only hosted browser tool. Do not log in, enter credentials, submit forms, make payments, purchase, delete, publish, or change account settings.' : '') +
       (localContextBlock ? `\nUSER-APPROVED LOCAL CONTEXT:\n${localContextBlock}\n` : '') +
@@ -732,7 +740,7 @@ export async function POST(req: NextRequest) {
           customAgentUsageId = usageId;
         }
       }
-      if (mode === "tools" || buildMode || repositoryWorkflow || webResearchWorkflow || websiteWriteWorkflow || accountReadWorkflow || browserWorkflow) {
+      if (mode === "tools" || buildMode || repositoryWorkflow || webResearchWorkflow || websiteWriteWorkflow || accountReadWorkflow || browserWorkflow || agentOrchestrationWorkflow) {
         if (!ctx) return NextResponse.json({ error: "Sign in to use account and approved MCP tools." }, { status: 401 });
         const available = await createUserAssistantTools(ctx.user.id, {
           request: req,
@@ -747,6 +755,14 @@ export async function POST(req: NextRequest) {
           allowBrowserGame: requestedProjectType === 'game',
           allowAccountRead: !customAgent && (accountReadWorkflow || mode === 'tools'),
           allowComputerUse: browserWorkflow,
+          allowSpecialistExecution: agentOrchestrationWorkflow,
+          runSpecialists: agentOrchestrationWorkflow ? (specialistTask, agentIds) => executeBramSpecialistTeam(
+            specialistTask,
+            agentIds,
+            [knowledgeContext, durableWorkspaceContext].filter(Boolean).join('\\n').slice(0, 12_000),
+            owner,
+            { userId: ctx.user.id, request: req, allowedAgentIds, sessionId: typeof session_id === 'string' ? session_id : undefined },
+          ) : undefined,
         });
         const agentTools = customAgent
           ? available.tools.filter(tool => customAgent.allowed_tools.includes(tool.name))
