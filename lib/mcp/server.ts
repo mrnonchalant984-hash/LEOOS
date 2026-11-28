@@ -475,13 +475,14 @@ export function createUserMcpServer(userId: string, scopes: string[], projects: 
         agent_id: z.string().trim().min(1).max(96),
         task: z.string().trim().min(1).max(8000),
         context: z.string().max(18000).optional(),
+        project_id: z.string().uuid().optional().describe('Optional owned workspace UUID. The server verifies ownership before passing it to the agent.'),
         idempotency_key: z.string().uuid(),
         confirm: z.literal(true),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
-    }, async ({ agent_id, task, context, idempotency_key }) => {
+    }, async ({ agent_id, task, context, project_id, idempotency_key }) => {
       if (!projects.invokeAgent) return toolError('Agent invocation is unavailable in this MCP deployment.');
-      const { data, error } = await projects.invokeAgent(userId, { agent_id, task, context, idempotency_key });
+      const { data, error } = await projects.invokeAgent(userId, { agent_id, task, context, project_id, idempotency_key });
       if (error) return toolError(typeof error === 'string' ? error : 'Agent execution could not be started.');
       return { content: [{ type: 'text', text: JSON.stringify(data) }] };
     });
