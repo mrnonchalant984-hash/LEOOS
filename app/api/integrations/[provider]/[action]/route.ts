@@ -249,26 +249,26 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
     } else if (provider === 'github' && action === 'commit-history') {
       const repo = typeof body.repo === 'string' ? body.repo : '';
       const branch = typeof body.branch === 'string' ? body.branch : undefined;
-      if (!/^[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+$/.test(repo) || (branch && !/^[A-Za-z0-9_.\\/-]{1,200}$/.test(branch))) throw new Error('Provide a valid repository and optional branch.');
+      if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo) || (branch && !/^[A-Za-z0-9_.\/-]{1,200}$/.test(branch))) throw new Error('Provide a valid repository and optional branch.');
       const url = new URL(`https://api.github.com/repos/${repo}/commits`);
       url.searchParams.set('per_page', '30'); if (branch) url.searchParams.set('sha', branch);
       const response = await providerFetch(url.toString(), c.token, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Braverton', 'X-GitHub-Api-Version': '2022-11-28' } });
       result = { repo, commits: (Array.isArray(response) ? response as Json[] : []).slice(0, 30).map(row => ({ sha: row.sha, message: ((row.commit as Json | undefined)?.message || '').toString().slice(0, 1000), author: ((row.commit as Json | undefined)?.author as Json | undefined)?.name, date: ((row.commit as Json | undefined)?.author as Json | undefined)?.date, html_url: row.html_url })) };
     } else if (provider === 'github' && action === 'branch-list') {
       const repo = typeof body.repo === 'string' ? body.repo : '';
-      if (!/^[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+$/.test(repo)) throw new Error('Provide a valid owner/repository.');
+      if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) throw new Error('Provide a valid owner/repository.');
       const response = await providerFetch(`https://api.github.com/repos/${repo}/branches?per_page=100`, c.token, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Braverton' } });
       result = { repo, branches: (Array.isArray(response) ? response as Json[] : []).map(row => ({ name: row.name, protected: row.protected === true, commit_sha: (row.commit as Json | undefined)?.sha })).slice(0, 100) };
     } else if (provider === 'github' && action === 'pull-requests') {
       const repo = typeof body.repo === 'string' ? body.repo : '';
       const state = ['open','closed','all'].includes(String(body.state)) ? String(body.state) : 'open';
-      if (!/^[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+$/.test(repo)) throw new Error('Provide a valid owner/repository.');
+      if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) throw new Error('Provide a valid owner/repository.');
       const response = await providerFetch(`https://api.github.com/repos/${repo}/pulls?state=${state}&per_page=50`, c.token, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Braverton' } });
       result = { repo, pull_requests: (Array.isArray(response) ? response as Json[] : []).map(row => ({ number: row.number, title: row.title, state: row.state, draft: row.draft === true, head: (row.head as Json | undefined)?.ref, base: (row.base as Json | undefined)?.ref, head_sha: (row.head as Json | undefined)?.sha, html_url: row.html_url })).slice(0, 50) };
     } else if (provider === 'github' && action === 'pull-request-diff') {
       const repo = typeof body.repo === 'string' ? body.repo : '';
       const number = Number(body.number);
-      if (!/^[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+$/.test(repo) || !Number.isSafeInteger(number) || number < 1) throw new Error('Provide a valid repository and pull request number.');
+      if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo) || !Number.isSafeInteger(number) || number < 1) throw new Error('Provide a valid repository and pull request number.');
       const response = await fetch(`https://api.github.com/repos/${repo}/pulls/${number}`, { headers: { Authorization: `Bearer ${c.token}`, Accept: 'application/vnd.github.v3.diff', 'User-Agent': 'Braverton' }, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(20000) });
       if (!response.ok) throw new ProviderOperationError(`GitHub pull request diff failed with HTTP ${response.status}.`);
       const diff = await response.text();
@@ -281,14 +281,14 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
       const title = typeof body.title === 'string' ? body.title.trim().slice(0, 250) : '';
       const description = typeof body.body === 'string' ? body.body.slice(0, 20000) : '';
       if (body.confirm !== true) throw new Error('Creating a pull request requires confirm=true after reviewing the branch and target.');
-      if (!/^[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+$/.test(repo) || !/^[A-Za-z0-9_.\\/-]{1,200}$/.test(head) || !/^[A-Za-z0-9_.\\/-]{1,200}$/.test(base) || !title) throw new Error('Provide a valid repository, head branch, base branch, and title.');
+      if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo) || !/^[A-Za-z0-9_.\/-]{1,200}$/.test(head) || !/^[A-Za-z0-9_.\/-]{1,200}$/.test(base) || !title) throw new Error('Provide a valid repository, head branch, base branch, and title.');
       const created = await providerFetch(`https://api.github.com/repos/${repo}/pulls`, c.token, { method: 'POST', headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Braverton' }, body: JSON.stringify({ title, head, base, body: description, draft: body.draft === true }) });
       result = { number: created.number, title: created.title, state: created.state, draft: created.draft, head: (created.head as Json | undefined)?.ref, base: (created.base as Json | undefined)?.ref, html_url: created.html_url };
     } else if (provider === 'github' && action === 'update-pull-request') {
       const repo = typeof body.repo === 'string' ? body.repo : '';
       const number = Number(body.number);
       if (body.confirm !== true) throw new Error('Updating a pull request requires confirm=true after reviewing the exact metadata changes.');
-      if (!/^[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+$/.test(repo) || !Number.isSafeInteger(number) || number < 1) throw new Error('Provide a valid repository and pull request number.');
+      if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo) || !Number.isSafeInteger(number) || number < 1) throw new Error('Provide a valid repository and pull request number.');
       const patch: Json = {};
       if (typeof body.title === 'string') patch.title = body.title.trim().slice(0, 250);
       if (typeof body.body === 'string') patch.body = body.body.slice(0, 20000);
@@ -301,11 +301,11 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
       const repo = typeof body.repo === 'string' ? body.repo : '';
       const branch = typeof body.branch === 'string' ? body.branch : '';
       const operations = Array.isArray(body.operations) ? body.operations as Json[] : [];
-      if (!/^[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+$/.test(repo) || !/^[A-Za-z0-9_.\\/-]{1,200}$/.test(branch) || /^(main|master)$/i.test(branch) || branch.split('/').some(part => part === '.' || part === '..') || branch.includes('//') || branch.endsWith('/') || branch.endsWith('.') || operations.length < 1 || operations.length > 50) throw new Error('Repository changes require a valid non-default feature branch and 1–50 file operations.');
+      if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo) || !/^[A-Za-z0-9_.\/-]{1,200}$/.test(branch) || /^(main|master)$/i.test(branch) || branch.split('/').some(part => part === '.' || part === '..') || branch.includes('//') || branch.endsWith('/') || branch.endsWith('.') || operations.length < 1 || operations.length > 50) throw new Error('Repository changes require a valid non-default feature branch and 1–50 file operations.');
       const repositoryInfo = await providerFetch(`https://api.github.com/repos/${repo}`, c.token, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Braverton' } });
       if (typeof repositoryInfo.default_branch === 'string' && repositoryInfo.default_branch === branch) throw new Error('Bram cannot write directly to this repository default branch. Create or select a dedicated feature branch.');
       if (body.confirm !== true) throw new Error('Repository file mutations require confirm=true after the proposed diff is reviewed.');
-      const pathPattern = /^(?!\\/)(?!.*(?:^|\\/)\\.\\.(?:\\/|$))[A-Za-z0-9_.@/-]{1,240}$/;
+      const pathPattern = /^(?!\/)(?!.*(?:^|\/)\.\.(?:\/|$))[A-Za-z0-9_.@/-]{1,240}$/;
       const seen = new Set<string>();
       const normalized = operations.map(operation => {
         const kind = String(operation.operation || '');
@@ -313,7 +313,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
         const previousPath = typeof operation.previous_path === 'string' ? operation.previous_path : '';
         const content = typeof operation.content === 'string' ? operation.content : '';
         if (!['create','update','delete','rename'].includes(kind) || !pathPattern.test(path) || seen.has(path) || (kind === 'rename' && (!pathPattern.test(previousPath) || previousPath === path || seen.has(previousPath)))) throw new Error('A file operation has an invalid type, path, or duplicate path.');
-        if (/(^|\\/)\\.env(?:\\.|$)|(^|\\/)(?:node_modules|\\.git|credentials?|secrets?)(?:\\.|\\/|$)|private[-_]?key/i.test(path) || /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|\\b(?:ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|sk-[A-Za-z0-9_-]{24,}|AKIA[0-9A-Z]{16})\\b/.test(content) || content.includes('\\0')) throw new Error('Credential, secret, binary, or generated dependency files cannot be changed.');
+        if (/(^|\/)\.env(?:\.|$)|(^|\/)(?:node_modules|\.git|credentials?|secrets?)(?:\.|\/|$)|private[-_]?key/i.test(path) || /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|\b(?:ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|sk-[A-Za-z0-9_-]{24,}|AKIA[0-9A-Z]{16})\b/.test(content) || content.includes('\0')) throw new Error('Credential, secret, binary, or generated dependency files cannot be changed.');
         if ((kind === 'create' || kind === 'update') && content.length > 256_000) throw new Error('A file exceeds the 256 KB text limit.');
         if ((kind === 'update' || kind === 'delete' || kind === 'rename') && !/^[0-9a-f]{40}$/i.test(String(operation.expected_sha || ''))) throw new Error('Updates, deletions, and renames require the current file blob SHA from a fresh read.');
         seen.add(path); if (kind === 'rename') seen.add(previousPath);
@@ -348,8 +348,8 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
         if (operation.kind === 'rename') {
           if (await lookup(operation.path)) throw new Error(`Cannot rename to ${operation.path}: the destination already exists.`);
           if (typeof existing.content !== 'string' || existing.encoding !== 'base64') throw new Error('Rename requires a readable UTF-8 text file.');
-          const renamedContent = Buffer.from(existing.content.replace(/\\s/g, ''), 'base64').toString('utf8');
-          if (/-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|\\b(?:ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|sk-[A-Za-z0-9_-]{24,}|AKIA[0-9A-Z]{16})\\b/.test(renamedContent)) throw new Error('The file contains credentials or a private key and cannot be renamed by Bram.');
+          const renamedContent = Buffer.from(existing.content.replace(/\s/g, ''), 'base64').toString('utf8');
+          if (/-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|\b(?:ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|sk-[A-Za-z0-9_-]{24,}|AKIA[0-9A-Z]{16})\b/.test(renamedContent)) throw new Error('The file contains credentials or a private key and cannot be renamed by Bram.');
           treeEntries.push({ path: operation.path, mode: '100644', type: 'blob', content: renamedContent });
           changedPaths.push(`renamed: ${sourcePath} -> ${operation.path}`);
         } else changedPaths.push(operation.kind === 'delete' ? `deleted: ${operation.path}` : operation.path);
