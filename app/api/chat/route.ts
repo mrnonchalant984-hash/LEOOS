@@ -474,7 +474,7 @@ export async function POST(req: NextRequest) {
       }
     }
     const allowedAgentIds = agentPlan ? getAllowedAgentIds(agentPlan.key, owner) : [];
-    const specialistActionIntent = /\b(build|create|implement|fix|repair|debug|investigate|audit|review|test|research|refactor|migrate|integrate|architect|design|plan|deploy)\b/i.test(message);
+    const specialistActionIntent = /\b(build|create|implement|fix|repair|debug|investigate|audit|review|test|research|refactor|migrate|integrate|architect|design|plan|deploy|analy[sz]e|diagnos|verify|check|inspect|troubleshoot|configure|connect|orchestrat|transcri(?:be|ption)|voice|audio|speech|mcp|oauth|webhook|integration|provider|network|status|missing|lost|broken|failure|regression)\b/i.test(message);
     const specialistCandidates = classifyAgents(message, owner, allowedAgentIds || undefined).filter(agent => !['leo-manager', 'image', 'video', 'browser', 'computer-use', 'form', 'shopping', 'web-automation', 'app-testing'].includes(agent.id));
     const agentOrchestrationWorkflow = Boolean(ctx && !customAgent && specialistActionIntent && specialistCandidates.length > 0 && (owner || Boolean(allowedAgentIds?.length)));
     if (agentOrchestrationWorkflow && ctx) {
