@@ -8,6 +8,7 @@ type Report={totalRegistered:number;mappedCapabilities:number;unmappedCapabiliti
 export default function IntegrationProbePanel(){
  const [report,setReport]=useState<Report|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[note,setNote]=useState('');
  const load=useCallback(async()=>{const r=await fetch('/api/admin/engineers/probe',{cache:'no-store'});const d=await r.json();if(!r.ok)throw new Error(d.error||'Integration mapping unavailable');setReport(d);},[]);
+ // eslint-disable-next-line react-hooks/set-state-in-effect
  useEffect(()=>{void load().catch(e=>setError(e instanceof Error?e.message:'Integration mapping unavailable'));},[load]);
  async function probe(){setBusy(true);setError('');setNote('');try{const r=await fetch('/api/admin/engineers/probe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Safe integration probes failed');setNote('Probe requests completed. The ephemeral runtime may remain queued until its runner returns.');await load();}catch(e){setError(e instanceof Error?e.message:'Safe integration probes failed');}finally{setBusy(false);}}
  const healthy=report?.integrations.filter(item=>item.latest?.status==='healthy').length||0;
