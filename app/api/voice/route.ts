@@ -4,12 +4,10 @@ import { getLeoSystemPrompt, LEO_PLAN_TERMINOLOGY } from '@/lib/leo-system-promp
 import { generateText, generateTextWithTools, getDefaultTextModel } from '@/lib/ai/provider-registry';
 import { createUserAssistantTools } from '@/lib/ai/tool-orchestrator';
 import { formatKnowledgeContext, retrieveLeoKnowledge } from '@/lib/leo-knowledge';
-import { adminSupabase } from '@/lib/auth';
+import { adminSupabase, getProfile, isPlatformOwner } from '@/lib/auth';
 import { shouldUseWebSearch } from '@/lib/ai/web-search-policy';
 import { normalizeGeminiModelId } from '@/lib/ai/model-catalog';
-import { getProfile } from '@/lib/auth';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
-import { isPlatformOwner } from '@/lib/auth';
 import { getEffectiveUserPlan } from '@/lib/plan-access';
 import { classifyAgents, executeBramSpecialistTeam } from '@/lib/agents/manager';
 import { getAllowedAgentIds } from '@/lib/agents/entitlements';
