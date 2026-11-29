@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { adminSupabase, getUserFromRequest, requireOwner, requireSupportStaff } from '@/lib/auth';
+import { adminSupabase, getUserFromRequest, requireSupportStaff } from '@/lib/auth';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
 
 export const runtime = 'nodejs';
