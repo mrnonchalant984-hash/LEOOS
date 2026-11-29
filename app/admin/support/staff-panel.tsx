@@ -1,0 +1,14 @@
+"use client";
+import { useEffect, useState } from 'react';
+
+type Staff = { id:string; email:string; full_name?:string|null };
+type Event = { id:string; previous_role:string; new_role:string; reason:string; target?:{email?:string|null}|null };
+export default function SupportStaffPanel(){
+ const [allowed,setAllowed]=useState(false),[staff,setStaff]=useState<Staff[]>([]),[history,setHistory]=useState<Event[]>([]);
+ const [email,setEmail]=useState(''),[reason,setReason]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ async function load(){const r=await fetch('/api/admin/support/staff',{cache:'no-store'});const d=await r.json();if(!r.ok){setAllowed(false);return;}setAllowed(true);setStaff(d.staff||[]);setHistory(d.history||[]);}
+ useEffect(()=>{void load().catch(()=>setAllowed(false));},[]);
+ async function change(action:'grant'|'revoke'){setBusy(true);setError('');try{const r=await fetch('/api/admin/support/staff',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,email,reason})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Support staff role update failed.');setEmail('');setReason('');await load();}catch(e){setError(e instanceof Error?e.message:'Support staff role update failed.');}finally{setBusy(false);}}
+ if(!allowed)return null;
+ return <section className="mt-5 rounded-2xl border border-white/10 p-4"><h2 className="font-bold">Support staff access</h2><p className="mt-1 text-xs text-zinc-500">Only the verified platform owner can grant or revoke support administrator access. Changes are audited.</p>{error&&<p role="alert" className="mt-2 text-xs text-red-500">{error}</p>}<div className="mt-3 grid gap-2 sm:grid-cols-3"><input value={email} onChange={e=>setEmail(e.target.value)} placeholder="Braverton account email" className="rounded-lg border border-white/10 bg-transparent p-2 text-sm"/><input value={reason} onChange={e=>setReason(e.target.value)} placeholder="Reason (minimum 5 characters)" className="rounded-lg border border-white/10 bg-transparent p-2 text-sm"/><div className="flex gap-2"><button disabled={busy} onClick={()=>void change('grant')} className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white">Grant</button><button disabled={busy} onClick={()=>void change('revoke')} className="rounded-lg border border-white/15 px-3 py-2 text-xs">Revoke</button></div></div><div className="mt-3 flex flex-wrap gap-2">{staff.map(s=><span key={s.id} className="rounded-lg border border-white/10 px-2 py-1 text-xs">{s.full_name||s.email} · {s.email}</span>)}</div>{history.length>0&&<details className="mt-3"><summary className="cursor-pointer text-xs text-zinc-500">Recent role audit history ({history.length})</summary><div className="mt-2 space-y-1">{history.map(e=><p key={e.id} className="text-xs text-zinc-500">{e.target?.email||'Account'}: {e.previous_role} → {e.new_role} · {e.reason}</p>)}</div></details>}</section>;
+}
