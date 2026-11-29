@@ -32,3 +32,13 @@ test('repository writes remain explicitly gated by request intent, approval flag
   assert.match(orchestrator, /if \(writeKinds\.includes\(reference\.kind\) && \(!options\.allowRepositoryWrites \|\| args\.confirm !== true\)\)/);
   assert.match(orchestrator, /Repository writes require an explicit user request and confirm=true/);
 });
+
+test('owner platform status is enabled only through the owner authorization gate', () => {
+  assert.match(route, /allowPlatformStatusRead: owner/);
+  assert.match(orchestrator, /if \(!options\?\.allowPlatformStatusRead \|\| agentPolicy\?\.agentId && agentPolicy\.agentId !== 'bram'\)/);
+});
+
+test('Vercel deployment requires explicit current-message intent and a separate confirmation flag', () => {
+  assert.match(orchestrator, /confirm: \{ type: 'boolean', const: true, description: 'Set true only after the user explicitly approved this deployment\.' \}/);
+  assert.match(orchestrator, /if \(!options\?\.allowDeployment \|\| args\.confirm !== true\)/);
+});
