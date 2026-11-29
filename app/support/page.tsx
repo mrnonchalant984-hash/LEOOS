@@ -44,7 +44,9 @@ export default function SupportPage() {
     try{const r=await fetch('/api/support/messages?ticketId='+encodeURIComponent(id),{cache:'no-store'});const d=await r.json();if(!r.ok)throw new Error(d.error||'Could not load conversation.');setMessages(d.messages||[]);}
     catch(e){setError(e instanceof Error?e.message:'Could not load conversation.');}
   },[]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(()=>{void loadTickets();void loadNotifications();},[loadTickets,loadNotifications]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(()=>{void loadMessages(selected);void loadAttachments(selected);},[selected,loadMessages,loadAttachments]);
 
   async function createTicket(e:React.FormEvent){
