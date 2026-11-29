@@ -179,8 +179,8 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
       if (body.confirm !== true) throw new Error('Explicit confirmation is required before creating a GitHub branch.');
       const repoPattern = new RegExp('^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$');
       const branchPattern = new RegExp('^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[A-Za-z0-9_./-]{1,200}$');
-      if (!repoPattern.test(repo) || !branchPattern.test(branch) || !branchPattern.test(fromBranch)) throw new Error('Provide a valid repository, new branch name, and source branch.');
-      if (!isSafeGithubRef(branch) || !isSafeGithubRef(fromBranch)) throw new Error('The branch name or source ref is invalid.');
+      if (!repoPattern.test(repo) || !branchPattern.test(branch) || (fromBranchInput && !branchPattern.test(fromBranchInput))) throw new Error('Provide a valid repository, new branch name, and source branch.');
+      if (!isSafeGithubRef(branch) || (fromBranchInput && !isSafeGithubRef(fromBranchInput))) throw new Error('The branch name or source ref is invalid.');
       const repositoryInfo = await assertGithubRepoWritable(repo, c.token);
       const fromBranch = fromBranchInput || String(repositoryInfo.default_branch || '');
       if (!isSafeGithubRef(fromBranch)) throw new Error('The repository default branch could not be resolved.');
@@ -390,7 +390,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
         const path = typeof operation.path === 'string' ? operation.path : '';
         const previousPath = typeof operation.previous_path === 'string' ? operation.previous_path : '';
         const content = typeof operation.content === 'string' ? operation.content : '';
-        if (!['create','update','delete','rename'].includes(kind) || !pathPattern.test(path) || seen.has(path) || (kind === 'rename' && (!pathPattern.test(previousPath) || previousPath === path || seen.has(previousPath)))) throw new Error('A file operation has an invalid type, path, or duplicate path.');
+        if (!['create','update','delete','rename'].includes(kind) || !pathPattern(path) || seen.has(path) || (kind === 'rename' && (!pathPattern(previousPath) || previousPath === path || seen.has(previousPath)))) throw new Error('A file operation has an invalid type, path, or duplicate path.');
         if (isSensitiveGithubPath(path) || containsGithubSecret(content) || content.includes('\0')) throw new Error('Credential, secret, binary, or generated dependency files cannot be changed.');
         if ((kind === 'create' || kind === 'update') && content.length > 256_000) throw new Error('A file exceeds the 256 KB text limit.');
         if ((kind === 'update' || kind === 'delete' || kind === 'rename') && !/^[0-9a-f]{40}$/i.test(String(operation.expected_sha || ''))) throw new Error('Updates, deletions, and renames require the current file blob SHA from a fresh read.');
