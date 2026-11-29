@@ -1,0 +1,104 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { adminSupabase, getUserFromRequest, requireOwner } from '@/lib/auth';
+import { enforceUserRateLimit } from '@/lib/rate-limit';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+async function getAuthorizedTicket(req: NextRequest, ticketId: string) {
+  const owner = await requireOwner(req);
+  const user = owner?.user || await getUserFromRequest(req);
+  if (!user) return { error: NextResponse.json({ error: 'Authentication required.' }, { status: 401 }) };
+  const db = adminSupabase();
+  const { data: ticket, error } = await db.from('marketplace_support_tickets')
+    .select('id,user_id,status,ticket_reference,subject')
+    .eq('id', ticketId).maybeSingle();
+  if (error || !ticket) return { error: NextResponse.json({ error: 'Ticket not found.' }, { status: 404 }) };
+  const isOwner = Boolean(owner);
+  if (!isOwner && ticket.user_id !== user.id) return { error: NextResponse.json({ error: 'Ticket not found.' }, { status: 404 }) };
+  return { db, ticket, user, isOwner };
+}
+
+export async function GET(req: NextRequest) {
+  const ticketId = req.nextUrl.searchParams.get('ticketId') || '';
+  if (!/^[0-9a-f-]{36}$/i.test(ticketId)) return NextResponse.json({ error: 'A valid ticket ID is required.' }, { status: 400 });
+  const access = await getAuthorizedTicket(req, ticketId);
+  if ('error' in access) return access.error;
+  const { data, error } = await access.db.from('support_messages')
+    .select('id,ticket_id,author_id,author_role,body,created_at')
+    .eq('ticket_id', ticketId).order('created_at', { ascending: true }).limit(200);
+  if (error) return NextResponse.json({ error: 'Ticket conversation is unavailable.' }, { status: 503 });
+  return NextResponse.json({ messages: data || [], ticket: access.ticket }, { headers: { 'Cache-Control': 'no-store' } });
+}
+
+export async function POST(req: NextRequest) {
+  if (req.headers.get('origin') !== new URL(req.url).origin) return NextResponse.json({ error: 'Invalid request origin.' }, { status: 403 });
+  const body = await req.json().catch(() => null) as { ticketId?: unknown; message?: unknown; idempotencyKey?: unknown } | null;
+  if (typeof body?.ticketId !== 'string' || !/^[0-9a-f-]{36}$/i.test(body.ticketId) ||
+      typeof body.message !== 'string' || body.message.trim().length < 1 || body.message.length > 10000) {
+    return NextResponse.json({ error: 'A valid ticket and message are required.' }, { status: 400 });
+  }
+  const access = await getAuthorizedTicket(req, body.ticketId);
+  if ('error' in access) return access.error;
+  const limited = await enforceUserRateLimit(access.user.id, 'braverton-support-reply', 30, 3600);
+  if (limited) return limited;
+  if (access.ticket.status === 'closed') return NextResponse.json({ error: 'This ticket is closed.' }, { status: 409 });
+  const key = typeof body.idempotencyKey === 'string' && /^[a-zA-Z0-9:_-]{8,120}$/.test(body.idempotencyKey)
+    ? body.idempotencyKey : `support-reply:${access.user.id}:${Date.now()}:${Math.random().toString(36).slice(2,10)}`;
+  const { data: message, error } = await access.db.from('support_messages').insert({
+    ticket_id: access.ticket.id, author_id: access.user.id,
+    author_role: access.isOwner ? 'support_admin' : 'customer',
+    body: body.message.trim(), idempotency_key: key,
+  }).select('id,ticket_id,author_id,author_role,body,created_at').single();
+  if (error) return NextResponse.json({ error: 'Reply could not be saved.' }, { status: 503 });
+
+  const recipientId = access.isOwner ? access.ticket.user_id : null;
+  if (recipientId) {
+    await access.db.from('support_notifications').insert({
+      ticket_id: access.ticket.id, recipient_id: recipientId,
+      event_key: `support-message:${message.id}`, notification_type: 'admin_reply',
+    });
+  } else if (!access.isOwner) {
+    const ownerEmail = process.env.OWNER_EMAIL?.trim().toLowerCase();
+    if (ownerEmail) {
+      const { data: ownerProfile } = await access.db.from('profiles').select('id').eq('email', ownerEmail).eq('role', 'owner').maybeSingle();
+      if (ownerProfile) await access.db.from('support_notifications').insert({
+        ticket_id: access.ticket.id, recipient_id: ownerProfile.id,
+        event_key: `support-message:${message.id}`, notification_type: 'customer_reply',
+      });
+    }
+  }
+  await access.db.from('marketplace_support_tickets').update({
+    updated_at: new Date().toISOString(),
+    ...(access.isOwner ? { staff_reply: body.message.trim(), status: 'in_progress' } : {}),
+  }).eq('id', access.ticket.id);
+  return NextResponse.json({ message, persisted: true, email_sent: false }, { status: 201, headers: { 'Cache-Control': 'no-store' } });
+}
+
+export async function PATCH(req: NextRequest) {
+  if (req.headers.get('origin') !== new URL(req.url).origin) return NextResponse.json({ error: 'Invalid request origin.' }, { status: 403 });
+  const owner = await requireOwner(req);
+  if (!owner) return NextResponse.json({ error: 'Owner authorization required.' }, { status: 403 });
+  const body = await req.json().catch(() => null) as { ticketId?: unknown; status?: unknown; priority?: unknown; resolutionNote?: unknown; assignedTo?: unknown } | null;
+  const statuses = new Set(['open','pending','in_progress','resolved','closed']);
+  const priorities = new Set(['low','normal','high','urgent']);
+  if (typeof body?.ticketId !== 'string' || !/^[0-9a-f-]{36}$/i.test(body.ticketId) ||
+      (body.status !== undefined && (typeof body.status !== 'string' || !statuses.has(body.status))) ||
+      (body.priority !== undefined && (typeof body.priority !== 'string' || !priorities.has(body.priority)))) {
+    return NextResponse.json({ error: 'Invalid ticket update.' }, { status: 400 });
+  }
+  const db = adminSupabase();
+  const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  if (typeof body.status === 'string') {
+    patch.status = body.status;
+    if (body.status === 'resolved' || body.status === 'closed') patch.resolved_at = new Date().toISOString();
+  }
+  if (typeof body.priority === 'string') patch.priority = body.priority;
+  if (typeof body.resolutionNote === 'string') patch.resolution_note = body.resolutionNote.trim().slice(0, 2000);
+  if (typeof body.assignedTo === 'string') patch.assigned_to = body.assignedTo;
+  const { data, error } = await db.from('marketplace_support_tickets').update(patch)
+    .eq('id', body.ticketId).select('id,ticket_reference,status,priority,assigned_to,resolved_at').maybeSingle();
+  if (error) return NextResponse.json({ error: 'Ticket could not be updated.' }, { status: 503 });
+  if (!data) return NextResponse.json({ error: 'Ticket not found.' }, { status: 404 });
+  return NextResponse.json({ ticket: data });
+}
