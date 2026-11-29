@@ -7,6 +7,8 @@ const pricingSource = await readFile(new URL('../lib/pricing.ts', import.meta.ur
 const registry = await readFile(new URL('../lib/agents/registry.ts', import.meta.url), 'utf8');
 const manager = await readFile(new URL('../lib/agents/manager.ts', import.meta.url), 'utf8');
 const tools = await readFile(new URL('../lib/ai/tool-orchestrator.ts', import.meta.url), 'utf8');
+const chatRoute = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
+const voiceRoute = await readFile(new URL('../app/api/voice/route.ts', import.meta.url), 'utf8');
 
 test('public pricing renders synchronously from the canonical pricing module', () => {
   assert.match(pricingPage, /getPlanPrice\(publicPlanToInternal\[publicKey\], period\)/);
