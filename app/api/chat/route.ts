@@ -86,7 +86,7 @@ function isRepositoryWriteIntent(message: string) {
   return asksToWrite && !negatesAction;
 }
 
-function isApprovedPlatformWriteIntent(message: string) {
+function isPlatformWriteIntent(message: string) {
   const action = /\b(?:deploy|redeploy|promote|rollback|apply|execute|migrate|create|update|delete|alter|change|modify|configure|connect|disconnect|enable|disable|restart|restore|drop|insert|upsert|write|publish|release|revert)\b/i.test(message);
   const runMigration = /\brun\b/i.test(message) && /\bmigrations?\b/i.test(message);
   const namesPlatformTarget = /\b(?:vercel|supabase|database|schema|migration|deployment|production|hosting|project settings|environment variables?|mcp integration)\b/i.test(message);
@@ -343,8 +343,15 @@ export async function POST(req: NextRequest) {
     // Enable approved remote MCP write tools for explicit platform operations,
     // not only website-content edits. The remote executor still rechecks the
     // user's MCP write grant, current request intent, and confirm=true.
-    const platformWriteWorkflow = Boolean(ctx && !customAgent && isApprovedPlatformWriteIntent(message));
-    const platformOperationsWorkflow = Boolean(ctx && !customAgent && /\\b(?:vercel|supabase)\\b/i.test(message));
+    const platformWriteIntent = Boolean(ctx && !customAgent && isPlatformWriteIntent(message));
+    const assistantOfferedPlatformChange =
+      /\\b(?:would you like me to|shall i|should i|do you approve|please approve|reply approve|confirm whether)\\b[\\s\\S]{0,1000}\\b(?:deploy|redeploy|promote|rollback|apply|migrate|create|update|delete|alter|change|modify|configure|restore)\\b/i.test(lastAssistantMessage) &&
+      /\\b(?:vercel|supabase|database|schema|migration|deployment|production)\\b/i.test(lastAssistantMessage);
+    const platformApprovalFollowUp = affirmativeFollowUp && assistantOfferedPlatformChange;
+    // Sensitive platform writes are exposed only on a separate affirmative
+    // turn after Bram has proposed the exact operation and asked for approval.
+    const platformWriteWorkflow = Boolean(ctx && !customAgent && platformApprovalFollowUp);
+    const platformOperationsWorkflow = Boolean(ctx && !customAgent && (/\\b(?:vercel|supabase)\\b/i.test(message) || platformWriteIntent || platformApprovalFollowUp));
     const accountReadWorkflow = Boolean(ctx && !customAgent && /\b(my account|my subscription|subscription status|billing history|payment history|my payments|my plan|what plan am i on|transaction history|renewal status)\b/i.test(message));
     const pricingWorkflow = Boolean(ctx && !customAgent && /\b(pric(?:e|ing)|plan|subscription|billing|cost|how much|promo|promotion)\b/i.test(message));
     const browserWorkflow = Boolean(owner && !customAgent && isBrowserTaskIntent(message));
@@ -612,6 +619,10 @@ export async function POST(req: NextRequest) {
       knowledgeContext +
       durableWorkspaceContext +
       capabilityContext +
+      (platformOperationsWorkflow ? (platformWriteWorkflow
+        ? '\\nPLATFORM WRITE APPROVAL: The user has approved the platform operation proposed in the immediately preceding assistant message. Execute only that exact operation, target, repository/ref, deployment ID, or migration SQL. Do not expand scope. Set confirm=true because the user explicitly approved this proposal. If the exact approved details are not present in the preceding proposal, ask again and do not execute.'
+        : '\\nPLATFORM WRITE SAFETY: The user has requested or asked about a Vercel/Supabase operation, but has not yet approved a specific proposed change in a separate turn. Use available read-only tools only. Explain the exact target and effect; for migrations show the complete SQL. Ask for explicit approval, then wait. Do not execute a platform write during this turn.')
+        : '') +
       (agentOrchestrationWorkflow ? `
 BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. For this substantive task, call run_specialist_team with a concise, bounded task. Omit agent_ids unless you know a valid available specialist ID; when omitted, the server selects specialists allowed by this user's plan. Wait for actual results, review their evidence and failures, and synthesize one response. Specialist work is read-only; after reviewing it, use your own currently available and authorized tools to perform only the actions explicitly requested by the user. Never claim a specialist or follow-up action succeeded without its returned result.` : '') +
       (accountReadWorkflow ? '\nACCOUNT BILLING READ: Use get_my_account_billing to answer the signed-in user’s own account, subscription, or payment-history question. Do not query another account or infer missing payment details.' : '') +
@@ -783,7 +794,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           allowRepositoryAccess: repositoryWorkflow,
           allowRepositoryWrites: repositoryWriteWorkflow,
           allowWebResearch: webResearchWorkflow,
-          allowRemoteWrites: websiteWriteWorkflow || platformWriteWorkflow,
+          allowRemoteWrites: websiteWriteWorkflow,
           allowBrowserGame: requestedProjectType === 'game',
           allowAccountRead: !customAgent && (accountReadWorkflow || mode === 'tools'),
           allowPriceRead: !customAgent && (pricingWorkflow || mode === 'tools'),
