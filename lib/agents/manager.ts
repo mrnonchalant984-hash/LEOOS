@@ -108,23 +108,44 @@ export function classifyAgents(message: string, owner: boolean, allowedAgentIds?
     const agent = getAgent(id);
     if (agent && (!agent.ownerOnly || owner) && (owner || allowedAgentIds?.includes(id))) picks.push(id);
   };
-  if (/backend|api|server|route/.test(text)) add('backend');
-  if (/research|latest|current|compare|sources|news/.test(text)) add('research');
-  if (/code|bug|debug|error|typescript|next\.js|react|python|program/.test(text)) {
-    add(/bug|error|debug/.test(text) ? 'debugging' : 'developer');
+
+  // Match by capability, not only by a small list of generic verbs. Voice, audio,
+  // MCP, integrations, platform audits and operational investigations are first-class tasks.
+  if (/\b(audio|voice|speech|transcri(?:be|ption)|text[- ]to[- ]speech|tts|microphone|recording|sound)\b/.test(text)) {
+    add('backend'); add('developer'); add('code-review');
   }
-  if (/website|landing page|homepage|site|seo/.test(text)) add(/seo/.test(text) ? 'seo' : 'website-upgrade');
-  if (/github|repository|repo|commit|pull request/.test(text)) add('github');
-  if (/deploy|production|vercel/.test(text)) add('deployment');
-  if (/database|supabase|postgres|rls|sql/.test(text)) add('database');
-  if (/security|vulnerability|secret|permission/.test(text)) add('security');
-  if (/test|testing|qa/.test(text)) add('qa');
-  if (/image|picture|photo|generate an image/.test(text)) add('image');
-  if (/video|storyboard|cinematic/.test(text)) add('video');
-  if (/email|mail/.test(text)) add('email');
-  if (/buy|purchase|shopping|cart|checkout/.test(text)) add('shopping');
-  if (/memory|remember|forget/.test(text)) add('memory');
-  if (!picks.length && (owner || allowedAgentIds?.includes('leo-manager'))) picks.push('leo-manager');
+  if (/\b(mcp|oauth|integration|webhook|connector|api key|authentication|auth|permission|scope)\b/.test(text)) {
+    add('backend'); add('security'); add('code-review');
+  }
+  if (/\b(audit|investigat|diagnos|incident|root cause|missing|lost|broken|failure|regression|health check|platform status|network|provider|queue|worker)\b/.test(text)) {
+    add('code-review'); add('security'); add('qa'); add('devops');
+  }
+  if (/\b(backend|api|server|route|database|supabase|postgres|rls|sql|migration|schema)\b/.test(text)) add('backend');
+  if (/\b(research|latest|current|compare|sources|news|competitor|market|verify)\b/.test(text)) {
+    add('research'); add('deep-research');
+  }
+  if (/\b(code|bug|debug|error|typescript|next\.js|react|python|program|refactor|implement|fix|repair)\b/.test(text)) {
+    add(/\b(bug|error|debug|fix|repair|regression)\b/.test(text) ? 'debugging' : 'developer');
+  }
+  if (/\b(frontend|interface|ui|ux|component|responsive|layout|design system)\b/.test(text)) add('frontend');
+  if (/\b(website|landing page|homepage|site|seo|accessibility|performance)\b/.test(text)) {
+    add(/\bseo\b/.test(text) ? 'seo' : 'website-upgrade');
+    if (/\b(accessibility|wcag|screen reader)\b/.test(text)) add('accessibility');
+    if (/\b(performance|speed|latency|load time)\b/.test(text)) add('performance');
+  }
+  if (/\b(github|repository|repo|commit|pull request|branch|merge)\b/.test(text)) add('github');
+  if (/\b(deploy|production|vercel|cloudflare|ci\b|workflow|build pipeline)\b/.test(text)) add('devops');
+  if (/\b(test|testing|qa|coverage|regression)\b/.test(text)) add('qa');
+  if (/\b(security|vulnerability|secret|permission|rls|privacy|threat)\b/.test(text)) add('security');
+  if (/\b(image|picture|photo|generate an image)\b/.test(text)) add('image');
+  if (/\b(video|storyboard|cinematic)\b/.test(text)) add('video');
+  if (/\b(email|mail)\b/.test(text)) add('email');
+  if (/\b(buy|purchase|shopping|cart|checkout)\b/.test(text)) add('shopping');
+  if (/\b(memory|remember|forget)\b/.test(text)) add('memory');
+
+  // Any substantial task still gets a coordinator when a specific discipline
+  // cannot be inferred. This prevents Bram from silently skipping delegation.
+  if (!picks.length) add('project-manager');
   return [...new Set(picks)].map(id => getAgent(id)).filter((agent): agent is AgentDefinition => Boolean(agent));
 }
 
@@ -155,52 +176,79 @@ export async function executeBramSpecialistTeam(
   })) throw new Error('One or more requested specialists are not included in this account plan.');
   const candidates = [...new Map(selected.filter(eligible).map(agent => [agent.id, agent])).values()].slice(0, 4);
   if (!candidates.length) throw new Error('No eligible specialist was selected for this task.');
-  const results = await Promise.all(candidates.map(async specialist => {
-    const db = adminSupabase();
-    const { data: child, error: insertError } = await db.from('agent_runs').insert({
+
+  const db = adminSupabase();
+  // A dedicated parent run gives every delegated child a durable, queryable owner.
+  // Reuse a pre-existing Bram run when one was supplied by the durable agent worker.
+  let parentRunId = meta.runId || null;
+  let ownsParentRun = false;
+  if (!parentRunId) {
+    const { data: parent, error } = await db.from('agent_runs').insert({
       user_id: meta.userId,
-      agent_id: specialist.id,
+      agent_id: 'bram',
       task,
       status: 'running',
       started_at: new Date().toISOString(),
-      metadata: {
-        parent_run_id: meta.runId || null,
-        parent_session_id: meta.sessionId || null,
-        delegated_by: 'bram',
-        execution_mode: 'read_only_specialist_handoff',
-      },
+      metadata: { parent_session_id: meta.sessionId || null, delegated_by: 'bram', execution_mode: 'central_orchestration', specialist_count: candidates.length },
     }).select('id').single();
-    if (insertError || !child) throw new Error(`Could not create an audited run for ${specialist.name}.`);
-    const readOnlyAgent: AgentDefinition = {
-      ...specialist,
-      allowedTools: specialist.allowedTools.filter(capability => READ_ONLY_CAPABILITIES.has(capability)),
-      permissions: ['read'],
-      approvalRequired: false,
-      instructions: `${specialist.instructions} This is a read-only delegated analysis from Bram. Do not modify files, write to databases, send messages, submit forms, make purchases, or deploy. Return findings, evidence, uncertainties, and recommended next steps to Bram.`,
-    };
+    if (error || !parent) throw new Error('Bram could not create the parent execution record; no specialists were started.');
+    parentRunId = parent.id;
+    ownsParentRun = true;
+  }
+
+  const results = await Promise.all(candidates.map(async specialist => {
+    const childDb = adminSupabase();
+    let childId: string | null = null;
     try {
+      const { data: child, error: insertError } = await childDb.from('agent_runs').insert({
+        user_id: meta.userId,
+        agent_id: specialist.id,
+        task,
+        status: 'running',
+        started_at: new Date().toISOString(),
+        metadata: { parent_run_id: parentRunId, parent_session_id: meta.sessionId || null, delegated_by: 'bram', execution_mode: 'read_only_specialist_handoff' },
+      }).select('id').single();
+      if (insertError || !child) throw new Error('Could not create an audited child run.');
+      childId = child.id;
+      const readOnlyAgent: AgentDefinition = {
+        ...specialist,
+        allowedTools: specialist.allowedTools.filter(capability => READ_ONLY_CAPABILITIES.has(capability)),
+        permissions: ['read'],
+        approvalRequired: false,
+        instructions: `${specialist.instructions} This is a read-only delegated analysis from Bram. Do not modify files, write to databases, send messages, submit forms, make purchases, or deploy. Return findings, evidence, uncertainties, and recommended next steps to Bram.`,
+      };
       const raw = await runAgent(readOnlyAgent, task, `[Bram delegation: read-only specialist task]\n${context.slice(0, 12000)}`, owner, {
-        runId: child.id,
-        userId: meta.userId,
-        request: meta.request,
-        persistAgentRun: true,
-        delegatedBy: 'bram',
+        runId: childId, userId: meta.userId, request: meta.request, persistAgentRun: true, delegatedBy: 'bram',
       });
       const parsed = parseAgentExecutionResult(raw);
       const output = parsed?.result || raw;
-      const { error: finishError } = await db.from('agent_runs').update({
-        status: 'completed',
-        result: String(output).slice(0, 12000),
-        completed_at: new Date().toISOString(),
-      }).eq('id', child.id).eq('user_id', meta.userId);
-      if (finishError) throw new Error(`Could not persist ${specialist.name}'s result.`);
-      return { agent_id: specialist.id, agent_name: specialist.name, run_id: child.id, status: 'completed', result: String(output).slice(0, 8000) };
+      const { error: finishError } = await childDb.from('agent_runs').update({
+        status: 'completed', result: String(output).slice(0, 12000), completed_at: new Date().toISOString(),
+      }).eq('id', childId).eq('user_id', meta.userId);
+      if (finishError) throw new Error('Could not persist the specialist result.');
+      return { agent_id: specialist.id, agent_name: specialist.name, run_id: childId, status: 'completed', result: String(output).slice(0, 8000) };
     } catch (error) {
-      await db.from('agent_runs').update({ status: 'failed', error: 'Delegated specialist execution failed.', completed_at: new Date().toISOString() }).eq('id', child.id).eq('user_id', meta.userId);
-      return { agent_id: specialist.id, agent_name: specialist.name, run_id: child.id, status: 'failed', error: error instanceof Error ? error.message : 'Specialist execution failed.' };
+      if (childId) {
+        await childDb.from('agent_runs').update({
+          status: 'failed', error: 'Delegated specialist execution failed.', completed_at: new Date().toISOString(),
+          metadata: { parent_run_id: parentRunId, delegated_by: 'bram', execution_mode: 'read_only_specialist_handoff' },
+        }).eq('id', childId).eq('user_id', meta.userId);
+      }
+      return { agent_id: specialist.id, agent_name: specialist.name, run_id: childId, status: 'failed', error: error instanceof Error ? error.message : 'Specialist execution failed.' };
     }
   }));
-  return JSON.stringify({ delegated_count: candidates.length, results });
+
+  const summary = { parent_run_id: parentRunId, delegated_count: candidates.length, completed_count: results.filter(item => item.status === 'completed').length, failed_count: results.filter(item => item.status === 'failed').length, results };
+  if (ownsParentRun && parentRunId) {
+    const { error } = await db.from('agent_runs').update({
+      status: summary.failed_count === summary.delegated_count ? 'failed' : 'completed',
+      result: JSON.stringify(summary).slice(0, 12000),
+      completed_at: new Date().toISOString(),
+      metadata: { parent_session_id: meta.sessionId || null, delegated_by: 'bram', execution_mode: 'central_orchestration', specialist_run_ids: results.map(item => item.run_id).filter(Boolean) },
+    }).eq('id', parentRunId).eq('user_id', meta.userId);
+    if (error) throw new Error('Bram completed delegation but could not persist the parent execution summary.');
+  }
+  return JSON.stringify(summary);
 }
 
 export async function runAgent(
