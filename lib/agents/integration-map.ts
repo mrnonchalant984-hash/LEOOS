@@ -35,7 +35,7 @@ const CAPABILITY_BINDINGS: Record<string, CapabilityBinding> = {
   database_write: { integration: 'supabase', executor: 'approval-gated server-side database operations', access: 'approval_gated', probe: 'supabase' },
   project_read: { integration: 'supabase', executor: 'owner-scoped project APIs', access: 'read', probe: 'supabase' },
   web_search: { integration: 'tavily', executor: 'lib/ai/web-search.ts Tavily Search/Extract', access: 'read', probe: 'tavily' },
-  gemini_computer_use: { integration: 'gemini', executor: 'Gemini model provider', access: 'read', probe: 'gemini' },
+  gemini_computer_use: { integration: 'gemini', executor: 'Gemini computer-use model provider', access: 'read', probe: null },
   browser: { integration: 'github_actions_runtime', executor: 'LEOOSRUNTIME workspace-runtime.yml browser job', access: 'read', probe: 'github_actions_runtime' },
   computer_use: { integration: 'github_actions_runtime', executor: 'LEOOSRUNTIME workspace-runtime.yml browser job', access: 'read', probe: 'github_actions_runtime' },
   test_execute: { integration: 'github_actions_runtime', executor: 'ephemeral GitHub Actions workspace runner', access: 'approval_gated', probe: 'github_actions_runtime' },
@@ -44,7 +44,7 @@ const CAPABILITY_BINDINGS: Record<string, CapabilityBinding> = {
   hosting_write: { integration: 'vercel', executor: 'approval-gated Vercel project APIs', access: 'approval_gated', probe: 'vercel' },
   website_builder: { integration: 'internal_platform', executor: 'Braverton website-builder orchestrator', access: 'approval_gated', probe: null },
   public_site_audit: { integration: 'internal_platform', executor: 'safe public-site HTTP audit', access: 'read', probe: null },
-  image_generation: { integration: 'gemini', executor: 'configured image generation provider', access: 'approval_gated', probe: 'gemini' },
+  image_generation: { integration: 'gemini', executor: 'configured image generation provider', access: 'approval_gated', probe: null },
   video_generation: { integration: 'google_veo', executor: 'configured Google video generation provider', access: 'approval_gated', probe: null },
   email_read: { integration: 'external_email', executor: 'customer-authorized email connector', access: 'read', probe: null },
   email_send: { integration: 'external_email', executor: 'customer-authorized email connector with approval', access: 'approval_gated', probe: null },
@@ -76,7 +76,7 @@ export function mapAgentCapabilities(agent: AgentDefinition) {
 }
 
 export function listIntegrationKeys(): IntegrationKey[] {
-  return ['supabase','tavily','gemini','github_app','github_actions_runtime','vercel','support_storage','web3forms','paystack'];
+  return ['supabase','tavily','gemini','github_app','github_actions_runtime','vercel','support_storage','web3forms','paystack','google_veo','external_email','external_calendar','external_crm','external_analytics'];
 }
 
 export function getCapabilityMappingSummary(agents: AgentDefinition[]) {
