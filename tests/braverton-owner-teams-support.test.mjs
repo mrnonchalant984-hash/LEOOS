@@ -93,7 +93,7 @@ test('support notification inbox and bounded Web3Forms retry workflow are server
 });
 
 test('support staff roles are owner-provisioned, audited, and server-verified', () => {
-  const migration = read('../supabase/migrations/20261129184500_braverton_support_staff_attachments_refunds_integrations.sql');
+  const migration = read('../supabase/migrations/20261129184403_braverton_support_staff_attachments_refunds_integrations.sql');
   const auth = read('../lib/auth.ts');
   const staff = read('../app/api/admin/support/staff/route.ts');
   const supportApi = read('../app/api/admin/support/route.ts');
@@ -109,7 +109,7 @@ test('support staff roles are owner-provisioned, audited, and server-verified', 
 });
 
 test('support attachments use a private bucket, signed uploads, content checks and ticket authorization', () => {
-  const migration = read('../supabase/migrations/20261129184500_braverton_support_staff_attachments_refunds_integrations.sql');
+  const migration = read('../supabase/migrations/20261129184403_braverton_support_staff_attachments_refunds_integrations.sql');
   const route = read('../app/api/support/attachments/route.ts');
   const customerUi = read('../app/support/page.tsx');
   const staffUi = read('../app/admin/support/attachment-panel.tsx');
@@ -124,8 +124,8 @@ test('support attachments use a private bucket, signed uploads, content checks a
 });
 
 test('refunds are tracked as manual reviews and never trigger Paystack refunds', () => {
-  const migration = read('../supabase/migrations/20261129184500_braverton_support_staff_attachments_refunds_integrations.sql');
-  const history = read('../supabase/migrations/20261129192000_support_refund_review_history.sql');
+  const migration = read('../supabase/migrations/20261129184403_braverton_support_staff_attachments_refunds_integrations.sql');
+  const history = read('../supabase/migrations/20261129184943_support_refund_review_history.sql');
   const tickets = read('../app/api/support/tickets/route.ts');
   const admin = read('../app/api/admin/support/route.ts');
   const panel = read('../app/admin/support/refund-review-panel.tsx');
@@ -158,7 +158,7 @@ test('engineer capabilities map to real executor paths and safe read-only probes
 });
 
 test('private runtime accepts only the new bounded browser healthcheck operation', () => {
-  const migration = read('../supabase/migrations/20261129190000_enable_private_runtime_browser_healthchecks.sql');
+  const migration = read('../supabase/migrations/20261129184644_enable_private_runtime_browser_healthchecks.sql');
   assert.match(migration, /'browser'/);
   const probe = read('../app/api/admin/engineers/probe/route.ts');
   assert.match(probe, /operation:'healthcheck'/);
