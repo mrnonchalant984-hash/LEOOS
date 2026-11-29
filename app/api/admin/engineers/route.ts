@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
     description: agent.description,
     category: agent.category,
     requiresApproval: agent.requiresApproval,
-    permissionLevels: agent.permissionLevels,
+    permissions: agent.permissions,
     declaredCapabilities: agent.allowedTools,
     connectivity: 'not_verified' as const,
     verificationNote: 'Registry declarations are not proof of a live provider, repository, database or runtime connection. A safe integration probe is still required.',
