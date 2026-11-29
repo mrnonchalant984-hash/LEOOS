@@ -53,7 +53,7 @@ test('Bram owner context comes from verified server-side profile state', () => {
   const chat = read('../app/api/chat/route.ts');
   const voice = read('../app/api/voice/route.ts');
   assert.match(auth, /isPlatformOwner/);
-  assert.match(auth, /profile\.role === 'owner'/);
+  assert.match(auth, /profile\?\.role === 'owner'/);
   assert.match(chat, /VERIFIED PLATFORM AUTHORITY/);
   assert.match(chat, /isPlatformOwner\(ctx\?\.profile\)/);
   assert.match(voice, /VERIFIED PLATFORM AUTHORITY/);
