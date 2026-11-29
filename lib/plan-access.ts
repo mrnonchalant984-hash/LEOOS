@@ -14,6 +14,24 @@ export async function getEffectiveUserPlan(userId: string, isOwner = false) {
     };
   }
   const db = adminSupabase();
+  // Owner-granted overrides are separate from paid subscriptions. The newest
+  // unrevoked, currently effective override takes precedence without creating
+  // or mutating a payment/subscription record.
+  const now = new Date().toISOString();
+  const { data: override } = await db.from('owner_plan_entitlement_overrides')
+    .select('id,plan_key,starts_at,expires_at,reason,assigned_by')
+    .eq('user_id', userId)
+    .is('revoked_at', null)
+    .lte('starts_at', now)
+    .or(`expires_at.is.null,expires_at.gt.${now}`)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (override) {
+    const key = String(override.plan_key || 'free').toLowerCase();
+    const planKey = (key in { free:1, standard:1, pro:1, unlimited:1, business:1 } ? key : 'free') as PlanKey;
+    return { ...getPlan(planKey), owner: false, subscription: null, entitlementOverride: override };
+  }
   const { data } = await db.from('subscriptions')
     .select('plan,status,current_period_end,ends_at')
     .eq('user_id', userId)
