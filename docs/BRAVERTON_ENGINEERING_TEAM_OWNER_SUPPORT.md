@@ -184,3 +184,9 @@ These are explicitly outstanding. Do not treat the implementation ledger or stat
 - The ephemeral Chromium runner healthcheck has not yet been dispatched from the updated Braverton application; its workflow and API dispatch mapping are in place.
 - Real customer/support-admin two-account tests, role grant/revoke using real accounts, upload/download tests with actual files, and the full refund-review notification journey remain acceptance tests.
 - The Braverton PR remains draft and unmerged. The runtime repository workflow was updated on its private main branch; no Braverton production deployment or PR merge was performed.
+
+
+### Profile authority hardening
+- Database inspection found `public.profiles` had RLS enabled with no client policies but broad table/column grants to `anon` and `authenticated`. No client access was effective while RLS had no policies, but those grants were unnecessary and risky for a table containing the role and 2FA secrets.
+- Applied `lock_down_profile_client_access` at migration version `20261129185617`, revoking all direct table privileges from `PUBLIC`, `anon` and `authenticated`. The server `service_role` retains access for authenticated API routes.
+- Verified after migration: anon/authenticated SELECT, INSERT and UPDATE are false; service-role SELECT and UPDATE remain true. Owner-managed support-admin provisioning therefore cannot be performed by direct browser profile writes.
