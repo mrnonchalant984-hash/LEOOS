@@ -57,7 +57,8 @@ async function runProbe(key: string, userId: string): Promise<ProbeResult> {
       const owner = (process.env.LEO_WORKSPACE_GITHUB_OWNER || 'mrnonchalant984-hash').trim();
       const repository = (process.env.LEO_WORKSPACE_GITHUB_REPOSITORY || 'LEOOSRUNTIME').trim();
       const workflow = (process.env.LEO_WORKSPACE_GITHUB_WORKFLOW || 'workspace-runtime.yml').trim();
-      const token = await getMainWebsiteGitHubToken({ owner, repository, fallbackToken: process.env.GITHUB_TOKEN });
+      const targetRepository = key === 'github_app' ? 'LEOOS' : repository;
+      const token = await getMainWebsiteGitHubToken({ owner, repository: targetRepository, fallbackToken: process.env.GITHUB_TOKEN });
       const endpoint = key === 'github_app'
         ? `https://api.github.com/repos/${encodeURIComponent(owner)}/LEOOS`
         : `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}/actions/workflows/${encodeURIComponent(workflow)}`;
