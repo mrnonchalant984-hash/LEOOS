@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 export type WebSearchResult = { title: string; url: string; content: string };
 export type WebExtractResult = { title: string; url: string; content: string };
 
@@ -10,6 +12,9 @@ export class WebSearchError extends Error {
   }
 }
 
+const tavilyCache = new Map<string, { expiresAt: number; value: unknown }>();
+const TAVILY_CACHE_TTL_MS = 45_000;
+
 function tavilyKey() {
   const key = process.env.TAVILY_API_KEY?.trim();
   if (!key) throw new WebSearchError('Web Research is not configured. Add TAVILY_API_KEY to the server environment.', 503);
@@ -18,6 +23,10 @@ function tavilyKey() {
 
 async function tavilyPost(endpoint: 'search' | 'extract', body: Record<string, unknown>) {
   const apiKey = tavilyKey();
+  const cacheKey = createHash('sha256').update(endpoint).update(JSON.stringify(body)).digest('hex');
+  const cached = tavilyCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) return cached.value;
+  if (cached) tavilyCache.delete(cacheKey);
   let lastError: unknown;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
@@ -34,8 +43,15 @@ async function tavilyPost(endpoint: 'search' | 'extract', body: Record<string, u
         if (response.status >= 500 && attempt === 0) continue;
         throw new WebSearchError(`Tavily ${endpoint} returned HTTP ${response.status}.`, 502);
       }
-      try { return await response.json() as unknown; }
+      let payload: unknown;
+      try { payload = await response.json() as unknown; }
       catch { throw new WebSearchError('Tavily returned an invalid response.', 502); }
+      if (tavilyCache.size >= 100) {
+        const oldest = tavilyCache.keys().next().value;
+        if (oldest) tavilyCache.delete(oldest);
+      }
+      tavilyCache.set(cacheKey, { expiresAt: Date.now() + TAVILY_CACHE_TTL_MS, value: payload });
+      return payload;
     } catch (error) {
       if (error instanceof WebSearchError) throw error;
       lastError = error;
