@@ -56,11 +56,12 @@ async function runProbe(key: string, userId: string): Promise<ProbeResult> {
     if (key === 'github_app' || key === 'github_actions_runtime') {
       const owner = (process.env.LEO_WORKSPACE_GITHUB_OWNER || 'mrnonchalant984-hash').trim();
       const repository = (process.env.LEO_WORKSPACE_GITHUB_REPOSITORY || 'LEOOSRUNTIME').trim();
+      const mainRepository = (process.env.LEO_MAIN_WEBSITE_REPOSITORY || `${owner}/LEOOS`).split('/').pop() || 'LEOOS';
       const workflow = (process.env.LEO_WORKSPACE_GITHUB_WORKFLOW || 'workspace-runtime.yml').trim();
-      const targetRepository = key === 'github_app' ? 'LEOOS' : repository;
+      const targetRepository = key === 'github_app' ? mainRepository : repository;
       const token = await getMainWebsiteGitHubToken({ owner, repository: targetRepository, fallbackToken: process.env.GITHUB_TOKEN });
       const endpoint = key === 'github_app'
-        ? `https://api.github.com/repos/${encodeURIComponent(owner)}/LEOOS`
+        ? `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(mainRepository)}`
         : `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}/actions/workflows/${encodeURIComponent(workflow)}`;
       const response = await fetch(endpoint, {
         headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'Braverton-Integration-Probe' },
@@ -78,7 +79,7 @@ async function runProbe(key: string, userId: string): Promise<ProbeResult> {
     }
     if (key === 'vercel') {
       const token = process.env.VERCEL_TOKEN?.trim();
-      const projectId = process.env.VERCEL_PROJECT_ID?.trim();
+      const projectId = (process.env.LEO_MAIN_WEBSITE_VERCEL_PROJECT_ID || process.env.VERCEL_PROJECT_ID || '').trim();
       if (!token || !projectId) return done('not_configured', 'VERCEL_TOKEN and VERCEL_PROJECT_ID are required for a read-only project probe.');
       const response = await fetch(`https://api.vercel.com/v9/projects/${encodeURIComponent(projectId)}`, {
         headers: { Authorization: `Bearer ${token}` }, cache: 'no-store', signal: AbortSignal.timeout(10_000),
