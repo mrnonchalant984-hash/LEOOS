@@ -203,7 +203,8 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
       const treeSha = String((ref.object as Json | undefined)?.sha || '');
       if (!/^[0-9a-f]{40}$/i.test(treeSha)) throw new Error('GitHub branch head could not be resolved.');
       const tree = await providerFetch(`https://api.github.com/repos/${repo}/git/trees/${treeSha}?recursive=1`, c.token, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'LeonardX' } });
-      result = { repo, branch, truncated: tree.truncated === true, files: (Array.isArray(tree.tree) ? tree.tree as Json[] : []).filter(item => item.type === 'blob').slice(0, 500).map(item => ({ path: item.path, sha: item.sha, size: item.size })) };
+      const entries = (Array.isArray(tree.tree) ? tree.tree as Json[] : []).slice(0, 500).map(item => ({ path: item.path, type: item.type, sha: item.sha, size: item.size }));
+      result = { repo, branch, truncated: tree.truncated === true, entries, files: entries.filter(item => item.type === 'blob'), directories: entries.filter(item => item.type === 'tree') };
     } else if (provider === 'github' && action === 'commit-files') {
       const repo = typeof body.repo === 'string' ? body.repo : '';
       const branch = typeof body.branch === 'string' ? body.branch : 'main';
