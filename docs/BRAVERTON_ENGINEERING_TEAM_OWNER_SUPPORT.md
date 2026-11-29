@@ -73,3 +73,31 @@ This ledger records verified repository facts and acceptance gates. A UI, regist
 **Not yet production-ready.** The six workstreams above require implementation and evidence. The current application CI on PR head `78c7f0bde0496f7f61f52ecd568bace28d097e1c` passed on 2026-11-29 (run #1009), and Docker Image CI passed (run #784); this only verifies the code currently in that commit, not the additional work tracked here.
 
 No production database migration, real customer notification, payment, merge or deployment is authorized by this ledger.
+
+
+## Implementation added to PR #63 (in progress; not production-ready)
+
+The following real code has now been added on the PR branch:
+
+- Additive migration `supabase/migrations/20261129120000_braverton_owner_teams_support.sql`: owner entitlement history, internal team/member/agent/project tables, extension of existing marketplace support tickets, conversation messages, internal notes, notifications and Web3Forms delivery events. New tables have RLS enabled and client-role grants revoked; service-role access is used only behind server routes.
+- `lib/plan-access.ts`: active owner-granted entitlement overrides now take precedence over paid subscription rows; expired/revoked overrides are excluded. Overrides do not create or modify payment records.
+- `app/api/admin/entitlements/route.ts` and `app/admin/entitlements/page.tsx`: owner-only account search, manual plan assignment with reason/expiry, revocation and visible no-checkout behavior.
+- `app/api/admin/teams/route.ts` and `app/admin/teams/page.tsx`: owner-only internal team creation, explicit virtual/physical location, membership, leadership, registered-agent and project assignments.
+- `app/api/support/tickets/route.ts`, `app/api/support/messages/route.ts`, `app/api/admin/support/route.ts`, `app/support/page.tsx`, and `app/admin/support/page.tsx`: customer ticket submission/listing, persisted two-way messages, owner support queue, status/priority updates and internal notes. New ticket notification uses the configured Web3Forms access key; ticket persistence is independent of email confirmation. In-app replies are explicitly not described as email replies.
+- `app/api/admin/engineers/route.ts` and `app/admin/engineers/page.tsx`: owner-only inventory of all 63 registered agent definitions and declared capabilities. The interface marks all connectivity as **not verified** until real safe probes are implemented; it does not claim that registry declarations are connected tools.
+- Main chat and voice system prompts now distinguish the verified owner identity from an ordinary account. Both use the existing server-side owner check; user text cannot grant authority.
+- Owner Control Center navigation links to engineer connectivity, entitlements, internal teams and support.
+- `tests/braverton-owner-teams-support.test.mjs` adds static regression checks for these boundaries.
+
+### Remaining acceptance blockers
+
+- Safe live connectivity probes and per-agent tool-executor mapping have not yet been implemented. The 63-agent inventory is real; verified live connectivity remains unproven.
+- The private runtime repository has not yet received coordinated runtime changes. Current runtime is still the existing ephemeral GitHub Actions execution model.
+- Internal team UI/API still needs richer edit/leadership workflows, team task/activity reporting and full membership authorization tests.
+- The entitlement resolver and owner API need integration tests against a real test database, including expiry, revocation, concurrent assignment, feature limits and every server-side plan gate.
+- Support needs verified Web3Forms delivery against the configured key, retry worker/scheduler, attachment handling (not implemented), full customer/admin notification testing, support-admin role support, refund-review workflow and RLS isolation tests.
+- Owner recognition requires authorized and unauthorized account integration tests across chat and voice.
+- No database migration has been applied to production. No real email notification has been sent from this development workflow.
+- Latest PR CI/build checks must pass on the final head before the code can be considered release-candidate ready.
+
+These are explicitly outstanding. Do not treat the implementation ledger or static tests as proof of end-to-end production readiness.
