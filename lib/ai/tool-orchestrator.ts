@@ -24,7 +24,7 @@ type RemoteToolReference = {
   accessLevel: 'read' | 'write';
 };
 
-type LocalToolReference = { kind: 'run_agent' } | { kind: 'run_specialist_team' } | { kind: 'gmail_list_messages' } | { kind: 'gmail_get_message' } | { kind: 'gmail_send_message' } | { kind: 'list_projects' } | { kind: 'get_project_status' } | { kind: 'get_project_files' } | { kind: 'load_skill' } | { kind: 'read_skill_file' } | { kind: 'get_observability_events' } | { kind: 'get_provider_readiness' } | { kind: 'get_model_router_status' } | { kind: 'get_knowledge_cache_status' } | { kind: 'get_build_status' } | { kind: 'create_project' } | { kind: 'save_website_intake' } | { kind: 'create_website_from_intake' } | { kind: 'save_project_files' } | { kind: 'build_and_deploy_project' } | { kind: 'github_repository_tree' } | { kind: 'github_read_file' } | { kind: 'github_commit_status' } | { kind: 'github_commit_files' } | { kind: 'github_create_repository' } | { kind: 'github_create_branch' } | { kind: 'github_create_file' } | { kind: 'github_compare_refs' } | { kind: 'github_pull_request_details' } | { kind: 'github_pull_request_files' } | { kind: 'github_actions_runs' } | { kind: 'web_research' } | { kind: 'publish_browser_game' } | { kind: 'bram_computer_use' } | { kind: 'bram_computer_use_status' } | { kind: 'get_my_account_billing' } | { kind: 'list_braverton_prices' } | { kind: 'get_platform_status' };
+type LocalToolReference = { kind: 'run_agent' } | { kind: 'run_specialist_team' } | { kind: 'gmail_list_messages' } | { kind: 'gmail_get_message' } | { kind: 'gmail_send_message' } | { kind: 'list_projects' } | { kind: 'get_project_status' } | { kind: 'get_project_files' } | { kind: 'load_skill' } | { kind: 'read_skill_file' } | { kind: 'get_observability_events' } | { kind: 'get_provider_readiness' } | { kind: 'get_model_router_status' } | { kind: 'get_knowledge_cache_status' } | { kind: 'get_build_status' } | { kind: 'create_project' } | { kind: 'save_website_intake' } | { kind: 'create_website_from_intake' } | { kind: 'save_project_files' } | { kind: 'build_and_deploy_project' } | { kind: 'github_repository_tree' } | { kind: 'github_read_file' } | { kind: 'github_commit_status' } | { kind: 'github_commit_files' } | { kind: 'github_create_repository' } | { kind: 'github_create_branch' } | { kind: 'github_create_file' } | { kind: 'github_compare_refs' } | { kind: 'github_pull_request_details' } | { kind: 'github_pull_request_files' } | { kind: 'github_actions_runs' } | { kind: 'web_research' } | { kind: 'publish_browser_game' } | { kind: 'bram_computer_use' } | { kind: 'bram_computer_use_status' } | { kind: 'get_my_account_billing' } | { kind: 'list_braverton_prices' } | { kind: 'get_platform_status' } | { kind: 'vercel_deployment_status' } | { kind: 'vercel_create_project' } | { kind: 'vercel_deploy_git_repo' } | { kind: 'vercel_delete_deployment' } | { kind: 'supabase_apply_migration' };
 type ToolReference = RemoteToolReference | LocalToolReference;
 
 function schemaObject(input: unknown, depth = 0): Record<string, unknown> | null {
@@ -199,6 +199,8 @@ type LeoBuildToolOptions = {
   allowAccountRead?: boolean;
   allowPriceRead?: boolean;
   allowPlatformStatusRead?: boolean;
+  allowPlatformOperations?: boolean;
+  allowPlatformWrites?: boolean;
   sessionId?: string;
 };
 
@@ -258,6 +260,34 @@ export async function createUserAssistantTools(
     const send = { name: 'gmail_send_message', description: 'Send an email through the owner’s connected Gmail account. Only use when the user explicitly requested sending; include confirm=true and the exact reviewed recipient, subject and body.', inputSchema: { type: 'object', properties: { to: { type: 'string' }, subject: { type: 'string' }, message: { type: 'string' }, confirm: { type: 'boolean' } }, required: ['to', 'subject', 'message', 'confirm'], additionalProperties: false } };
     tools.push(send as AssistantTool);
     references.set('gmail_send_message', { kind: 'gmail_send_message' });
+  }
+  if (options?.allowPlatformOperations) {
+    const { data: platformConnections, error: platformConnectionError } = await db.from('user_integrations')
+      .select('provider')
+      .eq('user_id', userId)
+      .eq('status', 'verified')
+      .in('provider', ['vercel', 'supabase']);
+    if (platformConnectionError) throw new Error('Verified Vercel and Supabase connections could not be checked.');
+    const connectedProviders = new Set((platformConnections || []).map(item => item.provider));
+    if (connectedProviders.has('vercel')) {
+      const statusTool = { name: 'vercel_deployment_status', description: 'Read the current state and safe metadata for a Vercel deployment through this account’s verified Vercel connection. This is read-only.', inputSchema: { type: 'object', properties: { deploymentId: { type: 'string' } }, required: ['deploymentId'], additionalProperties: false } };
+      tools.push(statusTool as AssistantTool);
+      references.set('vercel_deployment_status', { kind: 'vercel_deployment_status' });
+      if (options.allowPlatformWrites) {
+        const createProject = { name: 'vercel_create_project', description: 'Create a Vercel project through the account’s verified connection. Requires an explicit current-message request and confirm=true.', inputSchema: { type: 'object', properties: { name: { type: 'string' }, framework: { type: 'string' }, confirm: { type: 'boolean', const: true } }, required: ['name', 'confirm'], additionalProperties: false } };
+        const deployRepo = { name: 'vercel_deploy_git_repo', description: 'Start a production deployment from a Git repository through the account’s verified Vercel connection. Requires the exact project name, repository, ref, explicit user request, and confirm=true.', inputSchema: { type: 'object', properties: { name: { type: 'string' }, repo: { type: 'string' }, ref: { type: 'string' }, confirm: { type: 'boolean', const: true } }, required: ['name', 'repo', 'confirm'], additionalProperties: false } };
+        const deleteDeployment = { name: 'vercel_delete_deployment', description: 'Delete a Vercel deployment. This is destructive and requires an explicit user request, the exact deployment ID, and confirm=true.', inputSchema: { type: 'object', properties: { deploymentId: { type: 'string' }, confirm: { type: 'boolean', const: true } }, required: ['deploymentId', 'confirm'], additionalProperties: false } };
+        tools.push(createProject as AssistantTool, deployRepo as AssistantTool, deleteDeployment as AssistantTool);
+        references.set('vercel_create_project', { kind: 'vercel_create_project' });
+        references.set('vercel_deploy_git_repo', { kind: 'vercel_deploy_git_repo' });
+        references.set('vercel_delete_deployment', { kind: 'vercel_delete_deployment' });
+      }
+    }
+    if (connectedProviders.has('supabase') && options.allowPlatformWrites) {
+      const migrationTool = { name: 'supabase_apply_migration', description: 'Apply a named SQL migration to the user’s verified Supabase project. Before calling, present the exact migration name, SQL and expected effect; execute only after the user explicitly approves and confirm=true. The operation is audited.', inputSchema: { type: 'object', properties: { migrationName: { type: 'string' }, sql: { type: 'string' }, confirm: { type: 'boolean', const: true } }, required: ['migrationName', 'sql', 'confirm'], additionalProperties: false } };
+      tools.push(migrationTool as AssistantTool);
+      references.set('supabase_apply_migration', { kind: 'supabase_apply_migration' });
+    }
   }
   if (options?.allowBuildActions) {
     const buildTools: Array<{ name: string; description: string; inputSchema: Record<string, unknown> }> = [
@@ -656,6 +686,27 @@ export async function createUserAssistantTools(
       if (error) return { text: 'Project status could not be loaded.', isError: true };
       if (!data) return { text: 'Project not found.', isError: true };
       return { text: JSON.stringify(data) };
+    }
+    if (['vercel_deployment_status','vercel_create_project','vercel_deploy_git_repo','vercel_delete_deployment','supabase_apply_migration'].includes(reference.kind)) {
+      if (!options?.request || !options.allowPlatformOperations) return { text: 'Vercel and Supabase operations are not enabled for this request.', isError: true };
+      const writeKinds = ['vercel_create_project','vercel_deploy_git_repo','vercel_delete_deployment','supabase_apply_migration'];
+      if (writeKinds.includes(reference.kind) && (!options.allowPlatformWrites || args.confirm !== true)) {
+        return { text: 'This platform write requires an explicit current-message request and confirm=true. No external change was made.', isError: true };
+      }
+      const providerAction: Record<string, { provider: string; action: string }> = {
+        vercel_deployment_status: { provider: 'vercel', action: 'deployment-status' },
+        vercel_create_project: { provider: 'vercel', action: 'create-project' },
+        vercel_deploy_git_repo: { provider: 'vercel', action: 'deploy-git-repo' },
+        vercel_delete_deployment: { provider: 'vercel', action: 'delete-deployment' },
+        supabase_apply_migration: { provider: 'supabase', action: 'apply-migration' },
+      };
+      const target = providerAction[reference.kind];
+      try {
+        const result = await postAsUser(options.request, `/api/integrations/${target.provider}/${target.action}`, args as Record<string, unknown>);
+        return { text: JSON.stringify(result) };
+      } catch (error) {
+        return { text: error instanceof Error ? error.message : 'The connected platform operation failed.', isError: true };
+      }
     }
     if (reference.kind === 'get_platform_status') {
       if (!options?.allowPlatformStatusRead || agentPolicy?.agentId && agentPolicy.agentId !== 'bram') return { text: 'Platform-wide status is restricted to the authenticated Braverton owner.', isError: true };
