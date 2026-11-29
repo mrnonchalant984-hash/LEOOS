@@ -1,0 +1,110 @@
+import { randomUUID } from 'node:crypto';
+import { NextRequest, NextResponse } from 'next/server';
+import { adminSupabase, getUserFromRequest } from '@/lib/auth';
+import { enforceUserRateLimit } from '@/lib/rate-limit';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+export async function GET(req: NextRequest) {
+  const user = await getUserFromRequest(req);
+  if (!user) return NextResponse.json({ error: 'Sign in to view support tickets.' }, { status: 401 });
+  const db = adminSupabase();
+  const { data, error } = await db.from('marketplace_support_tickets')
+    .select('id,ticket_reference,subject,status,category,priority,created_at,updated_at,resolved_at')
+    .eq('user_id', user.id).order('created_at', { ascending: false }).limit(50);
+  if (error) return NextResponse.json({ error: 'Support tickets are unavailable.' }, { status: 503 });
+  return NextResponse.json({ tickets: data || [] }, { headers: { 'Cache-Control': 'no-store' } });
+}
+
+export async function POST(req: NextRequest) {
+  if (req.headers.get('origin') !== new URL(req.url).origin) return NextResponse.json({ error: 'Invalid request origin.' }, { status: 403 });
+  const user = await getUserFromRequest(req);
+  if (!user) return NextResponse.json({ error: 'Sign in to contact support.' }, { status: 401 });
+  const limited = await enforceUserRateLimit(user.id, 'braverton-support-ticket', 5, 3600);
+  if (limited) return limited;
+  const body = await req.json().catch(() => null) as { subject?: unknown; message?: unknown; category?: unknown; priority?: unknown } | null;
+  const categories = new Set(['general','bug','account','billing','refund','feature_request','security']);
+  if (typeof body?.subject !== 'string' || body.subject.trim().length < 3 || body.subject.length > 160 ||
+      typeof body.message !== 'string' || body.message.trim().length < 10 || body.message.length > 10000 ||
+      (body.category !== undefined && (typeof body.category !== 'string' || !categories.has(body.category)))) {
+    return NextResponse.json({ error: 'Provide a valid subject, category and message.' }, { status: 400 });
+  }
+  const db = adminSupabase();
+  const { data: ticket, error: ticketError } = await db.from('marketplace_support_tickets').insert({
+    user_id: user.id, subject: body.subject.trim(), message: body.message.trim(),
+    category: typeof body.category === 'string' ? body.category : 'general',
+    priority: 'normal',
+  }).select('id,ticket_reference,subject,status,category,priority,created_at').single();
+  if (ticketError || !ticket) return NextResponse.json({ error: 'Support ticket could not be saved.' }, { status: 503 });
+
+  const eventKey = `support-ticket-created:${ticket.id}`;
+  const { error: messageError } = await db.from('support_messages').insert({
+    ticket_id: ticket.id, author_id: user.id, author_role: 'customer',
+    body: body.message.trim(), idempotency_key: eventKey,
+  });
+  if (messageError) {
+    // Preserve the ticket and expose the partial persistence failure; do not claim
+    // the conversation is complete when the initial message failed to persist.
+    return NextResponse.json({ error: 'Ticket was created, but its conversation message could not be saved.', ticket, partial: true }, { status: 503 });
+  }
+  await db.from('support_notifications').insert({
+    ticket_id: ticket.id, recipient_id: user.id, event_key: `support-confirmation:${ticket.id}`, notification_type: 'ticket_created',
+  });
+
+  const notificationKey = `support-email:${ticket.id}`;
+  const { error: eventInsertError } = await db.from('support_email_events').insert({
+    ticket_id: ticket.id, event_key: notificationKey, status: 'pending', attempts: 0, next_attempt_at: new Date().toISOString(),
+  });
+  let emailSent = false;
+  let emailStatus = eventInsertError ? 'event_record_failed' : 'pending';
+  const accessKey = process.env.WEB3FORMS_ACCESS_KEY || process.env.WEB3FORMS_KEY;
+  const destination = process.env.SUPPORT_EMAIL || process.env.CONTACT_EMAIL || process.env.OWNER_EMAIL;
+  if (!eventInsertError && accessKey && destination) {
+    try {
+      const response = await fetch('https://api.web3forms.com/submit', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          access_key: accessKey, email: destination,
+          subject: `Braverton support ${ticket.ticket_reference || ticket.id}: ${ticket.subject}`,
+          from_name: 'Braverton Support',
+          message: [
+            `Ticket: ${ticket.ticket_reference || ticket.id}`,
+            `Customer: ${user.email || user.id}`,
+            `Category: ${ticket.category}`,
+            '', body.message.trim(),
+            '', 'Reply to this customer inside Braverton Support; email replies are not ingested.',
+          ].join('\n'),
+        }),
+        signal: AbortSignal.timeout(8000),
+      });
+      const payload = await response.json().catch(() => null) as { success?: boolean; message?: string } | null;
+      emailSent = response.ok && payload?.success === true;
+      emailStatus = emailSent ? 'sent' : 'failed';
+      await db.from('support_email_events').update({
+        status: emailStatus, attempts: 1, provider_status_code: response.status,
+        response_summary: payload?.message?.slice(0, 500) || null,
+        last_error: emailSent ? null : 'Web3Forms did not confirm successful delivery.',
+        next_attempt_at: emailSent ? null : new Date(Date.now() + 5 * 60_000).toISOString(),
+        updated_at: new Date().toISOString(),
+      }).eq('event_key', notificationKey);
+    } catch {
+      emailStatus = 'failed';
+      await db.from('support_email_events').update({
+        status: 'failed', attempts: 1, last_error: 'Web3Forms request failed or timed out.',
+        next_attempt_at: new Date(Date.now() + 5 * 60_000).toISOString(), updated_at: new Date().toISOString(),
+      }).eq('event_key', notificationKey);
+    }
+  } else if (!eventInsertError) {
+    emailStatus = 'failed';
+    await db.from('support_email_events').update({
+      status: 'failed', attempts: 0, last_error: 'Web3Forms access key or support destination is not configured.',
+      next_attempt_at: null, updated_at: new Date().toISOString(),
+    }).eq('event_key', notificationKey);
+  }
+
+  return NextResponse.json({
+    ticket, saved: true, initial_message_saved: true,
+    notification: { provider: 'web3forms', status: emailStatus, confirmed: emailSent },
+  }, { status: 201, headers: { 'Cache-Control': 'no-store' } });
+}
