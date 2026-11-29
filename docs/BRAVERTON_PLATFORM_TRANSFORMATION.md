@@ -29,9 +29,11 @@ Preserve existing features and customer data. GitHub remains the source of truth
 - [x] Confirmed Cloudflare preview queue/worker/result APIs claim jobs through `claim_cloudflare_preview_jobs`, write heartbeats, renew leases, and record worker events; the result route validates lease ownership and deployment URL and applies bounded retries.
 - [x] Inspected `docs/architecture/EXISTING_SYSTEM_MAP.md`: the current preview path is documented as static-only Cloudflare Pages deployment of bounded prebuilt assets through Wrangler, not arbitrary Next.js project builds, terminal execution, or a persistent Cloudflare Workers dev environment. The same map says the preview path is disabled by default and the initial preview migration was unapplied/not account-tested at the time of that map. Verify current migration/configuration state before claiming availability.
 - [x] Confirmed Paystack webhook verifies HMAC-SHA512 signatures and has provider-event idempotency handling, with a compatibility path when the event column is unavailable. Full refund, dispute, payout, and reconciliation coverage remains to be audited.
+- [x] Existing architecture documentation identifies the initial Cloudflare static-preview migration as unapplied and the feature as disabled/not account-tested at the time of that audit; current remote migration state is still unverified. Do not enable or claim preview availability from source alone.
 - [x] Confirmed PR #63 already contains Bram specialist orchestration, MCP request forwarding, Gemini voice routing, and canonical pricing access. Preserve those changes.
 - [x] Confirmed latest inspected CI run on commit `da5415f`: Docker Image CI succeeded; CI ran 646 tests (644 passed, 2 skipped, 0 failed), then failed TypeScript in `lib/agents/manager.ts` at the nullable allowed-agent list and nullable child run ID. Typecheck and production build were skipped after that failure.
 - [x] Applied a targeted fix for those two TypeScript errors in `lib/agents/manager.ts` in commit `99d871fb33daf1a514573b5cf970f2b1eceaa48d`. CI for this new head must be checked before calling the fix verified.
+- [x] Added the Braverton canonical branding regression test and removed the structured-data alias `Braverton OS` in subsequent commits; CI for the latest head is pending.
 - [~] The inspected README includes product feature descriptions and operational caveats, but also stale technical references and inconsistent historical naming. A full user-facing branding sweep is not yet complete.
 - [~] Supabase config exposes the `public` schema and has broad local network defaults; these are configuration observations only, not proof of production exposure. Audit remote schema grants/RLS/function grants before changing anything.
 - [~] Package dependencies include OpenAI and Anthropic SDKs. Their presence alone does not prove they are active fallbacks; trace imports, runtime selection and production paths before removal. Gemini-first behavior is a non-negotiable constraint.
@@ -79,7 +81,10 @@ This is a working map inferred from repository documentation and inspected sourc
 - [ ] Maintain an implementation log and architecture/dependency diagram based on verified edges.
 
 ### 2. Branding migration
-- [~] Confirm public application README and marketing surface use Braverton positioning.
+- [x] Confirmed canonical SEO constants and PWA manifest use Braverton; removed the non-canonical structured-data alias `Braverton OS` from the organization schema.
+- [x] Updated the current technology-stack guide and runtime handoff content to Braverton terminology and corrected their provider/runtime descriptions while preserving legacy filenames for inbound links.
+- [x] Added `tests/braverton-branding-regression.test.mjs` to guard the canonical SEO title, metadata template, organization schema, and PWA manifest brand.
+- [~] Full rendered-page and email-template branding sweep remains incomplete; source-wide historical report names/content are not blindly rewritten.
 - [ ] Scan both repositories for LeonardX, Leonard X, Leo OS, LEO OS, LeoOS, LEOOS, legacy slogans and stale user-facing labels.
 - [ ] Review routes, navigation, admin/owner surfaces, metadata, Open Graph, SEO, PWA manifest, structured data, emails, notifications, errors, prompts, docs and logs.
 - [ ] Change user-facing product identity to Braverton while preserving repository names, migration identifiers, environment variable names, API compatibility and historical records where necessary.
