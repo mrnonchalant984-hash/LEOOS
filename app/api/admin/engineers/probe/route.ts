@@ -1,0 +1,140 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { adminSupabase, requireOwner } from '@/lib/auth';
+import { defs } from '@/lib/agents/registry';
+import { getCapabilityMappingSummary, listIntegrationKeys } from '@/lib/agents/integration-map';
+import { searchWeb } from '@/lib/ai/web-search';
+import { generateText } from '@/lib/ai/provider-registry';
+import { getDefaultTextModel } from '@/lib/ai/model-catalog';
+import { getMainWebsiteGitHubToken } from '@/lib/mcp/github-app-auth';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
+
+type ProbeStatus = 'healthy' | 'degraded' | 'unavailable' | 'not_configured' | 'manual_verification_required';
+type ProbeResult = { integration_key: string; status: ProbeStatus; summary: string; duration_ms: number; metadata?: Record<string, unknown> };
+
+const CONFIG_ONLY: Record<string, { configured: () => boolean; summary: string }> = {
+  web3forms: { configured: () => Boolean(process.env.WEB3FORMS_ACCESS_KEY || process.env.WEB3FORMS_KEY), summary: 'Credential is present; delivery is not tested because a probe would send an email.' },
+  paystack: { configured: () => Boolean(process.env.PAYSTACK_SECRET_KEY), summary: 'Credential is present; no payment or refund operation was attempted.' },
+};
+
+async function runProbe(key: string): Promise<ProbeResult> {
+  const started = Date.now();
+  const done = (status: ProbeStatus, summary: string, metadata: Record<string, unknown> = {}): ProbeResult =>
+    ({ integration_key: key, status, summary, duration_ms: Date.now() - started, metadata });
+
+  try {
+    if (key === 'supabase') {
+      const { error } = await adminSupabase().from('profiles').select('id', { head: true, count: 'exact' }).limit(1);
+      return error ? done('unavailable', 'Supabase authenticated server query failed.') : done('healthy', 'Supabase server connection and read-only query succeeded.');
+    }
+    if (key === 'support_storage') {
+      const { data, error } = await adminSupabase().storage.getBucket('support-attachments');
+      if (error || !data) return done('unavailable', 'Private support attachment bucket is not available.');
+      const privateBucket = data.public === false;
+      const sizeLimit = Number(data.file_size_limit || 0);
+      return done(privateBucket && sizeLimit === 8 * 1024 * 1024 ? 'healthy' : 'degraded',
+        privateBucket ? 'Private support bucket is reachable; upload policy is configured.' : 'Support bucket is reachable but is not private.',
+        { is_private: privateBucket, file_size_limit: sizeLimit });
+    }
+    if (key === 'tavily') {
+      if (!process.env.TAVILY_API_KEY?.trim()) return done('not_configured', 'TAVILY_API_KEY is not configured on the server.');
+      const results = await searchWeb('Braverton software platform official information');
+      return done(results.length ? 'healthy' : 'degraded',
+        results.length ? 'Live Tavily Search succeeded.' : 'Tavily responded but returned no usable sources.',
+        { result_count: results.length });
+    }
+    if (key === 'gemini') {
+      if (!process.env.GEMINI_API_KEY?.trim() && !process.env.GOOGLE_API_KEY?.trim()) return done('not_configured', 'Gemini server credential is not configured.');
+      const model = getDefaultTextModel('chat');
+      const result = await generateText({ model, messages: [{ role: 'user', content: 'Reply with the single word OK.' }], maxOutputTokens: 64, temperature: 0 });
+      return done(result.text.trim() ? 'healthy' : 'degraded', result.text.trim() ? 'Gemini minimal text-generation probe succeeded.' : 'Gemini responded without usable text.', { model: result.model, provider: result.provider });
+    }
+    if (key === 'github_app' || key === 'github_actions_runtime') {
+      const owner = (process.env.LEO_WORKSPACE_GITHUB_OWNER || 'mrnonchalant984-hash').trim();
+      const repository = (process.env.LEO_WORKSPACE_GITHUB_REPOSITORY || 'LEOOSRUNTIME').trim();
+      const workflow = (process.env.LEO_WORKSPACE_GITHUB_WORKFLOW || 'workspace-runtime.yml').trim();
+      const token = await getMainWebsiteGitHubToken({ owner, repository, fallbackToken: process.env.GITHUB_TOKEN });
+      const endpoint = key === 'github_app'
+        ? `https://api.github.com/repos/${encodeURIComponent(owner)}/LEOOS`
+        : `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}/actions/workflows/${encodeURIComponent(workflow)}`;
+      const response = await fetch(endpoint, {
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'Braverton-Integration-Probe' },
+        cache: 'no-store', signal: AbortSignal.timeout(10_000),
+      });
+      if (!response.ok) return done('unavailable', `GitHub read-only connectivity probe failed (HTTP ${response.status}).`, { http_status: response.status });
+      const payload = await response.json().catch(() => ({})) as { private?: boolean; state?: string; name?: string };
+      if (key === 'github_app') return done(payload.private === true ? 'healthy' : 'degraded', payload.private === true ? 'GitHub repository is reachable and private.' : 'GitHub repository is reachable but its privacy state was unexpected.', { private_repository: payload.private === true });
+      return done(payload.state === 'active' ? 'healthy' : 'degraded',
+        payload.state === 'active' ? 'Private runtime repository and workflow are reachable.' : 'Runtime workflow is reachable but is not active.',
+        { workflow_name: payload.name || workflow, workflow_state: payload.state || 'unknown', repository });
+    }
+    if (key === 'vercel') {
+      const token = process.env.VERCEL_TOKEN?.trim();
+      const projectId = process.env.VERCEL_PROJECT_ID?.trim();
+      if (!token || !projectId) return done('not_configured', 'VERCEL_TOKEN and VERCEL_PROJECT_ID are required for a read-only project probe.');
+      const response = await fetch(`https://api.vercel.com/v9/projects/${encodeURIComponent(projectId)}`, {
+        headers: { Authorization: `Bearer ${token}` }, cache: 'no-store', signal: AbortSignal.timeout(10_000),
+      });
+      return done(response.ok ? 'healthy' : 'unavailable', response.ok ? 'Vercel project metadata is reachable; no deployment was started.' : `Vercel project read probe failed (HTTP ${response.status}).`, { http_status: response.status });
+    }
+    const config = CONFIG_ONLY[key];
+    if (config) return done(config.configured() ? 'manual_verification_required' : 'not_configured', config.summary);
+    return done('manual_verification_required', 'No safe automated probe is implemented for this provider.');
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Provider probe failed.';
+    return done('unavailable', message.slice(0, 500));
+  }
+}
+
+export async function GET(req: NextRequest) {
+  const owner = await requireOwner(req);
+  if (!owner) return NextResponse.json({ error: 'Owner authorization required.' }, { status: 403 });
+  const db = adminSupabase();
+  const { data: probes, error } = await db.from('braverton_integration_probe_runs')
+    .select('integration_key,status,summary,duration_ms,metadata,created_at')
+    .order('created_at', { ascending: false }).limit(100);
+  if (error) return NextResponse.json({ error: 'Integration probe history is unavailable.' }, { status: 503 });
+  const latest = new Map<string, unknown>();
+  for (const probe of probes || []) if (!latest.has(probe.integration_key)) latest.set(probe.integration_key, probe);
+  const mapping = getCapabilityMappingSummary(defs);
+  return NextResponse.json({
+    totalRegistered: defs.length,
+    mappedCapabilities: mapping.mappedBindings,
+    unmappedCapabilities: mapping.unmappedBindings,
+    integrations: listIntegrationKeys().map(key => ({ key, latest: latest.get(key) || null })),
+    engineers: defs.map(agent => ({
+      id: agent.id, name: agent.name, category: agent.category,
+      capabilities: mapping.rows.filter(row => row.agentId === agent.id).map(({ agentId, ...binding }) => binding),
+    })),
+  }, { headers: { 'Cache-Control': 'no-store' } });
+}
+
+export async function POST(req: NextRequest) {
+  if (req.headers.get('origin') !== new URL(req.url).origin) return NextResponse.json({ error: 'Invalid request origin.' }, { status: 403 });
+  const owner = await requireOwner(req);
+  if (!owner) return NextResponse.json({ error: 'Owner authorization required.' }, { status: 403 });
+  const body = await req.json().catch(() => null) as { integrations?: unknown } | null;
+  const allowed = listIntegrationKeys();
+  const requested = Array.isArray(body?.integrations)
+    ? [...new Set(body.integrations.filter((value): value is string => typeof value === 'string' && allowed.includes(value as never)))]
+    : allowed;
+  if (!requested.length) return NextResponse.json({ error: 'Select at least one supported integration probe.' }, { status: 400 });
+
+  const results: ProbeResult[] = [];
+  for (const key of requested) {
+    const result = await runProbe(key);
+    results.push(result);
+    const { error } = await adminSupabase().from('braverton_integration_probe_runs').insert({
+      integration_key: result.integration_key,
+      status: result.status,
+      summary: result.summary,
+      duration_ms: result.duration_ms,
+      metadata: result.metadata || {},
+      probed_by: owner.user.id,
+    });
+    if (error) console.warn('Integration probe result could not be persisted', { integration: key });
+  }
+  return NextResponse.json({ results, note: 'Read-only probes do not send email, move money, publish deployments, or execute customer code.' }, { headers: { 'Cache-Control': 'no-store' } });
+}
