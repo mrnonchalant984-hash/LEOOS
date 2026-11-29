@@ -40,6 +40,8 @@ Preserve existing features and customer data. GitHub remains the source of truth
 - [x] Confirmed repository exists, is private, and uses `main` as default branch.
 - [x] Confirmed README documents ephemeral GitHub Actions execution, signed one-time job tickets, authenticated callback retrieval, bounded results, and disposable GitHub-hosted runners.
 - [x] Confirmed README explicitly states the runner is not a persistent terminal or always-on sandbox; preserve this truthful capability boundary.
+- [x] Inspected `.github/workflows/workspace-runtime.yml`: it is a manually dispatched, 20-minute GitHub Actions job with `contents: read`, one-time HMAC payload retrieval, bounded result callback, and workload kinds `workspace`, `leocode`, `skill`, `repository`, and `browser`. It is a finite disposable runner, not a Cloudflare Worker.
+- [x] Distinguished the two execution systems: Cloudflare Worker preview routes are in the application; the private repository currently handles GitHub-hosted workspace/agent jobs. Do not conflate a verified Cloudflare website preview with a persistent interactive development terminal.
 - [x] Confirmed README contains legacy LeonardX/Leo OS branding and legacy environment variable names. Update descriptive/user-facing wording, but preserve compatibility-sensitive variable names until application/runtime contracts are migrated together.
 - [x] Created companion branch `feat/braverton-runtime-transformation`; no changes to runtime `main`.
 - [!] A complete runtime tree/workflow/script audit is still required. Initial guessed paths `package.json`, `wrangler.toml`, and `src/index.ts` do not exist; do not assume this repo is a Worker project or invent files. Inspect actual workflow and script paths before editing execution behavior.
