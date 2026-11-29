@@ -772,6 +772,8 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           allowBrowserGame: requestedProjectType === 'game',
           allowAccountRead: !customAgent && (accountReadWorkflow || mode === 'tools'),
           allowPriceRead: !customAgent && (pricingWorkflow || mode === 'tools'),
+          // The platform-wide status tool is owner-only and must be explicitly enabled here.
+          allowPlatformStatusRead: owner,
           allowComputerUse: browserWorkflow,
           allowSpecialistExecution: agentOrchestrationWorkflow,
           runSpecialists: agentOrchestrationWorkflow ? (specialistTask, agentIds) => {
