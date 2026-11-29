@@ -191,8 +191,11 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
     } else if (provider === 'github' && action === 'read-file') {
       const repo = typeof body.repo === 'string' ? body.repo : '';
       const path = typeof body.path === 'string' ? body.path : '';
-      const branch = typeof body.branch === 'string' ? body.branch : 'main';
-      if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo) || !isSafeGithubPath(path) || !/^[A-Za-z0-9_.\/-]{1,200}$/.test(branch)) throw new Error('Provide a valid repository, safe relative file path, and branch.');
+      const branchInput = typeof body.branch === 'string' ? body.branch : '';
+      if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo) || !isSafeGithubPath(path) || (branchInput && !isSafeGithubRef(branchInput))) throw new Error('Provide a valid repository, safe relative file path, and branch.');
+      const repositoryInfo = await providerFetch(`https://api.github.com/repos/${repo}`, c.token, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Braverton' } });
+      const branch = branchInput || String(repositoryInfo.default_branch || '');
+      if (!isSafeGithubRef(branch)) throw new Error('The repository default branch could not be resolved.');
       if (/(^|\/)\.env(?:\.|$)|(^|\/)(?:credentials?|secrets?)(?:\.|\/|$)|private[-_]?key/i.test(path)) throw new Error('Secret and environment files cannot be read through the repository agent.');
       const encodedPath = path.split('/').map(encodeURIComponent).join('/');
       const file = await providerFetch(`https://api.github.com/repos/${repo}/contents/${encodedPath}?ref=${encodeURIComponent(branch)}`, c.token, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'LeonardX', 'X-GitHub-Api-Version': '2022-11-28' } });
@@ -212,8 +215,11 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
       result = { repo, sha, combined_state: status.state || 'unknown', total_count: Number(checks.total_count || 0), checks: (Array.isArray(checks.check_runs) ? checks.check_runs as Json[] : []).slice(0, 100).map(row => ({ name: row.name, status: row.status, conclusion: row.conclusion, details_url: row.details_url, started_at: row.started_at, completed_at: row.completed_at, output: row.output && typeof row.output === 'object' ? { title: (row.output as Json).title, summary: typeof (row.output as Json).summary === 'string' ? String((row.output as Json).summary).slice(0, 1000) : undefined } : undefined })), statuses: (Array.isArray(status.statuses) ? status.statuses as Json[] : []).slice(0, 100).map(row => ({ context: row.context, state: row.state, description: typeof row.description === 'string' ? row.description.slice(0, 500) : undefined, target_url: row.target_url })) };
     } else if (provider === 'github' && action === 'repository-tree') {
       const repo = typeof body.repo === 'string' ? body.repo : '';
-      const branch = typeof body.branch === 'string' ? body.branch : 'main';
-      if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo) || !/^[A-Za-z0-9_.\/-]{1,200}$/.test(branch)) throw new Error('Provide a valid repository and branch.');
+      const branchInput = typeof body.branch === 'string' ? body.branch : '';
+      if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo) || (branchInput && !isSafeGithubRef(branchInput))) throw new Error('Provide a valid repository and branch.');
+      const repositoryInfo = await providerFetch(`https://api.github.com/repos/${repo}`, c.token, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Braverton' } });
+      const branch = branchInput || String(repositoryInfo.default_branch || '');
+      if (!isSafeGithubRef(branch)) throw new Error('The repository default branch could not be resolved.');
       const ref = await providerFetch(`https://api.github.com/repos/${repo}/git/ref/heads/${branch.split('/').map(encodeURIComponent).join('/')}`, c.token, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'LeonardX' } });
       const treeSha = String((ref.object as Json | undefined)?.sha || '');
       if (!/^[0-9a-f]{40}$/i.test(treeSha)) throw new Error('GitHub branch head could not be resolved.');
