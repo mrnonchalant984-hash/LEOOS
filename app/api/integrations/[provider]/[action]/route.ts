@@ -445,7 +445,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
       if (String((verifiedRef.object as Json | undefined)?.sha || '') !== commitSha) throw new ProviderOperationError('GitHub accepted the ref update but read-back verification did not match the new commit.');
       const verification = await Promise.all(normalized.map(async operation => {
         const targetPath = operation.path;
-        const response = await fetch(\`https://api.github.com/repos/\${repo}/contents/\${targetPath.split('/').map(encodeURIComponent).join('/')}?ref=\${encodeURIComponent(branch)}\`, { headers: { Authorization: \`Bearer \${c.token}\`, Accept: 'application/vnd.github+json', 'User-Agent': 'Braverton' }, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15000) });
+        const response = await fetch(`https://api.github.com/repos/${repo}/contents/${targetPath.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(branch)}`, { headers: { Authorization: `Bearer ${c.token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'Braverton' }, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15000) });
         if (operation.kind === 'delete') return { path: targetPath, verified: response.status === 404 };
         if (!response.ok) return { path: targetPath, verified: false };
         const file = await response.json() as Json;
@@ -453,7 +453,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
         const actual = Buffer.from(file.content.replace(/\\s/g, ''), 'base64').toString('utf8');
         const destinationMatches = actual === operation.content;
         if (operation.kind !== 'rename') return { path: targetPath, verified: destinationMatches };
-        const sourceResponse = await fetch(\`https://api.github.com/repos/\${repo}/contents/\${operation.previousPath.split('/').map(encodeURIComponent).join('/')}?ref=\${encodeURIComponent(branch)}\`, { headers: { Authorization: \`Bearer \${c.token}\`, Accept: 'application/vnd.github+json', 'User-Agent': 'Braverton' }, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15000) });
+        const sourceResponse = await fetch(`https://api.github.com/repos/${repo}/contents/${operation.previousPath.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(branch)}`, { headers: { Authorization: `Bearer ${c.token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'Braverton' }, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15000) });
         return { path: targetPath, verified: destinationMatches && sourceResponse.status === 404, source_removed: sourceResponse.status === 404 };
       }));
       if (verification.some(item => !item.verified)) throw new ProviderOperationError('The commit was pushed, but one or more file contents did not pass GitHub read-back verification.');
