@@ -3,11 +3,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { BookOpen, LifeBuoy, MessageSquare, Send, Plus, RefreshCw } from 'lucide-react';
-import { LEOAppShell, Panel } from '@/components/LEOAppShell';\nimport { supabase } from '@/lib/supabase';
+import { LEOAppShell, Panel } from '@/components/LEOAppShell';
+import { supabase } from '@/lib/supabase';
 
 type Ticket = { id:string; ticket_reference?:string|null; subject:string; status:string; category:string; priority:string; created_at:string; refundReview?:{requested_amount:number;currency:string;status:string;decision_note?:string|null}|null };
 type Message = { id:string; author_role:string; body:string; created_at:string };
-type SupportAttachment = { id:string; ticket_id:string; file_name:string; content_type:string; size_bytes:number; created_at:string };\ntype SupportNotification = { id:string; ticket_id:string; notification_type:string; read_at:string|null; created_at:string; ticket:{ticket_reference:string;subject:string;status:string} };
+type SupportAttachment = { id:string; ticket_id:string; file_name:string; content_type:string; size_bytes:number; created_at:string };
+type SupportNotification = { id:string; ticket_id:string; notification_type:string; read_at:string|null; created_at:string; ticket:{ticket_reference:string;subject:string;status:string} };
 
 export default function SupportPage() {
   const [tickets,setTickets]=useState<Ticket[]>([]);
@@ -15,7 +17,14 @@ export default function SupportPage() {
   const [selected,setSelected]=useState<string>('');
   const [messages,setMessages]=useState<Message[]>([]);
   const [subject,setSubject]=useState('');
-  const [category,setCategory]=useState('general');\n  const [refundAmount,setRefundAmount]=useState('');\n  const [refundCurrency,setRefundCurrency]=useState('NGN');\n  const [refundReason,setRefundReason]=useState('');\n  const [paymentReference,setPaymentReference]=useState('');\n  const [attachments,setAttachments]=useState<SupportAttachment[]>([]);\n  const [attachmentFile,setAttachmentFile]=useState<File|null>(null);\n  const [uploading,setUploading]=useState(false);
+  const [category,setCategory]=useState('general');
+  const [refundAmount,setRefundAmount]=useState('');
+  const [refundCurrency,setRefundCurrency]=useState('NGN');
+  const [refundReason,setRefundReason]=useState('');
+  const [paymentReference,setPaymentReference]=useState('');
+  const [attachments,setAttachments]=useState<SupportAttachment[]>([]);
+  const [attachmentFile,setAttachmentFile]=useState<File|null>(null);
+  const [uploading,setUploading]=useState(false);
   const [message,setMessage]=useState('');
   const [reply,setReply]=useState('');
   const [loading,setLoading]=useState(true);
