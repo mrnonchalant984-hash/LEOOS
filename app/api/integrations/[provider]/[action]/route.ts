@@ -3,6 +3,7 @@ import { adminSupabase, getProfile } from '@/lib/auth';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
 import { openConnectionConfig, sealConnectionConfig, type CustomerProvider } from '@/lib/integrations/customer-connections';
 import { getGitHubAppInstallationTokenForId } from '@/lib/mcp/github-app-auth';
+import { containsGithubSecret, isSafeGithubPath, isSafeGithubRef } from '@/lib/integrations/github-repository-security';
 
 export const runtime = 'nodejs';
 type Json = Record<string, unknown>;
@@ -29,14 +30,6 @@ async function assertGithubRepoWritable(repo: string, token: string) {
   if (metadata.archived === true) throw new Error('This repository is archived and cannot be modified.');
   if (permissions.push !== true) throw new Error('The connected GitHub account does not have push permission for this repository.');
   return metadata;
-}
-function validGitRef(ref: string) {
-  return ref.length > 0 && ref.length <= 200 && /^[A-Za-z0-9_.\/-]+$/.test(ref) &&
-    !ref.startsWith('/') && !ref.endsWith('/') && !ref.endsWith('.') && !ref.includes('..') &&
-    !ref.includes('//') && !/[~^:?*\\s]/.test(ref) && !ref.includes('[') && !ref.includes(']') && !ref.includes('\\\\');
-}
-function containsRepositorySecret(value: string) {
-  return /-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----|\b(?:ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|gho_[A-Za-z0-9]{30,}|sk-[A-Za-z0-9_-]{24,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{20,}|AIza[0-9A-Za-z_-]{30,}|whsec_[A-Za-z0-9]{20,})\b|(?im)^\s*(?:GITHUB_TOKEN|GEMINI_API_KEY|TAVILY_API_KEY|SUPABASE_SERVICE_ROLE_KEY|PAYSTACK_SECRET_KEY)\s*=\s*[^\s#]+/.test(value);
 }
 async function getConnection(userId: string, provider: CustomerProvider, connectionId?: string) {
   let query = adminSupabase().from('user_integrations').select('id,credential_ciphertext,status,metadata').eq('user_id', userId).eq('provider', provider).in('status', ['verified', 'configured']).order('created_at', { ascending: false }).limit(1);
@@ -187,7 +180,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
       const repoPattern = new RegExp('^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$');
       const branchPattern = new RegExp('^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[A-Za-z0-9_./-]{1,200}$');
       if (!repoPattern.test(repo) || !branchPattern.test(branch) || !branchPattern.test(fromBranch)) throw new Error('Provide a valid repository, new branch name, and source branch.');
-      if (!validGitRef(branch) || !validGitRef(fromBranch)) throw new Error('The branch name or source ref is invalid.');
+      if (!isSafeGithubRef(branch) || !isSafeGithubRef(fromBranch)) throw new Error('The branch name or source ref is invalid.');
       await assertGithubRepoWritable(repo, c.token);
       const source = await providerFetch(`https://api.github.com/repos/${repo}/git/ref/heads/${fromBranch.split('/').map(encodeURIComponent).join('/')}`, c.token, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Braverton' } });
       const sha = String((source.object as Json | undefined)?.sha || '');
@@ -197,13 +190,13 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
       const repo = typeof body.repo === 'string' ? body.repo : '';
       const path = typeof body.path === 'string' ? body.path : '';
       const branch = typeof body.branch === 'string' ? body.branch : 'main';
-      if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo) || !/^(?!\/)(?!.*(?:^|\/)\.\.(?:\/|$))[A-Za-z0-9_.@/-]{1,240}$/.test(path) || !/^[A-Za-z0-9_.\/-]{1,200}$/.test(branch)) throw new Error('Provide a valid repository, safe relative file path, and branch.');
+      if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo) || !isSafeGithubPath(path) || !/^[A-Za-z0-9_.\/-]{1,200}$/.test(branch)) throw new Error('Provide a valid repository, safe relative file path, and branch.');
       if (/(^|\/)\.env(?:\.|$)|(^|\/)(?:credentials?|secrets?)(?:\.|\/|$)|private[-_]?key/i.test(path)) throw new Error('Secret and environment files cannot be read through the repository agent.');
       const encodedPath = path.split('/').map(encodeURIComponent).join('/');
       const file = await providerFetch(`https://api.github.com/repos/${repo}/contents/${encodedPath}?ref=${encodeURIComponent(branch)}`, c.token, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'LeonardX', 'X-GitHub-Api-Version': '2022-11-28' } });
       if (typeof file.content !== 'string' || file.encoding !== 'base64') throw new Error('GitHub returned a directory, binary file, or unsupported file encoding.');
       const decoded = Buffer.from(file.content.replace(/\s/g, ''), 'base64').toString('utf8');
-      if (containsRepositorySecret(decoded)) throw new Error('The requested file appears to contain credentials or a private key and cannot be returned.');
+      if (containsGithubSecret(decoded)) throw new Error('The requested file appears to contain credentials or a private key and cannot be returned.');
       if (Buffer.byteLength(decoded, 'utf8') > 256_000) throw new Error('The requested file exceeds the 256 KB read limit.');
       result = { name: file.name, path: file.path, sha: file.sha, size: file.size, branch, content: decoded };
     } else if (provider === 'github' && action === 'commit-status') {
@@ -233,13 +226,13 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
       if (body.confirm !== true) throw new Error('Explicit confirmation is required before committing to the connected repository.');
       const repositoryInfo = await assertGithubRepoWritable(repo, c.token);
       if (typeof repositoryInfo.default_branch === 'string' && branch === repositoryInfo.default_branch) throw new Error('Bram cannot commit directly to the repository default branch. Use a dedicated feature branch.');
-      if (!validGitRef(branch)) throw new Error('Provide a valid feature branch.');
+      if (!isSafeGithubRef(branch)) throw new Error('Provide a valid feature branch.');
       const seen = new Set<string>();
       const normalized = files.map(file => {
         const path = typeof file.path === 'string' ? file.path : '';
         const content = typeof file.content === 'string' ? file.content : '';
         if (!/^(?!\/)(?!.*(?:^|\/)\.\.(?:\/|$))[A-Za-z0-9_.@/-]{1,240}$/.test(path) || content.length > 256_000 || seen.has(path)) throw new Error('A changed file has an invalid path, duplicate path, or exceeds 256 KB.');
-        if (/(^|\/)\.env(?:\.|$)|(^|\/)node_modules(?:\/|$)|(^|\/)\.git(?:\/|$)|private[-_]?key/i.test(path) || containsRepositorySecret(content)) throw new Error('Credential, secret, or generated dependency files cannot be committed.');
+        if (/(^|\/)\.env(?:\.|$)|(^|\/)node_modules(?:\/|$)|(^|\/)\.git(?:\/|$)|private[-_]?key/i.test(path) || containsGithubSecret(content)) throw new Error('Credential, secret, or generated dependency files cannot be committed.');
         seen.add(path);
         const expectedSha = typeof file.expected_sha === 'string' ? file.expected_sha : '';
         return { path, content, expectedSha };
@@ -273,8 +266,8 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
       if (body.confirm !== true) throw new Error('Explicit confirmation is required before committing to the connected repository.');
       const repositoryInfo = await assertGithubRepoWritable(repo, c.token);
       const targetBranch = typeof body.branch === 'string' ? body.branch : '';
-      if (!validGitRef(targetBranch) || targetBranch === repositoryInfo.default_branch) throw new Error('File commits require an explicit non-default feature branch.');
-      if (/(^|\/)\.env(?:\.|$)|(^|\/)(?:node_modules|\.git|credentials?|secrets?)(?:\.|\/|$)|private[-_]?key/i.test(path) || containsRepositorySecret(content) || content.includes('\0')) throw new Error('Credential, secret, environment, binary, or generated dependency files cannot be committed.');
+      if (!isSafeGithubRef(targetBranch) || targetBranch === repositoryInfo.default_branch) throw new Error('File commits require an explicit non-default feature branch.');
+      if (/(^|\/)\.env(?:\.|$)|(^|\/)(?:node_modules|\.git|credentials?|secrets?)(?:\.|\/|$)|private[-_]?key/i.test(path) || containsGithubSecret(content) || content.includes('\0')) throw new Error('Credential, secret, environment, binary, or generated dependency files cannot be committed.');
       const encodedPath = path.split('/').map(encodeURIComponent).join('/');
       const prior = await fetch(`https://api.github.com/repos/${repo}/contents/${encodedPath}`, { headers: { Authorization: `Bearer ${c.token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'LeonardX' }, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15000) });
       let sha: string | undefined; if (prior.ok) { const data = await prior.json() as Json; if (typeof data.sha === 'string') sha = data.sha; if (body.expected_sha !== sha) throw new Error('Read the complete existing file with github_read_file and pass its current expected_sha before updating it.'); } else if (prior.status === 404) { if (body.expected_sha) throw new Error('The file no longer exists; refresh the repository before retrying.'); } else throw new ProviderOperationError(`GitHub file lookup failed with HTTP ${prior.status}.`, prior.status, prior.headers.get('retry-after'));
@@ -305,7 +298,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
       const repo = typeof body.repo === 'string' ? body.repo : '';
       const base = typeof body.base === 'string' ? body.base : '';
       const head = typeof body.head === 'string' ? body.head : '';
-      if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo) || !validGitRef(base) || !validGitRef(head)) throw new Error('Provide a valid repository and two safe Git refs.');
+      if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo) || !isSafeGithubRef(base) || !isSafeGithubRef(head)) throw new Error('Provide a valid repository and two safe Git refs.');
       const comparison = await providerFetch(`https://api.github.com/repos/${repo}/compare/${encodeURIComponent(base)}...${encodeURIComponent(head)}`, c.token, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Braverton' } });
       result = { repo, base, head, status: comparison.status, ahead_by: comparison.ahead_by, behind_by: comparison.behind_by, total_commits: comparison.total_commits, files: (Array.isArray(comparison.files) ? comparison.files as Json[] : []).slice(0, 100).map(file => ({ filename: file.filename, status: file.status, additions: file.additions, deletions: file.deletions, changes: file.changes, previous_filename: file.previous_filename })) };
     } else if (provider === 'github' && action === 'pull-request-details') {
@@ -325,7 +318,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
       const branch = typeof body.branch === 'string' ? body.branch : '';
       const headSha = typeof body.head_sha === 'string' ? body.head_sha : '';
       const status = typeof body.status === 'string' ? body.status : '';
-      if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo) || (branch && !validGitRef(branch)) || (headSha && !/^[0-9a-f]{40}$/i.test(headSha)) || (status && !['queued','in_progress','completed'].includes(status))) throw new Error('Provide a valid repository and optional branch, commit SHA, or workflow status.');
+      if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo) || (branch && !isSafeGithubRef(branch)) || (headSha && !/^[0-9a-f]{40}$/i.test(headSha)) || (status && !['queued','in_progress','completed'].includes(status))) throw new Error('Provide a valid repository and optional branch, commit SHA, or workflow status.');
       const url = new URL(`https://api.github.com/repos/${repo}/actions/runs`);
       url.searchParams.set('per_page', '30');
       if (branch) url.searchParams.set('branch', branch);
