@@ -63,6 +63,22 @@ export async function POST(req: NextRequest) {
     });
   }
 
+  let refundReview = null;
+  if (body.category === 'refund') {
+    const { data: review, error: refundError } = await db.from('support_refund_reviews').insert({
+      ticket_id: ticket.id,
+      user_id: user.id,
+      requested_amount: body.refundAmount,
+      currency: body.refundCurrency,
+      payment_reference: typeof body.paymentReference === 'string' ? body.paymentReference.trim().slice(0,160) || null : null,
+      customer_reason: (body.refundReason as string).trim(),
+    }).select('id,ticket_id,requested_amount,currency,payment_reference,status,customer_reason,created_at').single();
+    if (refundError || !review) {
+      return NextResponse.json({ error: 'Ticket was created, but the refund review request could not be saved. Contact support with the ticket reference.', ticket, partial: true }, { status: 503 });
+    }
+    refundReview = review;
+  }
+
   const notificationKey = `support-email:${ticket.id}`;
   const { error: eventInsertError } = await db.from('support_email_events').insert({
     ticket_id: ticket.id, event_key: notificationKey, status: 'pending', attempts: 0, next_attempt_at: new Date().toISOString(),
@@ -115,7 +131,7 @@ export async function POST(req: NextRequest) {
   }
 
   return NextResponse.json({
-    ticket, saved: true, initial_message_saved: true,
+    ticket, refundReview, saved: true, initial_message_saved: true,
     notification: { provider: 'web3forms', status: emailStatus, confirmed: emailSent },
   }, { status: 201, headers: { 'Cache-Control': 'no-store' } });
 }
