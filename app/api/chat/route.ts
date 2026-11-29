@@ -344,6 +344,7 @@ export async function POST(req: NextRequest) {
     // not only website-content edits. The remote executor still rechecks the
     // user's MCP write grant, current request intent, and confirm=true.
     const platformWriteWorkflow = Boolean(ctx && !customAgent && isApprovedPlatformWriteIntent(message));
+    const platformOperationsWorkflow = Boolean(ctx && !customAgent && /\\b(?:vercel|supabase)\\b/i.test(message));
     const accountReadWorkflow = Boolean(ctx && !customAgent && /\b(my account|my subscription|subscription status|billing history|payment history|my payments|my plan|what plan am i on|transaction history|renewal status)\b/i.test(message));
     const pricingWorkflow = Boolean(ctx && !customAgent && /\b(pric(?:e|ing)|plan|subscription|billing|cost|how much|promo|promotion)\b/i.test(message));
     const browserWorkflow = Boolean(owner && !customAgent && isBrowserTaskIntent(message));
@@ -355,7 +356,7 @@ export async function POST(req: NextRequest) {
     // Explicit web research uses the authenticated Tavily-backed research tool,
     // not Gemini's native Search grounding (which is unavailable on the free tier).
     const webSearchRequested = !webResearchWorkflow && mode !== 'tools' && (requestedWebSearch === true || shouldUseWebSearch(message));
-    if (mode === "tools" || requestedCustomAgentId || buildMode || repositoryWorkflow || webResearchWorkflow || websiteWriteWorkflow || platformWriteWorkflow || pricingWorkflow) {
+    if (mode === "tools" || requestedCustomAgentId || buildMode || repositoryWorkflow || webResearchWorkflow || websiteWriteWorkflow || platformWriteWorkflow || platformOperationsWorkflow || pricingWorkflow) {
       if (!ctx) return NextResponse.json({ error: "Sign in to use account and approved MCP tools." }, { status: 401 });
       const limited = await enforceUserRateLimit(ctx.user.id, requestedCustomAgentId ? 'leo-custom-agent-run' : buildMode ? 'leo-chat-build' : repositoryWorkflow ? 'leo-chat-repository' : 'leo-chat-tools', 10, 60);
       if (limited) return limited;
@@ -568,7 +569,7 @@ export async function POST(req: NextRequest) {
       knowledgeContext = "";
     }
     let capabilityContext = '';
-    if (mode === 'tools' || buildMode || repositoryWorkflow || webResearchWorkflow || websiteWriteWorkflow || platformWriteWorkflow || requestedWorkMode === true) {
+    if (mode === 'tools' || buildMode || repositoryWorkflow || webResearchWorkflow || websiteWriteWorkflow || platformWriteWorkflow || platformOperationsWorkflow || requestedWorkMode === true) {
       try {
         const capabilityUrl = new URL('/api/bram/capabilities', req.url);
         capabilityUrl.searchParams.set('timezone', localTimezone);
@@ -770,7 +771,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           customAgentUsageId = usageId;
         }
       }
-      if (mode === "tools" || buildMode || repositoryWorkflow || webResearchWorkflow || websiteWriteWorkflow || platformWriteWorkflow || accountReadWorkflow || browserWorkflow || agentOrchestrationWorkflow || pricingWorkflow) {
+      if (mode === "tools" || buildMode || repositoryWorkflow || webResearchWorkflow || websiteWriteWorkflow || platformWriteWorkflow || platformOperationsWorkflow || accountReadWorkflow || browserWorkflow || agentOrchestrationWorkflow || pricingWorkflow) {
         if (!ctx) return NextResponse.json({ error: "Sign in to use account and approved MCP tools." }, { status: 401 });
         let specialistDelegationCount = 0;
         const available = await createUserAssistantTools(ctx.user.id, {
@@ -788,6 +789,8 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           allowPriceRead: !customAgent && (pricingWorkflow || mode === 'tools'),
           // The platform-wide status tool is owner-only and must be explicitly enabled here.
           allowPlatformStatusRead: owner,
+          allowPlatformOperations: platformOperationsWorkflow,
+          allowPlatformWrites: platformWriteWorkflow,
           allowComputerUse: browserWorkflow,
           allowSpecialistExecution: agentOrchestrationWorkflow,
           runSpecialists: agentOrchestrationWorkflow ? (specialistTask, agentIds) => {
