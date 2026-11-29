@@ -783,24 +783,54 @@ export async function createUserAssistantTools(
     if (auditError) return { text: 'The remote tool returned, but its audit entry could not be saved.', isError: true };
     return { text: result.text, isError: result.isError };
   };
+function githubToolAuditMetadata(name: string, args: Record<string, unknown>, resultText?: string) {
+  if (!name.startsWith('github_')) return {};
+  const operations = Array.isArray(args.operations) ? args.operations.filter(item => item && typeof item === 'object') as Record<string, unknown>[] : [];
+  const files = Array.isArray(args.files) ? args.files.filter(item => item && typeof item === 'object') as Record<string, unknown>[] : [];
+  const metadata: Record<string, unknown> = {
+    provider: 'github',
+    repository: typeof args.repo === 'string' ? args.repo.slice(0, 200) : null,
+    branch: typeof args.branch === 'string' ? args.branch.slice(0, 200) : null,
+    path: typeof args.path === 'string' ? args.path.slice(0, 240) : null,
+    paths: [...operations.map(item => item.path), ...files.map(item => item.path)]
+      .filter((value): value is string => typeof value === 'string').slice(0, 50).map(value => value.slice(0, 240)),
+    operation_types: operations.map(item => typeof item.operation === 'string' ? item.operation : 'unknown').slice(0, 50),
+    pull_request_number: Number.isSafeInteger(args.number) ? args.number : null,
+    commit_sha_requested: typeof args.sha === 'string' ? args.sha.slice(0, 40) : null,
+  };
+  if (resultText) {
+    try {
+      const response = JSON.parse(resultText) as Record<string, unknown>;
+      const result = response.result && typeof response.result === 'object' ? response.result as Record<string, unknown> : {};
+      if (typeof result.commit_sha === 'string') metadata.commit_sha = result.commit_sha;
+      if (typeof result.branch === 'string') metadata.branch = result.branch;
+      if (Array.isArray(result.changed_files)) metadata.changed_files = result.changed_files.filter((value): value is string => typeof value === 'string').slice(0, 50);
+      if (typeof result.html_url === 'string') metadata.pull_request_url = result.html_url.slice(0, 500);
+      if (Number.isSafeInteger(result.number)) metadata.pull_request_number = result.number;
+    } catch { /* Provider error text and non-JSON output are never copied into audit metadata. */ }
+  }
+  return metadata;
+}
+
   const executeWithLifecycle: AssistantToolExecutor = async (name, args, signal) => {
     const requestId = randomUUID();
     const sessionId = options?.sessionId;
-    const persist = async (eventType: 'started' | 'completed' | 'failed', status: 'running' | 'succeeded' | 'failed', isError = false) => {
+    const persist = async (eventType: 'started' | 'completed' | 'failed', status: 'running' | 'succeeded' | 'failed', isError = false, metadata: Record<string, unknown> = {}) => {
       if (!sessionId || !/^[0-9a-f-]{36}$/i.test(sessionId)) return;
       const { error } = await db.from('bram_tool_events').insert({
         user_id: userId, session_id: sessionId, request_id: requestId,
-        tool_name: name.slice(0, 120), event_type: eventType, status, is_error: isError,
+        tool_name: name.slice(0, 120), event_type: eventType, status, is_error: isError, metadata,
       });
       if (error) console.warn('Bram tool lifecycle event could not be persisted', { tool: name, eventType });
     };
-    await persist('started', 'running');
+    const auditMetadata = githubToolAuditMetadata(name, args);
+    await persist('started', 'running', false, auditMetadata);
     try {
       const result = await execute(name, args, signal);
-      await persist(result.isError ? 'failed' : 'completed', result.isError ? 'failed' : 'succeeded', Boolean(result.isError));
+      await persist(result.isError ? 'failed' : 'completed', result.isError ? 'failed' : 'succeeded', Boolean(result.isError), githubToolAuditMetadata(name, args, result.text));
       return result;
     } catch (error) {
-      await persist('failed', 'failed', true);
+      await persist('failed', 'failed', true, auditMetadata);
       throw error;
     }
   };
