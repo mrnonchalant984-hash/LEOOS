@@ -65,3 +65,11 @@ test('GitHub secret scanner detects common provider credentials and key material
   for (const secret of ['-----BEGIN PRIVATE KEY-----','ghp_abcdefghijklmnopqrstuvwxyz0123456789','github_pat_abcdefghijklmnopqrstuvwxyz0123456789','GEMINI_API_KEY=not-a-real-key','TAVILY_API_KEY=not-a-real-key','xoxb-12345678901234567890']) assert.equal(containsGithubSecret(secret), true, secret);
   assert.equal(containsGithubSecret('const greeting = "hello";'), false);
 });
+
+test('legacy single and multi-file writes require explicit feature branches and source SHA for updates', () => {
+  assert.ok(route.includes('File commits require an explicit non-default feature branch.'));
+  assert.ok(route.includes('Read the complete existing file with github_read_file and pass its current expected_sha'));
+  assert.ok(route.includes('Read ${file.path} with github_read_file and pass its current expected_sha'));
+  assert.ok(tools.includes("required: ['repo', 'branch', 'files', 'confirm']"));
+  assert.ok(route.includes('?ref=${encodeURIComponent(targetBranch)}'));
+});
