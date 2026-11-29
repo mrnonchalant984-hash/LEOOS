@@ -49,9 +49,14 @@ export async function POST(req: NextRequest) {
     // the conversation is complete when the initial message failed to persist.
     return NextResponse.json({ error: 'Ticket was created, but its conversation message could not be saved.', ticket, partial: true }, { status: 503 });
   }
-  await db.from('support_notifications').insert({
-    ticket_id: ticket.id, recipient_id: user.id, event_key: `support-confirmation:${ticket.id}`, notification_type: 'ticket_created',
-  });
+  const ownerEmail = process.env.OWNER_EMAIL?.trim().toLowerCase();
+  if (ownerEmail) {
+    const { data: ownerProfile } = await db.from('profiles').select('id').eq('email', ownerEmail).eq('role', 'owner').maybeSingle();
+    if (ownerProfile) await db.from('support_notifications').insert({
+      ticket_id: ticket.id, recipient_id: ownerProfile.id,
+      event_key: `support-ticket-created:${ticket.id}`, notification_type: 'ticket_created',
+    });
+  }
 
   const notificationKey = `support-email:${ticket.id}`;
   const { error: eventInsertError } = await db.from('support_email_events').insert({
