@@ -6,6 +6,8 @@ import { searchWeb } from '@/lib/ai/web-search';
 import { generateText } from '@/lib/ai/provider-registry';
 import { getDefaultTextModel } from '@/lib/ai/model-catalog';
 import { getMainWebsiteGitHubToken } from '@/lib/mcp/github-app-auth';
+import JSZip from 'jszip';
+import { queueGitHubRuntimeJob } from '@/lib/runtime/github-actions';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -19,7 +21,7 @@ const CONFIG_ONLY: Record<string, { configured: () => boolean; summary: string }
   paystack: { configured: () => Boolean(process.env.PAYSTACK_SECRET_KEY), summary: 'Credential is present; no payment or refund operation was attempted.' },
 };
 
-async function runProbe(key: string): Promise<ProbeResult> {
+async function runProbe(key: string, userId: string): Promise<ProbeResult> {
   const started = Date.now();
   const done = (status: ProbeStatus, summary: string, metadata: Record<string, unknown> = {}): ProbeResult =>
     ({ integration_key: key, status, summary, duration_ms: Date.now() - started, metadata });
@@ -66,9 +68,12 @@ async function runProbe(key: string): Promise<ProbeResult> {
       if (!response.ok) return done('unavailable', `GitHub read-only connectivity probe failed (HTTP ${response.status}).`, { http_status: response.status });
       const payload = await response.json().catch(() => ({})) as { private?: boolean; state?: string; name?: string };
       if (key === 'github_app') return done(payload.private === true ? 'healthy' : 'degraded', payload.private === true ? 'GitHub repository is reachable and private.' : 'GitHub repository is reachable but its privacy state was unexpected.', { private_repository: payload.private === true });
-      return done(payload.state === 'active' ? 'healthy' : 'degraded',
-        payload.state === 'active' ? 'Private runtime repository and workflow are reachable.' : 'Runtime workflow is reachable but is not active.',
-        { workflow_name: payload.name || workflow, workflow_state: payload.state || 'unknown', repository });
+      if (payload.state !== 'active') return done('degraded','Runtime workflow is reachable but is not active.',{workflow_name:payload.name||workflow,workflow_state:payload.state||'unknown',repository});
+      const zip = new JSZip();
+      zip.file('runtime-metadata.json',JSON.stringify({healthcheck:true,source:'braverton_owner_integration_probe'}));
+      const archive = Buffer.from(await zip.generateAsync({type:'nodebuffer',compression:'DEFLATE',compressionOptions:{level:3}}));
+      const job = await queueGitHubRuntimeJob({userId,kind:'browser',operation:'healthcheck',archive,metadata:{source:'admin_integration_probe'}});
+      return done('degraded','Workflow is reachable. A real ephemeral Chromium runner healthcheck was queued; it is not marked healthy until the runner returns a successful result.',{workflow_name:payload.name||workflow,workflow_state:payload.state,repository,runtime_job_id:job.job_id,runtime_job_status:'queued'});
     }
     if (key === 'vercel') {
       const token = process.env.VERCEL_TOKEN?.trim();
@@ -93,9 +98,27 @@ export async function GET(req: NextRequest) {
   if (!owner) return NextResponse.json({ error: 'Owner authorization required.' }, { status: 403 });
   const db = adminSupabase();
   const { data: probes, error } = await db.from('braverton_integration_probe_runs')
-    .select('integration_key,status,summary,duration_ms,metadata,created_at')
+    .select('id,integration_key,status,summary,duration_ms,metadata,created_at')
     .order('created_at', { ascending: false }).limit(100);
   if (error) return NextResponse.json({ error: 'Integration probe history is unavailable.' }, { status: 503 });
+  for (const probe of probes || []) {
+    const runtimeJobId = (probe.metadata as Record<string,unknown>|null)?.runtime_job_id;
+    if (probe.integration_key !== 'github_actions_runtime' || typeof runtimeJobId !== 'string') continue;
+    const { data: job } = await db.from('private_runtime_jobs').select('status,result,error').eq('id',runtimeJobId).eq('owner_id',owner.user.id).maybeSingle();
+    if (!job || !['completed','failed'].includes(job.status)) continue;
+    const output = typeof job.result?.stdout === 'string' ? job.result.stdout : '';
+    const success = job.status === 'completed' && job.result?.exit_code === 0 && output.includes('"browser_content_verified":true');
+    let runner: Record<string,unknown> = {};
+    try { runner = JSON.parse(output) as Record<string,unknown>; } catch { /* Keep only safe status fields. */ }
+    await db.from('braverton_integration_probe_runs').update({
+      status: success ? 'healthy' : 'unavailable',
+      summary: success ? 'The ephemeral GitHub Actions runner launched Chromium and completed a local page verification.' : 'The ephemeral runtime healthcheck completed unsuccessfully.',
+      metadata: { ...(probe.metadata as Record<string,unknown>||{}), runtime_job_status:job.status, runner },
+    }).eq('id',probe.id);
+    probe.status = success ? 'healthy' : 'unavailable';
+    probe.summary = success ? 'The ephemeral GitHub Actions runner launched Chromium and completed a local page verification.' : 'The ephemeral runtime healthcheck completed unsuccessfully.';
+    probe.metadata = { ...(probe.metadata as Record<string,unknown>||{}), runtime_job_status:job.status, runner };
+  }
   const latest = new Map<string, unknown>();
   for (const probe of probes || []) if (!latest.has(probe.integration_key)) latest.set(probe.integration_key, probe);
   const mapping = getCapabilityMappingSummary(defs);
@@ -124,7 +147,7 @@ export async function POST(req: NextRequest) {
 
   const results: ProbeResult[] = [];
   for (const key of requested) {
-    const result = await runProbe(key);
+    const result = await runProbe(key,owner.user.id);
     results.push(result);
     const { error } = await adminSupabase().from('braverton_integration_probe_runs').insert({
       integration_key: result.integration_key,
