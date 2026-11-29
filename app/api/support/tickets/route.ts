@@ -65,13 +65,13 @@ export async function POST(req: NextRequest) {
   let emailSent = false;
   let emailStatus = eventInsertError ? 'event_record_failed' : 'pending';
   const accessKey = process.env.WEB3FORMS_ACCESS_KEY || process.env.WEB3FORMS_KEY;
-  const destination = process.env.SUPPORT_EMAIL || process.env.CONTACT_EMAIL || process.env.OWNER_EMAIL;
-  if (!eventInsertError && accessKey && destination) {
+  // The recipient is configured on the Web3Forms access key; the customer email is only a reply-to/contact field.
+  if (!eventInsertError && accessKey) {
     try {
       const response = await fetch('https://api.web3forms.com/submit', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          access_key: accessKey, email: destination,
+          access_key: accessKey, email: user.email || '',
           subject: `Braverton support ${ticket.ticket_reference || ticket.id}: ${ticket.subject}`,
           from_name: 'Braverton Support',
           message: [
@@ -104,7 +104,7 @@ export async function POST(req: NextRequest) {
   } else if (!eventInsertError) {
     emailStatus = 'failed';
     await db.from('support_email_events').update({
-      status: 'failed', attempts: 0, last_error: 'Web3Forms access key or support destination is not configured.',
+      status: 'failed', attempts: 0, last_error: 'Web3Forms access key is not configured.',
       next_attempt_at: null, updated_at: new Date().toISOString(),
     }).eq('event_key', notificationKey);
   }
