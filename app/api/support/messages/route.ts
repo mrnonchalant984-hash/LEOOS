@@ -89,16 +89,34 @@ export async function PATCH(req: NextRequest) {
   }
   const db = adminSupabase();
   const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  const { data: current, error: currentError } = await db.from('marketplace_support_tickets')
+    .select('id,user_id,status,priority,assigned_to').eq('id', body.ticketId).maybeSingle();
+  if (currentError || !current) return NextResponse.json({ error: 'Ticket not found.' }, { status: 404 });
   if (typeof body.status === 'string') {
     patch.status = body.status;
-    if (body.status === 'resolved' || body.status === 'closed') patch.resolved_at = new Date().toISOString();
+    patch.resolved_at = body.status === 'resolved' || body.status === 'closed' ? new Date().toISOString() : null;
   }
   if (typeof body.priority === 'string') patch.priority = body.priority;
   if (typeof body.resolutionNote === 'string') patch.resolution_note = body.resolutionNote.trim().slice(0, 2000);
-  if (typeof body.assignedTo === 'string') patch.assigned_to = body.assignedTo;
+  if (body.assignedTo === null) patch.assigned_to = null;
+  else if (typeof body.assignedTo === 'string') {
+    if (!/^[0-9a-f-]{36}$/i.test(body.assignedTo)) return NextResponse.json({ error: 'A valid support assignee is required.' }, { status: 400 });
+    const { data: assignee } = await db.from('profiles').select('id,role').eq('id', body.assignedTo).maybeSingle();
+    if (!assignee || !['owner','support_admin'].includes(assignee.role)) return NextResponse.json({ error: 'Assignee must be a verified owner or support administrator.' }, { status: 400 });
+    patch.assigned_to = assignee.id;
+  }
   const { data, error } = await db.from('marketplace_support_tickets').update(patch)
-    .eq('id', body.ticketId).select('id,ticket_reference,status,priority,assigned_to,resolved_at').maybeSingle();
+    .eq('id', body.ticketId).select('id,ticket_reference,user_id,status,priority,assigned_to,resolved_at').maybeSingle();
   if (error) return NextResponse.json({ error: 'Ticket could not be updated.' }, { status: 503 });
   if (!data) return NextResponse.json({ error: 'Ticket not found.' }, { status: 404 });
+  const notificationType = current.status !== data.status ? 'status_changed'
+    : current.assigned_to !== data.assigned_to ? 'assignment_changed' : null;
+  if (notificationType) {
+    await db.from('support_notifications').insert({
+      ticket_id: data.id, recipient_id: data.user_id,
+      event_key: `support-${notificationType}:${data.id}:${Date.now()}`,
+      notification_type: notificationType,
+    });
+  }
   return NextResponse.json({ ticket: data });
 }
