@@ -12,7 +12,7 @@ test('owner plan overrides are resolved before paid subscription rows', () => {
   assert.match(resolver, /revoked_at/);
   assert.match(api, /requireOwner\(req\)/);
   assert.match(api, /payment_required: false, checkout_started: false/);
-  assert.doesNotMatch(api, /paystack|initialize.*payment|checkout/i);
+  assert.doesNotMatch(api, /paystack|initialize.*payment|checkout\s*\(/i);
   assert.match(migration, /owner_plan_entitlement_overrides/);
 });
 
