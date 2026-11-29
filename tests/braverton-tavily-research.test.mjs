@@ -20,8 +20,8 @@ test('URL-only research is accepted by the central web_research tool', async () 
 test('research uses Tavily search and Extract with a validated DNS-pinned URL preflight', async () => {
   const adapter = await read('../lib/ai/web-search.ts');
   const route = await read('../app/api/research/route.ts');
-  assert.match(adapter, /api\.tavily\.com\\\/search/);
-  assert.match(adapter, /api\.tavily\.com\\\/extract/);
+  assert.match(adapter, /https:\/\/api\.tavily\.com\/\$\{endpoint\}/);
+  assert.match(adapter, /endpoint: 'search' \| 'extract'/);
   assert.match(adapter, /TAVILY_API_KEY/);
   assert.match(route, /await extractWeb\(preflight\)/);
   assert.match(route, /validatePublicSiteUrl\(page\.url\)/);
