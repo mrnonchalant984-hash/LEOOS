@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { containsGithubSecret, isSafeGithubPath, isSafeGithubRef } from '../lib/integrations/github-repository-security.ts';
+import { containsGithubSecret, isSafeGithubPath, isSafeGithubRef, isSensitiveGithubPath } from '../lib/integrations/github-repository-security.ts';
 const route = readFileSync(new URL('../app/api/integrations/[provider]/[action]/route.ts', import.meta.url), 'utf8');
 const tools = readFileSync(new URL('../lib/ai/tool-orchestrator.ts', import.meta.url), 'utf8');
 const chat = readFileSync(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
@@ -56,6 +56,8 @@ test('Bram prompt requires complete file reads and honest delivery states', () =
 test('GitHub path and ref validators reject traversal and unsafe ref syntax', () => {
   assert.equal(isSafeGithubPath('src/app.ts'), true);
   assert.equal(isSafeGithubPath('.gitignore'), true);
+  assert.equal(isSensitiveGithubPath('.env.local'), true);
+  assert.equal(isSensitiveGithubPath('src/credentials.json'), true);
   for (const path of ['../secret.txt','src/../../secret.txt','/etc/passwd','src\\\\file.ts','src//file.ts']) assert.equal(isSafeGithubPath(path), false, path);
   assert.equal(isSafeGithubRef('feature/bram-work'), true);
   for (const ref of ['../main','feature/../main','main?query','feature\\\\branch','refs//heads/main']) assert.equal(isSafeGithubRef(ref), false, ref);

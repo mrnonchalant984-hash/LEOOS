@@ -3,7 +3,7 @@ import { adminSupabase, getProfile } from '@/lib/auth';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
 import { openConnectionConfig, sealConnectionConfig, type CustomerProvider } from '@/lib/integrations/customer-connections';
 import { getGitHubAppInstallationTokenForId } from '@/lib/mcp/github-app-auth';
-import { containsGithubSecret, isSafeGithubPath, isSafeGithubRef } from '@/lib/integrations/github-repository-security';
+import { containsGithubSecret, isSafeGithubPath, isSafeGithubRef, isSensitiveGithubPath } from '@/lib/integrations/github-repository-security';
 
 export const runtime = 'nodejs';
 type Json = Record<string, unknown>;
@@ -228,7 +228,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
       result = { repo, branch, truncated: tree.truncated === true, entries, files: entries.filter(item => item.type === 'blob'), directories: entries.filter(item => item.type === 'tree') };
     } else if (provider === 'github' && action === 'commit-files') {
       const repo = typeof body.repo === 'string' ? body.repo : '';
-      const branch = typeof body.branch === 'string' ? body.branch : 'main';
+      const branch = typeof body.branch === 'string' ? body.branch : '';
       const files = Array.isArray(body.files) ? body.files as Json[] : [];
       if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo) || !/^[A-Za-z0-9_.\/-]{1,200}$/.test(branch) || files.length < 1 || files.length > 50) throw new Error('Provide a valid repository, branch, and 1–50 files.');
       if (body.confirm !== true) throw new Error('Explicit confirmation is required before committing to the connected repository.');

@@ -14,3 +14,7 @@ export function isSafeGithubPath(path: string): boolean {
 export function containsGithubSecret(value: string): boolean {
   return /-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----|\b(?:ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|gho_[A-Za-z0-9]{30,}|sk-[A-Za-z0-9_-]{24,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{20,}|AIza[0-9A-Za-z_-]{30,}|whsec_[A-Za-z0-9]{20,})\b|(?:^|\n)\s*(?:GITHUB_TOKEN|GEMINI_API_KEY|TAVILY_API_KEY|SUPABASE_SERVICE_ROLE_KEY|PAYSTACK_SECRET_KEY)\s*=\s*[^\s#]+/i.test(value);
 }
+
+export function isSensitiveGithubPath(path: string): boolean {
+  return /(^|\\/)\\.env(?:\\.|$)|(^|\\/)(?:node_modules|\\.git|credentials?|secrets?)(?:\\.|\\/|$)|private[-_]?key/i.test(path);
+}
