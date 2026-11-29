@@ -77,3 +77,8 @@ test('legacy single and multi-file writes require explicit feature branches and 
   assert.ok(tools.includes("required: ['repo', 'branch', 'files', 'confirm']"));
   assert.ok(route.includes('?ref=${encodeURIComponent(targetBranch)}'));
 });
+
+test('Bram activity UI maps GitHub tools to truthful operation-specific execution labels', () => {
+  const widget = readFileSync(new URL('../components/LEOWidget.tsx', import.meta.url), 'utf8');
+  for (const label of ['Inspecting authorized repositories','Reading source file','Creating working branch','Updating repository files','Checking GitHub Actions','Reviewing commit diff','Creating pull request']) assert.ok(widget.includes(label));
+});
