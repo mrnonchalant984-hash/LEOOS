@@ -22,12 +22,15 @@ test('MCP agent invocation accepts a structured project UUID and validates works
 });
 
 test('Bram voice uses dedicated transcription and current TTS model defaults through shared chat orchestration', () => {
-  assert.match(voiceRoute, /LEO_GEMINI_AUDIO_MODEL\?\.trim\(\) \|\| 'gemini-3\.5-transcribe'/);
+  assert.doesNotMatch(voiceRoute, /LEO_GEMINI_AUDIO_MODEL\?\.trim\(\)\s*\|\|/);
   assert.ok(voiceRoute.includes("const ttsModel = 'gemini-3.8-flash-lite-tts'"));
   assert.ok(voiceRoute.includes("const audioModel = 'gemini-3.5-transcribe'"));
   assert.match(voiceRoute, /configuredTtsModel && configuredTtsModel !== ttsModel/);
   assert.match(voiceRoute, /createUserAssistantTools\(ctx\.user\.id/);
   assert.match(voiceRoute, /getLeoSystemPrompt\(\)/);
+  assert.match(voiceRoute, /allowSpecialistExecution: allowVoiceSpecialists/);
+  assert.match(voiceRoute, /executeBramSpecialistTeam\(/);
+  assert.match(voiceRoute, /Bram remains the single central orchestrator/);
 });
 
 const manager = await readFile(new URL('../lib/agents/manager.ts', import.meta.url), 'utf8');
