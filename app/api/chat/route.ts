@@ -87,10 +87,13 @@ function isRepositoryWriteIntent(message: string) {
 }
 
 function isApprovedPlatformWriteIntent(message: string) {
-  const asksToWrite = /\b(?:deploy|redeploy|promote|rollback|apply|run|execute|migrate|create|update|delete|alter|change|modify|configure|connect|disconnect|enable|disable|restart|restore)\b/i.test(message);
+  const action = /\b(?:deploy|redeploy|promote|rollback|apply|execute|migrate|create|update|delete|alter|change|modify|configure|connect|disconnect|enable|disable|restart|restore|drop|insert|upsert|write|publish|release|revert)\b/i.test(message);
+  const runMigration = /\brun\b/i.test(message) && /\bmigrations?\b/i.test(message);
   const namesPlatformTarget = /\b(?:vercel|supabase|database|schema|migration|deployment|production|hosting|project settings|environment variables?|mcp integration)\b/i.test(message);
-  const negatesAction = /\b(?:do not|don't|never|not)\b.{0,48}\b(?:deploy|redeploy|promote|rollback|apply|run|execute|migrate|create|update|delete|alter|change|modify|configure|connect|disconnect|enable|disable|restart|restore)\b/i.test(message);
-  return asksToWrite && namesPlatformTarget && !negatesAction;
+  const negatesAction = /\b(?:do not|don't|never|not|without)\b.{0,48}\b(?:deploy|redeploy|promote|rollback|apply|execute|migrate|create|update|delete|alter|change|modify|configure|connect|disconnect|enable|disable|restart|restore|drop|insert|upsert|write|publish|release|revert)\b/i.test(message);
+  const informational = /\b(?:how (?:do|can|to)|what (?:is|does|happens)|should i|can you explain|explain|tell me about|would it be safe to)\b/i.test(message);
+  const conditional = /\b(?:if (?:needed|required|necessary)|only if|unless)\b/i.test(message);
+  return (action || runMigration) && namesPlatformTarget && !negatesAction && !informational && !conditional;
 }
 
 export async function GET(req: NextRequest) {
@@ -565,7 +568,7 @@ export async function POST(req: NextRequest) {
       knowledgeContext = "";
     }
     let capabilityContext = '';
-    if (mode === 'tools' || buildMode || repositoryWorkflow || webResearchWorkflow || websiteWriteWorkflow || requestedWorkMode === true) {
+    if (mode === 'tools' || buildMode || repositoryWorkflow || webResearchWorkflow || websiteWriteWorkflow || platformWriteWorkflow || requestedWorkMode === true) {
       try {
         const capabilityUrl = new URL('/api/bram/capabilities', req.url);
         capabilityUrl.searchParams.set('timezone', localTimezone);
