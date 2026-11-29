@@ -2,7 +2,7 @@
 
 Branch: `fix/bram-agent-orchestration-p0-p2` (PR #63)
 Companion runtime branch: `feat/braverton-runtime-transformation`
-Status: **audit started; implementation not yet complete; not production-ready**
+Status: **implementation expanded; database migrations applied to connected Supabase project; end-to-end release verification still open**
 
 This ledger records verified repository facts and acceptance gates. A UI, registry entry, schema object, or queued job is not treated as a working capability until its server-side execution path and authorization are tested.
 
@@ -101,3 +101,43 @@ The following real code has now been added on the PR branch:
 - Latest PR CI/build checks must pass on the final head before the code can be considered release-candidate ready.
 
 These are explicitly outstanding. Do not treat the implementation ledger or static tests as proof of end-to-end production readiness.
+
+
+## Verified update — 2026-11-29 (PR #63 continuation)
+
+### Tavily-backed Bram research
+- Extended `lib/ai/web-search.ts` to use Tavily Search and Tavily Extract with the existing server-only `TAVILY_API_KEY`; no alternate paid provider or frontend key exposure was introduced.
+- Search uses advanced depth, bounded results and a news topic for recent/current queries. Tavily rate limits and exhausted allowance fail explicitly; transient provider failures receive one bounded retry.
+- `app/api/research/route.ts` accepts URL-only requests, preflights supplied URLs through the existing DNS-pinned public fetcher (including redirect validation), then uses Tavily Extract on the validated final public URLs. The existing bounded same-site crawler remains as supplemental retrieval/fallback and respects robots.txt.
+- `app/api/chat/route.ts` classifies a supplied URL as a read-only research task even without additional words. `web_research` now accepts either a question, URLs, or both inside Bram's normal tool flow.
+- Search and extraction outputs are treated as untrusted source data; research synthesis can cite only retrieved source URLs. Safe execution telemetry records counts and duration, not API credentials or raw user content.
+- Added mocked adapter tests and static regression tests. **A live Tavily search and live supplied-URL extraction have not been run from this workflow because the production secret is not exposed to this repository session.** Configure/verify the existing server secret and test from the Braverton chat before claiming live-provider readiness.
+- Specialist access remains capability-gated by each agent's `web_search` permission; it is not granted merely because an agent is registered.
+
+### Team management and reporting
+- Added `braverton_team_tasks` and `braverton_team_activity` with status, priority, optional member/registered-engineer assignment, due dates, and an activity timeline.
+- Added owner-only task CRUD/status API at `app/api/admin/teams/tasks/route.ts` and task/activity reporting UI in `app/admin/teams/page.tsx`.
+- Task assignment validates that a person or engineer already belongs to the selected team. Team task updates are audited to the team's activity timeline.
+
+### Support operations
+- Added an authenticated Web3Forms retry endpoint at `app/api/cron/support-email-retries/route.ts`, with bounded batches, idempotent attempt updates, exponential backoff and a five-attempt cap.
+- Added `.github/workflows/braverton-support-email-retries.yml` for scheduled/manual execution. The repository must have `CRON_SECRET` configured and `BRAVERTON_APP_URL` set as a repository variable (or use the documented Braverton app URL); the workflow is not live until those settings and deployment are present.
+- Admin replies and ticket status/assignment changes create customer notification records. Ticket conversations remain in-app; notifications are not represented as email delivery.
+
+### Database migration and RLS verification
+- Applied the owner/team/support migration to the connected healthy Supabase project. Its recorded database version is `20261129151418`.
+- Applied the team task/activity migration to the same project. Its recorded database version is `20261129151708`.
+- The two migration filenames in this branch have been aligned to those exact applied database versions to avoid migration-history drift.
+- Verified all nine newly added owner/team/support tables and the two task/activity tables have RLS enabled. Direct `SELECT` privileges are false for both `anon` and `authenticated`; service-role `SELECT` is true. The application accesses them only through authenticated server routes.
+- Supabase Security Advisor reports the existing project-wide informational `rls_enabled_no_policy` baseline and pre-existing warnings for mutable function search path, publicly executable security-definer functions and leaked-password protection. The newly added service-mediated tables intentionally have no client policies because all client grants are revoked; this is not a cross-account end-to-end API test.
+- Cross-account tests using two real authenticated customer sessions, owner/non-owner account integration tests, and a live Web3Forms delivery test remain to be run. Do not treat SQL privilege checks or static tests as substitutes for those tests.
+
+### Remaining release blockers
+- Run the complete PR CI suite, typecheck and production build on the final branch head.
+- Verify the real Tavily key with live general search, technical search, direct URL extraction and an inaccessible URL from Bram chat.
+- Verify Web3Forms delivery and the retry workflow with configured secrets.
+- Complete real two-account support isolation tests and owner/non-owner authorization tests.
+- Complete safe live connectivity probes and per-agent executor mapping for the 63 registered engineer definitions; registry inventory is not live connectivity.
+- Add or verify full support-admin role provisioning, attachments and customer notification UI. Refund review remains a manual workflow and must not initiate payments.
+- Verify all effective-plan feature gates and concurrent/expiry/revocation behavior against authenticated test accounts.
+- PR #63 remains draft, unmerged and undeployed. Database schema migrations have been applied to the connected Supabase project as explicitly requested; application code has not been merged or deployed.
