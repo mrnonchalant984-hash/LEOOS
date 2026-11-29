@@ -321,7 +321,7 @@ export async function POST(req: NextRequest) {
     const webResearchWorkflow = Boolean(ctx && !customAgent && (isWebsiteResearchIntent(message) || websiteWriteWorkflow));
     const repositoryWriteWorkflow = Boolean(repositoryWorkflow && isRepositoryWriteIntent(message));
     const accountReadWorkflow = Boolean(ctx && !customAgent && /\b(my account|my subscription|subscription status|billing history|payment history|my payments|my plan|what plan am i on|transaction history|renewal status)\b/i.test(message));
-    const pricingWorkflow = Boolean(ctx && !customAgent && /\\b(pric(?:e|ing)|plan|subscription|billing|cost|how much|promo|promotion)\\b/i.test(message));
+    const pricingWorkflow = Boolean(ctx && !customAgent && /\b(pric(?:e|ing)|plan|subscription|billing|cost|how much|promo|promotion)\b/i.test(message));
     const browserWorkflow = Boolean(owner && !customAgent && isBrowserTaskIntent(message));
     if (requestedWebSearch === true && (mode === 'tools' || buildMode || repositoryWorkflow)) {
       return NextResponse.json({
