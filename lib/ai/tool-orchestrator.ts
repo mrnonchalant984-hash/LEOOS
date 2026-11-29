@@ -276,7 +276,7 @@ export async function createUserAssistantTools(
   // Repository read tools are independent of project-builder/write capabilities.
   // This is essential for read-only specialists such as Code Review and Security.
   if (options?.allowWebResearch) {
-    const tool = { name: 'web_research', description: 'Search the public web and read supplied public URLs. For each supplied website, safely follow relevant same-site links (respecting robots.txt) up to the requested page/depth limits. This tool is read-only: it never submits forms, logs in, purchases, or changes website content.', inputSchema: { type: 'object', properties: { query: { type: 'string' }, urls: { type: 'array', items: { type: 'string' } }, max_pages: { type: 'integer' }, crawl_depth: { type: 'integer' } }, required: ['query'], additionalProperties: false } };
+    const tool = { name: 'web_research', description: 'Search the public web and read supplied public URLs. For each supplied website, safely follow relevant same-site links (respecting robots.txt) up to the requested page/depth limits. This tool is read-only: it never submits forms, logs in, purchases, or changes website content.', inputSchema: { type: 'object', properties: { query: { type: 'string' }, urls: { type: 'array', items: { type: 'string' } }, max_pages: { type: 'integer' }, crawl_depth: { type: 'integer' } }, additionalProperties: false } };
     tools.push(tool as AssistantTool);
     references.set('web_research', { kind: 'web_research' });
   }
@@ -497,9 +497,9 @@ export async function createUserAssistantTools(
       if (!options?.request || !options.allowWebResearch) return { text: 'Website research is not enabled for this request.', isError: true };
       const query = typeof args.query === 'string' ? args.query.trim().slice(0, 4000) : '';
       const urls = Array.isArray(args.urls) ? args.urls.filter((url): url is string => typeof url === 'string').slice(0, 5) : [];
-      if (!query || urls.some(url => url.length > 2048)) return { text: 'Provide a research question and up to five valid public URLs.', isError: true };
+      if ((!query && !urls.length) || urls.some(url => url.length > 2048)) return { text: 'Provide a research question or up to five valid public URLs.', isError: true };
       try {
-        const result = await postAsUser(options.request, '/api/research', { query, urls, max_pages: args.max_pages, crawl_depth: args.crawl_depth });
+        const result = await postAsUser(options.request, '/api/research', { ...(query ? { query } : {}), urls, max_pages: args.max_pages, crawl_depth: args.crawl_depth });
         return { text: JSON.stringify(result) };
       } catch (error) {
         return { text: error instanceof Error ? error.message : 'Website research could not be completed.', isError: true };
