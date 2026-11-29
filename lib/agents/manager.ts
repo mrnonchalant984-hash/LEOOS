@@ -160,7 +160,7 @@ export async function executeBramSpecialistTeam(
   if (!task.trim() || task.length > 8_000) throw new Error('Specialist tasks must contain between 1 and 8,000 characters.');
   if (requestedAgentIds && requestedAgentIds.length > 4) throw new Error('Bram can delegate to at most four specialists per task.');
   const allowedIds = owner ? null : (meta.allowedAgentIds || []);
-  if (!owner && !allowedIds.length) throw new Error('The current plan does not include specialist orchestration.');
+  if (!owner && !(allowedIds?.length)) throw new Error('The current plan does not include specialist orchestration.');
   const eligible = (agent: AgentDefinition) =>
     !['bram', 'leo-manager', 'image', 'video'].includes(agent.id) &&
     !isBrowserAgent(agent) &&
@@ -208,7 +208,8 @@ export async function executeBramSpecialistTeam(
         metadata: { parent_run_id: parentRunId, parent_session_id: meta.sessionId || null, delegated_by: 'bram', execution_mode: 'read_only_specialist_handoff' },
       }).select('id').single();
       if (insertError || !child) throw new Error('Could not create an audited child run.');
-      childId = child.id;
+      const activeChildId = child.id;
+      childId = activeChildId;
       const readOnlyAgent: AgentDefinition = {
         ...specialist,
         // Plan entitlements explicitly authorize this read-only handoff. Remove
@@ -220,13 +221,13 @@ export async function executeBramSpecialistTeam(
         instructions: `${specialist.instructions} This is a read-only delegated analysis from Bram. Do not modify files, write to databases, send messages, submit forms, make purchases, or deploy. Return findings, evidence, uncertainties, and recommended next steps to Bram.`,
       };
       const raw = await runAgent(readOnlyAgent, task, `[Bram delegation: read-only specialist task]\n${context.slice(0, 12000)}`, owner, {
-        runId: childId, userId: meta.userId, request: meta.request, persistAgentRun: true, delegatedBy: 'bram',
+        runId: activeChildId, userId: meta.userId, request: meta.request, persistAgentRun: true, delegatedBy: 'bram',
       });
       const parsed = parseAgentExecutionResult(raw);
       const output = parsed?.result || raw;
       const { error: finishError } = await childDb.from('agent_runs').update({
         status: 'completed', result: String(output).slice(0, 12000), completed_at: new Date().toISOString(),
-      }).eq('id', childId).eq('user_id', meta.userId);
+      }).eq('id', activeChildId).eq('user_id', meta.userId);
       if (finishError) throw new Error('Could not persist the specialist result.');
       return { agent_id: specialist.id, agent_name: specialist.name, run_id: childId, status: 'completed', result: String(output).slice(0, 8000) };
     } catch (error) {
