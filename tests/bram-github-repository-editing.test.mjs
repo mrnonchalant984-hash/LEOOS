@@ -57,6 +57,8 @@ test('GitHub path and ref validators reject traversal and unsafe ref syntax', ()
   assert.equal(isSafeGithubPath('src/app.ts'), true);
   assert.equal(isSafeGithubPath('.gitignore'), true);
   assert.equal(isSensitiveGithubPath('.env.local'), true);
+  assert.equal(isSensitiveGithubPath('node_modules/pkg/index.js'), true);
+  assert.equal(isSensitiveGithubPath('src/app.ts'), false);
   assert.equal(isSensitiveGithubPath('src/credentials.json'), true);
   for (const path of ['../secret.txt','src/../../secret.txt','/etc/passwd','src\\\\file.ts','src//file.ts']) assert.equal(isSafeGithubPath(path), false, path);
   assert.equal(isSafeGithubRef('feature/bram-work'), true);

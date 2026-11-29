@@ -16,5 +16,10 @@ export function containsGithubSecret(value: string): boolean {
 }
 
 export function isSensitiveGithubPath(path: string): boolean {
-  return /(^|\\/)\\.env(?:\\.|$)|(^|\\/)(?:node_modules|\\.git|credentials?|secrets?)(?:\\.|\\/|$)|private[-_]?key/i.test(path);
+  const segments = path.toLowerCase().split('/');
+  return segments.some(segment =>
+    segment === '.env' || segment.startsWith('.env.') ||
+    ['node_modules', '.git', 'credentials', 'credential', 'secrets', 'secret'].includes(segment) ||
+    /private[-_]?key/.test(segment)
+  );
 }

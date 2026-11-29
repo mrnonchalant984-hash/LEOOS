@@ -196,7 +196,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
       const repositoryInfo = await providerFetch(`https://api.github.com/repos/${repo}`, c.token, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Braverton' } });
       const branch = branchInput || String(repositoryInfo.default_branch || '');
       if (!isSafeGithubRef(branch)) throw new Error('The repository default branch could not be resolved.');
-      if (/(^|\/)\.env(?:\.|$)|(^|\/)(?:credentials?|secrets?)(?:\.|\/|$)|private[-_]?key/i.test(path)) throw new Error('Secret and environment files cannot be read through the repository agent.');
+      if (isSensitiveGithubPath(path)) throw new Error('Secret and environment files cannot be read through the repository agent.');
       const encodedPath = path.split('/').map(encodeURIComponent).join('/');
       const file = await providerFetch(`https://api.github.com/repos/${repo}/contents/${encodedPath}?ref=${encodeURIComponent(branch)}`, c.token, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'LeonardX', 'X-GitHub-Api-Version': '2022-11-28' } });
       if (typeof file.content !== 'string' || file.encoding !== 'base64') throw new Error('GitHub returned a directory, binary file, or unsupported file encoding.');
@@ -239,8 +239,8 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
       const normalized = files.map(file => {
         const path = typeof file.path === 'string' ? file.path : '';
         const content = typeof file.content === 'string' ? file.content : '';
-        if (!/^(?!\/)(?!.*(?:^|\/)\.\.(?:\/|$))[A-Za-z0-9_.@/-]{1,240}$/.test(path) || content.length > 256_000 || seen.has(path)) throw new Error('A changed file has an invalid path, duplicate path, or exceeds 256 KB.');
-        if (/(^|\/)\.env(?:\.|$)|(^|\/)node_modules(?:\/|$)|(^|\/)\.git(?:\/|$)|private[-_]?key/i.test(path) || containsGithubSecret(content)) throw new Error('Credential, secret, or generated dependency files cannot be committed.');
+        if (!isSafeGithubPath(path) || content.length > 256_000 || seen.has(path)) throw new Error('A changed file has an invalid path, duplicate path, or exceeds 256 KB.');
+        if (isSensitiveGithubPath(path) || containsGithubSecret(content)) throw new Error('Credential, secret, or generated dependency files cannot be committed.');
         seen.add(path);
         const expectedSha = typeof file.expected_sha === 'string' ? file.expected_sha : '';
         return { path, content, expectedSha };
@@ -270,12 +270,12 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
       result = { committed: true, repo, branch, commit_sha: commitSha, files: normalized.map(file => file.path), commit_url: `https://github.com/${repo}/commit/${commitSha}` };
     } else if (provider === 'github' && action === 'commit-file') {
       const repo = typeof body.repo === 'string' ? body.repo : ''; const path = typeof body.path === 'string' ? body.path : ''; const content = typeof body.content === 'string' ? body.content : '';
-      if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo) || !/^(?!\/)(?!.*(?:^|\/)\.\.(?:\/|$))[A-Za-z0-9_.@/-]{1,240}$/.test(path) || content.length > 500_000) throw new Error('Provide a valid owner/repository, safe file path, and content under 500 KB.');
+      if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo) || !isSafeGithubPath(path) || content.length > 500_000) throw new Error('Provide a valid owner/repository, safe file path, and content under 500 KB.');
       if (body.confirm !== true) throw new Error('Explicit confirmation is required before committing to the connected repository.');
       const repositoryInfo = await assertGithubRepoWritable(repo, c.token);
       const targetBranch = typeof body.branch === 'string' ? body.branch : '';
       if (!isSafeGithubRef(targetBranch) || targetBranch === repositoryInfo.default_branch) throw new Error('File commits require an explicit non-default feature branch.');
-      if (/(^|\/)\.env(?:\.|$)|(^|\/)(?:node_modules|\.git|credentials?|secrets?)(?:\.|\/|$)|private[-_]?key/i.test(path) || containsGithubSecret(content) || content.includes('\0')) throw new Error('Credential, secret, environment, binary, or generated dependency files cannot be committed.');
+      if (isSensitiveGithubPath(path) || containsGithubSecret(content) || content.includes('\0')) throw new Error('Credential, secret, environment, binary, or generated dependency files cannot be committed.');
       const encodedPath = path.split('/').map(encodeURIComponent).join('/');
       const prior = await fetch(`https://api.github.com/repos/${repo}/contents/${encodedPath}?ref=${encodeURIComponent(targetBranch)}`, { headers: { Authorization: `Bearer ${c.token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'LeonardX' }, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15000) });
       let sha: string | undefined; if (prior.ok) { const data = await prior.json() as Json; if (typeof data.sha === 'string') sha = data.sha; if (body.expected_sha !== sha) throw new Error('Read the complete existing file with github_read_file and pass its current expected_sha before updating it.'); } else if (prior.status === 404) { if (body.expected_sha) throw new Error('The file no longer exists; refresh the repository before retrying.'); } else throw new ProviderOperationError(`GitHub file lookup failed with HTTP ${prior.status}.`, prior.status, prior.headers.get('retry-after'));
@@ -383,7 +383,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
       const repositoryInfo = await assertGithubRepoWritable(repo, c.token);
       if (typeof repositoryInfo.default_branch === 'string' && repositoryInfo.default_branch === branch) throw new Error('Bram cannot write directly to this repository default branch. Create or select a dedicated feature branch.');
       if (body.confirm !== true) throw new Error('Repository file mutations require confirm=true after the proposed diff is reviewed.');
-      const pathPattern = /^(?!\/)(?!.*(?:^|\/)\.\.(?:\/|$))[A-Za-z0-9_.@/-]{1,240}$/;
+      const pathPattern = isSafeGithubPath;
       const seen = new Set<string>();
       const normalized = operations.map(operation => {
         const kind = String(operation.operation || '');
@@ -391,7 +391,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
         const previousPath = typeof operation.previous_path === 'string' ? operation.previous_path : '';
         const content = typeof operation.content === 'string' ? operation.content : '';
         if (!['create','update','delete','rename'].includes(kind) || !pathPattern.test(path) || seen.has(path) || (kind === 'rename' && (!pathPattern.test(previousPath) || previousPath === path || seen.has(previousPath)))) throw new Error('A file operation has an invalid type, path, or duplicate path.');
-        if (/(^|\/)\.env(?:\.|$)|(^|\/)(?:node_modules|\.git|credentials?|secrets?)(?:\.|\/|$)|private[-_]?key/i.test(path) || /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|\b(?:ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|sk-[A-Za-z0-9_-]{24,}|AKIA[0-9A-Z]{16})\b/.test(content) || content.includes('\0')) throw new Error('Credential, secret, binary, or generated dependency files cannot be changed.');
+        if (isSensitiveGithubPath(path) || containsGithubSecret(content) || content.includes('\0')) throw new Error('Credential, secret, binary, or generated dependency files cannot be changed.');
         if ((kind === 'create' || kind === 'update') && content.length > 256_000) throw new Error('A file exceeds the 256 KB text limit.');
         if ((kind === 'update' || kind === 'delete' || kind === 'rename') && !/^[0-9a-f]{40}$/i.test(String(operation.expected_sha || ''))) throw new Error('Updates, deletions, and renames require the current file blob SHA from a fresh read.');
         seen.add(path); if (kind === 'rename') seen.add(previousPath);
