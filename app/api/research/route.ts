@@ -128,7 +128,9 @@ export async function POST(req: NextRequest) {
     if (urls.some(url => url.length > 2048)) return json({ error: 'A research URL is too long.' }, 400);
     const researchStartedAt = Date.now();
     const retrievedAt = new Date().toISOString();
-    const safeUrls = urls.map(raw => validatePublicSiteUrl(raw).toString());
+    let safeUrls: string[] = [];
+    try { safeUrls = urls.map(raw => validatePublicSiteUrl(raw).toString()); }
+    catch { return json({ error: 'One or more URLs are not permitted public HTTP(S) addresses.', code: 'UNSAFE_RESEARCH_URL' }, 400); }
     const searchResults: WebSearchResult[] = requestedQuery && process.env.TAVILY_API_KEY?.trim() ? await searchWeb(query) : [];
     const safeSearchResults = searchResults.filter(item => {
       try { validatePublicSiteUrl(item.url); return true; } catch { return false; }
@@ -145,11 +147,14 @@ export async function POST(req: NextRequest) {
       try {
         // Resolve redirects through the existing DNS-pinned fetcher first. Only
         // pass its validated final public URLs to Tavily Extract.
-        const preflight = await Promise.all(safeUrls.map(async url => {
-          const page = await fetchPublicText(url);
-          return validatePublicSiteUrl(page.url).toString();
+        const preflightResults = await Promise.all(safeUrls.map(async url => {
+          try {
+            const page = await fetchPublicText(url);
+            return validatePublicSiteUrl(page.url).toString();
+          } catch { return null; }
         }));
-        extractedPages = await extractWeb(preflight);
+        const preflight = preflightResults.filter((url): url is string => Boolean(url));
+        if (preflight.length) extractedPages = await extractWeb(preflight);
       } catch (error) {
         console.warn('Tavily URL extraction failed or public URL preflight was blocked; attempting safe page fetch', {
           reason: error instanceof Error ? error.name : 'unknown',
