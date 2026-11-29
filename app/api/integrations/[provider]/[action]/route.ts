@@ -265,6 +265,15 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
       if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) throw new Error('Provide a valid owner/repository.');
       const response = await providerFetch(`https://api.github.com/repos/${repo}/pulls?state=${state}&per_page=50`, c.token, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Braverton' } });
       result = { repo, pull_requests: (Array.isArray(response) ? response as Json[] : []).map(row => ({ number: row.number, title: row.title, state: row.state, draft: row.draft === true, head: (row.head as Json | undefined)?.ref, base: (row.base as Json | undefined)?.ref, head_sha: (row.head as Json | undefined)?.sha, html_url: row.html_url })).slice(0, 50) };
+    } else if (provider === 'github' && action === 'commit-diff') {
+      const repo = typeof body.repo === 'string' ? body.repo : '';
+      const sha = typeof body.sha === 'string' ? body.sha : '';
+      if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo) || !/^[0-9a-f]{40}$/i.test(sha)) throw new Error('Provide a valid repository and full commit SHA.');
+      const response = await fetch(\`https://api.github.com/repos/\${repo}/commits/\${sha}\`, { headers: { Authorization: \`Bearer \${c.token}\`, Accept: 'application/vnd.github.v3.diff', 'User-Agent': 'Braverton' }, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(20000) });
+      if (!response.ok) throw new ProviderOperationError(\`GitHub commit diff failed with HTTP \${response.status}.\`);
+      const diff = await response.text();
+      if (diff.length > 300_000) throw new Error('Commit diff exceeds the 300 KB inspection limit.');
+      result = { repo, sha, diff };
     } else if (provider === 'github' && action === 'pull-request-diff') {
       const repo = typeof body.repo === 'string' ? body.repo : '';
       const number = Number(body.number);
@@ -374,6 +383,6 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
   }
 }
 function supportedActions(provider: CustomerProvider) {
-  const actions: Partial<Record<CustomerProvider, string[]>> = { github: ['create-repo','create-branch','read-file','repository-tree','commit-file','commit-files','commit-status','repositories','commit-history','branch-list','pull-requests','pull-request-diff','create-pull-request','update-pull-request','apply-changes'], vercel: ['create-project','deploy-git-repo','deployment-status','delete-deployment'], supabase: ['apply-migration'], firebase: ['project','firestore-document'], youtube: ['channel','analytics'], meta: ['pages','page-insights','send-message'], whatsapp_business: ['send'] };
+  const actions: Partial<Record<CustomerProvider, string[]>> = { github: ['create-repo','create-branch','read-file','repository-tree','commit-file','commit-files','commit-status','repositories','commit-history','branch-list','pull-requests','pull-request-diff','commit-diff','create-pull-request','update-pull-request','apply-changes'], vercel: ['create-project','deploy-git-repo','deployment-status','delete-deployment'], supabase: ['apply-migration'], firebase: ['project','firestore-document'], youtube: ['channel','analytics'], meta: ['pages','page-insights','send-message'], whatsapp_business: ['send'] };
   return actions[provider] || [];
 }

@@ -6,8 +6,8 @@ const tools = readFileSync(new URL('../lib/ai/tool-orchestrator.ts', import.meta
 const chat = readFileSync(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
 
 test('repository discovery, branches, commits, PRs and diffs are real connected GitHub tools', () => {
-  for (const action of ['repositories','commit-history','branch-list','pull-requests','pull-request-diff']) assert.ok(route.includes(`action === '${action}'`));
-  for (const name of ['github_list_repositories','github_commit_history','github_branch_list','github_pull_requests','github_pull_request_diff']) assert.ok(tools.includes(`name: '${name}'`));
+  for (const action of ['repositories','commit-history','branch-list','pull-requests','pull-request-diff','commit-diff']) assert.ok(route.includes(`action === '${action}'`));
+  for (const name of ['github_list_repositories','github_commit_history','github_branch_list','github_pull_requests','github_pull_request_diff','github_commit_diff']) assert.ok(tools.includes(`name: '${name}'`));
   assert.ok(route.includes('directories: entries.filter'));
 });
 

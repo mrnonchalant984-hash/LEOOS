@@ -290,6 +290,7 @@ export async function createUserAssistantTools(
       { name: 'github_branch_list', description: 'List real branches and their latest commit SHAs in the connected repository.', inputSchema: { type: 'object', properties: { repo: { type: 'string' } }, required: ['repo'], additionalProperties: false } },
       { name: 'github_pull_requests', description: 'Inspect pull requests and their head/base branches in the connected repository.', inputSchema: { type: 'object', properties: { repo: { type: 'string' }, state: { type: 'string', enum: ['open','closed','all'] } }, required: ['repo'], additionalProperties: false } },
       { name: 'github_pull_request_diff', description: 'Read the actual unified diff for a pull request in the connected repository.', inputSchema: { type: 'object', properties: { repo: { type: 'string' }, number: { type: 'integer' } }, required: ['repo','number'], additionalProperties: false } },
+      { name: 'github_commit_diff', description: 'Read the exact unified diff for a real GitHub commit after a repository edit.', inputSchema: { type: 'object', properties: { repo: { type: 'string' }, sha: { type: 'string' } }, required: ['repo','sha'], additionalProperties: false } },
     ];
     if (options.allowRepositoryWrites) repositoryTools.push({ name: 'github_commit_files', description: 'Commit 1–50 validated source files atomically to the connected repository. Use only after the user explicitly requested this commit and set confirm=true. Secret files and secret-like contents are rejected server-side.', inputSchema: { type: 'object', properties: { repo: { type: 'string' }, branch: { type: 'string' }, message: { type: 'string' }, files: { type: 'array', items: { type: 'object', properties: { path: { type: 'string' }, content: { type: 'string' } }, required: ['path', 'content'], additionalProperties: false } }, confirm: { type: 'boolean', const: true } }, required: ['repo', 'files', 'confirm'], additionalProperties: false } });
     if (options.allowRepositoryWrites) repositoryTools.push(
@@ -513,7 +514,7 @@ export async function createUserAssistantTools(
         return { text: error instanceof Error ? error.message : 'Website research could not be completed.', isError: true };
       }
     }
-    if (['github_repository_tree','github_read_file','github_commit_status','github_commit_files','github_create_repository','github_create_branch','github_create_file','github_list_repositories','github_commit_history','github_branch_list','github_pull_requests','github_pull_request_diff','github_apply_changes','github_create_pull_request','github_update_pull_request'].includes(reference.kind)) {
+    if (['github_repository_tree','github_read_file','github_commit_status','github_commit_files','github_create_repository','github_create_branch','github_create_file','github_list_repositories','github_commit_history','github_branch_list','github_pull_requests','github_pull_request_diff','github_commit_diff','github_apply_changes','github_create_pull_request','github_update_pull_request'].includes(reference.kind)) {
       if (!options?.request || !options.allowRepositoryAccess) return { text: 'Connected repository access is not enabled for this request.', isError: true };
       const writeKinds = ['github_commit_files','github_create_repository','github_create_branch','github_create_file','github_apply_changes','github_create_pull_request','github_update_pull_request'];
       if (writeKinds.includes(reference.kind) && (!options.allowRepositoryWrites || args.confirm !== true)) return { text: 'Repository writes require an explicit user request and confirm=true.', isError: true };
@@ -521,7 +522,7 @@ export async function createUserAssistantTools(
         github_repository_tree: 'repository-tree', github_read_file: 'read-file', github_commit_status: 'commit-status',
         github_commit_files: 'commit-files', github_create_repository: 'create-repo', github_create_branch: 'create-branch',
         github_create_file: 'commit-file', github_list_repositories: 'repositories', github_commit_history: 'commit-history',
-        github_branch_list: 'branch-list', github_pull_requests: 'pull-requests', github_pull_request_diff: 'pull-request-diff',
+        github_branch_list: 'branch-list', github_pull_requests: 'pull-requests', github_pull_request_diff: 'pull-request-diff', github_commit_diff: 'commit-diff',
         github_apply_changes: 'apply-changes', github_create_pull_request: 'create-pull-request', github_update_pull_request: 'update-pull-request',
       };
       try {
