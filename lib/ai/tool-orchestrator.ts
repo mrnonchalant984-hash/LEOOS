@@ -720,10 +720,11 @@ export async function createUserAssistantTools(
       try { return { text: await readSkillFile(String(args.name || ''), String(args.path || ''), userId) }; }
       catch (error) { return { text: error instanceof Error ? error.message : 'Skill file could not be read.', isError: true }; }
     }
-    if (reference.kind !== 'remote') return { text: 'This local tool is not available in the current execution policy.', isError: true };
+    if (remoteReference.kind !== 'remote') return { text: 'This local tool is not available in the current execution policy.', isError: true };
+    const remoteReference = reference as RemoteToolReference;
     const { data: server, error: serverLookupError } = await db.from('mcp_remote_servers')
       .select('id,endpoint_url,credential_ciphertext,enabled,discovered_tools')
-      .eq('id', reference.serverId)
+      .eq('id', remoteReference.serverId)
       .eq('user_id', userId)
       .eq('enabled', true)
       .maybeSingle();
@@ -731,19 +732,19 @@ export async function createUserAssistantTools(
     if (!server) return { text: 'The approved MCP connection has been removed or disabled.', isError: true };
     const { data: approval, error: approvalError } = await db.from('mcp_remote_tool_approvals')
       .select('tool_name,allowed_agent_ids,access_level')
-      .eq('server_id', reference.serverId)
-      .eq('tool_name', reference.remoteName)
+      .eq('server_id', remoteReference.serverId)
+      .eq('tool_name', remoteReference.remoteName)
       .maybeSingle();
     if (approvalError) return { text: 'The MCP tool approval could not be checked.', isError: true };
-    if (reference.agentId && !mcpToolGrantedToAgent(approval?.allowed_agent_ids, reference.agentId)) {
+    if (remoteReference.agentId && !mcpToolGrantedToAgent(approval?.allowed_agent_ids, remoteReference.agentId)) {
       return { text: 'This MCP tool is no longer granted to the running specialist.', isError: true };
     }
     const remoteTool = (Array.isArray(server.discovered_tools) ? server.discovered_tools : [])
-      .find(item => item.name === reference.remoteName);
+      .find(item => item.name === remoteReference.remoteName);
     const currentAccessLevel = approval?.access_level === 'write' ? 'write' : 'read';
-    if (!approval || !remoteTool || currentAccessLevel !== reference.accessLevel ||
+    if (!approval || !remoteTool || currentAccessLevel !== remoteReference.accessLevel ||
         (currentAccessLevel === 'read' && (remoteTool?.annotations?.readOnlyHint !== true || remoteTool.annotations?.destructiveHint === true)) ||
-        (currentAccessLevel === 'write' && (!options?.allowRemoteWrites || reference.agentId || args.confirm !== true || remoteTool?.annotations?.readOnlyHint === true))) {
+        (currentAccessLevel === 'write' && (!options?.allowRemoteWrites || remoteReference.agentId || args.confirm !== true || remoteTool?.annotations?.readOnlyHint === true))) {
       return { text: 'This MCP tool permission is missing, changed, or not authorized for the requested access level.', isError: true };
     }
     let credential: string | undefined;
@@ -761,12 +762,12 @@ export async function createUserAssistantTools(
       if (!validateMcpToolArguments(remoteTool.inputSchema, remoteArgs)) {
         return { text: 'Arguments do not match the currently discovered input schema. No remote call was made.', isError: true };
       }
-      result = await callMcpTool(server.endpoint_url, credential, reference.remoteName, remoteArgs, remoteTool.inputSchema, signal);
+      result = await callMcpTool(server.endpoint_url, credential, remoteReference.remoteName, remoteArgs, remoteTool.inputSchema, signal);
     } catch {
       const { error } = await db.from('mcp_tool_audit').insert({
         user_id: userId,
-        server_id: reference.serverId,
-        tool_name: reference.remoteName,
+        server_id: remoteReference.serverId,
+        tool_name: remoteReference.remoteName,
         outcome: 'error',
         duration_ms: Date.now() - startedAt,
         request_id: requestId,
@@ -775,8 +776,8 @@ export async function createUserAssistantTools(
     }
     const { error: auditError } = await db.from('mcp_tool_audit').insert({
       user_id: userId,
-      server_id: reference.serverId,
-      tool_name: reference.remoteName,
+      server_id: remoteReference.serverId,
+      tool_name: remoteReference.remoteName,
       outcome: result.isError ? 'error' : 'success',
       duration_ms: Date.now() - startedAt,
       request_id: requestId,
