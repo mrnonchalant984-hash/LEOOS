@@ -14,7 +14,8 @@ test('public metadata and installable app use Braverton as the canonical product
   assert.match(seo, /SITE_NAME\s*=\s*['"]Braverton['"]/);
   assert.match(seo, /SITE_TITLE\s*=\s*['"]Braverton/);
   assert.match(layout, /template:\s*['"]%s \| Braverton['"]/);
-  assert.doesNotMatch(layout, /alternateName:\s*\[[^\]]*Braverton OS/i);
+  assert.match(layout, /name:\s*SITE_NAME/);
+  assert.doesNotMatch(layout, /alternateName:/i);
   assert.match(manifest, /"short_name":"Braverton"/);
   assert.match(manifest, /"name":"Braverton/);
 });
