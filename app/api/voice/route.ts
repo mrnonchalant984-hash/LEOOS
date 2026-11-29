@@ -136,6 +136,7 @@ export async function POST(req: NextRequest) {
       const asksWebsiteResearch = /\b(search|research|browse|read|inspect|summari[sz]e|analy[sz]e)\b/i.test(transcript)
         && (/\b(website|web\s?site|webpage|web\s?page|domain|web|internet|online)\b/i.test(transcript) || /https?:\/\/[^\s<>()]+/i.test(transcript));
       const shouldWebSearchRequest = shouldUseWebSearch(transcript);
+      const asksPricing = /\\b(pric(?:e|ing)|plan|subscription|billing|cost|how much|promo|promotion)\\b/i.test(transcript);
       const tools = await createUserAssistantTools(ctx.user.id, {
         request: req,
         userMessage: transcript,
@@ -144,6 +145,7 @@ export async function POST(req: NextRequest) {
         allowRepositoryAccess: asksRepository,
         allowRepositoryWrites: false,
         allowWebResearch: asksWebsiteResearch || shouldWebSearchRequest,
+        allowPriceRead: asksPricing,
         allowAgentExecution: asksAgentRun,
         allowSpecialistExecution: allowVoiceSpecialists,
         runSpecialists: allowVoiceSpecialists ? (specialistTask, agentIds) => executeBramSpecialistTeam(
