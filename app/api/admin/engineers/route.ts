@@ -12,7 +12,7 @@ export async function GET(req: NextRequest) {
     name: agent.name,
     description: agent.description,
     category: agent.category,
-    requiresApproval: agent.requiresApproval,
+    requiresApproval: agent.approvalRequired,
     permissions: agent.permissions,
     declaredCapabilities: agent.allowedTools,
     connectivity: 'not_verified' as const,
