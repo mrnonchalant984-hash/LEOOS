@@ -96,3 +96,12 @@ test('repository write intent remains enabled when merge and deployment are expl
   assert.ok(!intent.includes('merge'));
   assert.ok(intent.includes('asksToWrite && !negatesAction'));
 });
+
+test('repository write intent uses real word-boundary matching and ignores merge/deploy prohibitions', () => {
+  const start = chat.indexOf('function isRepositoryWriteIntent(message: string)');
+  const end = chat.indexOf('\n}', start) + 2;
+  const intent = chat.slice(start, end);
+  assert.ok(intent.includes('/\\b(?:create|make|add|edit|write|commit|push|fix|change|update|modify|repair|implement|delete|remove|rename)\\b/i'));
+  assert.ok(!intent.includes('deploy|redeploy|publish'));
+  assert.ok(!intent.includes('merge'));
+});
