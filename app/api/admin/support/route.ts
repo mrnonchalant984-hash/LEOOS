@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
   const ticketIds = (tickets || []).map(ticket => ticket.id);
   const [refunds, assignees] = await Promise.all([
     ticketIds.length ? db.from('support_refund_reviews').select('*').in('ticket_id',ticketIds) : Promise.resolve({data:[],error:null}),
-    db.from('profiles').select('id,email,full_name').eq('role','support_admin').limit(100),
+    db.from('profiles').select('id,email,full_name,role').in('role',['owner','support_admin']).limit(100),
   ]);
   if (refunds.error) return NextResponse.json({ error: 'Refund review queue is unavailable.' }, { status: 503 });
   const counts = await Promise.all(['open','pending','in_progress','resolved','closed'].map(async value => {
@@ -44,8 +44,8 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   if (req.headers.get('origin') !== new URL(req.url).origin) return NextResponse.json({ error: 'Invalid request origin.' }, { status: 403 });
-  const owner = await requireOwner(req);
-  if (!owner) return NextResponse.json({ error: 'Owner authorization required.' }, { status: 403 });
+  const staff = await requireSupportStaff(req);
+  if (!staff) return NextResponse.json({ error: 'Support staff authorization required.' }, { status: 403 });
   const body = await req.json().catch(() => null) as { action?: unknown; ticketId?: unknown; note?: unknown } | null;
   if (body?.action !== 'internal_note' || typeof body.ticketId !== 'string' || typeof body.note !== 'string' || body.note.trim().length < 1 || body.note.length > 5000) {
     return NextResponse.json({ error: 'Invalid internal note.' }, { status: 400 });
