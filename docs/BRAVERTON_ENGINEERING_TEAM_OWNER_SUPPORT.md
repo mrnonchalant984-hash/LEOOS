@@ -141,3 +141,46 @@ These are explicitly outstanding. Do not treat the implementation ledger or stat
 - Add or verify full support-admin role provisioning, attachments and customer notification UI. Refund review remains a manual workflow and must not initiate payments.
 - Verify all effective-plan feature gates and concurrent/expiry/revocation behavior against authenticated test accounts.
 - PR #63 remains draft, unmerged and undeployed. Database schema migrations have been applied to the connected Supabase project as explicitly requested; application code has not been merged or deployed.
+
+
+## Support staff, attachments, refund reviews and real integration mapping — 2026-11-29
+
+### Support staff authorization and management
+- Added `requireSupportStaff`, which accepts the configured verified owner or a profile whose database role is exactly `support_admin`. Owner access continues through the existing owner-email/DB-role and trusted-device checks.
+- Added an owner-only grant/revoke endpoint that resolves an existing Braverton account by email, refuses to alter the owner, and records every role change with actor, previous/new role and reason.
+- Support administrators can read the support queue, view customer conversations, assign tickets, add internal notes, reply in-app and update ticket statuses/priorities. The owner-only role management panel is not exposed to support administrators.
+- Support staff role events are stored in a private RLS-enabled table. Direct anon/authenticated table access is revoked.
+
+### Private ticket attachments
+- Created a private `support-attachments` bucket with an 8 MiB object limit and allowlisted PNG/JPEG/WEBP/PDF/plain-text content types.
+- Added owner/customer/support-staff ticket authorization, short-lived signed upload URLs, content-signature verification, a maximum of 10 registered attachments per ticket, private metadata records and authenticated download streaming with `nosniff` and attachment disposition.
+- Customer and support-admin UIs can upload and download ticket attachments. The storage bucket is not public and storage object access is mediated through the authenticated API and signed upload token.
+
+### Refund review workflow
+- Refund-category ticket creation now requires amount, currency and reason, with an optional payment reference. The request is stored separately from payment records.
+- Support staff can mark a request under review, approve it for manual processing or decline it, with a decision note.
+- Every request and staff decision is recorded in `support_refund_review_events`; an unaudited staff update is rolled back.
+- Customer notifications and customer-visible review status are included. **No Paystack refund, payment or money movement is initiated by this workflow.** Manual processing must be separately verified by an authorized human.
+
+### Engineer capability-to-executor mapping and live probes
+- Added a central capability map for the registered specialist definitions. Each declared capability identifies its provider/executor, access mode and safe probe (where one exists).
+- Unimplemented/sensitive capabilities such as generic web automation, external form submission and shopping are explicitly shown as unmapped/blocked rather than being reported as connected.
+- Added an owner-only probe endpoint and UI for read-only Supabase, private storage, Tavily Search, minimal Gemini generation, GitHub App repository access and Vercel project metadata checks.
+- Web3Forms and Paystack are configuration-only checks: no email is sent and no transaction/refund is attempted. Customer-specific CRM, email, calendar and analytics connectors still require their own authorized connection checks.
+- The GitHub Actions runtime probe first checks the private workflow metadata, then queues a separate ephemeral Chromium healthcheck. The runner launches headless Chromium against a local static page, verifies the page title/content, returns a signed bounded result and is discarded. The Gemini API key is not injected into the healthcheck operation.
+- The dashboard distinguishes a queued runner check from a healthy completed runner check. It only marks the runtime healthy after the signed callback reports a successful Chromium verification.
+
+### Applied database changes and access verification
+- `braverton_support_staff_attachments_refunds_integrations` — recorded version `20261129184403`.
+- `enable_private_runtime_browser_healthchecks` — recorded version `20261129184644`.
+- `support_refund_review_history` — recorded version `20261129184943`.
+- Verified all five new tables (`support_staff_role_events`, `support_attachments`, `support_refund_reviews`, `braverton_integration_probe_runs`, `support_refund_review_events`) have RLS enabled; anon/authenticated SELECT privileges are false and service-role SELECT is true.
+- Verified `support-attachments` is private, has an 8 MiB limit and the five allowed MIME types.
+- Verified `private_runtime_jobs.kind` now accepts the existing `browser` job kind for the healthcheck operation.
+
+### Verification boundary
+- Database schema, RLS flags, direct table privileges, bucket privacy/limits and the runtime kind constraint were checked against the connected Supabase project.
+- Live Tavily, Gemini and Vercel probes have not been run from the deployed Braverton application. The new owner dashboard can run them after the application code is deployed.
+- The ephemeral Chromium runner healthcheck has not yet been dispatched from the updated Braverton application; its workflow and API dispatch mapping are in place.
+- Real customer/support-admin two-account tests, role grant/revoke using real accounts, upload/download tests with actual files, and the full refund-review notification journey remain acceptance tests.
+- The Braverton PR remains draft and unmerged. The runtime repository workflow was updated on its private main branch; no Braverton production deployment or PR merge was performed.
