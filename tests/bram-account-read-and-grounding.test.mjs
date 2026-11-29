@@ -20,7 +20,7 @@ test('Bram account billing tool is read-only and hard-scoped to the authenticate
   assert.doesNotMatch(executor, /paystack_subscription_code|card_number|cvv|authorization_code/);
   assert.match(executor, /No changes were made/);
   assert.match(manager, /allowAccountRead: agent\.id === 'bram'/);
-  assert.match(manager, /allowPriceRead: agent\.id === 'bram'/);
+  assert.match(manager, /allowPriceRead: agent\.allowedTools\.includes\('price_read'\)/);
   assert.match(tools, /name: 'list_braverton_prices'/);
   assert.match(tools, /name: 'get_platform_status'/);
   assert.match(manager, /allowPlatformStatusRead: agent\.id === 'bram' && owner/);

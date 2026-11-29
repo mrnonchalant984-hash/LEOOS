@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { test } from 'node:test';
+
+const pricingPage = await readFile(new URL('../app/pricing/page.tsx', import.meta.url), 'utf8');
+const pricingSource = await readFile(new URL('../lib/pricing.ts', import.meta.url), 'utf8');
+const registry = await readFile(new URL('../lib/agents/registry.ts', import.meta.url), 'utf8');
+const manager = await readFile(new URL('../lib/agents/manager.ts', import.meta.url), 'utf8');
+const tools = await readFile(new URL('../lib/ai/tool-orchestrator.ts', import.meta.url), 'utf8');
+const chatRoute = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
+const voiceRoute = await readFile(new URL('../app/api/voice/route.ts', import.meta.url), 'utf8');
+
+test('public pricing renders synchronously from the canonical pricing module', () => {
+  assert.match(pricingPage, /getPlanPrice\(publicPlanToInternal\[publicKey\], period\)/);
+  assert.match(pricingPage, /formatNairaKobo\(amount\)/);
+  assert.doesNotMatch(pricingPage, /fetch\(["']\/api\/pricing/);
+  assert.doesNotMatch(pricingPage, /priceState/);
+  assert.match(pricingSource, /planPricingNgn/);
+});
+
+test('every AI specialist can read canonical Braverton pricing without write permissions', () => {
+  assert.match(registry, /for \(const agent of rawDefs\)[\s\S]*agent\.allowedTools\.push\('price_read'\)/);
+  assert.match(manager, /allowPriceRead: agent\.allowedTools\.includes\('price_read'\)/);
+  assert.match(manager, /call list_braverton_prices/);
+  assert.match(chatRoute, /pricingWorkflow/);
+  assert.match(chatRoute, /allowPriceRead: !customAgent/);
+  assert.match(voiceRoute, /asksPricing/);
+  assert.match(voiceRoute, /allowPriceRead: asksPricing/);
+  assert.match(tools, /if \(!options\?\.allowPriceRead\)/);
+  assert.match(tools, /auto_renew: false/);
+  assert.match(tools, /prepaid_plan_access/);
+});

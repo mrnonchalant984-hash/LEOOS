@@ -34,11 +34,15 @@ test('voice UI no longer displays the obsolete Gemini quota and five-minute disc
   assert.doesNotMatch(widget, /Voice audio streams to Google Gemini/);
   assert.doesNotMatch(widget, /Free-tier quotas may apply/);
   assert.doesNotMatch(widget, /Calls stop after five minutes/);
+  assert.equal(widget.includes('api.openai.com'), false);
 });
 
 
-test('Leo voice uses the Gemini TTS model compatible with the configured generateContent audio response shape', () => {
-  assert.match(voice, /model: 'gemini-2\.5-flash-preview-tts'/);
+test('Leo voice uses dedicated Gemini transcription and current TTS models', () => {
+  assert.match(voice, /LEO_GEMINI_AUDIO_MODEL/);
+  assert.ok(voice.includes('gemini-3.5-transcribe'));
+  assert.match(voice, /LEO_GEMINI_TTS_MODEL/);
+  assert.ok(voice.includes('gemini-3.8-flash-lite-tts'));
   assert.match(voice, /responseModalities: \['AUDIO'\]/);
   assert.match(voice, /speechConfig:/);
 });

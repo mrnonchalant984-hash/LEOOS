@@ -14,6 +14,7 @@ import { getEffectiveUserPlan, planAllows } from '@/lib/plan-access';
 import { validateIdeFiles } from '@/lib/ide-files';
 import { POST as buildDeployPost } from '@/app/api/build-deploy/route';
 import { mcpToolGrantedToAgent } from '@/lib/agents/mcp-capabilities';
+import { recordBramExecutionEvent } from '@/lib/bram/execution-events';
 
 type RemoteToolReference = {
   kind: 'remote';
@@ -23,7 +24,7 @@ type RemoteToolReference = {
   accessLevel: 'read' | 'write';
 };
 
-type LocalToolReference = { kind: 'run_agent' } | { kind: 'run_specialist_team' } | { kind: 'gmail_list_messages' } | { kind: 'gmail_get_message' } | { kind: 'gmail_send_message' } | { kind: 'list_projects' } | { kind: 'get_project_status' } | { kind: 'get_project_files' } | { kind: 'load_skill' } | { kind: 'read_skill_file' } | { kind: 'get_observability_events' } | { kind: 'get_provider_readiness' } | { kind: 'get_model_router_status' } | { kind: 'get_knowledge_cache_status' } | { kind: 'get_build_status' } | { kind: 'create_project' } | { kind: 'save_website_intake' } | { kind: 'create_website_from_intake' } | { kind: 'save_project_files' } | { kind: 'build_and_deploy_project' } | { kind: 'github_repository_tree' } | { kind: 'github_read_file' } | { kind: 'github_commit_status' } | { kind: 'github_commit_files' } | { kind: 'github_create_repository' } | { kind: 'github_create_branch' } | { kind: 'github_create_file' } | { kind: 'web_research' } | { kind: 'publish_browser_game' } | { kind: 'bram_computer_use' } | { kind: 'bram_computer_use_status' } | { kind: 'get_my_account_billing' } | { kind: 'list_braverton_prices' } | { kind: 'get_platform_status' };
+type LocalToolReference = { kind: 'run_agent' } | { kind: 'run_specialist_team' } | { kind: 'gmail_list_messages' } | { kind: 'gmail_get_message' } | { kind: 'gmail_send_message' } | { kind: 'list_projects' } | { kind: 'get_project_status' } | { kind: 'get_project_files' } | { kind: 'load_skill' } | { kind: 'read_skill_file' } | { kind: 'get_observability_events' } | { kind: 'get_provider_readiness' } | { kind: 'get_model_router_status' } | { kind: 'get_knowledge_cache_status' } | { kind: 'get_build_status' } | { kind: 'create_project' } | { kind: 'save_website_intake' } | { kind: 'create_website_from_intake' } | { kind: 'save_project_files' } | { kind: 'build_and_deploy_project' } | { kind: 'github_repository_tree' } | { kind: 'github_read_file' } | { kind: 'github_commit_status' } | { kind: 'github_commit_files' } | { kind: 'github_create_repository' } | { kind: 'github_create_branch' } | { kind: 'github_create_file' } | { kind: 'github_compare_refs' } | { kind: 'github_pull_request_details' } | { kind: 'github_pull_request_files' } | { kind: 'github_actions_runs' } | { kind: 'web_research' } | { kind: 'publish_browser_game' } | { kind: 'bram_computer_use' } | { kind: 'bram_computer_use_status' } | { kind: 'get_my_account_billing' } | { kind: 'list_braverton_prices' } | { kind: 'get_platform_status' };
 type ToolReference = RemoteToolReference | LocalToolReference;
 
 function schemaObject(input: unknown, depth = 0): Record<string, unknown> | null {
@@ -223,7 +224,7 @@ export async function createUserAssistantTools(
     references.set('run_agent', { kind: 'run_agent' });
   }
   if (options?.allowSpecialistExecution && options.runSpecialists) {
-    const tool = { name: 'run_specialist_team', description: 'Delegate a read-only analysis task to up to four relevant specialist agents, wait for their actual outputs, and return each specialist result to Bram. Specialist handoffs are isolated, read-only, audited as child runs, and cannot merge, deploy, send messages, or write to connected systems.', inputSchema: { type: 'object', properties: { task: { type: 'string' }, agent_ids: { type: 'array', items: { type: 'string' } } }, required: ['task'], additionalProperties: false } };
+    const tool = { name: 'run_specialist_team', description: 'Delegate a read-only analysis task to up to four relevant specialist agents, wait for their actual outputs, and return each specialist result to Bram. Specialist handoffs are isolated, read-only, audited as child runs, and cannot merge, deploy, send messages, or write to connected systems.', inputSchema: { type: 'object', properties: { task: { type: 'string', minLength: 1, maxLength: 8000 }, agent_ids: { type: 'array', maxItems: 4, items: { type: 'string', minLength: 1, maxLength: 96 } } }, required: ['task'], additionalProperties: false } };
     tools.push(tool as AssistantTool);
     references.set('run_specialist_team', { kind: 'run_specialist_team' });
   }
@@ -233,7 +234,7 @@ export async function createUserAssistantTools(
     references.set('get_my_account_billing', { kind: 'get_my_account_billing' } as LocalToolReference);
   }
   if (options?.allowPriceRead) {
-    const tool = { name: 'list_braverton_prices', description: 'List Braverton public subscription plan prices in NGN for monthly, quarterly and yearly billing, plus published one-time service prices. Use this for questions about Braverton platform pricing; do not invent marketplace product prices.', inputSchema: { type: 'object', properties: {}, additionalProperties: false } };
+    const tool = { name: 'list_braverton_prices', description: 'Read the canonical Braverton plan prices in NGN for monthly, quarterly and yearly prepaid access, plus published one-time service prices. These plan purchases do not automatically renew. Use this for Braverton platform pricing; do not invent marketplace seller product prices.', inputSchema: { type: 'object', properties: {}, additionalProperties: false } };
     tools.push(tool as AssistantTool);
     references.set('list_braverton_prices', { kind: 'list_braverton_prices' } as LocalToolReference);
   }
@@ -276,7 +277,7 @@ export async function createUserAssistantTools(
   // Repository read tools are independent of project-builder/write capabilities.
   // This is essential for read-only specialists such as Code Review and Security.
   if (options?.allowWebResearch) {
-    const tool = { name: 'web_research', description: 'Search the public web and read supplied public URLs. For each supplied website, safely follow relevant same-site links (respecting robots.txt) up to the requested page/depth limits. This tool is read-only: it never submits forms, logs in, purchases, or changes website content.', inputSchema: { type: 'object', properties: { query: { type: 'string' }, urls: { type: 'array', items: { type: 'string' } }, max_pages: { type: 'integer' }, crawl_depth: { type: 'integer' } }, required: ['query'], additionalProperties: false } };
+    const tool = { name: 'web_research', description: 'Search the public web and read supplied public URLs. For each supplied website, safely follow relevant same-site links (respecting robots.txt) up to the requested page/depth limits. This tool is read-only: it never submits forms, logs in, purchases, or changes website content.', inputSchema: { type: 'object', properties: { query: { type: 'string' }, urls: { type: 'array', items: { type: 'string' } }, max_pages: { type: 'integer' }, crawl_depth: { type: 'integer' } }, additionalProperties: false } };
     tools.push(tool as AssistantTool);
     references.set('web_research', { kind: 'web_research' });
   }
@@ -285,12 +286,25 @@ export async function createUserAssistantTools(
       { name: 'github_repository_tree', description: 'Read a bounded list of files in a repository using the authenticated user’s connected GitHub account.', inputSchema: { type: 'object', properties: { repo: { type: 'string' }, branch: { type: 'string' } }, required: ['repo'], additionalProperties: false } },
       { name: 'github_read_file', description: 'Read a safe text source file from a repository using the authenticated user’s connected GitHub account. Secret, credential, environment, binary, and oversized files are rejected server-side.', inputSchema: { type: 'object', properties: { repo: { type: 'string' }, path: { type: 'string' }, branch: { type: 'string' } }, required: ['repo', 'path'], additionalProperties: false } },
       { name: 'github_commit_status', description: 'Read bounded commit check and status information from the authenticated user’s connected GitHub account.', inputSchema: { type: 'object', properties: { repo: { type: 'string' }, sha: { type: 'string' } }, required: ['repo', 'sha'], additionalProperties: false } },
+      { name: 'github_list_repositories', description: 'List repositories visible to the authenticated connected GitHub account, including default branches and granted permissions.', inputSchema: { type: 'object', properties: {}, additionalProperties: false } },
+      { name: 'github_commit_history', description: 'Inspect recent commits and commit messages on a connected repository branch.', inputSchema: { type: 'object', properties: { repo: { type: 'string' }, branch: { type: 'string' } }, required: ['repo'], additionalProperties: false } },
+      { name: 'github_branch_list', description: 'List real branches and their latest commit SHAs in the connected repository.', inputSchema: { type: 'object', properties: { repo: { type: 'string' } }, required: ['repo'], additionalProperties: false } },
+      { name: 'github_pull_requests', description: 'Inspect pull requests and their head/base branches in the connected repository.', inputSchema: { type: 'object', properties: { repo: { type: 'string' }, state: { type: 'string', enum: ['open','closed','all'] } }, required: ['repo'], additionalProperties: false } },
+      { name: 'github_pull_request_diff', description: 'Read the actual unified diff for a pull request in the connected repository.', inputSchema: { type: 'object', properties: { repo: { type: 'string' }, number: { type: 'integer' } }, required: ['repo','number'], additionalProperties: false } },
+      { name: 'github_commit_diff', description: 'Read the exact unified diff for a real GitHub commit after a repository edit.', inputSchema: { type: 'object', properties: { repo: { type: 'string' }, sha: { type: 'string' } }, required: ['repo','sha'], additionalProperties: false } },
+      { name: 'github_compare_refs', description: 'Compare two authorized branches, tags, or commit refs in the connected repository and return ahead/behind counts and changed-file statistics.', inputSchema: { type: 'object', properties: { repo: { type: 'string' }, base: { type: 'string' }, head: { type: 'string' } }, required: ['repo','base','head'], additionalProperties: false } },
+      { name: 'github_pull_request_details', description: 'Read the full metadata for one pull request in the connected repository.', inputSchema: { type: 'object', properties: { repo: { type: 'string' }, number: { type: 'integer' } }, required: ['repo','number'], additionalProperties: false } },
+      { name: 'github_pull_request_files', description: 'Read the changed-file list and patch summaries for one pull request in the connected repository.', inputSchema: { type: 'object', properties: { repo: { type: 'string' }, number: { type: 'integer' } }, required: ['repo','number'], additionalProperties: false } },
+      { name: 'github_actions_runs', description: 'Inspect real GitHub Actions workflow runs for a connected repository, optionally scoped to a branch or commit SHA.', inputSchema: { type: 'object', properties: { repo: { type: 'string' }, branch: { type: 'string' }, head_sha: { type: 'string' }, status: { type: 'string', enum: ['queued','in_progress','completed'] } }, required: ['repo'], additionalProperties: false } },
     ];
-    if (options.allowRepositoryWrites) repositoryTools.push({ name: 'github_commit_files', description: 'Commit 1–50 validated source files atomically to the connected repository. Use only after the user explicitly requested this commit and set confirm=true. Secret files and secret-like contents are rejected server-side.', inputSchema: { type: 'object', properties: { repo: { type: 'string' }, branch: { type: 'string' }, message: { type: 'string' }, files: { type: 'array', items: { type: 'object', properties: { path: { type: 'string' }, content: { type: 'string' } }, required: ['path', 'content'], additionalProperties: false } }, confirm: { type: 'boolean', const: true } }, required: ['repo', 'files', 'confirm'], additionalProperties: false } });
+    if (options.allowRepositoryWrites) repositoryTools.push({ name: 'github_commit_files', description: 'Commit 1–50 validated source files atomically to the connected repository. Use only after the user explicitly requested this commit and set confirm=true. Secret files and secret-like contents are rejected server-side.', inputSchema: { type: 'object', properties: { repo: { type: 'string' }, branch: { type: 'string' }, message: { type: 'string' }, files: { type: 'array', items: { type: 'object', properties: { path: { type: 'string' }, content: { type: 'string' }, expected_sha: { type: 'string' } }, required: ['path', 'content'], additionalProperties: false } }, confirm: { type: 'boolean', const: true } }, required: ['repo', 'branch', 'files', 'confirm'], additionalProperties: false } });
     if (options.allowRepositoryWrites) repositoryTools.push(
       { name: 'github_create_repository', description: 'Create a repository in the authenticated user’s connected GitHub account. Only call after the user explicitly asks to create the repository. Requires confirm=true; defaults to private.', inputSchema: { type: 'object', properties: { name: { type: 'string' }, description: { type: 'string' }, private: { type: 'boolean' }, confirm: { type: 'boolean', const: true } }, required: ['name', 'confirm'], additionalProperties: false } },
       { name: 'github_create_branch', description: 'Create a new branch in a repository accessible to the connected GitHub account, from the requested source branch. Requires an explicit user request and confirm=true.', inputSchema: { type: 'object', properties: { repo: { type: 'string' }, branch: { type: 'string' }, from_branch: { type: 'string' }, confirm: { type: 'boolean', const: true } }, required: ['repo', 'branch', 'confirm'], additionalProperties: false } },
-      { name: 'github_create_file', description: 'Create or update one UTF-8 file in a repository accessible to the connected GitHub account and commit it to the selected branch. Secret paths and secret-like contents are rejected. Requires confirm=true.', inputSchema: { type: 'object', properties: { repo: { type: 'string' }, path: { type: 'string' }, content: { type: 'string' }, branch: { type: 'string' }, message: { type: 'string' }, confirm: { type: 'boolean', const: true } }, required: ['repo', 'path', 'content', 'confirm'], additionalProperties: false } }
+      { name: 'github_create_file', description: 'Create or update one UTF-8 file in a repository accessible to the connected GitHub account and commit it to the selected branch. Secret paths and secret-like contents are rejected. Requires confirm=true.', inputSchema: { type: 'object', properties: { repo: { type: 'string' }, path: { type: 'string' }, content: { type: 'string' }, branch: { type: 'string' }, message: { type: 'string' }, expected_sha: { type: 'string' }, confirm: { type: 'boolean', const: true } }, required: ['repo', 'path', 'content', 'branch', 'confirm'], additionalProperties: false } },
+      { name: 'github_apply_changes', description: 'Apply create, update, delete, and rename operations as one real Git commit to a non-default feature branch. For update/delete/rename, first read the complete file and supply its current blob SHA as expected_sha. Require explicit user approval and confirm=true.', inputSchema: { type: 'object', properties: { repo: { type: 'string' }, branch: { type: 'string' }, message: { type: 'string' }, operations: { type: 'array', minItems: 1, maxItems: 50, items: { type: 'object', properties: { operation: { type: 'string', enum: ['create','update','delete','rename'] }, path: { type: 'string' }, previous_path: { type: 'string' }, content: { type: 'string' }, expected_sha: { type: 'string' } }, required: ['operation','path'], additionalProperties: false } }, confirm: { type: 'boolean', const: true } }, required: ['repo','branch','operations','confirm'], additionalProperties: false } },
+      { name: 'github_create_pull_request', description: 'Create a pull request from an already committed branch. Requires explicit user request and confirm=true.', inputSchema: { type: 'object', properties: { repo: { type: 'string' }, head: { type: 'string' }, base: { type: 'string' }, title: { type: 'string' }, body: { type: 'string' }, draft: { type: 'boolean' }, confirm: { type: 'boolean', const: true } }, required: ['repo','head','base','title','confirm'], additionalProperties: false } },
+      { name: 'github_update_pull_request', description: 'Update pull request title, description, base, or state. Requires explicit user request and confirm=true.', inputSchema: { type: 'object', properties: { repo: { type: 'string' }, number: { type: 'integer' }, title: { type: 'string' }, body: { type: 'string' }, base: { type: 'string' }, state: { type: 'string', enum: ['open','closed'] }, confirm: { type: 'boolean', const: true } }, required: ['repo','number','confirm'], additionalProperties: false } }
     );
     for (const tool of repositoryTools) {
       tools.push(tool as AssistantTool);
@@ -497,26 +511,25 @@ export async function createUserAssistantTools(
       if (!options?.request || !options.allowWebResearch) return { text: 'Website research is not enabled for this request.', isError: true };
       const query = typeof args.query === 'string' ? args.query.trim().slice(0, 4000) : '';
       const urls = Array.isArray(args.urls) ? args.urls.filter((url): url is string => typeof url === 'string').slice(0, 5) : [];
-      if (!query || urls.some(url => url.length > 2048)) return { text: 'Provide a research question and up to five valid public URLs.', isError: true };
+      if ((!query && !urls.length) || urls.some(url => url.length > 2048)) return { text: 'Provide a research question or up to five valid public URLs.', isError: true };
       try {
-        const result = await postAsUser(options.request, '/api/research', { query, urls, max_pages: args.max_pages, crawl_depth: args.crawl_depth });
+        const result = await postAsUser(options.request, '/api/research', { ...(query ? { query } : {}), urls, max_pages: args.max_pages, crawl_depth: args.crawl_depth });
         return { text: JSON.stringify(result) };
       } catch (error) {
         return { text: error instanceof Error ? error.message : 'Website research could not be completed.', isError: true };
       }
     }
-    if (reference.kind === 'github_repository_tree' || reference.kind === 'github_read_file' || reference.kind === 'github_commit_status' || reference.kind === 'github_commit_files' || reference.kind === 'github_create_repository' || reference.kind === 'github_create_branch' || reference.kind === 'github_create_file') {
+    if (['github_repository_tree','github_read_file','github_commit_status','github_commit_files','github_create_repository','github_create_branch','github_create_file','github_list_repositories','github_commit_history','github_branch_list','github_pull_requests','github_pull_request_diff','github_commit_diff','github_compare_refs','github_pull_request_details','github_pull_request_files','github_actions_runs','github_apply_changes','github_create_pull_request','github_update_pull_request'].includes(reference.kind)) {
       if (!options?.request || !options.allowRepositoryAccess) return { text: 'Connected repository access is not enabled for this request.', isError: true };
-      if (['github_commit_files', 'github_create_repository', 'github_create_branch', 'github_create_file'].includes(reference.kind) && (!options.allowRepositoryWrites || args.confirm !== true)) return { text: 'Repository writes require an explicit user request and confirm=true.', isError: true };
-      const actions = {
-        github_repository_tree: 'repository-tree',
-        github_read_file: 'read-file',
-        github_commit_status: 'commit-status',
-        github_commit_files: 'commit-files',
-        github_create_repository: 'create-repo',
-        github_create_branch: 'create-branch',
-        github_create_file: 'commit-file',
-      } as const;
+      const writeKinds = ['github_commit_files','github_create_repository','github_create_branch','github_create_file','github_apply_changes','github_create_pull_request','github_update_pull_request'];
+      if (writeKinds.includes(reference.kind) && (!options.allowRepositoryWrites || args.confirm !== true)) return { text: 'Repository writes require an explicit user request and confirm=true.', isError: true };
+      const actions: Record<string,string> = {
+        github_repository_tree: 'repository-tree', github_read_file: 'read-file', github_commit_status: 'commit-status',
+        github_commit_files: 'commit-files', github_create_repository: 'create-repo', github_create_branch: 'create-branch',
+        github_create_file: 'commit-file', github_list_repositories: 'repositories', github_commit_history: 'commit-history',
+        github_branch_list: 'branch-list', github_pull_requests: 'pull-requests', github_pull_request_diff: 'pull-request-diff', github_commit_diff: 'commit-diff', github_compare_refs: 'compare-refs', github_pull_request_details: 'pull-request-details', github_pull_request_files: 'pull-request-files', github_actions_runs: 'actions-runs',
+        github_apply_changes: 'apply-changes', github_create_pull_request: 'create-pull-request', github_update_pull_request: 'update-pull-request',
+      };
       try {
         const result = await postAsUser(options.request, `/api/integrations/github/${actions[reference.kind]}`, args as Record<string, unknown>);
         return { text: JSON.stringify(result) };
@@ -593,7 +606,7 @@ export async function createUserAssistantTools(
       return { text: JSON.stringify({ success: true, status: 'deployed', project_id: projectId, jobId: body.jobId || null, liveUrl: body.liveUrl, githubUrl: body.githubUrl || null, message: 'Deployment endpoint confirmed deployed status and returned a live URL.' }) };
     }
     if (reference.kind === 'list_braverton_prices') {
-      if (!options?.allowPriceRead || agentPolicy?.agentId && agentPolicy.agentId !== 'bram') return { text: 'Braverton pricing lookup is available only to Bram.', isError: true };
+      if (!options?.allowPriceRead) return { text: 'Braverton pricing lookup is not enabled for this request.', isError: true };
       const plans = (['standard', 'pro', 'business'] as const).map(plan => ({
         plan,
         currency: 'NGN',
@@ -604,7 +617,7 @@ export async function createUserAssistantTools(
       const services = Object.entries(oneTimeServices).map(([key, service]) => ({
         key, name: service.name, currency: 'NGN', price: service.priceKobo / 100,
       }));
-      return { text: JSON.stringify({ source: 'lib/pricing.ts', currency: 'NGN', subscription_plans: plans, one_time_services: services, note: 'These are Braverton platform prices from the current code configuration, not live marketplace seller product prices.' }) };
+      return { text: JSON.stringify({ source: 'lib/pricing.ts', currency: 'NGN', billing_model: 'prepaid_plan_access', auto_renew: false, payment_provider: 'Paystack one-time transaction', plans, one_time_services: services, note: 'Plan prices are for a selected access period and are paid once at checkout. They do not automatically renew. One-time services are separate purchases. These are Braverton platform prices from the current code configuration, not marketplace seller product prices.' }) };
     }
     if (reference.kind === 'get_my_account_billing') {
       if (!options?.allowAccountRead || agentPolicy?.agentId && agentPolicy.agentId !== 'bram') return { text: 'Read-only account billing access is available only to Bram for the authenticated account.', isError: true };
@@ -707,9 +720,11 @@ export async function createUserAssistantTools(
       try { return { text: await readSkillFile(String(args.name || ''), String(args.path || ''), userId) }; }
       catch (error) { return { text: error instanceof Error ? error.message : 'Skill file could not be read.', isError: true }; }
     }
+    if (reference.kind !== 'remote') return { text: 'This local tool is not available in the current execution policy.', isError: true };
+    const remoteReference = reference as RemoteToolReference;
     const { data: server, error: serverLookupError } = await db.from('mcp_remote_servers')
       .select('id,endpoint_url,credential_ciphertext,enabled,discovered_tools')
-      .eq('id', reference.serverId)
+      .eq('id', remoteReference.serverId)
       .eq('user_id', userId)
       .eq('enabled', true)
       .maybeSingle();
@@ -717,19 +732,19 @@ export async function createUserAssistantTools(
     if (!server) return { text: 'The approved MCP connection has been removed or disabled.', isError: true };
     const { data: approval, error: approvalError } = await db.from('mcp_remote_tool_approvals')
       .select('tool_name,allowed_agent_ids,access_level')
-      .eq('server_id', reference.serverId)
-      .eq('tool_name', reference.remoteName)
+      .eq('server_id', remoteReference.serverId)
+      .eq('tool_name', remoteReference.remoteName)
       .maybeSingle();
     if (approvalError) return { text: 'The MCP tool approval could not be checked.', isError: true };
-    if (reference.agentId && !mcpToolGrantedToAgent(approval?.allowed_agent_ids, reference.agentId)) {
+    if (remoteReference.agentId && !mcpToolGrantedToAgent(approval?.allowed_agent_ids, remoteReference.agentId)) {
       return { text: 'This MCP tool is no longer granted to the running specialist.', isError: true };
     }
     const remoteTool = (Array.isArray(server.discovered_tools) ? server.discovered_tools : [])
-      .find(item => item.name === reference.remoteName);
+      .find(item => item.name === remoteReference.remoteName);
     const currentAccessLevel = approval?.access_level === 'write' ? 'write' : 'read';
-    if (!approval || !remoteTool || currentAccessLevel !== reference.accessLevel ||
+    if (!approval || !remoteTool || currentAccessLevel !== remoteReference.accessLevel ||
         (currentAccessLevel === 'read' && (remoteTool?.annotations?.readOnlyHint !== true || remoteTool.annotations?.destructiveHint === true)) ||
-        (currentAccessLevel === 'write' && (!options?.allowRemoteWrites || reference.agentId || args.confirm !== true || remoteTool?.annotations?.readOnlyHint === true))) {
+        (currentAccessLevel === 'write' && (!options?.allowRemoteWrites || remoteReference.agentId || args.confirm !== true || remoteTool?.annotations?.readOnlyHint === true))) {
       return { text: 'This MCP tool permission is missing, changed, or not authorized for the requested access level.', isError: true };
     }
     let credential: string | undefined;
@@ -747,12 +762,12 @@ export async function createUserAssistantTools(
       if (!validateMcpToolArguments(remoteTool.inputSchema, remoteArgs)) {
         return { text: 'Arguments do not match the currently discovered input schema. No remote call was made.', isError: true };
       }
-      result = await callMcpTool(server.endpoint_url, credential, reference.remoteName, remoteArgs, remoteTool.inputSchema, signal);
+      result = await callMcpTool(server.endpoint_url, credential, remoteReference.remoteName, remoteArgs, remoteTool.inputSchema, signal);
     } catch {
       const { error } = await db.from('mcp_tool_audit').insert({
         user_id: userId,
-        server_id: reference.serverId,
-        tool_name: reference.remoteName,
+        server_id: remoteReference.serverId,
+        tool_name: remoteReference.remoteName,
         outcome: 'error',
         duration_ms: Date.now() - startedAt,
         request_id: requestId,
@@ -761,8 +776,8 @@ export async function createUserAssistantTools(
     }
     const { error: auditError } = await db.from('mcp_tool_audit').insert({
       user_id: userId,
-      server_id: reference.serverId,
-      tool_name: reference.remoteName,
+      server_id: remoteReference.serverId,
+      tool_name: remoteReference.remoteName,
       outcome: result.isError ? 'error' : 'success',
       duration_ms: Date.now() - startedAt,
       request_id: requestId,
@@ -770,6 +785,35 @@ export async function createUserAssistantTools(
     if (auditError) return { text: 'The remote tool returned, but its audit entry could not be saved.', isError: true };
     return { text: result.text, isError: result.isError };
   };
+function githubToolAuditMetadata(name: string, args: Record<string, unknown>, resultText?: string) {
+  if (!name.startsWith('github_')) return {};
+  const operations = Array.isArray(args.operations) ? args.operations.filter(item => item && typeof item === 'object') as Record<string, unknown>[] : [];
+  const files = Array.isArray(args.files) ? args.files.filter(item => item && typeof item === 'object') as Record<string, unknown>[] : [];
+  const metadata: Record<string, unknown> = {
+    provider: 'github',
+    repository: typeof args.repo === 'string' ? args.repo.slice(0, 200) : null,
+    branch: typeof args.branch === 'string' ? args.branch.slice(0, 200) : null,
+    path: typeof args.path === 'string' ? args.path.slice(0, 240) : null,
+    paths: [...operations.map(item => item.path), ...files.map(item => item.path)]
+      .filter((value): value is string => typeof value === 'string').slice(0, 50).map(value => value.slice(0, 240)),
+    operation_types: operations.map(item => typeof item.operation === 'string' ? item.operation : 'unknown').slice(0, 50),
+    pull_request_number: Number.isSafeInteger(args.number) ? args.number : null,
+    commit_sha_requested: typeof args.sha === 'string' ? args.sha.slice(0, 40) : null,
+  };
+  if (resultText) {
+    try {
+      const response = JSON.parse(resultText) as Record<string, unknown>;
+      const result = response.result && typeof response.result === 'object' ? response.result as Record<string, unknown> : {};
+      if (typeof result.commit_sha === 'string') metadata.commit_sha = result.commit_sha;
+      if (typeof result.branch === 'string') metadata.branch = result.branch;
+      if (Array.isArray(result.changed_files)) metadata.changed_files = result.changed_files.filter((value): value is string => typeof value === 'string').slice(0, 50);
+      if (typeof result.html_url === 'string') metadata.pull_request_url = result.html_url.slice(0, 500);
+      if (Number.isSafeInteger(result.number)) metadata.pull_request_number = result.number;
+    } catch { /* Provider error text and non-JSON output are never copied into audit metadata. */ }
+  }
+  return metadata;
+}
+
   const executeWithLifecycle: AssistantToolExecutor = async (name, args, signal) => {
     const requestId = randomUUID();
     const sessionId = options?.sessionId;
@@ -781,13 +825,33 @@ export async function createUserAssistantTools(
       });
       if (error) console.warn('Bram tool lifecycle event could not be persisted', { tool: name, eventType });
     };
+    const auditMetadata = githubToolAuditMetadata(name, args);
     await persist('started', 'running');
+    const isGithubTool = name.startsWith('github_');
+    if (isGithubTool) {
+      if (!sessionId || !/^[0-9a-f-]{36}$/i.test(sessionId)) return { text: 'GitHub repository operations require a valid chat session so the operation can be audited. No GitHub request was made.', isError: true };
+      try {
+        await recordBramExecutionEvent({ userId, sessionId, requestId, phase: 'github_repository', eventType: 'started', status: 'running', message: `Bram started ${name}.`, metadata: auditMetadata });
+      } catch {
+        return { text: 'The GitHub operation audit log is unavailable. No GitHub request was made; verify the Bram execution-events database migration before retrying.', isError: true };
+      }
+    }
     try {
       const result = await execute(name, args, signal);
       await persist(result.isError ? 'failed' : 'completed', result.isError ? 'failed' : 'succeeded', Boolean(result.isError));
+      if (isGithubTool) {
+        try {
+          await recordBramExecutionEvent({ userId, sessionId: sessionId!, requestId, phase: 'github_repository', eventType: result.isError ? 'failed' : 'completed', status: result.isError ? 'failed' : 'succeeded', message: result.isError ? `Bram's ${name} operation failed.` : `Bram completed ${name}.`, metadata: githubToolAuditMetadata(name, args, result.text) });
+        } catch {
+          return { text: `The GitHub tool returned a result, but its completion audit event could not be saved. Verify the repository state before retrying. ${result.text}`, isError: true };
+        }
+      }
       return result;
     } catch (error) {
       await persist('failed', 'failed', true);
+      if (isGithubTool && sessionId && /^[0-9a-f-]{36}$/i.test(sessionId)) {
+        await recordBramExecutionEvent({ userId, sessionId, requestId, phase: 'github_repository', eventType: 'failed', status: 'failed', message: `Bram's ${name} operation failed before a confirmed result.`, metadata: auditMetadata }).catch(() => console.warn('GitHub repository failure audit event could not be persisted.'));
+      }
       throw error;
     }
   };

@@ -87,3 +87,13 @@ test('hosting renewal alerts are cron-protected, per-project, opt-out aware and 
  assert.match(workflow,/BRAVERTON_APP_URL/);
  assert.match(workflow,/CRON_SECRET/);
 });
+
+
+test('owner intelligence panel is safe to prerender without public Supabase environment variables', async () => {
+ const panel=await read('components/AdminIntelligencePanel.tsx');
+ assert.match(panel,/if\(typeof window==='undefined'\)return null;/);
+ assert.match(panel,/if\(!url\|\|!anonKey\)return null;/);
+ assert.match(panel,/const getClient=useCallback\(\(\)=>\{/);
+ assert.match(panel,/Supabase browser configuration is unavailable/);
+ assert.doesNotMatch(panel,/createBrowserClient\(process\.env\.NEXT_PUBLIC_SUPABASE_URL!/);
+});

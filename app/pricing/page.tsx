@@ -8,6 +8,7 @@ import { ArrowRight, Check, ShieldCheck } from "lucide-react";
 import {
   BILLING_PERIODS,
   formatNairaKobo,
+  getPlanPrice,
   freePlan,
   planConfig,
   PUBLIC_PAID_PLAN_KEYS,
@@ -46,8 +47,6 @@ const periodMonths: Record<BillingPeriod, number> = {
 export default function Pricing() {
   const router = useRouter();
   const [period, setPeriod] = useState<BillingPeriod>("monthly");
-  const [prices, setPrices] = useState<Record<string, number | null>>({});
-  const [priceState, setPriceState] = useState<"loading" | "ready" | "error">("loading");
   const [authenticated, setAuthenticated] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
   const [loading, setLoading] = useState<PublicPaidPlanKey | "free" | "">("");
@@ -55,26 +54,6 @@ export default function Pricing() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch("/api/pricing", { cache: "no-store", signal: controller.signal })
-      .then(async (response) => {
-        if (!response.ok) throw new Error("Pricing could not be loaded.");
-        const data = await response.json();
-        if (data.currency !== "NGN" || !data.prices || typeof data.prices !== "object") {
-          throw new Error("Pricing response is invalid.");
-        }
-        return data.prices as Record<string, number | null>;
-      })
-      .then((nextPrices) => {
-        setPrices(nextPrices);
-        setPriceState("ready");
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) {
-          setPrices({});
-          setPriceState("error");
-        }
-      });
-
     fetch("/api/auth/me", { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error("Account state could not be checked.");
@@ -147,11 +126,11 @@ export default function Pricing() {
           Build at your pace.
         </h1>
         <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-zinc-300 sm:text-lg">
-          Choose the project capacity and tools that fit your work. Your plan is prepaid for the selected period and never auto-renews.
+          Choose the project capacity and tools that fit your work. Each plan is prepaid for the selected period and does not automatically renew.
         </p>
         <div className="mt-6 inline-flex items-center gap-2 text-sm text-zinc-400">
           <ShieldCheck aria-hidden="true" size={16} />
-          Secure checkout with Paystack. Plan access follows verified payment.
+          Secure checkout with Paystack. One payment covers the selected period; access follows verified payment.
         </div>
 
         <div
@@ -180,16 +159,6 @@ export default function Pricing() {
         </p>
       </header>
 
-      {priceState === "loading" && (
-        <p className="mt-8 text-center text-sm text-zinc-400" role="status">
-          Loading current prices…
-        </p>
-      )}
-      {priceState === "error" && (
-        <p className="mx-auto mt-8 max-w-2xl text-center text-sm text-amber-200" role="alert">
-          We couldn’t load current prices. Please refresh the page or contact support.
-        </p>
-      )}
       {purchaseError && (
         <p className="mx-auto mt-6 max-w-2xl text-center text-sm text-red-300" role="alert">
           {purchaseError}
@@ -199,13 +168,12 @@ export default function Pricing() {
       <div className="pricing-grid mx-auto mt-9 grid max-w-6xl gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {PUBLIC_PAID_PLAN_KEYS.map((publicKey) => {
           const plan = planConfig[publicPlanToInternal[publicKey]];
-          const amount = prices[`${publicKey}_${period}`];
-          const monthlyAmount = prices[`${publicKey}_monthly`];
-          const priceAvailable = typeof amount === "number" &&
-            Number.isSafeInteger(amount) && amount > 0;
-          const expectedTotal = typeof monthlyAmount === "number"
-            ? monthlyAmount * periodMonths[period]
-            : null;
+          // Render from the shared, version-controlled pricing source. Public pricing never
+          // depends on an API request, session, or provider being available.
+          const amount = getPlanPrice(publicPlanToInternal[publicKey], period);
+          const monthlyAmount = getPlanPrice(publicPlanToInternal[publicKey], "monthly");
+          const priceAvailable = Number.isSafeInteger(amount) && amount > 0;
+          const expectedTotal = monthlyAmount * periodMonths[period];
           const savings = expectedTotal !== null && priceAvailable
             ? expectedTotal - amount
             : 0;
@@ -234,9 +202,7 @@ export default function Pricing() {
 
               <div className="mt-6">
                 <p className="text-4xl font-black tracking-tight text-white">
-                  {priceState === "loading"
-                    ? "—"
-                    : priceAvailable ? formatNairaKobo(amount) : "Price unavailable"}
+                  {priceAvailable ? formatNairaKobo(amount) : "Price unavailable"}
                 </p>
                 <p className="mt-2 text-sm text-zinc-400">
                   {period === "monthly" ? "for 1 month" : `total for ${periodMonths[period]} months`}
@@ -274,7 +240,7 @@ export default function Pricing() {
 
               <button
                 type="button"
-                disabled={!priceAvailable || priceState !== "ready" || !!loading || !authChecked}
+                disabled={!priceAvailable || !!loading || !authChecked}
                 onClick={() => void pay(publicKey)}
                 className="mt-7 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-bold text-black transition-colors hover:bg-zinc-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-50"
               >
@@ -326,7 +292,7 @@ export default function Pricing() {
         </Link>
       </div>
       <p className="mx-auto mt-5 max-w-6xl text-xs leading-5 text-zinc-500">
-        Quarterly and yearly totals are calculated against the configured monthly prices. Any displayed savings are calculated from those current prices. Plans are prepaid, do not auto-renew, and unlock only after Paystack confirms payment. Hosting is separate after each eligible project’s 90-day trial.
+        Quarterly and yearly totals are calculated from the configured monthly prices. These are prepaid, time-limited plan purchases—not automatic recurring Paystack subscriptions. You can choose another period and pay again when you want to extend access. Plan access unlocks only after Paystack confirms payment. Hosting is separate after each eligible project’s 90-day trial.
       </p>
     </main>
   );

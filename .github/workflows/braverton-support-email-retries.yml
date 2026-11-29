@@ -1,0 +1,31 @@
+name: Braverton Support Email Retries
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  retry-web3forms:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Retry pending Web3Forms support notifications
+        env:
+          APP_URL: ${{ vars.BRAVERTON_APP_URL || 'https://leoos-omega.vercel.app' }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          set -euo pipefail
+          if [ -z "$CRON_SECRET" ]; then
+            echo "::error::Configure the CRON_SECRET repository secret before enabling support retries."
+            exit 1
+          fi
+          curl --fail --silent --show-error \
+            --max-time 45 \
+            --request POST \
+            --header "Authorization: Bearer $CRON_SECRET" \
+            --header "Content-Type: application/json" \
+            "$APP_URL/api/cron/support-email-retries"

@@ -152,7 +152,7 @@ The configured platform owner (`OWNER_EMAIL` plus the matching owner role in the
 See [`LEONARDX_CUSTOMER_CONNECTIONS_AND_DOMAIN_MANAGEMENT.md`](./LEONARDX_CUSTOMER_CONNECTIONS_AND_DOMAIN_MANAGEMENT.md) for the new encrypted per-user integration registry, GitHub/Vercel account-aware builds, custom-domain management, rollout steps, and explicit provider capability boundaries. Apply the new Supabase migration and configure `MCP_CREDENTIAL_ENCRYPTION_KEY` before using customer-owned credentials.
 ## Standalone research
 
-Bram's Web Search action uses the authenticated `/api/research` endpoint. Query-based web research uses the configured Tavily adapter; direct public-URL research can run through the DNS-pinned safe-site fetcher without Tavily. Reports return source URLs and save owner-scoped history. Apply `supabase/migrations/20261111160000_research_reports.sql`; configure server-only `GEMINI_API_KEY` or `GOOGLE_API_KEY`. See [`LEONARDX_PRODUCTION_READINESS_20261111.md`](./reports/LEONARDX_PRODUCTION_READINESS_20261111.md) for verified boundaries and remaining deployment work.
+Bram's Web Research tool uses the authenticated `/api/research` endpoint and the server-side Tavily Search and Extract APIs. A supplied public URL is preflighted through the DNS-pinned safe-site fetcher (including redirect validation) before Tavily Extract; bounded same-site crawling remains available as supplemental retrieval/fallback. URL-only requests work directly in Bram's main chat. Search and extraction results are short-lived cached on warm server instances, source URLs are returned for citations, and reports save to owner-scoped history. Apply `supabase/migrations/20261111160000_research_reports.sql`; configure server-only `GEMINI_API_KEY` or `GOOGLE_API_KEY`. See [`LEONARDX_PRODUCTION_READINESS_20261111.md`](./reports/LEONARDX_PRODUCTION_READINESS_20261111.md) for verified boundaries and remaining deployment work.
 
 ## Skills
 
@@ -175,8 +175,9 @@ The client displays both sides of the conversation, plays Bram's answer, and aut
 
 Server configuration:
 - `GEMINI_API_KEY` (or `GOOGLE_API_KEY`) for transcription, assistant orchestration and speech generation.
-- `LEO_GEMINI_AUDIO_MODEL` for audio transcription (defaults to `gemini-3.5-flash-lite`).
-- `LEO_GEMINI_TTS_MODEL` for speech generation (defaults to `gemini-2.5-flash-preview-tts`).
+- `LEO_GEMINI_AUDIO_MODEL` for recorded-audio transcription (defaults to `gemini-3.5-transcribe`).
+- `LEO_GEMINI_TTS_MODEL` for speech generation (defaults to `gemini-3.8-flash-lite-tts`).
+- Voice model overrides are restricted to the free-tier Gemini 3.5 Transcribe and Gemini 3.8 Flash-Lite TTS models; unsupported model overrides are ignored.
 
 The voice session is handled by Braverton's authenticated server-side session and voice endpoints. Automatic speech detection keeps the conversation flowing without manual per-turn controls.
 

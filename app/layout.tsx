@@ -84,7 +84,6 @@ const organizationSchema = {
   description: 'AI-assisted software creation platform for building websites, web apps and software.',
   areaServed: ['NG', 'Africa'],
   contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', url: SITE_ORIGIN + '/contact' },
-  alternateName: ['Braverton OS'],
   url: SITE_ORIGIN + '/',
   logo: SITE_ORIGIN + '/braverton-logo.svg',
   founder: { '@type': 'Person', name: 'Leonard Udoh' },

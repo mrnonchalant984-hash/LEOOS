@@ -1,0 +1,11 @@
+"use client";
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import IntegrationProbePanel from './integration-probe-panel';
+
+type Engineer={id:string;name:string;description:string;category:string;requiresApproval:boolean;permissions:string[];declaredCapabilities:string[];connectivity:string;verificationNote:string};
+export default function EngineerConnectivityPage(){
+ const [engineers,setEngineers]=useState<Engineer[]>([]),[error,setError]=useState('');
+ useEffect(()=>{let active=true;(async()=>{try{const r=await fetch('/api/admin/engineers',{cache:'no-store'});const d=await r.json();if(!r.ok)throw new Error(d.error||'Engineer inventory unavailable');if(active)setEngineers(d.engineers||[]);}catch(e){if(active)setError(e instanceof Error?e.message:'Engineer inventory unavailable')}})();return()=>{active=false}},[]);
+ return <main className="mx-auto max-w-6xl px-4 py-8"><Link href="/admin" className="text-sm text-zinc-500">← Owner Control Center</Link><h1 className="mt-3 text-3xl font-black">AI Engineer Connectivity Audit</h1><p className="mt-2 text-sm text-zinc-500">Declared capabilities, actual executor mappings and live provider probes are reported separately. A capability declaration alone is not evidence of connectivity.</p>{error&&<p role="alert" className="mt-4 text-sm text-red-500">{error}</p>}<IntegrationProbePanel/><div className="mt-6 flex items-center justify-between"><h2 className="text-lg font-bold">Registered engineer definitions</h2><span className="text-xs text-zinc-500">{engineers.length} registered</span></div><div className="mt-3 space-y-2">{engineers.map(agent=><article key={agent.id} className="rounded-xl border border-white/10 p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><b>{agent.name}</b><span className="ml-2 text-xs text-zinc-500">{agent.id} · {agent.category}</span></div><span className="rounded-lg border border-white/10 px-2 py-1 text-xs text-zinc-500">{agent.requiresApproval?'Approval gated':'Read-only / standard'}</span></div><p className="mt-2 text-sm text-zinc-500">{agent.description}</p><div className="mt-2 text-xs text-zinc-400">Permission levels: {agent.permissions.join(', ')||'none'}</div><div className="mt-1 text-xs text-zinc-400">Declared capabilities: {agent.declaredCapabilities.join(', ')||'none'}</div></article>)}</div></main>;
+}

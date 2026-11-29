@@ -442,16 +442,23 @@ export async function POST(request: NextRequest) {
         }
         return { data: { agents: [...builtIn, ...dynamic, ...developerAgents], plan: plan.key, direct_execution_enabled: true, worker_enabled: Boolean(process.env.CRON_SECRET) }, error: null };
       },
-      async invokeAgent(userId: string, input: { agent_id: string; task: string; context?: string; idempotency_key: string }) {
+      async invokeAgent(userId: string, input: { agent_id: string; task: string; context?: string; project_id?: string; idempotency_key: string }) {
         if (input.task.length > 8_000 || (input.context || '').length > 18_000) return { data: null, error: 'Agent task/context exceeds configured input limits.' };
+        let agentContext = input.context || '';
+        if (input.project_id) {
+          if (!projects.getProjectFiles) return { data: null, error: 'Owned project workspace access is unavailable.' };
+          const ownedProject = await projects.getProjectFiles(userId, input.project_id);
+          if (ownedProject.error || !ownedProject.data) return { data: null, error: 'Workspace was not found or is not owned by this account.' };
+                    agentContext = `${agentContext.slice(0, 17_000)}\n\n[SERVER-VERIFIED OWNED WORKSPACE]\nproject_id: ${input.project_id}\nUse this project_id with the available project file tools when workspace inspection is required.`;
+        }
         const limited = await enforceUserRateLimit(userId, 'mcp-agent-invoke', 10, 60);
         if (limited) return { data: null, error: 'Agent invocation rate limit reached. Retry after the indicated interval.' };
         const { data: previous, error: previousError } = await db.from('agent_runs')
-          .select('id,agent_id,task,status,result,error')
+          .select('id,agent_id,task,status,result,error,metadata')
           .eq('user_id', userId).eq('idempotency_key', input.idempotency_key).maybeSingle();
         if (previousError) return { data: null, error: 'Agent idempotency storage is unavailable. Apply the MCP gateway migration.' };
         if (previous) {
-          if (previous.agent_id !== input.agent_id || previous.task !== input.task) return { data: null, error: 'Idempotency key was already used for a different agent request.' };
+          if (previous.agent_id !== input.agent_id || previous.task !== input.task || ((previous.metadata as Record<string, unknown> | null)?.project_id || null) !== (input.project_id || null)) return { data: null, error: 'Idempotency key was already used for a different agent request.' };
           return { data: { run_id: previous.id, status: previous.status, result: previous.status === 'completed' ? previous.result : null, error: previous.error, deduplicated: true }, error: null };
         }
 
@@ -477,7 +484,7 @@ export async function POST(request: NextRequest) {
             task: input.task,
             status,
             idempotency_key: input.idempotency_key,
-            ...(staticAgent.approvalRequired ? {} : { metadata: { context: input.context || '', execution_mode: 'mcp_durable_worker' } }),
+            ...(staticAgent.approvalRequired ? {} : { metadata: { context: agentContext, project_id: input.project_id || null, execution_mode: 'mcp_durable_worker' } }),
           }).select('id').single();
           if (runError || !run) {
             if (runError?.code === '23505') return { data: null, error: 'This idempotency key was submitted concurrently. Retry the same request shortly.' };
@@ -486,7 +493,7 @@ export async function POST(request: NextRequest) {
           if (staticAgent.approvalRequired) {
             const { data: approval, error: approvalError } = await db.from('agent_approvals').insert({
               run_id: run.id, user_id: userId, action: `Run ${staticAgent.name}`, status: 'pending',
-              metadata: { agent_id: staticAgent.id, task: input.task, context: input.context || '', mcp_request: true },
+              metadata: { agent_id: staticAgent.id, task: input.task, context: agentContext, project_id: input.project_id || null, mcp_request: true },
             }).select('id').single();
             if (approvalError || !approval) {
               await db.from('agent_runs').update({ status: 'failed', error: 'Approval record could not be saved.' }).eq('id', run.id).eq('user_id', userId);
@@ -502,7 +509,7 @@ export async function POST(request: NextRequest) {
             .eq('id', run.id).eq('user_id', userId);
           if (startError) return { data: null, error: 'Agent run could not be started.' };
           try {
-            const result = await runAgent(staticAgent, input.task, input.context || '', platformOwner, { runId: run.id, userId });
+            const result = await runAgent(staticAgent, input.task, agentContext, platformOwner, { runId: run.id, userId, request });
             const parsed = parseAgentExecutionResult(result);
             const waiting = parsed?.status === 'waiting_owner_input';
             const finalStatus = waiting ? 'waiting_approval' : 'completed';
@@ -511,7 +518,7 @@ export async function POST(request: NextRequest) {
               result: parsed?.result || result,
               error: waiting ? 'Run requires owner input.' : null,
               completed_at: waiting ? null : new Date().toISOString(),
-              metadata: { context: input.context || '', execution_mode: 'mcp_direct_execution', browser_session_id: parsed?.session_id || null, browser_approvals: parsed?.approvals || [] },
+              metadata: { context: agentContext, project_id: input.project_id || null, execution_mode: 'mcp_direct_execution', browser_session_id: parsed?.session_id || null, browser_approvals: parsed?.approvals || [] },
             }).eq('id', run.id).eq('user_id', userId);
             if (resultError) return { data: null, error: 'Agent finished but its result could not be persisted.' };
             return { data: { run_id: run.id, agent_id: staticAgent.id, status: finalStatus, result: parsed?.result || result, session_id: parsed?.session_id, approvals: parsed?.approvals }, error: null };
@@ -706,7 +713,7 @@ export async function POST(request: NextRequest) {
           return { data: null, error: 'Approved agent run could not be started.' };
         }
         try {
-          const result = await runAgent(agent, String(approval.metadata?.task || ''), String(approval.metadata?.context || ''), platformOwner, { runId: approval.run_id, userId });
+          const result = await runAgent(agent, String(approval.metadata?.task || ''), String(approval.metadata?.context || ''), platformOwner, { runId: approval.run_id, userId, request });
           const parsed = parseAgentExecutionResult(result);
           const waiting = parsed?.status === 'waiting_owner_input';
           const { data: completedRun, error: resultError } = await db.from('agent_runs').update({

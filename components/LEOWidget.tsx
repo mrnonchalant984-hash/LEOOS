@@ -333,7 +333,28 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         const latest = events[events.length - 1];
         if (latest.event_type === "started") {
           const name = latest.tool_name.toLowerCase();
-          setActivityLabel(/github|repository/.test(name) ? "Connecting GitHub" : /web|research|search|browser/.test(name) ? "Web searched" : /project|save_project/.test(name) ? "Creating project" : /read|document|file/.test(name) ? "Reading document" : /build|test/.test(name) ? "Running tests" : "Using connected tool");
+          const githubLabels: Record<string, string> = {
+            github_list_repositories: "Inspecting authorized repositories",
+            github_repository_tree: "Inspecting repository structure",
+            github_read_file: "Reading source file",
+            github_create_branch: "Creating working branch",
+            github_create_file: "Creating repository file",
+            github_apply_changes: "Updating repository files",
+            github_commit_files: "Committing repository changes",
+            github_commit_status: "Checking CI results",
+            github_actions_runs: "Checking GitHub Actions",
+            github_commit_diff: "Reviewing commit diff",
+            github_compare_refs: "Comparing branches",
+            github_commit_history: "Inspecting commit history",
+            github_branch_list: "Inspecting branches",
+            github_pull_requests: "Inspecting pull requests",
+            github_pull_request_details: "Reading pull request details",
+            github_pull_request_files: "Inspecting changed files",
+            github_pull_request_diff: "Reviewing pull request diff",
+            github_create_pull_request: "Creating pull request",
+            github_update_pull_request: "Updating pull request",
+          };
+          setActivityLabel(githubLabels[name] || (/github|repository/.test(name) ? "Connecting GitHub" : /web|research|search|browser/.test(name) ? "Web searched" : /project|save_project/.test(name) ? "Creating project" : /read|document|file/.test(name) ? "Reading document" : /build|test/.test(name) ? "Running tests" : "Using connected tool"));
         } else if (latest.event_type === "completed") setActivityLabel("Preparing response");
         else if (latest.event_type === "failed") setActivityLabel("Checking tool error");
       } catch { /* Activity polling is supplemental; the chat request remains authoritative. */ }
@@ -1630,57 +1651,8 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         await startHandsFreeVoiceLoop();
         return;
       }
-      setVoiceFallbackMode(false);
-      const secret = session.client_secret?.value;
-      if (!secret)
-        throw new Error("Realtime session did not return a client secret");
-      const connection = new RTCPeerConnection();
-      pc.current = connection;
-      connection.onconnectionstatechange = () => {
-        if (connection.connectionState === "connected")
-          setVoiceStatus("Listening");
-        if (connection.connectionState === "disconnected")
-          setVoiceStatus("Reconnecting");
-        if (connection.connectionState === "failed") setVoiceStatus("Error");
-      };
-      connection.ontrack = (e) => {
-        if (audio.current) audio.current.srcObject = e.streams[0];
-      };
-      const local = await navigator.mediaDevices.getUserMedia({ audio: true });
-      stream.current = local;
-      local.getTracks().forEach((track) => connection.addTrack(track, local));
-      const dc = connection.createDataChannel("oai-events");
-      dc.onmessage = (e) => {
-        try {
-          const event = JSON.parse(e.data);
-          if (event.type === "response.created") setVoiceStatus("Thinking");
-          if (
-            event.type === "response.audio.delta" ||
-            event.type === "response.output_audio.delta"
-          ) {
-            setVoiceLocked(true);
-            setVoiceStatus("Speaking");
-          }
-          if (event.type === "response.done") setVoiceStatus("Listening");
-          if (event.type === "input_audio_buffer.speech_started")
-            setVoiceStatus("Listening");
-        } catch {}
-      };
-      const offer = await connection.createOffer();
-      await connection.setLocalDescription(offer);
-      const sdp = await fetch("https://api.openai.com/v1/realtime/calls", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${secret}`,
-          "Content-Type": "application/sdp",
-        },
-        body: offer.sdp,
-      });
-      if (!sdp.ok) throw new Error("Realtime connection was rejected");
-      await connection.setRemoteDescription({
-        type: "answer",
-        sdp: await sdp.text(),
-      });
+      throw new Error("Braverton voice received an unsupported session mode. Restart the voice session and try again.");
+
     } catch (e) {
       setVoiceStatus("Error");
       setError(e instanceof Error ? e.message : "Voice chat could not connect");

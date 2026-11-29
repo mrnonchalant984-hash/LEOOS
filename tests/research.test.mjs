@@ -22,7 +22,7 @@ test('web search fails closed when unconfigured or quota-limited and never selec
   assert.match(search, /TAVILY_API_KEY/);
   assert.match(search, /status === 429|response\.status === 429/);
   assert.match(search, /No paid fallback/);
-  assert.match(search, /https:\/\/api\.tavily\.com\/search/);
+  assert.match(search, /https:\/\/api\.tavily\.com\/\$\{endpoint\}/);
 });
 
 test('research report history is owner scoped and protected by RLS', () => {
