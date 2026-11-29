@@ -70,7 +70,7 @@ export async function PATCH(req: NextRequest) {
   }
   const db = adminSupabase();
   const { data: review, error: lookupError } = await db.from('support_refund_reviews')
-    .select('id,ticket_id,user_id,status').eq('ticket_id',body.ticketId).maybeSingle();
+    .select('id,ticket_id,user_id,status,decision_note,reviewed_by,reviewed_at').eq('ticket_id',body.ticketId).maybeSingle();
   if (lookupError || !review) return NextResponse.json({ error: 'Refund review was not found.' }, { status: 404 });
   const nextStatus = body.status as string;
   const finalDecision = ['approved_for_manual_processing','declined'].includes(nextStatus);
@@ -82,6 +82,19 @@ export async function PATCH(req: NextRequest) {
     updated_at: new Date().toISOString(),
   }).eq('id',review.id).select('id,ticket_id,status,decision_note,reviewed_by,reviewed_at').maybeSingle();
   if (error || !data) return NextResponse.json({ error: 'Refund review could not be updated.' }, { status: 503 });
+  const { error: historyError } = await db.from('support_refund_review_events').insert({
+    review_id: review.id, ticket_id: review.ticket_id, actor_id: staff.user.id,
+    actor_role: 'support_admin', from_status: review.status, to_status: nextStatus,
+    decision_note: typeof body.decisionNote === 'string' ? body.decisionNote.trim().slice(0,2000) : null,
+  });
+  if (historyError) {
+    await db.from('support_refund_reviews').update({
+      status: review.status, decision_note: review.decision_note,
+      reviewed_by: review.reviewed_by, reviewed_at: review.reviewed_at,
+      updated_at: new Date().toISOString(),
+    }).eq('id',review.id);
+    return NextResponse.json({ error: 'Refund review change was rolled back because its audit event could not be saved.' }, { status: 503 });
+  }
   await db.from('support_notifications').insert({
     ticket_id: review.ticket_id, recipient_id: review.user_id,
     event_key: `support-refund-review:${review.id}:${Date.now()}`,
