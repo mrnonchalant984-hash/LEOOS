@@ -12,6 +12,8 @@ test('GitHub OAuth/App credentials are loaded only from the authenticated user i
   assert.ok(route.includes("getGitHubAppInstallationTokenForId(installationId)"));
   assert.ok(!route.includes('process.env.GITHUB_TOKEN'));
   assert.ok(route.includes("Authentication required."));
+  assert.ok(route.includes("enforceUserRateLimit(ctx.user.id, 'customer-integration-operation'"));
+  assert.ok(route.includes("permissions.push !== true"));
 });
 
 test('repository discovery, directory inspection, branches, commits, PRs, comparisons and CI are real GitHub API tools', () => {
