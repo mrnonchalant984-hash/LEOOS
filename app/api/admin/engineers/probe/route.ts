@@ -104,7 +104,7 @@ export async function GET(req: NextRequest) {
   if (error) return NextResponse.json({ error: 'Integration probe history is unavailable.' }, { status: 503 });
   for (const probe of probes || []) {
     const runtimeJobId = (probe.metadata as Record<string,unknown>|null)?.runtime_job_id;
-    if (probe.integration_key !== 'github_actions_runtime' || typeof runtimeJobId !== 'string') continue;
+    if (probe.integration_key !== 'github_actions_runtime' || probe.status !== 'degraded' || typeof runtimeJobId !== 'string') continue;
     const { data: job } = await db.from('private_runtime_jobs').select('status,result,error').eq('id',runtimeJobId).eq('owner_id',owner.user.id).maybeSingle();
     if (!job || !['completed','failed'].includes(job.status)) continue;
     const output = typeof job.result?.stdout === 'string' ? job.result.stdout : '';
@@ -146,10 +146,8 @@ export async function POST(req: NextRequest) {
     : allowed;
   if (!requested.length) return NextResponse.json({ error: 'Select at least one supported integration probe.' }, { status: 400 });
 
-  const results: ProbeResult[] = [];
-  for (const key of requested) {
-    const result = await runProbe(key,owner.user.id);
-    results.push(result);
+  const results = await Promise.all(requested.map(key => runProbe(key,owner.user.id)));
+  await Promise.all(results.map(async result => {
     const { error } = await adminSupabase().from('braverton_integration_probe_runs').insert({
       integration_key: result.integration_key,
       status: result.status,
@@ -158,7 +156,7 @@ export async function POST(req: NextRequest) {
       metadata: result.metadata || {},
       probed_by: owner.user.id,
     });
-    if (error) console.warn('Integration probe result could not be persisted', { integration: key });
-  }
+    if (error) console.warn('Integration probe result could not be persisted', { integration: result.integration_key });
+  }));
   return NextResponse.json({ results, note: 'Read-only probes do not send email, move money, publish deployments, or execute customer code.' }, { headers: { 'Cache-Control': 'no-store' } });
 }
