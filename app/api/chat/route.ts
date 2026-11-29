@@ -802,6 +802,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           allowPlatformStatusRead: owner,
           allowPlatformOperations: platformOperationsWorkflow,
           allowPlatformWrites: platformWriteWorkflow,
+          approvedPlatformProposal: platformWriteWorkflow ? lastAssistantMessage : undefined,
           allowComputerUse: browserWorkflow,
           allowSpecialistExecution: agentOrchestrationWorkflow,
           runSpecialists: agentOrchestrationWorkflow ? (specialistTask, agentIds) => {
