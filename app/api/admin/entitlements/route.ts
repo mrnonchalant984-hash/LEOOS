@@ -69,6 +69,16 @@ export async function POST(req: NextRequest) {
     expires_at: expiresAt, reason: body.reason.trim(), assigned_by: owner.user.id,
   }).select('id,user_id,plan_key,starts_at,expires_at,reason,assigned_by,created_at').single();
   if (insertError || !inserted) return NextResponse.json({ error: 'Manual entitlement could not be saved.' }, { status: 503 });
-  // Newest active override takes precedence; older records remain as auditable history.
+  // Retire previous active overrides only after the replacement exists. If the
+  // history update fails, revoke the new row too rather than leave ambiguous precedence.
+  const { error: retireError } = await db.from('owner_plan_entitlement_overrides')
+    .update({ revoked_at: new Date().toISOString(), revoked_by: owner.user.id, revoke_reason: 'Superseded by a newer owner assignment' })
+    .eq('user_id', target.id).is('revoked_at', null).neq('id', inserted.id);
+  if (retireError) {
+    await db.from('owner_plan_entitlement_overrides').update({
+      revoked_at: new Date().toISOString(), revoked_by: owner.user.id, revoke_reason: 'Assignment rolled back because prior override history could not be updated',
+    }).eq('id', inserted.id);
+    return NextResponse.json({ error: 'Could not safely replace the previous manual entitlement.' }, { status: 503 });
+  }
   return NextResponse.json({ override: inserted, payment_required: false, checkout_started: false }, { status: 201 });
 }
