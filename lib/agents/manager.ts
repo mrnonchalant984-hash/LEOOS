@@ -239,14 +239,30 @@ export async function executeBramSpecialistTeam(
   }));
 
   const summary = { parent_run_id: parentRunId, delegated_count: candidates.length, completed_count: results.filter(item => item.status === 'completed').length, failed_count: results.filter(item => item.status === 'failed').length, results };
-  if (ownsParentRun && parentRunId) {
-    const { error } = await db.from('agent_runs').update({
-      status: summary.failed_count === summary.delegated_count ? 'failed' : 'completed',
-      result: JSON.stringify(summary).slice(0, 12000),
-      completed_at: new Date().toISOString(),
-      metadata: { parent_session_id: meta.sessionId || null, delegated_by: 'bram', execution_mode: 'central_orchestration', specialist_run_ids: results.map(item => item.run_id).filter(Boolean) },
-    }).eq('id', parentRunId).eq('user_id', meta.userId);
-    if (error) throw new Error('Bram completed delegation but could not persist the parent execution summary.');
+  if (parentRunId) {
+    const parentMetadata = {
+      parent_session_id: meta.sessionId || null,
+      delegated_by: 'bram',
+      execution_mode: 'central_orchestration',
+      specialist_run_ids: results.map(item => item.run_id).filter(Boolean),
+      orchestration_summary: { delegated_count: summary.delegated_count, completed_count: summary.completed_count, failed_count: summary.failed_count },
+    };
+    if (ownsParentRun) {
+      const { error } = await db.from('agent_runs').update({
+        status: summary.failed_count === summary.delegated_count ? 'failed' : 'completed',
+        result: JSON.stringify(summary).slice(0, 12000),
+        completed_at: new Date().toISOString(),
+        metadata: parentMetadata,
+      }).eq('id', parentRunId).eq('user_id', meta.userId);
+      if (error) throw new Error('Bram completed delegation but could not persist the parent execution summary.');
+    } else {
+      const { data: parent, error: readError } = await db.from('agent_runs').select('metadata').eq('id', parentRunId).eq('user_id', meta.userId).maybeSingle();
+      if (readError || !parent) throw new Error('Bram could not load the parent run to attach specialist execution records.');
+      const { error: updateError } = await db.from('agent_runs').update({
+        metadata: { ...(parent.metadata || {}), ...parentMetadata },
+      }).eq('id', parentRunId).eq('user_id', meta.userId);
+      if (updateError) throw new Error('Bram could not attach specialist execution records to the parent run.');
+    }
   }
   return JSON.stringify(summary);
 }
