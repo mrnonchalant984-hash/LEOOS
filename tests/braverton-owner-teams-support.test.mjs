@@ -149,16 +149,15 @@ test('engineer capabilities map to real executor paths and safe read-only probes
   assert.match(route, /searchWeb/);
   assert.match(route, /generateText/);
   assert.match(route, /queueGitHubRuntimeJob/);
-  assert.match(route, /Run read-only probes/);
+  assert.match(route, /Read-only probes/);
   assert.match(ui, /Run safe probes/);
   assert.match(runtime, /healthcheck/);
 });
 
 test('private runtime accepts only the new bounded browser healthcheck operation', () => {
   const migration = read('../supabase/migrations/20261129190000_enable_private_runtime_browser_healthchecks.sql');
-  const workflow = read('../.github/workflows/workspace-runtime.yml');
   assert.match(migration, /'browser'/);
-  assert.match(workflow, /browser:healthcheck/);
-  assert.match(workflow, /browser_content_verified/);
-  assert.match(workflow, /inputs.operation == 'computer_use'/);
+  const probe = read('../app/api/admin/engineers/probe/route.ts');
+  assert.match(probe, /operation:'healthcheck'/);
+  assert.match(probe, /runtime_job_id/);
 });
