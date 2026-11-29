@@ -24,8 +24,9 @@ test('platform capability reporting does not imply unrestricted database adminis
 });
 
 test('Vercel management gaps and Supabase admin boundaries are reported honestly', () => {
-  assert.match(capabilities, /Native Vercel project, deployment-log, settings, promote, and rollback administration tools are not registered/);
-  assert.match(capabilities, /direct schema and migration administration is not exposed as a native Bram tool/);
+  assert.match(capabilities, /deployment-status reads and project creation, Git-based production deployment, and deployment deletion/);
+  assert.match(capabilities, /Deployment logs, project settings, promote, and rollback are not yet exposed/);
+  assert.match(capabilities, /named SQL migration execution using that customer’s access token/);
 });
 
 test('repository writes remain explicitly gated by request intent, approval flag, and confirmation', () => {
@@ -55,4 +56,19 @@ test('informational or conditional platform questions do not enable external wri
   assert.ok(route.includes("const conditional = /\\b(?:if"));
   assert.match(route, /!negatesAction && !informational && !conditional/);
   assert.match(route, /websiteWriteWorkflow \|\| platformWriteWorkflow \|\| requestedWorkMode/);
+});
+
+test('native Vercel and Supabase tools require verified customer connections', () => {
+  assert.match(orchestrator, /\.eq\('status', 'verified'\)/);
+  assert.match(orchestrator, /connectedProviders\.has\('vercel'\)/);
+  assert.match(orchestrator, /connectedProviders\.has\('supabase'\)/);
+  assert.match(orchestrator, /supabase_apply_migration/);
+  assert.match(orchestrator, /vercel_deploy_git_repo/);
+});
+
+test('Vercel production writes are confirmed again at the integration API boundary', async () => {
+  const integration = await readFile(new URL('../app/api/integrations/[provider]/[action]/route.ts', import.meta.url), 'utf8');
+  assert.match(integration, /Explicit confirmation is required before creating a Vercel project/);
+  assert.match(integration, /Explicit confirmation is required before starting a Vercel production deployment/);
+  assert.match(integration, /Explicit confirmation is required before running SQL against the connected database/);
 });
