@@ -83,3 +83,9 @@ test('a first platform write request cannot expose mutation tools before a separ
   assert.match(route, /const platformWriteWorkflow = Boolean\(ctx && !customAgent && platformApprovalFollowUp\)/);
   assert.match(route, /if \(writeKinds\.includes\(reference\.kind\) && \(!options\.allowPlatformWrites \|\| args\.confirm !== true\)\)/);
 });
+
+test('platform writes must match the exact operation and parameters in the approved proposal', () => {
+  assert.match(route, /approvedPlatformProposal: platformWriteWorkflow \? lastAssistantMessage : undefined/);
+  assert.match(orchestrator, /values\.some\(value => typeof value !== 'string' \|\| !value\.trim\(\) \|\| !proposal\.includes\(value\.trim\(\)\)\)/);
+  assert.match(orchestrator, /The requested parameters do not exactly match the operation Bram proposed for approval/);
+});
