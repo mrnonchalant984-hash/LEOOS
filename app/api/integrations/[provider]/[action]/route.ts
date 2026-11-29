@@ -160,10 +160,12 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
       await providerFetch(`https://api.vercel.com/v13/deployments/${encodeURIComponent(deploymentId)}`, c.token, { method: 'DELETE' });
       result = { deleted: true, deployment_id: deploymentId };
     } else if (provider === 'vercel' && action === 'create-project') {
+      if (body.confirm !== true) throw new Error('Explicit confirmation is required before creating a Vercel project.');
       const name = typeof body.name === 'string' ? body.name.trim() : '';
       if (!/^[a-z0-9][a-z0-9-]{0,99}$/.test(name)) throw new Error('Project name must use lowercase letters, numbers, and hyphens.');
       result = await providerFetch('https://api.vercel.com/v10/projects', c.token, { method: 'POST', body: JSON.stringify({ name, ...(typeof body.framework === 'string' ? { framework: body.framework } : {}), ...(typeof body.gitRepository === 'object' && body.gitRepository ? { gitRepository: body.gitRepository } : {}) }) });
     } else if (provider === 'vercel' && action === 'deploy-git-repo') {
+      if (body.confirm !== true) throw new Error('Explicit confirmation is required before starting a Vercel production deployment.');
       const name = typeof body.name === 'string' ? body.name.trim() : ''; const repo = typeof body.repo === 'string' ? body.repo : ''; const ref = typeof body.ref === 'string' ? body.ref : 'main';
       if (!/^[a-z0-9][a-z0-9-]{0,99}$/.test(name) || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo) || !/^[A-Za-z0-9_.\/-]{1,200}$/.test(ref)) throw new Error('Provide a valid project name, owner/repository, and Git reference.');
       result = await providerFetch('https://api.vercel.com/v13/deployments', c.token, { method: 'POST', body: JSON.stringify({ name, gitSource: { type: 'github', repo, ref }, target: 'production' }) });
