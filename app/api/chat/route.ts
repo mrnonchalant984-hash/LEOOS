@@ -61,11 +61,14 @@ function isBrowserTaskIntent(message: string) {
 }
 
 function isWebsiteResearchIntent(message: string) {
+  const url = /https?:\/\/[^\s<>()]+/i.test(message);
+  // A bare public URL is an inspection request by default. Explicit website
+  // write intents are classified separately and never enter this read-only path.
+  if (url) return true;
   const action = /\b(search|research|crawl|browse|read|fetch|inspect|summari[sz]e|analy[sz]e)\b/i.test(message);
   const site = /\b(websites?|web\s?sites?|site|webpage|web\s?page|pages|domain)\b/i.test(message);
   const explicitWebSearch = /\b(web|internet|online)\b/i.test(message);
-  const url = /https?:\/\/[^\s<>()]+/i.test(message);
-  return action && (site || explicitWebSearch || url);
+  return action && (site || explicitWebSearch);
 }
 
 function isWebsiteWriteIntent(message: string) {
