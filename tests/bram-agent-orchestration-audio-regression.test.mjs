@@ -89,3 +89,18 @@ test('specialist runs are linked to a durable Bram parent and survive individual
   assert.match(manager, /Could not create an audited child run/);
   assert.match(manager, /failed_count/);
 });
+
+test('plan-entitled specialists can be delegated as read-only copies without unlocking their original write privileges', () => {
+  assert.match(manager, /if \(agent && \(owner \|\| allowedAgentIds\?\.includes\(id\)\)\) picks\.push\(id\)/);
+  assert.match(manager, /ownerOnly: false/);
+  assert.match(manager, /permissions: \['read'\]/);
+  assert.match(manager, /READ_ONLY_CAPABILITIES\.has\(capability\)/);
+});
+
+test('voice specialist requests take priority over the direct web-search shortcut', () => {
+  assert.match(voiceRoute, /if \(allowVoiceSpecialists \|\| asksWebsiteResearch\)/);
+});
+
+test('MCP omits absent optional workspace IDs while retaining caller context', () => {
+  assert.match(mcpServer, /\{ agent_id, task, context, \.\.\.\(project_id \? \{ project_id \} : \{\}\), idempotency_key \}/);
+});
