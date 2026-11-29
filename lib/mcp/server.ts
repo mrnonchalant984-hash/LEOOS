@@ -482,7 +482,7 @@ export function createUserMcpServer(userId: string, scopes: string[], projects: 
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
     }, async ({ agent_id, task, context, project_id, idempotency_key }) => {
       if (!projects.invokeAgent) return toolError('Agent invocation is unavailable in this MCP deployment.');
-      const { data, error } = await projects.invokeAgent(userId, { agent_id, task, context, project_id, idempotency_key });
+      const { data, error } = await projects.invokeAgent(userId, { agent_id, task, ...(project_id ? { project_id } : {}), idempotency_key });
       if (error) return toolError(typeof error === 'string' ? error : 'Agent execution could not be started.');
       return { content: [{ type: 'text', text: JSON.stringify(data) }] };
     });
