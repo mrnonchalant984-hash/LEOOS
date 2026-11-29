@@ -7,6 +7,7 @@ export default function SupportStaffPanel(){
  const [allowed,setAllowed]=useState(false),[staff,setStaff]=useState<Staff[]>([]),[history,setHistory]=useState<Event[]>([]);
  const [email,setEmail]=useState(''),[reason,setReason]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const load=useCallback(async()=>{const r=await fetch('/api/admin/support/staff',{cache:'no-store'});const d=await r.json();if(!r.ok){setAllowed(false);return;}setAllowed(true);setStaff(d.staff||[]);setHistory(d.history||[]);},[]);
+ // eslint-disable-next-line react-hooks/set-state-in-effect
  useEffect(()=>{void load().catch(()=>setAllowed(false));},[load]);
  async function change(action:'grant'|'revoke'){setBusy(true);setError('');try{const r=await fetch('/api/admin/support/staff',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,email,reason})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Support staff role update failed.');setEmail('');setReason('');await load();}catch(e){setError(e instanceof Error?e.message:'Support staff role update failed.');}finally{setBusy(false);}}
  if(!allowed)return null;
