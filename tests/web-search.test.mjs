@@ -51,7 +51,7 @@ test('web search quota exhaustion fails closed without a paid fallback', async (
   try {
     process.env.TAVILY_API_KEY = 'test-secret';
     globalThis.fetch = async () => new Response('{}', { status: 429 });
-    await assert.rejects(searchWeb('test query'), error =>
+    await assert.rejects(searchWeb('unique quota exhaustion query'), error =>
       error instanceof WebSearchError && error.status === 429 && /No paid fallback/.test(error.message));
   } finally {
     globalThis.fetch = previousFetch;
@@ -98,6 +98,24 @@ test('Tavily Extract reports rate limits without silently switching providers', 
     globalThis.fetch = async () => new Response('{}', { status: 429 });
     await assert.rejects(extractWeb(['https://example.com']), error =>
       error instanceof WebSearchError && error.status === 429);
+  } finally {
+    globalThis.fetch = previousFetch;
+    if (previousKey === undefined) delete process.env.TAVILY_API_KEY;
+    else process.env.TAVILY_API_KEY = previousKey;
+  }
+});
+
+test('duplicate Tavily searches reuse a short-lived server-side cache entry', async () => {
+  const previousKey = process.env.TAVILY_API_KEY;
+  const previousFetch = globalThis.fetch;
+  try {
+    process.env.TAVILY_API_KEY = 'cache-secret';
+    let calls = 0;
+    globalThis.fetch = async () => { calls += 1; return Response.json({ results: [{ title: 'Cached', url: 'https://cache.example/page', content: 'Public evidence.' }] }); };
+    const first = await searchWeb('cache duplicate request test');
+    const second = await searchWeb('cache duplicate request test');
+    assert.deepEqual(second, first);
+    assert.equal(calls, 1);
   } finally {
     globalThis.fetch = previousFetch;
     if (previousKey === undefined) delete process.env.TAVILY_API_KEY;
