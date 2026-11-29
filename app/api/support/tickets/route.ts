@@ -32,7 +32,8 @@ export async function POST(req: NextRequest) {
   const categories = new Set(['general','bug','account','billing','refund','feature_request','security']);
   if (typeof body?.subject !== 'string' || body.subject.trim().length < 3 || body.subject.length > 160 ||
       typeof body.message !== 'string' || body.message.trim().length < 10 || body.message.length > 10000 ||
-      (body.category !== undefined && (typeof body.category !== 'string' || !categories.has(body.category))) ||\n      (body.category === 'refund' && (typeof body.refundAmount !== 'number' || !Number.isFinite(body.refundAmount) || body.refundAmount <= 0 || body.refundAmount > 100000000000 || typeof body.refundCurrency !== 'string' || !['NGN','USD','EUR','GBP'].includes(body.refundCurrency) || typeof body.refundReason !== 'string' || body.refundReason.trim().length < 10 || body.refundReason.length > 3000 || (body.paymentReference !== undefined && (typeof body.paymentReference !== 'string' || body.paymentReference.length > 160))))) {
+      (body.category !== undefined && (typeof body.category !== 'string' || !categories.has(body.category))) ||
+      (body.category === 'refund' && (typeof body.refundAmount !== 'number' || !Number.isFinite(body.refundAmount) || body.refundAmount <= 0 || body.refundAmount > 100000000000 || typeof body.refundCurrency !== 'string' || !['NGN','USD','EUR','GBP'].includes(body.refundCurrency) || typeof body.refundReason !== 'string' || body.refundReason.trim().length < 10 || body.refundReason.length > 3000 || (body.paymentReference !== undefined && (typeof body.paymentReference !== 'string' || body.paymentReference.length > 160))))) {
     return NextResponse.json({ error: 'Provide a valid subject, category and message.' }, { status: 400 });
   }
   const db = adminSupabase();
