@@ -28,6 +28,9 @@ test('file create/update/delete/rename uses fresh blob SHAs, non-default branche
   assert.ok(route.includes('assertGithubRepoWritable'));
   assert.ok(route.includes('permissions.push !== true'));
   assert.ok(route.includes('verifiedRef'));
+  assert.ok(route.includes('source_removed: sourceResponse.status === 404'));
+  assert.ok(route.includes('destinationMatches && sourceResponse.status === 404'));
+  assert.ok(route.includes('expected_sha before updating it'));
   assert.ok(route.includes('one or more file contents did not pass GitHub read-back verification'));
   assert.ok(tools.includes("name: 'github_apply_changes'"));
 });
