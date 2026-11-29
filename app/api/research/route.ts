@@ -126,6 +126,7 @@ export async function POST(req: NextRequest) {
     const crawlDepth = Number.isFinite(requestedDepth) ? Math.min(2, Math.max(0, Math.trunc(requestedDepth))) : 1;
     if (!query || query.length > 4000) return json({ error: 'Enter a research question between 1 and 4000 characters.' }, 400);
     if (urls.some(url => url.length > 2048)) return json({ error: 'A research URL is too long.' }, 400);
+    const researchStartedAt = Date.now();
     const retrievedAt = new Date().toISOString();
     const safeUrls = urls.map(raw => validatePublicSiteUrl(raw).toString());
     const searchResults: WebSearchResult[] = requestedQuery && process.env.TAVILY_API_KEY?.trim() ? await searchWeb(query) : [];
@@ -142,9 +143,15 @@ export async function POST(req: NextRequest) {
     let extractedPages: Array<{ title: string; url: string; content: string }> = [];
     if (safeUrls.length && process.env.TAVILY_API_KEY?.trim()) {
       try {
-        extractedPages = await extractWeb(safeUrls);
+        // Resolve redirects through the existing DNS-pinned fetcher first. Only
+        // pass its validated final public URLs to Tavily Extract.
+        const preflight = await Promise.all(safeUrls.map(async url => {
+          const page = await fetchPublicText(url);
+          return validatePublicSiteUrl(page.url).toString();
+        }));
+        extractedPages = await extractWeb(preflight);
       } catch (error) {
-        console.warn('Tavily URL extraction failed; attempting the existing DNS-pinned public fetcher', {
+        console.warn('Tavily URL extraction failed or public URL preflight was blocked; attempting safe page fetch', {
           reason: error instanceof Error ? error.name : 'unknown',
         });
       }
@@ -169,8 +176,14 @@ export async function POST(req: NextRequest) {
     const { data: saved, error: saveError } = await adminSupabase().from('research_reports').insert({ user_id: auth.user.id, query, report: result.text, sources, model: result.model, provider: result.provider }).select('id').single();
     if (saveError) return json({ error: 'Research succeeded, but history could not be saved. Apply the research_reports migration and retry.', code: 'RESEARCH_HISTORY_SAVE_FAILED' }, 503);
     reportId = saved.id;
+    console.info('Braverton research completed', {
+      userId: auth.user.id, queryProvided: Boolean(requestedQuery), urlCount: safeUrls.length,
+      searchSources: safeSearchResults.length, tavilyExtracted: extractedPages.length,
+      pagesRead: combinedPages.length, durationMs: Date.now() - researchStartedAt,
+    });
     return json({ id: reportId, query, report: result.text, reply: result.text, sources, pages_read: combinedPages.length, tavily_extracted: extractedPages.length, crawl_depth: crawlDepth, createdAt: retrievedAt, model: result.model, provider: result.provider });
   } catch (error) {
+    console.warn('Braverton research request failed', { reason: error instanceof Error ? error.name : 'unknown' });
     const status = typeof error === 'object' && error && 'status' in error && typeof error.status === 'number' ? error.status : 502;
     return json({ error: error instanceof Error ? error.message : 'Research request failed.', code: 'RESEARCH_FAILED' }, status);
   }
