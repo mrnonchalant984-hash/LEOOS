@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { searchWeb, WebSearchError } from '../lib/ai/web-search.ts';
+import { extractWeb, searchWeb, WebSearchError } from '../lib/ai/web-search.ts';
 
 test('web search requires an explicitly configured provider key', async () => {
   const previous = process.env.TAVILY_API_KEY;
@@ -35,8 +35,8 @@ test('web search sends credentials in the request body and returns validated uni
     assert.equal(capturedUrl, 'https://api.tavily.com/search');
     assert.equal(capturedUrl.includes('test-secret'), false);
     assert.equal(capturedBody.api_key, 'test-secret');
-    assert.equal(capturedBody.search_depth, 'basic');
-    assert.equal(capturedBody.max_results, 6);
+    assert.equal(capturedBody.search_depth, 'advanced');
+    assert.equal(capturedBody.max_results, 8);
     assert.deepEqual(results, [{ title: 'Example', url: 'https://example.com/article', content: 'Relevant evidence.' }]);
   } finally {
     globalThis.fetch = previousFetch;
@@ -53,6 +53,51 @@ test('web search quota exhaustion fails closed without a paid fallback', async (
     globalThis.fetch = async () => new Response('{}', { status: 429 });
     await assert.rejects(searchWeb('test query'), error =>
       error instanceof WebSearchError && error.status === 429 && /No paid fallback/.test(error.message));
+  } finally {
+    globalThis.fetch = previousFetch;
+    if (previousKey === undefined) delete process.env.TAVILY_API_KEY;
+    else process.env.TAVILY_API_KEY = previousKey;
+  }
+});
+
+test('Tavily Extract reads only the requested public URLs and keeps the API key server-side', async () => {
+  const previousKey = process.env.TAVILY_API_KEY;
+  const previousFetch = globalThis.fetch;
+  try {
+    process.env.TAVILY_API_KEY = 'extract-secret';
+    let capturedUrl = '';
+    let capturedBody = {};
+    globalThis.fetch = async (url, init) => {
+      capturedUrl = String(url);
+      capturedBody = JSON.parse(String(init?.body || '{}'));
+      return Response.json({ results: [
+        { url: 'https://example.com/docs', raw_content: '# Docs\\nPublic API reference.' },
+        { url: 'https://other.example/private', raw_content: 'Not requested.' },
+        { url: 'https://example.com/empty', raw_content: ' ' },
+      ] });
+    };
+    const results = await extractWeb(['https://example.com/docs']);
+    assert.equal(capturedUrl, 'https://api.tavily.com/extract');
+    assert.equal(capturedUrl.includes('extract-secret'), false);
+    assert.equal(capturedBody.api_key, 'extract-secret');
+    assert.deepEqual(capturedBody.urls, ['https://example.com/docs']);
+    assert.equal(capturedBody.extract_depth, 'advanced');
+    assert.deepEqual(results, [{ title: 'example.com', url: 'https://example.com/docs', content: '# Docs\\nPublic API reference.' }]);
+  } finally {
+    globalThis.fetch = previousFetch;
+    if (previousKey === undefined) delete process.env.TAVILY_API_KEY;
+    else process.env.TAVILY_API_KEY = previousKey;
+  }
+});
+
+test('Tavily Extract reports rate limits without silently switching providers', async () => {
+  const previousKey = process.env.TAVILY_API_KEY;
+  const previousFetch = globalThis.fetch;
+  try {
+    process.env.TAVILY_API_KEY = 'extract-secret';
+    globalThis.fetch = async () => new Response('{}', { status: 429 });
+    await assert.rejects(extractWeb(['https://example.com']), error =>
+      error instanceof WebSearchError && error.status === 429);
   } finally {
     globalThis.fetch = previousFetch;
     if (previousKey === undefined) delete process.env.TAVILY_API_KEY;
