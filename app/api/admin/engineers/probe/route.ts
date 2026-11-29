@@ -71,6 +71,7 @@ async function runProbe(key: string, userId: string): Promise<ProbeResult> {
       const payload = await response.json().catch(() => ({})) as { private?: boolean; state?: string; name?: string };
       if (key === 'github_app') return done(payload.private === true ? 'healthy' : 'degraded', payload.private === true ? 'GitHub repository is reachable and private.' : 'GitHub repository is reachable but its privacy state was unexpected.', { private_repository: payload.private === true });
       if (payload.state !== 'active') return done('degraded','Runtime workflow is reachable but is not active.',{workflow_name:payload.name||workflow,workflow_state:payload.state||'unknown',repository});
+      if (!process.env.CRON_SECRET || process.env.CRON_SECRET.length < 32) return done('not_configured','CRON_SECRET must be configured to queue and verify the private runtime healthcheck.');
       const zip = new JSZip();
       zip.file('runtime-metadata.json',JSON.stringify({healthcheck:true,source:'braverton_owner_integration_probe'}));
       const archive = Buffer.from(await zip.generateAsync({type:'nodebuffer',compression:'DEFLATE',compressionOptions:{level:3}}));
@@ -81,7 +82,9 @@ async function runProbe(key: string, userId: string): Promise<ProbeResult> {
       const token = process.env.VERCEL_TOKEN?.trim();
       const projectId = (process.env.LEO_MAIN_WEBSITE_VERCEL_PROJECT_ID || process.env.VERCEL_PROJECT_ID || '').trim();
       if (!token || !projectId) return done('not_configured', 'VERCEL_TOKEN and VERCEL_PROJECT_ID are required for a read-only project probe.');
-      const response = await fetch(`https://api.vercel.com/v9/projects/${encodeURIComponent(projectId)}`, {
+      const endpoint = new URL(`https://api.vercel.com/v9/projects/${encodeURIComponent(projectId)}`);
+      if (process.env.VERCEL_TEAM_ID?.trim()) endpoint.searchParams.set('teamId',process.env.VERCEL_TEAM_ID.trim());
+      const response = await fetch(endpoint.toString(), {
         headers: { Authorization: `Bearer ${token}` }, cache: 'no-store', signal: AbortSignal.timeout(10_000),
       });
       return done(response.ok ? 'healthy' : 'unavailable', response.ok ? 'Vercel project metadata is reachable; no deployment was started.' : `Vercel project read probe failed (HTTP ${response.status}).`, { http_status: response.status });
