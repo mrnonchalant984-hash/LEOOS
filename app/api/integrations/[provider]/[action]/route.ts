@@ -301,7 +301,9 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
       const repo = typeof body.repo === 'string' ? body.repo : '';
       const branch = typeof body.branch === 'string' ? body.branch : '';
       const operations = Array.isArray(body.operations) ? body.operations as Json[] : [];
-      if (!/^[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+$/.test(repo) || !/^[A-Za-z0-9_.\\/-]{1,200}$/.test(branch) || /^(main|master)$/i.test(branch) || operations.length < 1 || operations.length > 50) throw new Error('Repository changes require a valid non-default feature branch and 1–50 file operations.');
+      if (!/^[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+$/.test(repo) || !/^[A-Za-z0-9_.\\/-]{1,200}$/.test(branch) || /^(main|master)$/i.test(branch) || branch.split('/').some(part => part === '.' || part === '..') || branch.includes('//') || branch.endsWith('/') || branch.endsWith('.') || operations.length < 1 || operations.length > 50) throw new Error('Repository changes require a valid non-default feature branch and 1–50 file operations.');
+      const repositoryInfo = await providerFetch(`https://api.github.com/repos/${repo}`, c.token, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Braverton' } });
+      if (typeof repositoryInfo.default_branch === 'string' && repositoryInfo.default_branch === branch) throw new Error('Bram cannot write directly to this repository default branch. Create or select a dedicated feature branch.');
       if (body.confirm !== true) throw new Error('Repository file mutations require confirm=true after the proposed diff is reviewed.');
       const pathPattern = /^(?!\\/)(?!.*(?:^|\\/)\\.\\.(?:\\/|$))[A-Za-z0-9_.@/-]{1,240}$/;
       const seen = new Set<string>();
@@ -346,7 +348,9 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
         if (operation.kind === 'rename') {
           if (await lookup(operation.path)) throw new Error(`Cannot rename to ${operation.path}: the destination already exists.`);
           if (typeof existing.content !== 'string' || existing.encoding !== 'base64') throw new Error('Rename requires a readable UTF-8 text file.');
-          treeEntries.push({ path: operation.path, mode: '100644', type: 'blob', content: Buffer.from(existing.content.replace(/\\s/g, ''), 'base64').toString('utf8') });
+          const renamedContent = Buffer.from(existing.content.replace(/\\s/g, ''), 'base64').toString('utf8');
+          if (/-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|\\b(?:ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|sk-[A-Za-z0-9_-]{24,}|AKIA[0-9A-Z]{16})\\b/.test(renamedContent)) throw new Error('The file contains credentials or a private key and cannot be renamed by Bram.');
+          treeEntries.push({ path: operation.path, mode: '100644', type: 'blob', content: renamedContent });
           changedPaths.push(`renamed: ${sourcePath} -> ${operation.path}`);
         } else changedPaths.push(operation.kind === 'delete' ? `deleted: ${operation.path}` : operation.path);
       }
@@ -370,6 +374,6 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
   }
 }
 function supportedActions(provider: CustomerProvider) {
-  const actions: Partial<Record<CustomerProvider, string[]>> = { github: ['create-repo','create-branch','read-file','repository-tree','commit-file','commit-files','commit-status'], vercel: ['create-project','deploy-git-repo','deployment-status','delete-deployment'], supabase: ['apply-migration'], firebase: ['project','firestore-document'], youtube: ['channel','analytics'], meta: ['pages','page-insights','send-message'], whatsapp_business: ['send'] };
+  const actions: Partial<Record<CustomerProvider, string[]>> = { github: ['create-repo','create-branch','read-file','repository-tree','commit-file','commit-files','commit-status','repositories','commit-history','branch-list','pull-requests','pull-request-diff','create-pull-request','update-pull-request','apply-changes'], vercel: ['create-project','deploy-git-repo','deployment-status','delete-deployment'], supabase: ['apply-migration'], firebase: ['project','firestore-document'], youtube: ['channel','analytics'], meta: ['pages','page-insights','send-message'], whatsapp_business: ['send'] };
   return actions[provider] || [];
 }
