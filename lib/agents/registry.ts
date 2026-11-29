@@ -67,6 +67,12 @@ const rawDefs = ([
 ] as Array<[string,string,string,AgentDefinition['category'],string,boolean,string[],AgentDefinition['permissions'],boolean]>).map(([id,name,description,category,instructions,ownerOnly,allowedTools,permissions,approvalRequired])=>validateAgentDefinition({id,name,description,category,instructions,enabled:true,ownerOnly,allowedTools,permissions,approvalRequired,timeoutMs:60000,maxRetries:1}));
 // Bram inherits the specialist capability catalogue. Actual tool exposure remains
 // constrained by the request-scoped integration checks and each connector's approvals.
+// Public Braverton pricing is safe, read-only product information. Every agent may
+// retrieve it from the canonical pricing module instead of guessing or claiming it is unavailable.
+for (const agent of rawDefs) {
+  if (!agent.allowedTools.includes('price_read')) agent.allowedTools.push('price_read');
+}
+
 const bramDefinition = rawDefs.find(agent => agent.id === 'bram');
 if (!bramDefinition) throw new Error('Bram agent definition is missing.');
 const specialistDefinitions = rawDefs.filter(agent => agent.id !== 'bram' && agent.id !== 'leo-manager');
