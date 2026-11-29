@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const route = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
+const capabilities = await readFile(new URL('../app/api/bram/capabilities/route.ts', import.meta.url), 'utf8');
+const orchestrator = await readFile(new URL('../lib/ai/tool-orchestrator.ts', import.meta.url), 'utf8');
+
+test('unrelated questions cannot inherit stale project type from earlier chat history', () => {
+  assert.match(route, /const requestedProjectType = customAgent \? null : inferProjectType\(message\) \?\?\s*\(\(shortBuildContinuation \|\| affirmativeBuildContinuation\) \? recentProjectType : null\)/);
+  assert.match(route, /if \(requestedProjectType && \(isExplicitBuildIntent\(message\) \|\| shortBuildContinuation \|\| affirmativeBuildContinuation\)\)/);
+  assert.match(route, /else if \(explicitBuildIntent && requestedProjectType && projectBuilder && !buildMode\)/);
+});
+
+test('genuine website build requests and explicit assistant-offered continuations retain builder setup', () => {
+  assert.match(route, /const shortBuildContinuation = hasRecentBuildRequest && affirmativeFollowUp && assistantOfferedWorkspaceChange/);
+  assert.match(route, /const affirmativeBuildContinuation = Boolean\(/);
+  assert.match(route, /isExplicitBuildIntent\(message\) \|\| shortBuildContinuation \|\| affirmativeBuildContinuation/);
+});
+
+test('platform capability reporting does not imply unrestricted database administration', () => {
+  assert.match(capabilities, /does not imply unrestricted SQL, schema, or migration administration/);
+  assert.match(capabilities, /account_scoped_read/);
+});
+
+test('Vercel management gaps and Supabase admin boundaries are reported honestly', () => {
+  assert.match(capabilities, /Native Vercel project, deployment-log, settings, promote, and rollback administration tools are not registered/);
+  assert.match(capabilities, /direct schema and migration administration is not exposed as a native Bram tool/);
+});
+
+test('repository writes remain explicitly gated by request intent, approval flag, and confirmation', () => {
+  assert.match(orchestrator, /if \(writeKinds\.includes\(reference\.kind\) && \(!options\.allowRepositoryWrites \|\| args\.confirm !== true\)\)/);
+  assert.match(orchestrator, /Repository writes require an explicit user request and confirm=true/);
+});
