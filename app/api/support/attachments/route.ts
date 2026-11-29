@@ -24,7 +24,7 @@ async function ticketAccess(req: NextRequest, ticketId: string) {
 
 function safeFileName(value: unknown) {
   if (typeof value !== 'string') return null;
-  const name = value.normalize('NFKC').replace(/[\\/\\\\\x00-\x1f\x7f]/g,'_').replace(/\.\./g,'_').trim().slice(0,150);
+  const name = value.normalize('NFKC').replace(/[^a-zA-Z0-9._ -]/g,'_').replace(/\.\./g,'_').trim().slice(0,150);
   return name && name !== '.' ? name : null;
 }
 
@@ -91,7 +91,7 @@ export async function POST(req: NextRequest) {
     const path = `${access.ticket.id}/${access.ticket.user_id}/${randomUUID()}-${fileName}`;
     const { data, error } = await db.storage.from(BUCKET).createSignedUploadUrl(path,{upsert:false});
     if (error || !data?.token || !data?.signedUrl) return NextResponse.json({ error: 'A secure upload URL could not be created.' }, { status: 503 });
-    return NextResponse.json({ path, token:data.token, signedUrl:data.signedUrl, bucket:BUCKET, expiresInSeconds:120 }, { headers: { 'Cache-Control':'no-store' } });
+    return NextResponse.json({ path, token:data.token, signedUrl:data.signedUrl, bucket:BUCKET }, { headers: { 'Cache-Control':'no-store' } });
   }
 
   if (body.action === 'complete') {
