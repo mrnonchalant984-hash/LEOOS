@@ -201,6 +201,7 @@ type LeoBuildToolOptions = {
   allowPlatformStatusRead?: boolean;
   allowPlatformOperations?: boolean;
   allowPlatformWrites?: boolean;
+  approvedPlatformProposal?: string;
   sessionId?: string;
 };
 
@@ -275,7 +276,7 @@ export async function createUserAssistantTools(
       references.set('vercel_deployment_status', { kind: 'vercel_deployment_status' });
       if (options.allowPlatformWrites) {
         const createProject = { name: 'vercel_create_project', description: 'Create a Vercel project through the account’s verified connection. Requires an explicit current-message request and confirm=true.', inputSchema: { type: 'object', properties: { name: { type: 'string' }, framework: { type: 'string' }, confirm: { type: 'boolean', const: true } }, required: ['name', 'confirm'], additionalProperties: false } };
-        const deployRepo = { name: 'vercel_deploy_git_repo', description: 'Start a production deployment from a Git repository through the account’s verified Vercel connection. Requires the exact project name, repository, ref, explicit user request, and confirm=true.', inputSchema: { type: 'object', properties: { name: { type: 'string' }, repo: { type: 'string' }, ref: { type: 'string' }, confirm: { type: 'boolean', const: true } }, required: ['name', 'repo', 'confirm'], additionalProperties: false } };
+        const deployRepo = { name: 'vercel_deploy_git_repo', description: 'Start a production deployment from a Git repository through the account’s verified Vercel connection. Requires the exact project name, repository, ref, explicit user request, and confirm=true.', inputSchema: { type: 'object', properties: { name: { type: 'string' }, repo: { type: 'string' }, ref: { type: 'string' }, confirm: { type: 'boolean', const: true } }, required: ['name', 'repo', 'ref', 'confirm'], additionalProperties: false } };
         const deleteDeployment = { name: 'vercel_delete_deployment', description: 'Delete a Vercel deployment. This is destructive and requires an explicit user request, the exact deployment ID, and confirm=true.', inputSchema: { type: 'object', properties: { deploymentId: { type: 'string' }, confirm: { type: 'boolean', const: true } }, required: ['deploymentId', 'confirm'], additionalProperties: false } };
         tools.push(createProject as AssistantTool, deployRepo as AssistantTool, deleteDeployment as AssistantTool);
         references.set('vercel_create_project', { kind: 'vercel_create_project' });
@@ -691,7 +692,30 @@ export async function createUserAssistantTools(
       if (!options?.request || !options.allowPlatformOperations) return { text: 'Vercel and Supabase operations are not enabled for this request.', isError: true };
       const writeKinds = ['vercel_create_project','vercel_deploy_git_repo','vercel_delete_deployment','supabase_apply_migration'];
       if (writeKinds.includes(reference.kind) && (!options.allowPlatformWrites || args.confirm !== true)) {
-        return { text: 'This platform write requires an explicit current-message request and confirm=true. No external change was made.', isError: true };
+        return { text: 'This platform write requires a separate approval of the proposed action and confirm=true. No external change was made.', isError: true };
+      }
+      if (writeKinds.includes(reference.kind)) {
+        const proposal = options.approvedPlatformProposal || '';
+        const values = reference.kind === 'supabase_apply_migration'
+          ? [args.migrationName, args.sql]
+          : reference.kind === 'vercel_delete_deployment'
+            ? [args.deploymentId]
+            : reference.kind === 'vercel_deploy_git_repo'
+              ? [args.name, args.repo, args.ref]
+              : [args.name];
+        if (!proposal || values.some(value => typeof value !== 'string' || !value.trim() || !proposal.includes(value.trim()))) {
+          return { text: 'The requested parameters do not exactly match the operation Bram proposed for approval. No external change was made; present the exact target and ask the user to approve it again.', isError: true };
+        }
+        const requiredAction = reference.kind === 'supabase_apply_migration'
+          ? /\\b(?:apply|run|execute|migrate)\\b/i
+          : reference.kind === 'vercel_delete_deployment'
+            ? /\\bdelete\\b/i
+            : reference.kind === 'vercel_create_project'
+              ? /\\bcreate\\b/i
+              : /\\b(?:deploy|redeploy)\\b/i;
+        if (!requiredAction.test(proposal) || !/\\b(?:vercel|supabase)\\b/i.test(proposal)) {
+          return { text: 'The previous assistant message does not contain the same approved platform action. No external change was made.', isError: true };
+        }
       }
       const providerAction: Record<string, { provider: string; action: string }> = {
         vercel_deployment_status: { provider: 'vercel', action: 'deployment-status' },
