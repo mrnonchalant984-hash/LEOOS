@@ -14,7 +14,7 @@ test('URL-only research is accepted by the central web_research tool', async () 
   const tools = await read('../lib/ai/tool-orchestrator.ts');
   assert.match(tools, /name: 'web_research'[\s\S]*?properties: \{ query: \{ type: 'string' \}, urls:/);
   assert.match(tools, /\(!query && !urls\.length\)/);
-  assert.match(tools, /\{ \.\.\.\(query \? \{ query \} : \{\} \), urls/);
+  assert.match(tools, /\{ \.\.\.\(query \? \{ query \} : \{\}\), urls/);
 });
 
 test('research uses Tavily search and Extract with a validated DNS-pinned URL preflight', async () => {
