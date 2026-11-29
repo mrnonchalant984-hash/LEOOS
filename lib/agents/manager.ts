@@ -332,7 +332,7 @@ export async function runAgent(
       allowEmailSend: agent.allowedTools.includes('email_send') && EXPLICIT_EMAIL_SEND_REQUEST.test(task),
       allowComputerUse: agent.id === 'bram' && agent.allowedTools.includes('gemini_computer_use'),
       allowAccountRead: agent.id === 'bram' && agent.allowedTools.includes('account_read'),
-      allowPriceRead: agent.id === 'bram' && agent.allowedTools.includes('price_read'),
+      allowPriceRead: agent.allowedTools.includes('price_read'),
       allowPlatformStatusRead: agent.id === 'bram' && owner && agent.allowedTools.includes('platform_status_read'),
     } : undefined;
     available = await createUserAssistantTools(meta.userId, options, {
