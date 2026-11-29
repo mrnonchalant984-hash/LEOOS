@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { adminSupabase, getUserFromRequest } from '@/lib/auth';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
@@ -30,8 +31,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Provide a valid subject, category and message.' }, { status: 400 });
   }
   const db = adminSupabase();
+  const ticketReference = `BRV-${Date.now().toString(36).toUpperCase()}-${randomUUID().slice(0, 8).toUpperCase()}`;
   const { data: ticket, error: ticketError } = await db.from('marketplace_support_tickets').insert({
-    user_id: user.id, subject: body.subject.trim(), message: body.message.trim(),
+    user_id: user.id, ticket_reference: ticketReference, subject: body.subject.trim(), message: body.message.trim(),
     category: typeof body.category === 'string' ? body.category : 'general',
     priority: 'normal',
   }).select('id,ticket_reference,subject,status,category,priority,created_at').single();
