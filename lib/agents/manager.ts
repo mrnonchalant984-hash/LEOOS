@@ -106,7 +106,7 @@ export function classifyAgents(message: string, owner: boolean, allowedAgentIds?
   const picks: string[] = [];
   const add = (id: string) => {
     const agent = getAgent(id);
-    if (agent && (!agent.ownerOnly || owner) && (owner || allowedAgentIds?.includes(id))) picks.push(id);
+    if (agent && (owner || allowedAgentIds?.includes(id))) picks.push(id);
   };
 
   // Match by capability, not only by a small list of generic verbs. Voice, audio,
@@ -164,7 +164,6 @@ export async function executeBramSpecialistTeam(
   const eligible = (agent: AgentDefinition) =>
     !['bram', 'leo-manager', 'image', 'video'].includes(agent.id) &&
     !isBrowserAgent(agent) &&
-    (!agent.ownerOnly || owner) &&
     (owner || Boolean(allowedIds?.includes(agent.id)));
   const selected = requestedAgentIds?.length
     ? requestedAgentIds.map(id => getAgent(id)).filter((agent): agent is AgentDefinition => Boolean(agent))
@@ -212,6 +211,9 @@ export async function executeBramSpecialistTeam(
       childId = child.id;
       const readOnlyAgent: AgentDefinition = {
         ...specialist,
+        // Plan entitlements explicitly authorize this read-only handoff. Remove
+        // owner-only write restrictions only on the isolated read-only clone.
+        ownerOnly: false,
         allowedTools: specialist.allowedTools.filter(capability => READ_ONLY_CAPABILITIES.has(capability)),
         permissions: ['read'],
         approvalRequired: false,
