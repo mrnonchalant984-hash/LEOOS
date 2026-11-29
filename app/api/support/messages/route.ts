@@ -1,22 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { adminSupabase, getUserFromRequest, requireOwner } from '@/lib/auth';
+import { adminSupabase, getUserFromRequest, requireOwner, requireSupportStaff } from '@/lib/auth';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 async function getAuthorizedTicket(req: NextRequest, ticketId: string) {
-  const owner = await requireOwner(req);
-  const user = owner?.user || await getUserFromRequest(req);
+  const staff = await requireSupportStaff(req);
+  const user = staff?.user || await getUserFromRequest(req);
   if (!user) return { error: NextResponse.json({ error: 'Authentication required.' }, { status: 401 }) };
   const db = adminSupabase();
   const { data: ticket, error } = await db.from('marketplace_support_tickets')
     .select('id,user_id,status,ticket_reference,subject')
     .eq('id', ticketId).maybeSingle();
   if (error || !ticket) return { error: NextResponse.json({ error: 'Ticket not found.' }, { status: 404 }) };
-  const isOwner = Boolean(owner);
-  if (!isOwner && ticket.user_id !== user.id) return { error: NextResponse.json({ error: 'Ticket not found.' }, { status: 404 }) };
-  return { db, ticket, user, isOwner };
+  const isStaff = Boolean(staff);
+  if (!isStaff && ticket.user_id !== user.id) return { error: NextResponse.json({ error: 'Ticket not found.' }, { status: 404 }) };
+  return { db, ticket, user, isStaff };
 }
 
 export async function GET(req: NextRequest) {
@@ -47,18 +47,18 @@ export async function POST(req: NextRequest) {
     ? body.idempotencyKey : `support-reply:${access.user.id}:${Date.now()}:${Math.random().toString(36).slice(2,10)}`;
   const { data: message, error } = await access.db.from('support_messages').insert({
     ticket_id: access.ticket.id, author_id: access.user.id,
-    author_role: access.isOwner ? 'support_admin' : 'customer',
+    author_role: access.isStaff ? 'support_admin' : 'customer',
     body: body.message.trim(), idempotency_key: key,
   }).select('id,ticket_id,author_id,author_role,body,created_at').single();
   if (error) return NextResponse.json({ error: 'Reply could not be saved.' }, { status: 503 });
 
-  const recipientId = access.isOwner ? access.ticket.user_id : null;
+  const recipientId = access.isStaff ? access.ticket.user_id : null;
   if (recipientId) {
     await access.db.from('support_notifications').insert({
       ticket_id: access.ticket.id, recipient_id: recipientId,
       event_key: `support-message:${message.id}`, notification_type: 'admin_reply',
     });
-  } else if (!access.isOwner) {
+  } else if (!access.isStaff) {
     const ownerEmail = process.env.OWNER_EMAIL?.trim().toLowerCase();
     if (ownerEmail) {
       const { data: ownerProfile } = await access.db.from('profiles').select('id').eq('email', ownerEmail).eq('role', 'owner').maybeSingle();
@@ -70,15 +70,15 @@ export async function POST(req: NextRequest) {
   }
   await access.db.from('marketplace_support_tickets').update({
     updated_at: new Date().toISOString(),
-    ...(access.isOwner ? { staff_reply: body.message.trim(), status: 'in_progress' } : {}),
+    ...(access.isStaff ? { staff_reply: body.message.trim(), status: 'in_progress' } : {}),
   }).eq('id', access.ticket.id);
   return NextResponse.json({ message, persisted: true, email_sent: false }, { status: 201, headers: { 'Cache-Control': 'no-store' } });
 }
 
 export async function PATCH(req: NextRequest) {
   if (req.headers.get('origin') !== new URL(req.url).origin) return NextResponse.json({ error: 'Invalid request origin.' }, { status: 403 });
-  const owner = await requireOwner(req);
-  if (!owner) return NextResponse.json({ error: 'Owner authorization required.' }, { status: 403 });
+  const staff = await requireSupportStaff(req);
+  if (!staff) return NextResponse.json({ error: 'Support staff authorization required.' }, { status: 403 });
   const body = await req.json().catch(() => null) as { ticketId?: unknown; status?: unknown; priority?: unknown; resolutionNote?: unknown; assignedTo?: unknown } | null;
   const statuses = new Set(['open','pending','in_progress','resolved','closed']);
   const priorities = new Set(['low','normal','high','urgent']);
