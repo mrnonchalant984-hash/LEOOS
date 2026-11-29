@@ -15,6 +15,12 @@ type CapabilityBinding = {
 };
 
 const CAPABILITY_BINDINGS: Record<string, CapabilityBinding> = {
+  crm_read: { integration: 'external_crm', executor: 'customer-authorized CRM connector', access: 'read', probe: null },
+  document_read: { integration: 'supabase', executor: 'authorized private document storage', access: 'read', probe: 'supabase' },
+  form_submit: { integration: 'unmapped', executor: 'Not implemented; external form submission remains blocked.', access: 'approval_gated', probe: null },
+  shopping: { integration: 'unmapped', executor: 'Not implemented; purchases remain blocked.', access: 'approval_gated', probe: null },
+  web_automation: { integration: 'unmapped', executor: 'Not implemented; generic web automation remains disabled.', access: 'approval_gated', probe: null },
+  devops: { integration: 'unmapped', executor: 'No standalone DevOps executor is registered yet.', access: 'approval_gated', probe: null },
   account_read: { integration: 'supabase', executor: 'account-scoped server tools', access: 'read', probe: 'supabase' },
   knowledge_read: { integration: 'supabase', executor: 'Braverton knowledge retrieval', access: 'read', probe: 'supabase' },
   knowledge_write: { integration: 'supabase', executor: 'owner-authorized knowledge tools', access: 'approval_gated', probe: 'supabase' },
@@ -60,7 +66,7 @@ export function mapAgentCapabilities(agent: AgentDefinition) {
     const binding = CAPABILITY_BINDINGS[capability];
     return {
       capability,
-      mapped: Boolean(binding),
+      mapped: Boolean(binding && binding.integration !== 'unmapped'),
       integration: binding?.integration || 'unmapped',
       executor: binding?.executor || 'No executor mapping registered',
       access: binding?.access || 'internal',
