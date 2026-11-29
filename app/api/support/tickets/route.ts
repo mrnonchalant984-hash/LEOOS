@@ -14,7 +14,12 @@ export async function GET(req: NextRequest) {
     .select('id,ticket_reference,subject,status,category,priority,created_at,updated_at,resolved_at')
     .eq('user_id', user.id).order('created_at', { ascending: false }).limit(50);
   if (error) return NextResponse.json({ error: 'Support tickets are unavailable.' }, { status: 503 });
-  return NextResponse.json({ tickets: data || [] }, { headers: { 'Cache-Control': 'no-store' } });
+  const ids = (data || []).map(ticket => ticket.id);
+  const { data: refunds, error: refundError } = ids.length
+    ? await db.from('support_refund_reviews').select('ticket_id,requested_amount,currency,status,decision_note,created_at,updated_at').in('ticket_id',ids)
+    : { data: [], error: null };
+  if (refundError) return NextResponse.json({ error: 'Refund review status is unavailable.' }, { status: 503 });
+  return NextResponse.json({ tickets: (data || []).map(ticket => ({ ...ticket, refundReview: (refunds || []).find(review => review.ticket_id === ticket.id) || null })) }, { headers: { 'Cache-Control': 'no-store' } });
 }
 
 export async function POST(req: NextRequest) {
