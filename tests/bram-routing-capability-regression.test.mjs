@@ -49,3 +49,10 @@ test('explicit Vercel and Supabase operations can expose approved remote write t
   assert.match(route, /allowRemoteWrites: websiteWriteWorkflow \|\| platformWriteWorkflow/);
   assert.match(orchestrator, /exact write action explicitly requested in the current user message and require confirm=true/);
 });
+
+test('informational or conditional platform questions do not enable external writes', () => {
+  assert.match(route, /const informational = \/\\\\b\(\?:how/);
+  assert.match(route, /const conditional = \/\\\\b\(\?:if/);
+  assert.match(route, /!negatesAction && !informational && !conditional/);
+  assert.match(route, /websiteWriteWorkflow \|\| platformWriteWorkflow \|\| requestedWorkMode/);
+});
