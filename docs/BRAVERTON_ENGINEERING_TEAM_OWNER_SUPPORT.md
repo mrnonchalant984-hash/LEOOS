@@ -190,3 +190,10 @@ These are explicitly outstanding. Do not treat the implementation ledger or stat
 - Database inspection found `public.profiles` had RLS enabled with no client policies but broad table/column grants to `anon` and `authenticated`. No client access was effective while RLS had no policies, but those grants were unnecessary and risky for a table containing the role and 2FA secrets.
 - Applied `lock_down_profile_client_access` at migration version `20261129185617`, revoking all direct table privileges from `PUBLIC`, `anon` and `authenticated`. The server `service_role` retains access for authenticated API routes.
 - Verified after migration: anon/authenticated SELECT, INSERT and UPDATE are false; service-role SELECT and UPDATE remain true. Owner-managed support-admin provisioning therefore cannot be performed by direct browser profile writes.
+
+
+## Final follow-up state — 2026-11-29
+- Capability registry comparison found no unclassified capability names in the 63 registered engineer definitions. Each capability now has an executor/provider mapping; intentionally unsupported actions are explicitly marked unmapped/blocked.
+- The integration dashboard includes manual-verification states for customer-authorized email/calendar/CRM/analytics connectors and Google video generation. The Gemini probe verifies only minimal text generation; it does not certify image, audio, computer-use or video paths.
+- The profile access lockdown migration is applied and verified. Direct anon/authenticated SELECT/INSERT/UPDATE against `profiles` are false; service-role SELECT/UPDATE remain true.
+- General CI run #1111 was cancelled during subsequent branch updates before `npm run verify`, typecheck or production build. Docker Image CI #886 completed successfully. A new full CI run is required on the final branch head.
