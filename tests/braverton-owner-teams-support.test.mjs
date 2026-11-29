@@ -91,3 +91,74 @@ test('support notification inbox and bounded Web3Forms retry workflow are server
   assert.match(workflow, /CRON_SECRET/);
   assert.match(ui, /Support updates/);
 });
+
+test('support staff roles are owner-provisioned, audited, and server-verified', () => {
+  const migration = read('../supabase/migrations/20261129184500_braverton_support_staff_attachments_refunds_integrations.sql');
+  const auth = read('../lib/auth.ts');
+  const staff = read('../app/api/admin/support/staff/route.ts');
+  const supportApi = read('../app/api/admin/support/route.ts');
+  assert.match(migration, /support_staff_role_events/);
+  assert.match(migration, /enable row level security/);
+  assert.match(migration, /revoke all .* from public, anon, authenticated/);
+  assert.match(auth, /requireSupportStaff/);
+  assert.match(auth, /ctx.profile.role !== 'support_admin'/);
+  assert.match(staff, /requireOwner\(req\)/);
+  assert.match(staff, /previous_role/);
+  assert.match(staff, /new_role: nextRole/);
+  assert.match(supportApi, /requireSupportStaff\(req\)/);
+});
+
+test('support attachments use a private bucket, signed uploads, content checks and ticket authorization', () => {
+  const migration = read('../supabase/migrations/20261129184500_braverton_support_staff_attachments_refunds_integrations.sql');
+  const route = read('../app/api/support/attachments/route.ts');
+  const customerUi = read('../app/support/page.tsx');
+  const staffUi = read('../app/admin/support/attachment-panel.tsx');
+  assert.match(migration, /support-attachments','support-attachments',false,8388608/);
+  assert.match(migration, /support_attachments/);
+  assert.match(route, /createSignedUploadUrl/);
+  assert.match(route, /sniffContentType/);
+  assert.match(route, /ticketAccess/);
+  assert.match(route, /application\/octet-stream/);
+  assert.match(customerUi, /uploadToSignedUrl/);
+  assert.match(staffUi, /uploadToSignedUrl/);
+});
+
+test('refunds are tracked as manual reviews and never trigger Paystack refunds', () => {
+  const migration = read('../supabase/migrations/20261129184500_braverton_support_staff_attachments_refunds_integrations.sql');
+  const tickets = read('../app/api/support/tickets/route.ts');
+  const admin = read('../app/api/admin/support/route.ts');
+  const panel = read('../app/admin/support/refund-review-panel.tsx');
+  assert.match(migration, /support_refund_reviews/);
+  assert.match(migration, /approved_for_manual_processing/);
+  assert.match(tickets, /refundAmount/);
+  assert.match(tickets, /customer_reason/);
+  assert.match(admin, /payment_action_taken: false/);
+  assert.match(admin, /No payment or refund was initiated/);
+  assert.match(panel, /manual follow-up only/);
+  assert.doesNotMatch(admin, /paystack|refunds\.create|initialize.*payment/i);
+});
+
+test('engineer capabilities map to real executor paths and safe read-only probes', () => {
+  const mapping = read('../lib/agents/integration-map.ts');
+  const route = read('../app/api/admin/engineers/probe/route.ts');
+  const ui = read('../app/admin/engineers/integration-probe-panel.tsx');
+  const runtime = read('../lib/runtime/github-actions.ts');
+  assert.match(mapping, /web_search:.*tavily/s);
+  assert.match(mapping, /browser:.*github_actions_runtime/s);
+  assert.match(mapping, /database_read:.*supabase/s);
+  assert.match(route, /searchWeb/);
+  assert.match(route, /generateText/);
+  assert.match(route, /queueGitHubRuntimeJob/);
+  assert.match(route, /Run read-only probes/);
+  assert.match(ui, /Run safe probes/);
+  assert.match(runtime, /healthcheck/);
+});
+
+test('private runtime accepts only the new bounded browser healthcheck operation', () => {
+  const migration = read('../supabase/migrations/20261129190000_enable_private_runtime_browser_healthchecks.sql');
+  const workflow = read('../.github/workflows/workspace-runtime.yml');
+  assert.match(migration, /'browser'/);
+  assert.match(workflow, /browser:healthcheck/);
+  assert.match(workflow, /browser_content_verified/);
+  assert.match(workflow, /inputs.operation == 'computer_use'/);
+});
