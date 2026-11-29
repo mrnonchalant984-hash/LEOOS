@@ -37,7 +37,7 @@ async function runProbe(key: string, userId: string): Promise<ProbeResult> {
       const privateBucket = data.public === false;
       const sizeLimit = Number(data.file_size_limit || 0);
       return done(privateBucket && sizeLimit === 8 * 1024 * 1024 ? 'healthy' : 'degraded',
-        privateBucket ? 'Private support bucket is reachable; upload policy is configured.' : 'Support bucket is reachable but is not private.',
+        privateBucket ? 'Private support bucket metadata is reachable and matches the expected privacy/size configuration; actual file transfer still needs an end-to-end test.' : 'Support bucket is reachable but is not private.',
         { is_private: privateBucket, file_size_limit: sizeLimit });
     }
     if (key === 'tavily') {
@@ -51,7 +51,7 @@ async function runProbe(key: string, userId: string): Promise<ProbeResult> {
       if (!process.env.GEMINI_API_KEY?.trim() && !process.env.GOOGLE_API_KEY?.trim()) return done('not_configured', 'Gemini server credential is not configured.');
       const model = getDefaultTextModel('chat');
       const result = await generateText({ model, messages: [{ role: 'user', content: 'Reply with the single word OK.' }], maxOutputTokens: 64, temperature: 0 });
-      return done(result.text.trim() ? 'healthy' : 'degraded', result.text.trim() ? 'Gemini minimal text-generation probe succeeded.' : 'Gemini responded without usable text.', { model: result.model, provider: result.provider });
+      return done(result.text.trim() ? 'healthy' : 'degraded', result.text.trim() ? 'Gemini minimal text-generation probe succeeded; image, audio and computer-use paths still need separate end-to-end tests.' : 'Gemini responded without usable text.', { model: result.model, provider: result.provider });
     }
     if (key === 'github_app' || key === 'github_actions_runtime') {
       const owner = (process.env.LEO_WORKSPACE_GITHUB_OWNER || 'mrnonchalant984-hash').trim();
@@ -69,7 +69,7 @@ async function runProbe(key: string, userId: string): Promise<ProbeResult> {
       });
       if (!response.ok) return done('unavailable', `GitHub read-only connectivity probe failed (HTTP ${response.status}).`, { http_status: response.status });
       const payload = await response.json().catch(() => ({})) as { private?: boolean; state?: string; name?: string };
-      if (key === 'github_app') return done(payload.private === true ? 'healthy' : 'degraded', payload.private === true ? 'GitHub repository is reachable and private.' : 'GitHub repository is reachable but its privacy state was unexpected.', { private_repository: payload.private === true });
+      if (key === 'github_app') return done(payload.private === true ? 'healthy' : 'degraded', payload.private === true ? 'GitHub repository is reachable and private; write permission was not tested.' : 'GitHub repository is reachable but its privacy state was unexpected.', { private_repository: payload.private === true });
       if (payload.state !== 'active') return done('degraded','Runtime workflow is reachable but is not active.',{workflow_name:payload.name||workflow,workflow_state:payload.state||'unknown',repository});
       if (!process.env.CRON_SECRET || process.env.CRON_SECRET.length < 32) return done('not_configured','CRON_SECRET must be configured to queue and verify the private runtime healthcheck.');
       const zip = new JSZip();
@@ -89,6 +89,14 @@ async function runProbe(key: string, userId: string): Promise<ProbeResult> {
       });
       return done(response.ok ? 'healthy' : 'unavailable', response.ok ? 'Vercel project metadata is reachable; no deployment was started.' : `Vercel project read probe failed (HTTP ${response.status}).`, { http_status: response.status });
     }
+    const manualChecks: Record<string,string> = {
+      google_veo: 'Video generation provider is mapped, but no generation request was sent or credits consumed.',
+      external_email: 'Email is a per-user authorized connector; no mailbox read or message send was attempted.',
+      external_calendar: 'Calendar is a per-user authorized connector; no calendar records were read or changed.',
+      external_crm: 'CRM is a customer-authorized connector; no customer records were accessed.',
+      external_analytics: 'Analytics is a customer-authorized connector; no account data was queried.',
+    };
+    if (manualChecks[key]) return done('manual_verification_required',manualChecks[key]);
     const config = CONFIG_ONLY[key];
     if (config) return done(config.configured() ? 'manual_verification_required' : 'not_configured', config.summary);
     return done('manual_verification_required', 'No safe automated probe is implemented for this provider.');
