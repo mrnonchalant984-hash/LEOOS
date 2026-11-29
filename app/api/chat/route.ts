@@ -86,6 +86,13 @@ function isRepositoryWriteIntent(message: string) {
   return asksToWrite && !negatesAction;
 }
 
+function isApprovedPlatformWriteIntent(message: string) {
+  const asksToWrite = /\b(?:deploy|redeploy|promote|rollback|apply|run|execute|migrate|create|update|delete|alter|change|modify|configure|connect|disconnect|enable|disable|restart|restore)\b/i.test(message);
+  const namesPlatformTarget = /\b(?:vercel|supabase|database|schema|migration|deployment|production|hosting|project settings|environment variables?|mcp integration)\b/i.test(message);
+  const negatesAction = /\b(?:do not|don't|never|not)\b.{0,48}\b(?:deploy|redeploy|promote|rollback|apply|run|execute|migrate|create|update|delete|alter|change|modify|configure|connect|disconnect|enable|disable|restart|restore)\b/i.test(message);
+  return asksToWrite && namesPlatformTarget && !negatesAction;
+}
+
 export async function GET(req: NextRequest) {
   const sid = req.nextUrl.searchParams.get("session_id");
   if (!sid) return NextResponse.json({ messages: [] });
@@ -330,6 +337,10 @@ export async function POST(req: NextRequest) {
     const websiteWriteWorkflow = Boolean(ctx && !customAgent && isWebsiteWriteIntent(message));
     const webResearchWorkflow = Boolean(ctx && !customAgent && (isWebsiteResearchIntent(message) || websiteWriteWorkflow));
     const repositoryWriteWorkflow = Boolean(repositoryWorkflow && isRepositoryWriteIntent(message));
+    // Enable approved remote MCP write tools for explicit platform operations,
+    // not only website-content edits. The remote executor still rechecks the
+    // user's MCP write grant, current request intent, and confirm=true.
+    const platformWriteWorkflow = Boolean(ctx && !customAgent && isApprovedPlatformWriteIntent(message));
     const accountReadWorkflow = Boolean(ctx && !customAgent && /\b(my account|my subscription|subscription status|billing history|payment history|my payments|my plan|what plan am i on|transaction history|renewal status)\b/i.test(message));
     const pricingWorkflow = Boolean(ctx && !customAgent && /\b(pric(?:e|ing)|plan|subscription|billing|cost|how much|promo|promotion)\b/i.test(message));
     const browserWorkflow = Boolean(owner && !customAgent && isBrowserTaskIntent(message));
@@ -341,7 +352,7 @@ export async function POST(req: NextRequest) {
     // Explicit web research uses the authenticated Tavily-backed research tool,
     // not Gemini's native Search grounding (which is unavailable on the free tier).
     const webSearchRequested = !webResearchWorkflow && mode !== 'tools' && (requestedWebSearch === true || shouldUseWebSearch(message));
-    if (mode === "tools" || requestedCustomAgentId || buildMode || repositoryWorkflow || webResearchWorkflow || websiteWriteWorkflow || pricingWorkflow) {
+    if (mode === "tools" || requestedCustomAgentId || buildMode || repositoryWorkflow || webResearchWorkflow || websiteWriteWorkflow || platformWriteWorkflow || pricingWorkflow) {
       if (!ctx) return NextResponse.json({ error: "Sign in to use account and approved MCP tools." }, { status: 401 });
       const limited = await enforceUserRateLimit(ctx.user.id, requestedCustomAgentId ? 'leo-custom-agent-run' : buildMode ? 'leo-chat-build' : repositoryWorkflow ? 'leo-chat-repository' : 'leo-chat-tools', 10, 60);
       if (limited) return limited;
@@ -756,7 +767,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           customAgentUsageId = usageId;
         }
       }
-      if (mode === "tools" || buildMode || repositoryWorkflow || webResearchWorkflow || websiteWriteWorkflow || accountReadWorkflow || browserWorkflow || agentOrchestrationWorkflow || pricingWorkflow) {
+      if (mode === "tools" || buildMode || repositoryWorkflow || webResearchWorkflow || websiteWriteWorkflow || platformWriteWorkflow || accountReadWorkflow || browserWorkflow || agentOrchestrationWorkflow || pricingWorkflow) {
         if (!ctx) return NextResponse.json({ error: "Sign in to use account and approved MCP tools." }, { status: 401 });
         let specialistDelegationCount = 0;
         const available = await createUserAssistantTools(ctx.user.id, {
@@ -768,7 +779,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           allowRepositoryAccess: repositoryWorkflow,
           allowRepositoryWrites: repositoryWriteWorkflow,
           allowWebResearch: webResearchWorkflow,
-          allowRemoteWrites: websiteWriteWorkflow,
+          allowRemoteWrites: websiteWriteWorkflow || platformWriteWorkflow,
           allowBrowserGame: requestedProjectType === 'game',
           allowAccountRead: !customAgent && (accountReadWorkflow || mode === 'tools'),
           allowPriceRead: !customAgent && (pricingWorkflow || mode === 'tools'),
