@@ -45,9 +45,13 @@ test('Vercel deployment requires explicit current-message intent and a separate 
 });
 
 test('explicit Vercel and Supabase operations can expose approved remote write tools', () => {
-  assert.match(route, /function isApprovedPlatformWriteIntent/);
-  assert.match(route, /const platformWriteWorkflow = Boolean\(ctx && !customAgent && isApprovedPlatformWriteIntent\(message\)\)/);
-  assert.match(route, /allowRemoteWrites: websiteWriteWorkflow \|\| platformWriteWorkflow/);
+  assert.match(route, /function isPlatformWriteIntent/);
+  assert.match(route, /const platformApprovalFollowUp = affirmativeFollowUp && assistantOfferedPlatformChange/);
+  assert.match(route, /const platformWriteWorkflow = Boolean\(ctx && !customAgent && platformApprovalFollowUp\)/);
+  assert.match(route, /PLATFORM WRITE SAFETY/);
+  assert.match(route, /PLATFORM WRITE APPROVAL/);
+  assert.match(route, /allowRemoteWrites: websiteWriteWorkflow,/);
+  assert.match(route, /allowPlatformWrites: platformWriteWorkflow,/);
   assert.match(orchestrator, /exact write action explicitly requested in the current user message and require confirm=true/);
 });
 
@@ -71,4 +75,11 @@ test('Vercel production writes are confirmed again at the integration API bounda
   assert.match(integration, /Explicit confirmation is required before creating a Vercel project/);
   assert.match(integration, /Explicit confirmation is required before starting a Vercel production deployment/);
   assert.match(integration, /Explicit confirmation is required before running SQL against the connected database/);
+});
+
+test('a first platform write request cannot expose mutation tools before a separate approval reply', () => {
+  assert.match(route, /const platformWriteIntent = Boolean\(ctx && !customAgent && isPlatformWriteIntent\(message\)\)/);
+  assert.match(route, /const platformApprovalFollowUp = affirmativeFollowUp && assistantOfferedPlatformChange/);
+  assert.match(route, /const platformWriteWorkflow = Boolean\(ctx && !customAgent && platformApprovalFollowUp\)/);
+  assert.match(route, /if \(writeKinds\.includes\(reference\.kind\) && \(!options\.allowPlatformWrites \|\| args\.confirm !== true\)\)/);
 });
