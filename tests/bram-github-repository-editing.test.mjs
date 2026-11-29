@@ -109,7 +109,8 @@ test('repository write intent uses real word-boundary matching and ignores merge
 
 test('GitHub tool audit records safe repository metadata without source contents', () => {
   assert.ok(tools.includes('githubToolAuditMetadata'));
-  assert.ok(tools.includes('metadata,'));
+  assert.ok(tools.includes('recordBramExecutionEvent'));
+  assert.ok(tools.includes('phase: \'github_repository\''));
   assert.ok(tools.includes('operation_types'));
   assert.ok(tools.includes('changed_files'));
   assert.ok(!tools.includes('metadata.content'));

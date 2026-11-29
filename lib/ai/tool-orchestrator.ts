@@ -14,6 +14,7 @@ import { getEffectiveUserPlan, planAllows } from '@/lib/plan-access';
 import { validateIdeFiles } from '@/lib/ide-files';
 import { POST as buildDeployPost } from '@/app/api/build-deploy/route';
 import { mcpToolGrantedToAgent } from '@/lib/agents/mcp-capabilities';
+import { recordBramExecutionEvent } from '@/lib/bram/execution-events';
 
 type RemoteToolReference = {
   kind: 'remote';
@@ -815,22 +816,41 @@ function githubToolAuditMetadata(name: string, args: Record<string, unknown>, re
   const executeWithLifecycle: AssistantToolExecutor = async (name, args, signal) => {
     const requestId = randomUUID();
     const sessionId = options?.sessionId;
-    const persist = async (eventType: 'started' | 'completed' | 'failed', status: 'running' | 'succeeded' | 'failed', isError = false, metadata: Record<string, unknown> = {}) => {
+    const persist = async (eventType: 'started' | 'completed' | 'failed', status: 'running' | 'succeeded' | 'failed', isError = false) => {
       if (!sessionId || !/^[0-9a-f-]{36}$/i.test(sessionId)) return;
       const { error } = await db.from('bram_tool_events').insert({
         user_id: userId, session_id: sessionId, request_id: requestId,
-        tool_name: name.slice(0, 120), event_type: eventType, status, is_error: isError, metadata,
+        tool_name: name.slice(0, 120), event_type: eventType, status, is_error: isError,
       });
       if (error) console.warn('Bram tool lifecycle event could not be persisted', { tool: name, eventType });
     };
     const auditMetadata = githubToolAuditMetadata(name, args);
-    await persist('started', 'running', false, auditMetadata);
+    await persist('started', 'running');
+    const isGithubTool = name.startsWith('github_');
+    if (isGithubTool) {
+      if (!sessionId || !/^[0-9a-f-]{36}$/i.test(sessionId)) return { text: 'GitHub repository operations require a valid chat session so the operation can be audited. No GitHub request was made.', isError: true };
+      try {
+        await recordBramExecutionEvent({ userId, sessionId, requestId, phase: 'github_repository', eventType: 'started', status: 'running', message: `Bram started ${name}.`, metadata: auditMetadata });
+      } catch {
+        return { text: 'The GitHub operation audit log is unavailable. No GitHub request was made; verify the Bram execution-events database migration before retrying.', isError: true };
+      }
+    }
     try {
       const result = await execute(name, args, signal);
-      await persist(result.isError ? 'failed' : 'completed', result.isError ? 'failed' : 'succeeded', Boolean(result.isError), githubToolAuditMetadata(name, args, result.text));
+      await persist(result.isError ? 'failed' : 'completed', result.isError ? 'failed' : 'succeeded', Boolean(result.isError));
+      if (isGithubTool) {
+        try {
+          await recordBramExecutionEvent({ userId, sessionId: sessionId!, requestId, phase: 'github_repository', eventType: result.isError ? 'failed' : 'completed', status: result.isError ? 'failed' : 'succeeded', message: result.isError ? `Bram's ${name} operation failed.` : `Bram completed ${name}.`, metadata: githubToolAuditMetadata(name, args, result.text) });
+        } catch {
+          return { text: `The GitHub tool returned a result, but its completion audit event could not be saved. Verify the repository state before retrying. ${result.text}`, isError: true };
+        }
+      }
       return result;
     } catch (error) {
-      await persist('failed', 'failed', true, auditMetadata);
+      await persist('failed', 'failed', true);
+      if (isGithubTool && sessionId && /^[0-9a-f-]{36}$/i.test(sessionId)) {
+        await recordBramExecutionEvent({ userId, sessionId, requestId, phase: 'github_repository', eventType: 'failed', status: 'failed', message: `Bram's ${name} operation failed before a confirmed result.`, metadata: auditMetadata }).catch(() => console.warn('GitHub repository failure audit event could not be persisted.'));
+      }
       throw error;
     }
   };
