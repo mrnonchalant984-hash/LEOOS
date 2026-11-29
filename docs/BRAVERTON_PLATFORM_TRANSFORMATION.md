@@ -163,9 +163,10 @@ This is a working map inferred from repository documentation and inspected sourc
 - [ ] Ensure dashboards never show green without a successful, recent check.
 
 ### 12. Competitive research and differentiation
-- [ ] Benchmark Lovable, Bolt.new, v0, Replit, Cursor, Windsurf, Claude Code, Base44, Webflow and Framer using current first-party product/pricing documentation.
-- [ ] Collect attributable user feedback from Reddit, X, Hacker News, GitHub issues, YouTube and developer communities; separate anecdotes from repeat patterns.
-- [ ] Record strengths as well as limitations; do not fabricate competitor weaknesses.
+- [x] Added a dated first-party capability/pricing snapshot for Lovable, Bolt.new, v0, Replit, Cursor, Windsurf/Devin Desktop, Claude Code, Base44, Webflow and Framer in `docs/COMPETITIVE_INTELLIGENCE_2026-11-29.md`.
+- [x] Added attributed community anecdotes and a differentiation/benchmark programme; no competitor ranking is claimed because equivalent hands-on benchmarks have not yet been run.
+- [~] Attributed Reddit discussions are included as anecdotal examples. X, Hacker News, GitHub issues and YouTube have not yet been systematically sampled.
+- [x] Recorded competitor strengths, source limitations, and Braverton opportunities without asserting unsupported competitor weaknesses.
 - [ ] Prioritize differentiated features by evidence of demand, technical feasibility, cost and business value: persistent project intelligence, specialist coordination, evidence-based execution, build-to-production workflow, operational awareness, cost transparency, recovery, portability and continuous improvement.
 
 ### 13. UI/UX and accessibility
