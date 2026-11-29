@@ -105,7 +105,7 @@ export async function POST(req: NextRequest) {
     emailStatus = 'failed';
     await db.from('support_email_events').update({
       status: 'failed', attempts: 0, last_error: 'Web3Forms access key is not configured.',
-      next_attempt_at: null, updated_at: new Date().toISOString(),
+      next_attempt_at: new Date(Date.now() + 15 * 60_000).toISOString(), updated_at: new Date().toISOString(),
     }).eq('event_key', notificationKey);
   }
 
