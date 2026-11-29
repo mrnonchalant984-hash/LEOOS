@@ -110,6 +110,18 @@ export async function requireOwner(req: NextRequest, options: { allowUntrustedFo
   return ctx;
 }
 
+
+/** Server-verified support staff access. Owner identity still uses the configured email + DB role,
+ * and owner 2FA trusted-device checks remain enforced. */
+export async function requireSupportStaff(req: NextRequest) {
+  const owner = await requireOwner(req);
+  if (owner) return { ...owner, isOwner: true };
+  const ctx = await getProfile(req);
+  if (!ctx || ctx.profile.role !== 'support_admin') return null;
+  if (ctx.profile.twofa_verified && !await isTrustedAdminDevice(req, ctx.user.id)) return null;
+  return { ...ctx, isOwner: false };
+}
+
 export async function getUserAccess() {
   const jar = await cookies();
   const token = jar.get('leo_access_token')?.value;
