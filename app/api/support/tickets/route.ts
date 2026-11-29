@@ -77,6 +77,12 @@ export async function POST(req: NextRequest) {
     if (refundError || !review) {
       return NextResponse.json({ error: 'Ticket was created, but the refund review request could not be saved. Contact support with the ticket reference.', ticket, partial: true }, { status: 503 });
     }
+    const { error: historyError } = await db.from('support_refund_review_events').insert({
+      review_id: review.id, ticket_id: ticket.id, actor_id: user.id,
+      actor_role: 'customer', from_status: null, to_status: 'requested',
+      decision_note: null,
+    });
+    if (historyError) return NextResponse.json({ error: 'Refund review was saved, but its audit event could not be recorded. Contact support with the ticket reference.', ticket, partial: true }, { status: 503 });
     refundReview = review;
   }
 
