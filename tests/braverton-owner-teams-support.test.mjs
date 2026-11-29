@@ -92,7 +92,7 @@ test('support notification inbox and bounded Web3Forms retry workflow are server
   assert.match(ui, /Support updates/);
 });
 
-test('support staff roles are owner-provisioned, audited, and server-verified', () => {
+test('privileged profile rows cannot be accessed or mutated directly by browser roles', () => {\n  const migration = read('../supabase/migrations/20261129185617_lock_down_profile_client_access.sql');\n  assert.match(migration, /revoke all privileges on table public\\.profiles from public, anon, authenticated/i);\n});\n\ntest('support staff roles are owner-provisioned, audited, and server-verified', () => {
   const migration = read('../supabase/migrations/20261129184403_braverton_support_staff_attachments_refunds_integrations.sql');
   const auth = read('../lib/auth.ts');
   const staff = read('../app/api/admin/support/staff/route.ts');
