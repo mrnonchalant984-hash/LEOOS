@@ -26,7 +26,8 @@ Preserve existing features and customer data. GitHub remains the source of truth
 - [x] Confirmed the application has Next.js 16, React 19, TypeScript, Supabase, Paystack, GitHub, Vercel and Cloudflare-related dependencies/configuration in `package.json`.
 - [x] Confirmed existing scripts include lint, tests, typecheck, production build, database dry-run, staging smoke, MCP smoke, live-service checks, and visual QA.
 - [x] Confirmed existing project import/ZIP handling, split-screen builder, code editor, and Cloudflare preview worker/result routes through source and existing test references. This establishes existing implementation, not end-to-end production readiness.
-- [x] Confirmed Cloudflare preview worker route claims jobs through `claim_cloudflare_preview_jobs`, writes heartbeats, renews leases, and records worker events; result route validates worker ownership and deployment URL and applies bounded retries.
+- [x] Confirmed Cloudflare preview queue/worker/result APIs claim jobs through `claim_cloudflare_preview_jobs`, write heartbeats, renew leases, and record worker events; the result route validates lease ownership and deployment URL and applies bounded retries.
+- [x] Inspected `docs/architecture/EXISTING_SYSTEM_MAP.md`: the current preview path is documented as static-only Cloudflare Pages deployment of bounded prebuilt assets through Wrangler, not arbitrary Next.js project builds, terminal execution, or a persistent Cloudflare Workers dev environment. The same map says the preview path is disabled by default and the initial preview migration was unapplied/not account-tested at the time of that map. Verify current migration/configuration state before claiming availability.
 - [x] Confirmed Paystack webhook verifies HMAC-SHA512 signatures and has provider-event idempotency handling, with a compatibility path when the event column is unavailable. Full refund, dispute, payout, and reconciliation coverage remains to be audited.
 - [x] Confirmed PR #63 already contains Bram specialist orchestration, MCP request forwarding, Gemini voice routing, and canonical pricing access. Preserve those changes.
 - [x] Confirmed latest inspected CI run on commit `da5415f`: Docker Image CI succeeded; CI ran 646 tests (644 passed, 2 skipped, 0 failed), then failed TypeScript in `lib/agents/manager.ts` at the nullable allowed-agent list and nullable child run ID. Typecheck and production build were skipped after that failure.
@@ -65,7 +66,7 @@ Private GitHub Actions runtime
   -> authenticated owner-scoped runtime job records in Supabase
 ```
 
-This is a working map inferred from repository documentation and inspected source files. Confirm every edge, auth boundary, data contract, and failure path during the detailed audit.
+This is a working map inferred from repository documentation and inspected source files. Existing architecture documentation also states that the static preview migration/configuration is not production-verified. Confirm current applied migration state, each edge, auth boundary, data contract, and failure path during the detailed audit.
 
 ## Transformation checklist
 
@@ -105,8 +106,9 @@ This is a working map inferred from repository documentation and inspected sourc
 - [ ] Do not present unsupported terminal, browser, preview or full-stack capabilities as available.
 
 ### 5. Build / preview / publish pipeline
-- [~] Cloudflare preview job claim, heartbeat, lease renewal, bounded retry and result verification routes exist in the application.
-- [ ] Trace queue producer, SQL claim function, GitHub runtime dispatch, actual build/deploy runner, callback signing, preview URL health check and cleanup.
+- [~] Cloudflare static preview job claim, heartbeat, lease renewal, bounded retry and result verification routes exist in the application; the current documented target is Cloudflare Pages, not the requested Cloudflare Workers runtime.
+- [ ] Trace queue producer, SQL claim function, GitHub Actions dispatch, actual Pages deploy runner, callback signing, preview URL health check and cleanup.
+- [ ] Decide and implement the requested Cloudflare Workers preview architecture only after a concrete technical design; preserve the existing static Pages preview as a separate supported path until migration is tested.
 - [ ] Verify each lifecycle status and transition: Pending, Queued, Running, Completed, Failed, Cancelled, Retrying, Awaiting approval.
 - [ ] Test stuck-queue recovery, expired leases, worker crash, duplicate callbacks, retry exhaustion, timeout, project isolation and resource limits.
 - [ ] Confirm preview is not marked deployed until its generated URL passes a real health check.
