@@ -720,7 +720,7 @@ export async function createUserAssistantTools(
       try { return { text: await readSkillFile(String(args.name || ''), String(args.path || ''), userId) }; }
       catch (error) { return { text: error instanceof Error ? error.message : 'Skill file could not be read.', isError: true }; }
     }
-    if (remoteReference.kind !== 'remote') return { text: 'This local tool is not available in the current execution policy.', isError: true };
+    if (reference.kind !== 'remote') return { text: 'This local tool is not available in the current execution policy.', isError: true };
     const remoteReference = reference as RemoteToolReference;
     const { data: server, error: serverLookupError } = await db.from('mcp_remote_servers')
       .select('id,endpoint_url,credential_ciphertext,enabled,discovered_tools')
