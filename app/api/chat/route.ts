@@ -79,7 +79,6 @@ function isWebsiteWriteIntent(message: string) {
 }
 
 function isRepositoryWriteIntent(message: string) {
-  const writeVerbs = '(create|make|add|edit|write|commit|push|fix|change|update|modify|repair|implement|delete|remove|rename)';
   const asksToWrite = /\b(?:create|make|add|edit|write|commit|push|fix|change|update|modify|repair|implement|delete|remove|rename)\b/i.test(message)
     || /\bopen\s+(?:a\s+)?(?:pull request|pr)\b/i.test(message);
   // Deployment/merge restrictions must not disable authorized repository edits.
