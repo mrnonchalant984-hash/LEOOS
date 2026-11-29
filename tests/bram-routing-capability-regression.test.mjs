@@ -42,3 +42,10 @@ test('Vercel deployment requires explicit current-message intent and a separate 
   assert.match(orchestrator, /confirm: \{ type: 'boolean', const: true, description: 'Set true only after the user explicitly approved this deployment\.' \}/);
   assert.match(orchestrator, /if \(!options\?\.allowDeployment \|\| args\.confirm !== true\)/);
 });
+
+test('explicit Vercel and Supabase operations can expose approved remote write tools', () => {
+  assert.match(route, /function isApprovedPlatformWriteIntent/);
+  assert.match(route, /const platformWriteWorkflow = Boolean\(ctx && !customAgent && isApprovedPlatformWriteIntent\(message\)\)/);
+  assert.match(route, /allowRemoteWrites: websiteWriteWorkflow \|\| platformWriteWorkflow/);
+  assert.match(orchestrator, /exact write action explicitly requested in the current user message and require confirm=true/);
+});
