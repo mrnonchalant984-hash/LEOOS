@@ -302,8 +302,14 @@ export async function POST(req: NextRequest) {
       typeof project_id === 'string' && PROJECT_ID_RE.test(project_id) &&
       affirmativeFollowUp && assistantOfferedWorkspaceChange
     );
+    const recentProjectType = [...recentUserMessages].reverse()
+      .map((item) => inferProjectType(item.content))
+      .find((type): type is ProjectType => type !== null) ?? null;
+    // Historical project context is valid only for a tightly-scoped affirmative
+    // continuation of an assistant-offered workspace change. Unrelated questions
+    // must never inherit a stale website/app intent from earlier chat messages.
     const requestedProjectType = customAgent ? null : inferProjectType(message) ??
-      [...recentUserMessages].reverse().map((item) => inferProjectType(item.content)).find((type): type is ProjectType => type !== null) ?? null;
+      ((shortBuildContinuation || affirmativeBuildContinuation) ? recentProjectType : null);
     const webProjectRequest = requestedProjectType !== null && ['website', 'web_app', 'saas'].includes(requestedProjectType);
     const negatesDeployment = /\b(?:do not|don't|never|not)\b.{0,32}\b(?:deploy|deployment|publish|launch|go live|put it online|make it live|host it)\b/i.test(message);
     const explicitDeploymentIntent = Boolean(!customAgent && !negatesDeployment &&
@@ -434,7 +440,7 @@ export async function POST(req: NextRequest) {
     }
     let projectBuilder: { projectType: ProjectType; status: string; message: string; href?: string; provider?: string } | undefined;
     let builderContext = "";
-    if (requestedProjectType) {
+    if (requestedProjectType && (isExplicitBuildIntent(message) || shortBuildContinuation || affirmativeBuildContinuation)) {
       const provider = ctx
         ? await getAccountBuilderAvailability(requestedProjectType, ctx.user.id)
         : getBuilderAvailability(requestedProjectType);
@@ -710,7 +716,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           : "Image generation is temporarily unavailable. Check your saved assets before retrying.";
         return NextResponse.json({ error: safeMessage }, { status: statusCode >= 400 && statusCode <= 599 ? statusCode : 502 });
       }
-    } else if (requestedProjectType && projectBuilder && !buildMode) {
+    } else if (explicitBuildIntent && requestedProjectType && projectBuilder && !buildMode) {
       reply = `I can help with a ${requestedProjectType.replaceAll("_", " ")} project. ${projectBuilder.message} I have not created or deployed a project yet.`;
     } else {
       const messages: ModelMessage[] = [
