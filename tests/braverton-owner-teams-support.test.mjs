@@ -41,9 +41,9 @@ test('support tickets persist separately from Web3Forms delivery and replies rem
   assert.match(submit, /marketplace_support_tickets/);
   assert.match(submit, /api\.web3forms\.com\/submit/);
   assert.match(submit, /emailSent/);
-  assert.match(messages, /requireOwner\(req\)/);
+  assert.match(messages, /requireSupportStaff\(req\)/);
   assert.match(messages, /email_sent: false/);
-  assert.match(admin, /requireOwner\(req\)/);
+  assert.match(admin, /requireSupportStaff\(req\)/);
   assert.match(customerUi, /\/api\/support\/tickets/);
   assert.match(adminUi, /\/api\/admin\/support/);
 });
@@ -125,13 +125,16 @@ test('support attachments use a private bucket, signed uploads, content checks a
 
 test('refunds are tracked as manual reviews and never trigger Paystack refunds', () => {
   const migration = read('../supabase/migrations/20261129184500_braverton_support_staff_attachments_refunds_integrations.sql');
+  const history = read('../supabase/migrations/20261129192000_support_refund_review_history.sql');
   const tickets = read('../app/api/support/tickets/route.ts');
   const admin = read('../app/api/admin/support/route.ts');
   const panel = read('../app/admin/support/refund-review-panel.tsx');
   assert.match(migration, /support_refund_reviews/);
+  assert.match(history, /support_refund_review_events/);
   assert.match(migration, /approved_for_manual_processing/);
   assert.match(tickets, /refundAmount/);
   assert.match(tickets, /customer_reason/);
+  assert.match(admin, /support_refund_review_events/);
   assert.match(admin, /payment_action_taken: false/);
   assert.match(admin, /No payment or refund was initiated/);
   assert.match(panel, /manual follow-up only/);
