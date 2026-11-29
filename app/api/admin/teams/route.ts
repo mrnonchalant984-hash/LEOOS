@@ -66,7 +66,7 @@ export async function PATCH(req: NextRequest) {
   if (req.headers.get('origin') !== new URL(req.url).origin) return NextResponse.json({ error: 'Invalid request origin.' }, { status: 403 });
   const owner = await requireOwner(req);
   if (!owner) return NextResponse.json({ error: 'Owner authorization required.' }, { status: 403 });
-  const body = await req.json().catch(() => null) as { teamId?: unknown; action?: unknown; userId?: unknown; role?: unknown; responsibilities?: unknown; agentId?: unknown; projectId?: unknown } | null;
+  const body = await req.json().catch(() => null) as { teamId?: unknown; action?: unknown; userId?: unknown; role?: unknown; responsibilities?: unknown; agentId?: unknown; projectId?: unknown; name?: unknown; description?: unknown; country?: unknown; state?: unknown; city?: unknown; locationLabel?: unknown; isVirtual?: unknown } | null;
   if (typeof body?.teamId !== 'string') return NextResponse.json({ error: 'Team ID is required.' }, { status: 400 });
   const db = adminSupabase();
   if (body.action === 'team_update') {
