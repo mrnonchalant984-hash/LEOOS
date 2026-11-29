@@ -21,6 +21,11 @@ test('public pricing renders synchronously from the canonical pricing module', (
 test('every AI specialist can read canonical Braverton pricing without write permissions', () => {
   assert.match(registry, /for \(const agent of rawDefs\)[\s\S]*agent\.allowedTools\.push\('price_read'\)/);
   assert.match(manager, /allowPriceRead: agent\.allowedTools\.includes\('price_read'\)/);
+  assert.match(manager, /call list_braverton_prices/);
+  assert.match(chatRoute, /pricingWorkflow/);
+  assert.match(chatRoute, /allowPriceRead: !customAgent/);
+  assert.match(voiceRoute, /asksPricing/);
+  assert.match(voiceRoute, /allowPriceRead: asksPricing/);
   assert.match(tools, /if \(!options\?\.allowPriceRead\)/);
   assert.match(tools, /auto_renew: false/);
   assert.match(tools, /prepaid_plan_access/);
