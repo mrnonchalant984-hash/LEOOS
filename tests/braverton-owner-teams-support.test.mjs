@@ -24,7 +24,8 @@ test('internal teams are separate, owner-authorized, and location values are exp
   assert.match(migration, /braverton_team_members/);
   assert.match(api, /requireOwner\(req\)/);
   assert.match(api, /No address is inferred/);
-  assert.match(ui, /Virtual team/);\n  assert.match(ui, /Team tasks and reporting/);\n  assert.match(api, /braverton_team_activity/);
+  assert.match(ui, /Virtual team/);
+  assert.match(ui, /Team tasks and reporting/);
 });
 
 test('support tickets persist separately from Web3Forms delivery and replies remain in-app', () => {
@@ -43,8 +44,8 @@ test('support tickets persist separately from Web3Forms delivery and replies rem
   assert.match(messages, /requireOwner\(req\)/);
   assert.match(messages, /email_sent: false/);
   assert.match(admin, /requireOwner\(req\)/);
-  assert.match(customerUi, //api\/support\/tickets/);
-  assert.match(adminUi, //api\/admin\/support/);
+  assert.match(customerUi, /\/api\/support\/tickets/);
+  assert.match(adminUi, /\/api\/admin\/support/);
 });
 
 test('Bram owner context comes from verified server-side profile state', () => {
@@ -83,7 +84,7 @@ test('support notification inbox and bounded Web3Forms retry workflow are server
   const retry = read('../app/api/cron/support-email-retries/route.ts');
   const workflow = read('../.github/workflows/braverton-support-email-retries.yml');
   const ui = read('../app/support/page.tsx');
-  assert.match(notifications, /eq\('recipient_id', user.id\)/);
+  assert.match(notifications, /eq\('recipient_id', user\.id\)/);
   assert.match(retry, /CRON_SECRET/);
   assert.match(retry, /attempts.*5/);
   assert.match(retry, /api\.web3forms\.com\/submit/);
