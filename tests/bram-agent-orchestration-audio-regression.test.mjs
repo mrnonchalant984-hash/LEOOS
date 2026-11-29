@@ -7,6 +7,7 @@ const mcpServer = await readFile(new URL('../lib/mcp/server.ts', import.meta.url
 const voiceRoute = await readFile(new URL('../app/api/voice/route.ts', import.meta.url), 'utf8');
 const providerRegistry = await readFile(new URL('../lib/ai/provider-registry.ts', import.meta.url), 'utf8');
 const toolOrchestrator = await readFile(new URL('../lib/ai/tool-orchestrator.ts', import.meta.url), 'utf8');
+const entitlements = await readFile(new URL('../lib/agents/entitlements.ts', import.meta.url), 'utf8');
 
 test('MCP direct and approval-resume agent executions preserve the authenticated request context', () => {
   assert.match(mcpRoute, /runAgent\(staticAgent,[\s\S]{0,220}request\s*\}/);
@@ -62,4 +63,26 @@ test('specialist handoff payloads are bounded to four agents and eight thousand 
 test('Bram limits each chat request to one bounded specialist batch', () => {
   assert.match(chatRoute, /specialistDelegationCount >= 1/);
   assert.match(chatRoute, /one specialist batch per chat request/);
+});
+
+
+test('Bram routes audio, MCP, integration and operational audits to relevant specialists', () => {
+  assert.match(manager, /audio\|voice\|speech\|transcri/);
+  assert.match(manager, /mcp\|oauth\|integration\|webhook/);
+  assert.match(manager, /platform status\|network\|provider\|queue\|worker/);
+  assert.match(manager, /if \(!picks\.length\) add\('project-manager'\)/);
+});
+
+test('Pro and Business plans include engineering, research, QA and operational specialists', () => {
+  assert.match(entitlements, /'research', 'qa'/);
+  assert.match(entitlements, /'deep-research', 'github', 'database', 'devops'/);
+  assert.match(entitlements, /if \(plan === 'pro'\) return \[\.\.\.PRO_AGENT_IDS\]/);
+});
+
+test('specialist runs are linked to a durable Bram parent and survive individual child failures', () => {
+  assert.match(manager, /execution_mode: 'central_orchestration'/);
+  assert.match(manager, /parent_run_id: parentRunId/);
+  assert.match(manager, /Promise\.all\(candidates\.map/);
+  assert.match(manager, /Could not create an audited child run/);
+  assert.match(manager, /failed_count/);
 });
