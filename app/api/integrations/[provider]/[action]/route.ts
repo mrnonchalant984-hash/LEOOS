@@ -269,8 +269,8 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
       const repo = typeof body.repo === 'string' ? body.repo : '';
       const sha = typeof body.sha === 'string' ? body.sha : '';
       if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo) || !/^[0-9a-f]{40}$/i.test(sha)) throw new Error('Provide a valid repository and full commit SHA.');
-      const response = await fetch(\`https://api.github.com/repos/\${repo}/commits/\${sha}\`, { headers: { Authorization: \`Bearer \${c.token}\`, Accept: 'application/vnd.github.v3.diff', 'User-Agent': 'Braverton' }, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(20000) });
-      if (!response.ok) throw new ProviderOperationError(\`GitHub commit diff failed with HTTP \${response.status}.\`);
+      const response = await fetch(`https://api.github.com/repos/${repo}/commits/${sha}`, { headers: { Authorization: `Bearer ${c.token}`, Accept: 'application/vnd.github.v3.diff', 'User-Agent': 'Braverton' }, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(20000) });
+      if (!response.ok) throw new ProviderOperationError(`GitHub commit diff failed with HTTP ${response.status}.`);
       const diff = await response.text();
       if (diff.length > 300_000) throw new Error('Commit diff exceeds the 300 KB inspection limit.');
       result = { repo, sha, diff };
