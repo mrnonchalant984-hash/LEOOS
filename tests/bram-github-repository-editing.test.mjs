@@ -86,3 +86,13 @@ test('Bram activity UI maps GitHub tools to truthful operation-specific executio
   const widget = readFileSync(new URL('../components/LEOWidget.tsx', import.meta.url), 'utf8');
   for (const label of ['Inspecting authorized repositories','Reading source file','Creating working branch','Updating repository files','Checking GitHub Actions','Reviewing commit diff','Creating pull request']) assert.ok(widget.includes(label));
 });
+
+test('repository write intent remains enabled when merge and deployment are explicitly prohibited', () => {
+  const start = chat.indexOf('function isRepositoryWriteIntent(message: string)');
+  const end = chat.indexOf('\n}', start) + 2;
+  const intent = chat.slice(start, end);
+  assert.ok(intent.includes('implement'));
+  assert.ok(!intent.includes('deploy|redeploy|publish'));
+  assert.ok(!intent.includes('merge'));
+  assert.ok(intent.includes('asksToWrite && !negatesAction'));
+});
