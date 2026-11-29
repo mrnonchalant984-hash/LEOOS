@@ -78,6 +78,11 @@ grant all on public.braverton_teams, public.braverton_team_members, public.brave
 -- Extend the existing marketplace support ticket record instead of creating a duplicate
 -- ticket table. Messages and internal workflow metadata are stored separately.
 alter table public.marketplace_support_tickets
+  drop constraint if exists marketplace_support_tickets_status_check;
+alter table public.marketplace_support_tickets
+  add constraint marketplace_support_tickets_status_check
+  check (status in ('open','pending','in_progress','working','resolved','closed'));
+alter table public.marketplace_support_tickets
   add column if not exists ticket_reference text,
   add column if not exists category text not null default 'general',
   add column if not exists priority text not null default 'normal',
