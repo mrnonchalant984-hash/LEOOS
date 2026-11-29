@@ -128,7 +128,7 @@ export async function POST(req: NextRequest) {
       const owner = isPlatformOwner(ctx.profile);
       const voicePlan = await getEffectiveUserPlan(ctx.user.id, owner);
       const allowedAgentIds = voicePlan ? getAllowedAgentIds(voicePlan.key, owner) : (owner ? null : []);
-      const specialistActionIntent = /\\b(build|create|implement|fix|repair|debug|investigate|audit|review|test|research|refactor|migrate|integrate|architect|design|plan|deploy|analy[sz]e|diagnos|verify|check|inspect|troubleshoot|configure|connect|orchestrat|transcri(?:be|ption)|voice|audio|speech|mcp|oauth|webhook|integration|provider|network|status|missing|lost|broken|failure|regression)\\b/i.test(transcript);
+      const specialistActionIntent = /\b(build|create|implement|fix|repair|debug|investigate|audit|review|test|research|refactor|migrate|integrate|architect|design|plan|deploy|analy[sz]e|diagnos|verify|check|inspect|troubleshoot|configure|connect|orchestrat|transcri(?:be|ption)|voice|audio|speech|mcp|oauth|webhook|integration|provider|network|status|missing|lost|broken|failure|regression)\b/i.test(transcript);
       const specialistCandidates = classifyAgents(transcript, owner, allowedAgentIds || undefined).filter(agent => !['leo-manager', 'image', 'video', 'browser', 'computer-use', 'form', 'shopping', 'web-automation', 'app-testing'].includes(agent.id));
       const allowVoiceSpecialists = Boolean(specialistActionIntent && specialistCandidates.length > 0 && (owner || Boolean(allowedAgentIds?.length)));
       if (allowVoiceSpecialists) {
