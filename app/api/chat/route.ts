@@ -79,9 +79,9 @@ function isWebsiteWriteIntent(message: string) {
 }
 
 function isRepositoryWriteIntent(message: string) {
-  const writeVerbs = '(create|make|add|edit|write|commit|push|fix|change|update|modify|repair|delete|remove|rename|close|deploy|redeploy|publish)';
-  const asksToWrite = new RegExp('\\\\b' + writeVerbs + '\\\\b', 'i').test(message) || /\bopen\s+(?:a\s+)?(?:pull request|pr)\b/i.test(message);
-  const negatesAction = new RegExp('\\\\b(?:do not|don\\'t|never|not)\\\\b.{0,32}\\\\b' + writeVerbs + '\\\\b', 'i').test(message);
+  const asksToWrite = /\b(?:create|make|add|edit|write|commit|push|fix|change|update|modify|repair|delete|remove|rename|close|deploy|redeploy|publish)\b/i.test(message)
+    || /\bopen\s+(?:a\s+)?(?:pull request|pr)\b/i.test(message);
+  const negatesAction = /\b(?:do not|don't|never|not)\b.{0,32}\b(?:create|make|add|edit|write|commit|push|fix|change|update|modify|repair|delete|remove|rename|close|deploy|redeploy|publish)\b/i.test(message);
   return asksToWrite && !negatesAction;
 }
 
