@@ -5,6 +5,7 @@ import { containsGithubSecret, isSafeGithubPath, isSafeGithubRef, isSensitiveGit
 const route = readFileSync(new URL('../app/api/integrations/[provider]/[action]/route.ts', import.meta.url), 'utf8');
 const tools = readFileSync(new URL('../lib/ai/tool-orchestrator.ts', import.meta.url), 'utf8');
 const chat = readFileSync(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
+const security = readFileSync(new URL('../lib/integrations/github-repository-security.ts', import.meta.url), 'utf8');
 
 test('GitHub OAuth/App credentials are loaded only from the authenticated user integration', () => {
   assert.ok(route.includes(".eq('user_id', userId)"));
@@ -37,8 +38,9 @@ test('file create/update/delete/rename uses fresh blob SHAs, non-default branche
 });
 
 test('secret/path protections, API failures, rate limits and explicit destructive confirmation fail closed', () => {
-  assert.ok(route.includes('containsRepositorySecret'));
-  assert.ok(route.includes('private[-_]?key'));
+  assert.ok(route.includes('containsGithubSecret'));
+  assert.ok(security.includes('private[-_]?key'));
+  assert.ok(route.includes('isSensitiveGithubPath'));
   assert.ok(route.includes('ProviderOperationError(detail.slice(0, 400), response.status'));
   assert.ok(route.includes('retry_after'));
   assert.ok(route.includes('requires confirm=true'));
