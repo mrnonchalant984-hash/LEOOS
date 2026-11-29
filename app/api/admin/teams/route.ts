@@ -69,6 +69,23 @@ export async function PATCH(req: NextRequest) {
   const body = await req.json().catch(() => null) as { teamId?: unknown; action?: unknown; userId?: unknown; role?: unknown; responsibilities?: unknown; agentId?: unknown; projectId?: unknown } | null;
   if (typeof body?.teamId !== 'string') return NextResponse.json({ error: 'Team ID is required.' }, { status: 400 });
   const db = adminSupabase();
+  if (body.action === 'team_update') {
+    const patch: Record<string, unknown> = {};
+    if (typeof body.name === 'string' && body.name.trim().length >= 2) patch.name = body.name.trim().slice(0,120);
+    if (typeof body.description === 'string') patch.description = body.description.trim().slice(0,3000);
+    if (typeof body.country === 'string' || body.country === null) patch.country = typeof body.country === 'string' ? body.country.trim().slice(0,100) : null;
+    if (typeof body.state === 'string' || body.state === null) patch.state = typeof body.state === 'string' ? body.state.trim().slice(0,100) : null;
+    if (typeof body.city === 'string' || body.city === null) patch.city = typeof body.city === 'string' ? body.city.trim().slice(0,100) : null;
+    if (typeof body.locationLabel === 'string' || body.locationLabel === null) patch.location_label = typeof body.locationLabel === 'string' ? body.locationLabel.trim().slice(0,160) : null;
+    if (typeof body.isVirtual === 'boolean') patch.is_virtual = body.isVirtual;
+    if (patch.is_virtual === false && !patch.country && !patch.city) {
+      const { data: current } = await db.from('braverton_teams').select('country,city').eq('id',body.teamId).maybeSingle();
+      if (!patch.country && !patch.city && !current?.country && !current?.city) return NextResponse.json({ error: 'A physical team requires a configured country or city.' }, { status: 400 });
+    }
+    patch.updated_at = new Date().toISOString();
+    const { data, error } = await db.from('braverton_teams').update(patch).eq('id',body.teamId).select('*').maybeSingle();
+    return error ? NextResponse.json({ error: 'Team could not be updated.' }, { status: 503 }) : data ? NextResponse.json({ team:data }) : NextResponse.json({ error:'Team not found.' },{status:404});
+  }
   if (body.action === 'member_add' || body.action === 'member_remove') {
     if (typeof body.userId !== 'string') return NextResponse.json({ error: 'Member ID is required.' }, { status: 400 });
     if (body.action === 'member_remove') {
@@ -76,6 +93,7 @@ export async function PATCH(req: NextRequest) {
       return error ? NextResponse.json({ error: 'Member could not be removed.' }, { status: 503 }) : NextResponse.json({ ok: true });
     }
     const role = body.role === 'leader' ? 'leader' : 'member';
+    if (role === 'leader') await db.from('braverton_team_members').update({ member_role: 'member' }).eq('team_id', body.teamId).eq('member_role', 'leader');
     const { error } = await db.from('braverton_team_members').upsert({
       team_id: body.teamId, user_id: body.userId, member_role: role,
       responsibilities: typeof body.responsibilities === 'string' ? body.responsibilities.slice(0, 2000) : '',
