@@ -19,7 +19,7 @@ export function isSensitiveGithubPath(path: string): boolean {
   const segments = path.toLowerCase().split('/');
   return segments.some(segment =>
     segment === '.env' || segment.startsWith('.env.') ||
-    ['node_modules', '.git', 'credentials', 'credential', 'secrets', 'secret'].includes(segment) ||
+    ['node_modules', '.git'].includes(segment) || /^(?:credentials?|secrets?)(?:\\.|$)/.test(segment) ||
     /private[-_]?key/.test(segment)
   );
 }
