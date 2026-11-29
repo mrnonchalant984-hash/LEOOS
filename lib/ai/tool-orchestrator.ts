@@ -233,7 +233,7 @@ export async function createUserAssistantTools(
     references.set('get_my_account_billing', { kind: 'get_my_account_billing' } as LocalToolReference);
   }
   if (options?.allowPriceRead) {
-    const tool = { name: 'list_braverton_prices', description: 'List Braverton public subscription plan prices in NGN for monthly, quarterly and yearly billing, plus published one-time service prices. Use this for questions about Braverton platform pricing; do not invent marketplace product prices.', inputSchema: { type: 'object', properties: {}, additionalProperties: false } };
+    const tool = { name: 'list_braverton_prices', description: 'Read the canonical Braverton plan prices in NGN for monthly, quarterly and yearly prepaid access, plus published one-time service prices. These plan purchases do not automatically renew. Use this for Braverton platform pricing; do not invent marketplace seller product prices.', inputSchema: { type: 'object', properties: {}, additionalProperties: false } };
     tools.push(tool as AssistantTool);
     references.set('list_braverton_prices', { kind: 'list_braverton_prices' } as LocalToolReference);
   }
@@ -593,7 +593,7 @@ export async function createUserAssistantTools(
       return { text: JSON.stringify({ success: true, status: 'deployed', project_id: projectId, jobId: body.jobId || null, liveUrl: body.liveUrl, githubUrl: body.githubUrl || null, message: 'Deployment endpoint confirmed deployed status and returned a live URL.' }) };
     }
     if (reference.kind === 'list_braverton_prices') {
-      if (!options?.allowPriceRead || agentPolicy?.agentId && agentPolicy.agentId !== 'bram') return { text: 'Braverton pricing lookup is available only to Bram.', isError: true };
+      if (!options?.allowPriceRead) return { text: 'Braverton pricing lookup is not enabled for this request.', isError: true };
       const plans = (['standard', 'pro', 'business'] as const).map(plan => ({
         plan,
         currency: 'NGN',
@@ -604,7 +604,7 @@ export async function createUserAssistantTools(
       const services = Object.entries(oneTimeServices).map(([key, service]) => ({
         key, name: service.name, currency: 'NGN', price: service.priceKobo / 100,
       }));
-      return { text: JSON.stringify({ source: 'lib/pricing.ts', currency: 'NGN', subscription_plans: plans, one_time_services: services, note: 'These are Braverton platform prices from the current code configuration, not live marketplace seller product prices.' }) };
+      return { text: JSON.stringify({ source: 'lib/pricing.ts', currency: 'NGN', billing_model: 'prepaid_plan_access', auto_renew: false, payment_provider: 'Paystack one-time transaction', plans, one_time_services: services, note: 'Plan prices are for a selected access period and are paid once at checkout. They do not automatically renew. One-time services are separate purchases. These are Braverton platform prices from the current code configuration, not marketplace seller product prices.' }) };
     }
     if (reference.kind === 'get_my_account_billing') {
       if (!options?.allowAccountRead || agentPolicy?.agentId && agentPolicy.agentId !== 'bram') return { text: 'Read-only account billing access is available only to Bram for the authenticated account.', isError: true };
