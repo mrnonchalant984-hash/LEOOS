@@ -136,6 +136,7 @@ export async function POST(req: NextRequest) {
         if (orchestrationLimit) return orchestrationLimit;
       }
       const asksWebsiteResearch = /\b(search|research|browse|read|inspect|summari[sz]e|analy[sz]e)\b/i.test(transcript)
+      const shouldWebSearchRequest = shouldUseWebSearch(transcript);
         && (/\b(website|web\s?site|webpage|web\s?page|domain|web|internet|online)\b/i.test(transcript) || /https?:\/\//i.test(transcript));
       const tools = await createUserAssistantTools(ctx.user.id, {
         request: req,
@@ -144,7 +145,7 @@ export async function POST(req: NextRequest) {
         allowDeployment: asksDeploy,
         allowRepositoryAccess: asksRepository,
         allowRepositoryWrites: false,
-        allowWebResearch: asksWebsiteResearch,
+        allowWebResearch: asksWebsiteResearch || shouldWebSearchRequest,
         allowAgentExecution: asksAgentRun,
         allowSpecialistExecution: allowVoiceSpecialists,
         runSpecialists: allowVoiceSpecialists ? (specialistTask, agentIds) => executeBramSpecialistTeam(
@@ -164,7 +165,7 @@ export async function POST(req: NextRequest) {
           tools: tools.tools, executeTool: tools.execute, maxToolCalls: 6,
         });
         assistantReply = outcome.text || 'I could not form a response to that.';
-      } else if (shouldUseWebSearch(transcript)) {
+      } else if (shouldWebSearchRequest) {
         const outcome = await generateText({ model: getDefaultTextModel(), messages, maxOutputTokens: 900, webSearch: true });
         assistantReply = outcome.text || 'I could not form a response to that.';
       } else if (tools.tools.length) {
