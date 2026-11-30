@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { test } from 'node:test';
+
+const read = path => readFile(new URL('../' + path, import.meta.url), 'utf8');
+
+test('Team workspace access is centralized and role/plan checked', async () => {
+  const access = await read('lib/workspace-access.ts');
+  assert.match(access, /ownerPlan\.key !== 'team'/);
+  assert.match(access, /role === 'ADMIN' \|\| role === 'DEVELOPER'/);
+  const projects = await read('app/api/workspaces/route.ts');
+  assert.match(projects, /organization_id/);
+  assert.match(projects, /active Team plan/);
+  const members = await read('app/api/organizations/[id]/members/route.ts');
+  assert.match(members, /entitlement\.key !== 'team'/);
+  assert.match(members, /entitlement\.limits\.seats/);
+});
+
+test('Shared workspace file and export APIs require read or write access', async () => {
+  const files = await read('app/api/workspaces/[id]/files/route.ts');
+  assert.match(files, /getProjectAccess\(context\.user\.id, context\.profile, id, 'read'\)/);
+  assert.match(files, /getProjectAccess\(context\.user\.id, context\.profile, id, 'write'\)/);
+  const exportRoute = await read('app/api/workspaces/[id]/export/route.ts');
+  assert.match(exportRoute, /getProjectAccess\(auth\.user\.id, auth\.profile, id, 'read'\)/);
+});
+
+test('GitHub sync supports feature-branch push, pull, secret filtering, conflict detection and read-back verification', async () => {
+  const route = await read('app/api/workspaces/[id]/github-sync/route.ts');
+  assert.match(route, /body\.action === 'pull'/);
+  assert.match(route, /body\.action === 'connect'/);
+  assert.match(route, /body\.action === 'push'/);
+  assert.match(route, /isSensitiveGithubPath/);
+  assert.match(route, /containsGithubSecret/);
+  assert.match(route, /last_commit_sha/);
+  assert.match(route, /branch changed since the last sync/);
+  assert.match(route, /force: false/);
+  assert.match(route, /verifiedRef\.object\?\.sha/);
+  const migration = await read('supabase/migrations/20261130162500_project_github_connections.sql');
+  assert.match(migration, /add column if not exists sync_branch/);
+});
+
+test('Uploaded source archive feeds the real preview and records safe element selection', async () => {
+  const preview = await read('app/api/workspaces/[id]/preview/route.ts');
+  assert.match(preview, /downloadWorkspaceArchive/);
+  assert.match(preview, /resolvePreviewSource/);
+  const assets = await read('lib/cloudflare-preview/static-assets.ts');
+  assert.match(assets, /PREVIEW_BRIDGE_SCRIPT/);
+  assert.match(assets, /braverton:preview-select/);
+  assert.match(assets, /braverton-preview-bridge\.js/);
+  assert.match(assets, /injectNextPreviewBridge/);
+});
+
+test('Bram visual selection edits real archive files with revision checks', async () => {
+  const component = await read('components/BramWorkspacePreview.tsx');
+  assert.match(component, /event\.source !== iframeRef\.current\?\.contentWindow/);
+  assert.match(component, /Apply text via Bram/);
+  assert.match(component, /Apply colour via Bram/);
+  assert.match(component, /Apply spacing via Bram/);
+  assert.match(component, /Apply font via Bram/);
+  const widget = await read('components/LEOWidget.tsx');
+  assert.match(widget, /selected_element: selectedPreviewElement/);
+  assert.match(widget, /!selectedPreviewElement/);
+  const chat = await read('app/api/chat/route.ts');
+  assert.match(chat, /USER-SELECTED PREVIEW ELEMENT/);
+  assert.match(chat, /allowWorkspaceWrites:/);
+  const tools = await read('lib/ai/tool-orchestrator.ts');
+  assert.match(tools, /name: 'write_workspace_source_file'/);
+  assert.match(tools, /writeWorkspaceTextFile\(userId, projectId, args\.path, args\.content, args\.expected_revision\)/);
+  assert.match(tools, /restorable_revision_created: true/);
+});
