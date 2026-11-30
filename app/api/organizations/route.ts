@@ -5,9 +5,31 @@ import { getEffectiveUserPlan } from '@/lib/plan-access';
 export async function GET(req: NextRequest) {
   const ctx = await getProfile(req);
   if (!ctx) return NextResponse.json({ error: 'Sign in required' }, { status: 401 });
-  const { data, error } = await adminSupabase().from('organizations').select('id,name,slug,owner_user_id,created_at,organization_members(user_id,role)').or(`owner_user_id.eq.${ctx.user.id},organization_members.user_id.eq.${ctx.user.id}`).order('created_at', { ascending: false });
+  const db = adminSupabase();
+  const { data, error } = await db.from('organizations')
+    .select('id,name,slug,owner_user_id,created_at,organization_members(user_id,role)')
+    .or(`owner_user_id.eq.${ctx.user.id},organization_members.user_id.eq.${ctx.user.id}`)
+    .order('created_at', { ascending: false });
   if (error) return NextResponse.json({ error: 'Organizations could not be loaded.' }, { status: 500 });
-  return NextResponse.json({ organizations: data || [] });
+  const memberIds = [...new Set((data || []).flatMap(org => (org.organization_members || []).map((member: any) => member.user_id)))];
+  const { data: profiles, error: profilesError } = memberIds.length
+    ? await db.from('profiles').select('id,email,full_name').in('id', memberIds)
+    : { data: [], error: null };
+  if (profilesError) return NextResponse.json({ error: 'Team member details could not be loaded.' }, { status: 503 });
+  const profileById = new Map((profiles || []).map(profile => [profile.id, profile]));
+  const organizations = await Promise.all((data || []).map(async org => {
+    const plan = await getEffectiveUserPlan(org.owner_user_id, false, false);
+    return {
+      ...org,
+      team_active: plan.key === 'team',
+      seat_limit: plan.key === 'team' ? plan.limits.seats : 0,
+      organization_members: (org.organization_members || []).map((member: any) => ({
+        ...member,
+        profile: profileById.get(member.user_id) || null,
+      })),
+    };
+  }));
+  return NextResponse.json({ organizations }, { headers: { 'Cache-Control': 'private, no-store' } });
 }
 
 export async function POST(req: NextRequest) {
