@@ -21,6 +21,7 @@ export async function GET(req: NextRequest) {
     const plan = await getEffectiveUserPlan(org.owner_user_id, false, false);
     return {
       ...org,
+      is_owner: org.owner_user_id === ctx.user.id,
       team_active: plan.key === 'team',
       seat_limit: plan.key === 'team' ? plan.limits.seats : 0,
       organization_members: (org.organization_members || []).map((member: any) => ({
