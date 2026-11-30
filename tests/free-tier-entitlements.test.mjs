@@ -35,8 +35,9 @@ test('Free streaming chat shares the same email and monthly/daily message gates'
   const route = await readFile(new URL('../app/api/chat/stream/route.ts', import.meta.url), 'utf8');
   assert.match(route, /getEffectiveUserPlan/);
   assert.match(route, /email_confirmed_at/);
-  assert.match(route, /braverton-free-chat-monthly/);
-  assert.match(route, /braverton-free-chat-daily/);
+  assert.match(route, /const bucketPrefix = plan\.key === 'free' \? 'braverton-free-chat'/);
+  assert.match(route, /\$\{bucketPrefix\}-monthly/);
+  assert.match(route, /\$\{bucketPrefix\}-daily/);
 });
 
 test('Dashboard usage meters match enforced plan request buckets and successful builds', async () => {
