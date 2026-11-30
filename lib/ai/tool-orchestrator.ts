@@ -707,13 +707,13 @@ export async function createUserAssistantTools(
           return { text: 'The requested parameters do not exactly match the operation Bram proposed for approval. No external change was made; present the exact target and ask the user to approve it again.', isError: true };
         }
         const requiredAction = reference.kind === 'supabase_apply_migration'
-          ? /\b(?:apply|run|execute|migrate)\\b/i
+          ? /\b(?:apply|run|execute|migrate)\b/i
           : reference.kind === 'vercel_delete_deployment'
-            ? /\bdelete\\b/i
+            ? /\bdelete\b/i
             : reference.kind === 'vercel_create_project'
-              ? /\bcreate\\b/i
-              : /\b(?:deploy|redeploy)\\b/i;
-        if (!requiredAction.test(proposal) || !/\b(?:vercel|supabase)\\b/i.test(proposal)) {
+              ? /\bcreate\b/i
+              : /\b(?:deploy|redeploy)\b/i;
+        if (!requiredAction.test(proposal) || !/\b(?:vercel|supabase)\b/i.test(proposal)) {
           return { text: 'The previous assistant message does not contain the same approved platform action. No external change was made.', isError: true };
         }
       }
