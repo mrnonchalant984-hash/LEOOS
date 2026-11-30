@@ -73,3 +73,9 @@ test('Workspace history uses compare-and-swap revision restore', async () => {
   assert.match(source, /Number\(expectedRevision\) !== Number\(current\.revision/);
   assert.match(source, /project_workspace_revisions/);
 });
+
+test('Team Paystack subscription settlement recognizes the Team plan', async () => {
+  const migration = await readFile(new URL('../supabase/migrations/20261130130000_team_paystack_subscription_support.sql', import.meta.url), 'utf8');
+  assert.match(migration, /when 'team' then 30/);
+  assert.match(migration, /apply_verified_subscription_payment/);
+});
