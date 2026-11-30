@@ -121,6 +121,33 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
     finally { setGithubBusy(false); }
   }
 
+  async function pullGithub() {
+    if (githubBusy || !githubConnection) return;
+    if (!window.confirm('Pull the linked GitHub feature branch into this workspace? Braverton will first verify that there are no unpushed local edits.')) return;
+    setGithubBusy(true);
+    setError('');
+    try {
+      const accessToken = await getAccessToken();
+      const response = await fetch(`/api/workspaces/${encodeURIComponent(projectId)}/github-sync`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) },
+        body: JSON.stringify({ action: 'pull', confirm: true }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'GitHub changes could not be pulled.');
+      const statusResponse = await fetch(`/api/workspaces/${encodeURIComponent(projectId)}/github`, {
+        headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {}, cache: 'no-store',
+      });
+      const statusData = await statusResponse.json().catch(() => ({}));
+      if (statusResponse.ok && statusData.connection) setGithubConnection(statusData.connection);
+      window.dispatchEvent(new CustomEvent('bram:workspace-saved', { detail: { projectId, savedAt: new Date().toISOString() } }));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'GitHub changes could not be pulled.');
+    } finally {
+      setGithubBusy(false);
+    }
+  }
+
   async function loadHistory() {
     setHistoryBusy(true);
     setError('');
@@ -280,7 +307,8 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
           <button type="button" onClick={() => void refresh().catch(cause => setError(cause instanceof Error ? cause.message : 'Preview status could not be loaded.'))} aria-label="Refresh preview status" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><RefreshCw size={15}/></button>
           {url && <a href={url} target="_blank" rel="noopener noreferrer" aria-label="Open preview in a new tab" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><ExternalLink size={15}/></a>}
           {url && <button type="button" onClick={() => void createShare()} disabled={shareBusy} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50">{shareBusy ? 'Sharing…' : 'Share preview'}</button>}
-          <button type="button" onClick={() => void syncGithub()} disabled={githubBusy} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50">{githubBusy ? 'Syncing…' : 'Sync GitHub'}</button>
+          {githubConnection && <button type="button" onClick={() => void pullGithub()} disabled={githubBusy} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50">{githubBusy ? 'Syncing…' : 'Pull GitHub'}</button>}
+          <button type="button" onClick={() => void syncGithub()} disabled={githubBusy} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50">{githubBusy ? 'Syncing…' : 'Push GitHub'}</button>
 
         </div>
       </header>
