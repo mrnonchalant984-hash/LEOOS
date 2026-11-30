@@ -81,7 +81,7 @@ export async function POST(req: NextRequest, { params }: Context) {
       branch = '';
     }
     const [owner, repositoryName] = fullName.split('/');
-    if (!owner || !repositoryName || !branch || branch.length > 250 || /[\r\n]/.test(branch)) throw new Error('The selected GitHub repository or branch is invalid.');
+    if (!owner || !repositoryName || (branch && branch.length > 250) || /[\r\n]/.test(branch)) throw new Error('The selected GitHub repository or branch is invalid.');
     const repository = await github(githubAuth.token, `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repositoryName)}`);
     if (String(repository.owner?.login || '').toLowerCase() !== githubAuth.accountLogin.toLowerCase()) throw new Error('Choose a repository owned by the connected GitHub App account.');
     const defaultBranch = String(repository.default_branch || '');
