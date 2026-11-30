@@ -84,7 +84,9 @@ export async function POST(req: NextRequest) {
         if (String(error.message || '').includes('project_limit_reached')) return NextResponse.json({ error: 'Project limit reached.', upgrade_url: '/pricing' }, { status: 409 });
         return NextResponse.json({ error: 'Project workspace could not be created safely.' }, { status: 503 });
       }
-      const data = Array.isArray(rows) ? rows[0] : rows;
+      const created = Array.isArray(rows) ? rows[0] : rows;
+      if (!created) return NextResponse.json({ error: 'Project workspace could not be created.' }, { status: 503 });
+      const data = { id: created.id, project_name: created.project_name, type: created.type, status: created.status, progress: created.progress, created_at: created.created_at };
       return NextResponse.json({ project: data, buildSetupRequired: provider.status !== 'ready', provider: provider.id }, { status: 201 });
     }
 
