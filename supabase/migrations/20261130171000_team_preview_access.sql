@@ -44,9 +44,8 @@ begin
       exists (
         select 1 from public.subscriptions s
         where s.user_id = organization_owner and s.plan = 'team' and s.status = 'active'
-          and coalesce(s.current_period_end, s.ends_at) is null
-             or (s.user_id = organization_owner and s.plan = 'team' and s.status = 'active'
-                 and coalesce(s.current_period_end, s.ends_at) > now())
+          and (coalesce(s.current_period_end, s.ends_at) is null
+               or coalesce(s.current_period_end, s.ends_at) > now())
       )
       or exists (
         select 1 from public.owner_plan_entitlement_overrides o
