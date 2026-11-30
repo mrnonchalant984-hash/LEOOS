@@ -74,12 +74,27 @@ async function persistArchive(userId: string, projectId: string, current: any, z
   const path = `project-workspaces/${userId}/${projectId}/${nextRevision}-${randomUUID()}.zip`;
   const upload = await adminSupabase().storage.from(WORKSPACE_SOURCE_BUCKET).upload(path, archive, { contentType: 'application/zip', upsert: false, cacheControl: 'private, no-store' });
   if (upload.error) throw new WorkspaceSourceError('The project archive could not be saved to private storage.', 502);
-  const { data, error } = await adminSupabase().from('project_workspace_sources').update({ storage_path: path, revision: nextRevision, file_count: files.length, total_bytes: total, updated_at: new Date().toISOString() }).eq('project_id', projectId).eq('user_id', userId).eq('revision', Number(current.revision || 0)).select('revision').maybeSingle();
+  const db = adminSupabase();
+  if (current.storage_path) {
+    const { error: historyError } = await db.from('project_workspace_revisions').upsert({
+      project_id: projectId,
+      user_id: userId,
+      revision: Number(current.revision || 0),
+      storage_path: current.storage_path,
+      file_count: Number(current.file_count || 0),
+      total_bytes: Number(current.total_bytes || 0),
+      created_at: current.updated_at || new Date().toISOString(),
+    }, { onConflict: 'project_id,revision', ignoreDuplicates: true });
+    if (historyError) {
+      await db.storage.from(WORKSPACE_SOURCE_BUCKET).remove([path]);
+      throw new WorkspaceSourceError('Workspace version history could not be preserved. The edit was not saved.', 503);
+    }
+  }
+  const { data, error } = await db.from('project_workspace_sources').update({ storage_path: path, revision: nextRevision, file_count: files.length, total_bytes: total, updated_at: new Date().toISOString() }).eq('project_id', projectId).eq('user_id', userId).eq('revision', Number(current.revision || 0)).select('revision').maybeSingle();
   if (error || !data) {
-    await adminSupabase().storage.from(WORKSPACE_SOURCE_BUCKET).remove([path]);
+    await db.storage.from(WORKSPACE_SOURCE_BUCKET).remove([path]);
     throw new WorkspaceSourceError('Another workspace change was saved first. Reload the workspace and retry your edit.', 409);
   }
-  if (current.storage_path) await adminSupabase().storage.from(WORKSPACE_SOURCE_BUCKET).remove([current.storage_path]);
   return { revision: nextRevision, totalBytes: total, fileCount: files.length };
 }
 
@@ -165,4 +180,40 @@ export async function downloadWorkspaceArchive(userId: string, projectId: string
   const { data, error } = await adminSupabase().storage.from(WORKSPACE_SOURCE_BUCKET).download(record.storage_path);
   if (error || !data) throw new WorkspaceSourceError('The saved project archive could not be downloaded.', 503);
   return Buffer.from(await data.arrayBuffer());
+}
+
+
+export async function listWorkspaceRevisions(userId: string, projectId: string) {
+  await loadProject(userId, projectId);
+  const { data, error } = await adminSupabase().from('project_workspace_revisions')
+    .select('revision,file_count,total_bytes,created_at')
+    .eq('project_id', projectId).eq('user_id', userId)
+    .order('revision', { ascending: false }).limit(30);
+  if (error) throw new WorkspaceSourceError('Workspace version history is unavailable. Apply the workspace revisions migration.', 503);
+  const current = await ensureRecord(userId, projectId);
+  return {
+    currentRevision: Number(current.revision || 0),
+    revisions: [
+      ...(current.storage_path ? [{ revision: Number(current.revision || 0), file_count: Number(current.file_count || 0), total_bytes: Number(current.total_bytes || 0), created_at: current.updated_at || null, current: true }] : []),
+      ...((data || []).map(row => ({ ...row, current: false }))),
+    ].slice(0, 30),
+  };
+}
+
+export async function restoreWorkspaceRevision(userId: string, projectId: string, targetRevision: unknown, expectedRevision: unknown) {
+  const revision = Number(targetRevision);
+  if (!Number.isSafeInteger(revision) || revision < 1) throw new WorkspaceSourceError('Choose a valid saved revision.', 400);
+  await loadProject(userId, projectId);
+  const current = await ensureRecord(userId, projectId);
+  if (Number(expectedRevision) !== Number(current.revision || 0)) throw new WorkspaceSourceError('The workspace changed since history was loaded. Refresh before restoring.', 409);
+  const { data: snapshot, error } = await adminSupabase().from('project_workspace_revisions')
+    .select('storage_path').eq('project_id', projectId).eq('user_id', userId).eq('revision', revision).maybeSingle();
+  if (error) throw new WorkspaceSourceError('The selected revision could not be loaded.', 503);
+  if (!snapshot?.storage_path) throw new WorkspaceSourceError('That revision is no longer available.', 404);
+  const { data: blob, error: downloadError } = await adminSupabase().storage.from(WORKSPACE_SOURCE_BUCKET).download(snapshot.storage_path);
+  if (downloadError || !blob) throw new WorkspaceSourceError('The selected revision archive could not be restored.', 503);
+  let zip: JSZip;
+  try { zip = await JSZip.loadAsync(Buffer.from(await blob.arrayBuffer()), { checkCRC32: true, createFolders: false }); }
+  catch { throw new WorkspaceSourceError('The selected revision archive is corrupted.', 422); }
+  return { restoredFrom: revision, ...(await persistArchive(userId, projectId, current, zip)) };
 }
