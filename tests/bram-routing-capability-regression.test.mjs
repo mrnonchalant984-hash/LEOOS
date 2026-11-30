@@ -59,7 +59,8 @@ test('informational or conditional platform questions do not enable external wri
   assert.ok(route.includes("const informational = /\\b(?:how"));
   assert.ok(route.includes("const conditional = /\\b(?:if"));
   assert.match(route, /!negatesAction && !informational && !conditional/);
-  assert.match(route, /websiteWriteWorkflow \|\| platformWriteWorkflow \|\| requestedWorkMode/);
+  assert.match(route, /allowPlatformOperations: platformOperationsWorkflow/);
+  assert.match(route, /allowPlatformWrites: platformWriteWorkflow/);
 });
 
 test('native Vercel and Supabase tools require verified customer connections', () => {
@@ -81,7 +82,7 @@ test('a first platform write request cannot expose mutation tools before a separ
   assert.match(route, /const platformWriteIntent = Boolean\(ctx && !customAgent && isPlatformWriteIntent\(message\)\)/);
   assert.match(route, /const platformApprovalFollowUp = affirmativeFollowUp && assistantOfferedPlatformChange/);
   assert.match(route, /const platformWriteWorkflow = Boolean\(ctx && !customAgent && platformApprovalFollowUp\)/);
-  assert.match(route, /if \(writeKinds\.includes\(reference\.kind\) && \(!options\.allowPlatformWrites \|\| args\.confirm !== true\)\)/);
+  assert.match(orchestrator, /if \(writeKinds\.includes\(reference\.kind\) && \(!options\.allowPlatformWrites \|\| args\.confirm !== true\)\)/);
 });
 
 test('platform writes must match the exact operation and parameters in the approved proposal', () => {
