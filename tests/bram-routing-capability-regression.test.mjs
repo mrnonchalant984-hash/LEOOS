@@ -25,8 +25,8 @@ test('platform capability reporting does not imply unrestricted database adminis
 
 test('Vercel management gaps and Supabase admin boundaries are reported honestly', () => {
   assert.match(capabilities, /deployment-status reads and project creation, Git-based production deployment, and deployment deletion/);
-  assert.match(capabilities, /Deployment logs, project settings, promote, and rollback are not yet exposed/);
-  assert.match(capabilities, /named SQL migration execution using that customer’s access token/);
+  assert.match(capabilities, /bounded build-log reads, safe project-settings inspection/);
+  assert.match(capabilities, /metadata-only schema inspection \(schemas, tables, columns, RLS flags, and policies\)/);
 });
 
 test('repository writes remain explicitly gated by request intent, approval flag, and confirmation', () => {
@@ -99,4 +99,50 @@ test('platform approval offer detection accepts approval requests before or afte
   assert.match(route, /do you approve\|please approve\|reply approve\|confirm/);
   assert.match(route, /deploy\|redeploy\|promote\|rollback\|apply/);
   assert.match(route, /assistantOfferedPlatformChange/);
+});
+
+test('Vercel logs and project settings are exposed as bounded read-only native tools', () => {
+  assert.match(orchestrator, /name: 'vercel_deployment_logs'/);
+  assert.match(orchestrator, /name: 'vercel_project_settings'/);
+  assert.match(orchestrator, /maximum: 100/);
+  assert.match(orchestrator, /safe, non-secret build and framework settings/);
+});
+
+test('Vercel project settings updates are allowlisted and approval-gated', async () => {
+  const integration = await readFile(new URL('../app/api/integrations/[provider]/[action]/route.ts', import.meta.url), 'utf8');
+  assert.match(orchestrator, /name: 'vercel_update_project_settings'/);
+  assert.match(integration, /new Set\(\['framework','rootDirectory','buildCommand','installCommand','devCommand','outputDirectory','nodeVersion','serverlessFunctionRegion'\]\)/);
+  assert.match(integration, /Explicit confirmation is required before updating Vercel project settings/);
+});
+
+test('Vercel promotion and rollback validate project ownership and production readiness', async () => {
+  const integration = await readFile(new URL('../app/api/integrations/[provider]/[action]/route.ts', import.meta.url), 'utf8');
+  assert.match(orchestrator, /name: 'vercel_promote_deployment'/);
+  assert.match(orchestrator, /name: 'vercel_rollback_deployment'/);
+  assert.match(integration, /deployment\.projectId !== projectId \|\| deployment\.target !== 'production' \|\| deployment\.readyState !== 'READY'/);
+  assert.match(integration, /\/v10\/projects\/\$\{encodeURIComponent\(projectId\)\}\/promote/);
+  assert.match(integration, /\/v1\/projects\/\$\{encodeURIComponent\(projectId\)\}\/rollback/);
+});
+
+test('Supabase schema inspection is metadata-only and applied migration history uses the Management API', async () => {
+  const integration = await readFile(new URL('../app/api/integrations/[provider]/[action]/route.ts', import.meta.url), 'utf8');
+  assert.match(orchestrator, /name: 'supabase_inspect_schema'/);
+  assert.match(orchestrator, /name: 'supabase_list_migrations'/);
+  assert.match(integration, /information_schema\.tables/);
+  assert.match(integration, /information_schema\.columns/);
+  assert.match(integration, /FROM pg_policies/);
+  assert.match(integration, /\/database\/migrations/);
+  assert.match(integration, /metadata_only: true/);
+});
+
+test('Supabase schema and migration inventory tools do not accept caller-supplied SQL', () => {
+  assert.match(orchestrator, /name: 'supabase_inspect_schema'.*inputSchema: \{ type: 'object', properties: \{\}, additionalProperties: false \}/);
+  assert.match(orchestrator, /name: 'supabase_list_migrations'.*inputSchema: \{ type: 'object', properties: \{\}, additionalProperties: false \}/);
+});
+
+test('Vercel promotion, rollback and settings writes are included in separate-turn approval matching', () => {
+  assert.match(orchestrator, /'vercel_update_project_settings','vercel_promote_deployment','vercel_rollback_deployment'/);
+  assert.match(orchestrator, /reference\.kind === 'vercel_update_project_settings'/);
+  assert.match(orchestrator, /reference\.kind === 'vercel_promote_deployment'/);
+  assert.match(orchestrator, /reference\.kind === 'vercel_rollback_deployment'/);
 });
