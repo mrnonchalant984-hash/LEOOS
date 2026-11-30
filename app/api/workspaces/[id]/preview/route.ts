@@ -20,15 +20,16 @@ async function resolvePreviewSource(userId: string, projectId: string, fallback:
     const archive = await downloadWorkspaceArchive(userId, projectId);
     const zip = await JSZip.loadAsync(archive, { checkCRC32: true, createFolders: false });
     const entries = (Object.values(zip.files) as any[]).filter(entry => !entry.dir);
-    const rootNames = [...new Set(entries.map(entry => String(entry.name || '').split('/')[0]).filter(Boolean))];
+    const projectEntries = entries.filter(entry => !['README.md', '.env.example'].includes(String(entry.name || '')));
+    const rootNames = [...new Set(projectEntries.map(entry => String(entry.name || '').split('/')[0]).filter(Boolean))];
     const candidateRoot = rootNames.length === 1 ? rootNames[0] : '';
-    const hasProjectRoot = candidateRoot && entries.some(entry => {
+    const hasProjectRoot = candidateRoot && projectEntries.some(entry => {
       const name = String(entry.name || '');
       return name === `${candidateRoot}/package.json` || name === `${candidateRoot}/index.html`
         || name === `${candidateRoot}/app/page.tsx` || name === `${candidateRoot}/src/app/page.tsx`
         || name === `${candidateRoot}/pages/index.tsx` || name === `${candidateRoot}/src/pages/index.tsx`;
     });
-    const wrapper = hasProjectRoot && entries.every(entry => String(entry.name || '').startsWith(candidateRoot + '/')) ? candidateRoot : '';
+    const wrapper = hasProjectRoot && projectEntries.every(entry => String(entry.name || '').startsWith(candidateRoot + '/')) ? candidateRoot : '';
     const files: Record<string, string> = {};
     for (const entry of entries) {
       const rawPath = String(entry.name || '');
