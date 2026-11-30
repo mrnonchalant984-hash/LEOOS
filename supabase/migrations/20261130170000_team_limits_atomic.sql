@@ -63,6 +63,7 @@ as $$
 declare
   organization_owner uuid;
   current_seats integer;
+  pending_seats integer;
 begin
   if p_organization_id is null or p_actor_user_id is null or p_member_user_id is null
      or p_role not in ('ADMIN','DEVELOPER','VIEWER')
@@ -78,10 +79,17 @@ begin
 
   select count(*) into current_seats from public.organization_members
     where organization_id = p_organization_id;
+  select count(*) into pending_seats from public.organization_invitations i
+    where i.organization_id = p_organization_id and i.accepted_at is null and i.expires_at > now()
+      and not exists (
+        select 1 from public.profiles p
+        join public.organization_members m on m.user_id = p.id
+        where m.organization_id = p_organization_id and lower(p.email) = lower(i.email)
+      );
   if not exists (
     select 1 from public.organization_members
     where organization_id = p_organization_id and user_id = p_member_user_id
-  ) and current_seats >= p_seat_limit then
+  ) and current_seats + pending_seats >= p_seat_limit then
     raise exception 'team_seat_limit_reached';
   end if;
 
