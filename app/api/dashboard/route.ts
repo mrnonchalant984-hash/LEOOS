@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getProfile, adminSupabase, isPlatformOwner } from '@/lib/auth';
-import { getPlanDisplayName } from '@/lib/pricing';\nimport { getEffectiveUserPlan } from '@/lib/plan-access';
+import { getPlanDisplayName } from '@/lib/pricing';
+import { getEffectiveUserPlan } from '@/lib/plan-access';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,7 +22,10 @@ export async function GET(req: NextRequest) {
     db.from('website_projects').select('id', { count: 'exact', head: true }).eq('owner_user_id', userId),
     db.from('notifications').select('id,title,body,created_at,read').eq('user_id', userId).order('created_at', { ascending: false }).limit(5),
     db.from('notifications').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('read', false),
-    db.from('ai_usage').select('feature,model,total_tokens,credits_used,created_at,metadata').eq('user_id', userId).order('created_at', { ascending: false }).limit(90),\n    db.from('ai_usage').select('id', { count: 'exact', head: true }).eq('user_id', userId).in('feature', ['chat','deep_reasoning','chat_tools','website_build']).gte('created_at', monthStart.toISOString()),\n    db.from('ai_usage').select('id', { count: 'exact', head: true }).eq('user_id', userId).in('feature', ['chat','deep_reasoning','chat_tools','website_build']).gte('created_at', dayStart.toISOString()),\n    db.from('project_builds').select('id', { count: 'exact', head: true }).eq('owner_user_id', userId).eq('status', 'live').gte('created_at', monthStart.toISOString()),
+    db.from('ai_usage').select('feature,model,total_tokens,credits_used,created_at,metadata').eq('user_id', userId).order('created_at', { ascending: false }).limit(90),
+    db.from('ai_usage').select('id', { count: 'exact', head: true }).eq('user_id', userId).in('feature', ['chat','deep_reasoning','chat_tools','website_build']).gte('created_at', monthStart.toISOString()),
+    db.from('ai_usage').select('id', { count: 'exact', head: true }).eq('user_id', userId).in('feature', ['chat','deep_reasoning','chat_tools','website_build']).gte('created_at', dayStart.toISOString()),
+    db.from('project_builds').select('id', { count: 'exact', head: true }).eq('owner_user_id', userId).eq('status', 'live').gte('created_at', monthStart.toISOString()),
   ]);
   const firstError = [subscriptionResult, creditResult, chatsResult, chatsCountResult, memoriesResult, projectsResult, projectsCountResult, websitesResult, websitesCountResult, notificationsResult, notificationsCountResult, usageResult, monthlyMessagesResult, dailyMessagesResult, monthlyBuildsResult].find(r => r.error);
   if (firstError?.error) return NextResponse.json({ error: 'Dashboard data could not be loaded.' }, { status: 500 });
