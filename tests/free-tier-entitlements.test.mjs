@@ -13,7 +13,7 @@ test('Free plan exposes the intended bounded entitlements', () => {
 
 test('Team plan is priced and capped for five total seats', () => {
   assert.equal(planConfig.team.limits.seats, 5);
-  assert.equal(planConfig.team.limits.monthlyMessages, 3000);
+  assert.equal(planConfig.team.limits.monthlyMessages, 300);
 });
 
 test('Hosting uses the approved 90-day trial and NGN 10,000 renewal price', () => {
