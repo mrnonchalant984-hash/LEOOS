@@ -27,11 +27,12 @@ export async function POST(req: NextRequest) {
   }
   const owner = isPlatformOwner(ctx.profile);
   const plan = await getEffectiveUserPlan(ctx.user.id, owner);
-  if (plan.key === 'free' && !owner) {
-    if (!ctx.user.email_confirmed_at) return NextResponse.json({ error: 'Verify your email address before using the Free plan.' }, { status: 403 });
-    const monthlyLimit = await enforceUserRateLimit(ctx.user.id, 'braverton-free-chat-monthly', 30, 30 * 24 * 60 * 60);
+  if (!owner) {
+    if (plan.key === 'free' && !ctx.user.email_confirmed_at) return NextResponse.json({ error: 'Verify your email address before using the Free plan.' }, { status: 403 });
+    const bucketPrefix = plan.key === 'free' ? 'braverton-free-chat' : `braverton-${plan.key}-chat`;
+    const monthlyLimit = await enforceUserRateLimit(ctx.user.id, `${bucketPrefix}-monthly`, plan.limits.monthlyMessages, 30 * 24 * 60 * 60);
     if (monthlyLimit) return monthlyLimit;
-    const dailyLimit = await enforceUserRateLimit(ctx.user.id, 'braverton-free-chat-daily', 5, 24 * 60 * 60);
+    const dailyLimit = await enforceUserRateLimit(ctx.user.id, `${bucketPrefix}-daily`, plan.limits.dailyMessages, 24 * 60 * 60);
     if (dailyLimit) return dailyLimit;
   }
   const limited = await enforceUserRateLimit(ctx.user.id, 'leo-chat-stream', 30, 60);
