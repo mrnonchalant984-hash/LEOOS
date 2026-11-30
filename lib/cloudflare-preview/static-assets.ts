@@ -189,60 +189,20 @@ export function validateCloudflareWorkerPreviewFiles(value: unknown): Cloudflare
   }
 
   if (Object.hasOwn(files, 'index.html')) {
-    // The preview is hosted on a separate origin. This tiny, sandbox-safe bridge
-    // reports the clicked element to the parent chat; it never grants same-origin
-    // access or exposes cookies, storage, form values, or network APIs.
-    const bridge = `<script data-braverton-preview-bridge>
-(() => {
-  let selected = null;
-  const describe = (element) => {
-    const parts = [];
-    let node = element;
-    while (node && node.nodeType === 1 && parts.length < 6) {
-      let part = node.tagName.toLowerCase();
-      if (node.id) { part += '#' + CSS.escape(node.id); parts.unshift(part); break; }
-      const siblings = node.parentElement ? Array.from(node.parentElement.children).filter(x => x.tagName === node.tagName) : [];
-      if (siblings.length > 1) part += ':nth-of-type(' + (siblings.indexOf(node) + 1) + ')';
-      parts.unshift(part);
-      node = node.parentElement;
-    }
-    return parts.join(' > ');
-  };
-  document.addEventListener('click', (event) => {
-    const element = event.target && event.target.closest ? event.target.closest('body *') : null;
-    if (!element || element.closest('[data-braverton-preview-bridge]')) return;
-    if (selected) selected.style.outline = selected.dataset.bravertonPreviousOutline || '';
-    selected = element;
-    selected.dataset.bravertonPreviousOutline = selected.style.outline || '';
-    selected.style.outline = '2px solid #8b5cf6';
-    const style = getComputedStyle(element);
-    const payload = {
-      selector: describe(element),
-      tag: element.tagName.toLowerCase(),
-      id: String(element.id || '').slice(0, 100),
-      classes: String(element.className && typeof element.className === 'string' ? element.className : '').slice(0, 240),
-      text: String(element.innerText || element.textContent || '').trim().slice(0, 500),
-      color: style.color,
-      backgroundColor: style.backgroundColor,
-      fontSize: style.fontSize,
-      fontFamily: style.fontFamily,
-      margin: style.margin,
-      padding: style.padding
-    };
-    window.parent.postMessage({ type: 'braverton:preview-select', payload }, '*');
-  }, true);
-})();
-</script>`;
+    const scriptPath = 'braverton-preview-bridge.js';
+    const scriptTag = '<script src="/braverton-preview-bridge.js" defer></script>';
+    files[scriptPath] = PREVIEW_BRIDGE_SCRIPT;
     let html = files['index.html'];
-    if (!html.includes('data-braverton-preview-bridge')) {
-      html = /<\\/body\\s*>/i.test(html) ? html.replace(/<\\/body\\s*>/i, bridge + '</body>') : html + bridge;
-      const bytes = new TextEncoder().encode(html).byteLength;
-      if (bytes > MAX_CLOUDFLARE_PREVIEW_FILE_BYTES) return { ok: false, code: 'file_too_large' };
-      files['index.html'] = html;
-      totalBytes += bytes - new TextEncoder().encode(value['index.html'] as string).byteLength;
-      if (totalBytes > MAX_CLOUDFLARE_PREVIEW_TOTAL_BYTES) return { ok: false, code: 'file_too_large' };
+    if (!html.includes(scriptTag)) {
+      html = /<\\/body\\s*>/i.test(html) ? html.replace(/<\\/body\\s*>/i, scriptTag + '</body>') : html + scriptTag;
     }
-    return { ok: true, files, totalBytes, framework: 'static' };
+    files['index.html'] = html;
+    const injectedTotal = Object.values(files).reduce((sum, content) => sum + new TextEncoder().encode(content).byteLength, 0);
+    if (Object.keys(files).length > MAX_CLOUDFLARE_PREVIEW_FILES || injectedTotal > MAX_CLOUDFLARE_PREVIEW_TOTAL_BYTES
+      || new TextEncoder().encode(html).byteLength > MAX_CLOUDFLARE_PREVIEW_FILE_BYTES) {
+      return { ok: false, code: 'file_too_large' };
+    }
+    return { ok: true, files, totalBytes: injectedTotal, framework: 'static' };
   }
 
   let packageJson: Record<string, unknown> | null = null;
