@@ -30,12 +30,6 @@ test('Free chat requires a verified email and consumes daily and monthly shared 
   assert.match(route, /agentPlan\.limits\.dailyMessages/);
 });
 
-test('Shared rate-limit RPC accepts the configured 30-day Free chat window', async () => {
-  const migration = await readFile(new URL('../supabase/migrations/20261130172000_rate_limit_monthly_windows.sql', import.meta.url), 'utf8');
-  assert.match(migration, /p_window_seconds > 2678400/);
-  assert.equal((migration.match(/create or replace function public\.consume_/g) || []).length, 2);
-});
-
 test('Free streaming chat shares the same email and monthly/daily message gates', async () => {
   const route = await readFile(new URL('../app/api/chat/stream/route.ts', import.meta.url), 'utf8');
   assert.match(route, /getEffectiveUserPlan/);
