@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getProfile, adminSupabase, isPlatformOwner } from '@/lib/auth';
-import { getPlanDisplayName } from '@/lib/pricing';
+import { getPlanDisplayName } from '@/lib/pricing';\nimport { getEffectiveUserPlan } from '@/lib/plan-access';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,7 +9,7 @@ export async function GET(req: NextRequest) {
   if (!ctx) return NextResponse.json({ error: 'Login required' }, { status: 401 });
   const db = adminSupabase();
   const userId = ctx.user.id;
-  const [subscriptionResult, creditResult, chatsResult, chatsCountResult, memoriesResult, projectsResult, projectsCountResult, websitesResult, websitesCountResult, notificationsResult, notificationsCountResult, usageResult] = await Promise.all([
+  const [subscriptionResult, creditResult, chatsResult, chatsCountResult, memoriesResult, projectsResult, projectsCountResult, websitesResult, websitesCountResult, notificationsResult, notificationsCountResult, usageResult, monthlyMessagesResult, dailyMessagesResult, monthlyBuildsResult] = await Promise.all([
     db.from('subscriptions').select('plan,billing_period,status,ends_at,current_period_end,created_at').eq('user_id', userId).eq('status', 'active').order('created_at', { ascending: false }).limit(1).maybeSingle(),
     db.from('credits').select('credits_remaining,credits_used,feature').eq('user_id', userId),
     db.from('chats_v2').select('id,title,updated_at').eq('user_id', userId).order('updated_at', { ascending: false }).limit(5),
@@ -21,9 +21,9 @@ export async function GET(req: NextRequest) {
     db.from('website_projects').select('id', { count: 'exact', head: true }).eq('owner_user_id', userId),
     db.from('notifications').select('id,title,body,created_at,read').eq('user_id', userId).order('created_at', { ascending: false }).limit(5),
     db.from('notifications').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('read', false),
-    db.from('ai_usage').select('feature,model,total_tokens,credits_used,created_at,metadata').eq('user_id', userId).order('created_at', { ascending: false }).limit(90),
+    db.from('ai_usage').select('feature,model,total_tokens,credits_used,created_at,metadata').eq('user_id', userId).order('created_at', { ascending: false }).limit(90),\n    db.from('ai_usage').select('id', { count: 'exact', head: true }).eq('user_id', userId).in('feature', ['chat','deep_reasoning','chat_tools','website_build']).gte('created_at', monthStart.toISOString()),\n    db.from('ai_usage').select('id', { count: 'exact', head: true }).eq('user_id', userId).in('feature', ['chat','deep_reasoning','chat_tools','website_build']).gte('created_at', dayStart.toISOString()),\n    db.from('project_builds').select('id', { count: 'exact', head: true }).eq('owner_user_id', userId).eq('status', 'live').gte('created_at', monthStart.toISOString()),
   ]);
-  const firstError = [subscriptionResult, creditResult, chatsResult, chatsCountResult, memoriesResult, projectsResult, projectsCountResult, websitesResult, websitesCountResult, notificationsResult, notificationsCountResult, usageResult].find(r => r.error);
+  const firstError = [subscriptionResult, creditResult, chatsResult, chatsCountResult, memoriesResult, projectsResult, projectsCountResult, websitesResult, websitesCountResult, notificationsResult, notificationsCountResult, usageResult, monthlyMessagesResult, dailyMessagesResult, monthlyBuildsResult].find(r => r.error);
   if (firstError?.error) return NextResponse.json({ error: 'Dashboard data could not be loaded.' }, { status: 500 });
 
   const displayName = [ctx.profile?.full_name, ctx.user.user_metadata?.full_name, ctx.user.user_metadata?.name, ctx.user.email?.split('@')[0], 'there']
