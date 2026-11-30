@@ -5,7 +5,7 @@ import { getProjectAccess } from '@/lib/project-access';
 import { openConnectionConfig } from '@/lib/integrations/customer-connections';
 import { getGitHubAppInstallationTokenForId } from '@/lib/mcp/github-app-auth';
 import { containsGithubSecret, isSafeGithubPath, isSafeGithubRef, isSensitiveGithubPath } from '@/lib/integrations/github-repository-security';
-import { getWorkspaceManifest, readWorkspaceTextFile, importWorkspaceZip, WORKSPACE_SOURCE_MAX_ARCHIVE_BYTES, WorkspaceSourceError } from '@/lib/workspace-source';
+import { getWorkspaceManifest, downloadWorkspaceArchive, importWorkspaceZip, safeSourcePath, WORKSPACE_SOURCE_MAX_ARCHIVE_BYTES, WorkspaceSourceError } from '@/lib/workspace-source';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -62,7 +62,7 @@ export async function GET(req: NextRequest, { params }: Context) {
   const access = await getProjectAccess(auth.user.id, auth.profile, id, 'read');
   if (!access) return fail('Workspace not found.', 404);
   const { data, error } = await adminSupabase().from('project_github_connections')
-    .select('repository_full_name,repository_url,default_branch,last_commit_sha,last_synced_revision,last_synced_at,updated_at')
+    .select('repository_full_name,repository_url,default_branch,sync_branch,last_commit_sha,last_synced_revision,last_synced_at,updated_at')
     .eq('project_id', id).eq('user_id', access.user_id).maybeSingle();
   if (error) return fail('GitHub sync metadata is unavailable. Apply the team workspace migration.', 503);
   return NextResponse.json({ connection: data || null }, { headers: { 'Cache-Control': 'private, no-store' } });
@@ -97,7 +97,7 @@ export async function POST(req: NextRequest, { params }: Context) {
       }
       const payload = {
         project_id: id, user_id: access.user_id, repository_full_name: repo,
-        repository_url: `https://github.com/${repo}`, default_branch: branch,
+        repository_url: `https://github.com/${repo}`, default_branch: defaultBranch, sync_branch: branch,
         updated_at: new Date().toISOString(),
       };
       const { data, error } = await db.from('project_github_connections').upsert(payload, { onConflict: 'project_id' }).select('repository_full_name,repository_url,default_branch').single();
@@ -107,7 +107,7 @@ export async function POST(req: NextRequest, { params }: Context) {
 
     if (existing.error || !existing.data) return fail('Link a GitHub repository to this workspace first.', 409);
     const repo = repoName(existing.data.repository_full_name);
-    const branch = branchName(existing.data.default_branch);
+    const branch = branchName(existing.data.sync_branch || existing.data.default_branch);
 
     if (body.action === 'pull') {
       const archiveResponse = await fetch(`https://api.github.com/repos/${repo}/zipball/${encodeURIComponent(branch)}`, {
@@ -149,23 +149,36 @@ export async function POST(req: NextRequest, { params }: Context) {
     const head = await gh(token, `https://api.github.com/repos/${repo}/git/ref/heads/${branch.split('/').map(encodeURIComponent).join('/')}`);
     const parentSha = String(head.object?.sha || '');
     if (!/^[0-9a-f]{40}$/i.test(parentSha)) throw new Error('GitHub branch head could not be resolved.');
+    if (existing.data.last_commit_sha && String(existing.data.last_commit_sha) !== parentSha) {
+      throw Object.assign(new Error('The GitHub branch has advanced since the last sync. Pull the remote changes or review the branch before pushing again.'), { status: 409 });
+    }
     const parent = await gh(token, `https://api.github.com/repos/${repo}/git/commits/${parentSha}`);
     const baseTree = String(parent.tree?.sha || '');
     const remote = await gh(token, `https://api.github.com/repos/${repo}/git/trees/${baseTree}?recursive=1`);
     if (remote.truncated) throw new Error('The remote repository is too large for a safe one-pass sync. Use a smaller feature branch.');
     const remoteFiles = new Map<string,string>((remote.tree || []).filter((x: Json) => x.type === 'blob').map((x: Json) => [String(x.path), String(x.sha)]));
+    const archive = await downloadWorkspaceArchive(access.user_id, id);
+    const zip = await JSZip.loadAsync(archive, { checkCRC32: true, createFolders: false });
     const entries: Json[] = [];
     const changed: string[] = [];
-    for (const file of manifest.files) {
-      if (file.kind !== 'text' || !isSafeGithubPath(file.path) || isSensitiveGithubPath(file.path)) continue;
-      const content = (await readWorkspaceTextFile(access.user_id, id, file.path)).content;
-      if (containsGithubSecret(content)) throw new Error(`The file ${file.path} appears to contain a secret and was excluded from sync.`);
-      if (Buffer.byteLength(content, 'utf8') > 256000) throw new Error(`The file ${file.path} exceeds the GitHub sync text limit.`);
-      const blob = await gh(token, `https://api.github.com/repos/${repo}/git/blobs`, { method: 'POST', body: JSON.stringify({ content, encoding: 'utf-8' }) });
-      if (!/^[0-9a-f]{40}$/i.test(String(blob.sha || ''))) throw new Error('GitHub did not confirm a source file blob.');
-      if (remoteFiles.get(file.path) === blob.sha) continue;
-      entries.push({ path: file.path, mode: '100644', type: 'blob', sha: blob.sha });
-      changed.push(file.path);
+    let totalBytes = 0;
+    for (const entry of Object.values(zip.files) as any[]) {
+      if (entry.dir) continue;
+      const filePath = safeSourcePath(entry.name);
+      const bytes = await entry.async('nodebuffer');
+      totalBytes += bytes.length;
+      if (bytes.length > 5 * 1024 * 1024 || totalBytes > 20 * 1024 * 1024) throw new Error('Project files exceed the GitHub sync size limits.');
+      const binary = /\.(png|jpe?g|gif|webp|ico|pdf|woff2?|ttf|mp4|mp3|zip|wasm|bin)$/i.test(filePath);
+      const textContent = binary ? '' : bytes.toString('utf8');
+      if (!binary && (bytes.includes(0) || containsGithubSecret(textContent))) throw new Error(`The file ${filePath} appears to contain binary data or a secret and was excluded from sync.`);
+      const blob = await gh(token, `https://api.github.com/repos/${repo}/git/blobs`, {
+        method: 'POST',
+        body: JSON.stringify(binary ? { content: bytes.toString('base64'), encoding: 'base64' } : { content: textContent, encoding: 'utf-8' }),
+      });
+      if (!/^[0-9a-f]{40}$/i.test(String(blob.sha || ''))) throw new Error('GitHub did not confirm a project file blob.');
+      if (remoteFiles.get(filePath) === blob.sha) continue;
+      entries.push({ path: filePath, mode: '100644', type: 'blob', sha: blob.sha });
+      changed.push(filePath);
     }
     if (!changed.length) return NextResponse.json({ pushed: true, unchanged: true, branch, commit_sha: parentSha, message: 'The selected branch already matches the workspace text files.' });
     const tree = await gh(token, `https://api.github.com/repos/${repo}/git/trees`, { method: 'POST', body: JSON.stringify({ base_tree: baseTree, tree: entries }) });
