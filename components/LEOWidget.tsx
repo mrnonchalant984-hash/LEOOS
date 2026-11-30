@@ -1203,10 +1203,10 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
     setWorkspaceHistoryBusy(true);
     setError("");
     try {
-      const response = await fetch(`/api/workspaces/${encodeURIComponent(workProject.id)}/source?history=1`, { cache: "no-store" });
+      const response = await fetch(`/api/workspaces/${encodeURIComponent(workProject.id)}/history`, { cache: "no-store" });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Version history could not be loaded.");
-      setWorkspaceRevisions(Array.isArray(result.data?.revisions) ? result.data.revisions : []);
+      setWorkspaceRevisions(Array.isArray(result.revisions) ? result.revisions : []);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Version history could not be loaded."); }
     finally { setWorkspaceHistoryBusy(false); }
   }
@@ -1216,9 +1216,9 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
     setWorkspaceFileBusy(true);
     setError("");
     try {
-      const response = await fetch(`/api/workspaces/${encodeURIComponent(workProject.id)}/source`, {
-        method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "restore", restore_revision: revision, revision: workManifest.revision }),
+      const response = await fetch(`/api/workspaces/${encodeURIComponent(workProject.id)}/history`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ revision, expected_revision: workManifest.revision }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Workspace revision could not be restored.");
