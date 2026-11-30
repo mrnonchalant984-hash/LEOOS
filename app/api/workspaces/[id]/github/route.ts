@@ -104,12 +104,12 @@ export async function POST(req: NextRequest, { params }: Context) {
     const tree: Array<Record<string, string>> = [];
     let totalBytes = 0;
     for (const entry of entries) {
-      const path = safeSourcePath(entry.name.replace(/^\\/+/, ''));
+      const path = safeSourcePath(entry.name.replace(/^\/+/, ''));
       const bytes = await entry.async('nodebuffer');
       if (bytes.length > 5 * 1024 * 1024) throw new WorkspaceSourceError(`${path} exceeds GitHub's 5 MB per-file sync limit.`, 413);
       totalBytes += bytes.length;
       if (totalBytes > 20 * 1024 * 1024) throw new WorkspaceSourceError('GitHub sync is limited to 20 MB per commit. Use the ZIP export for larger projects.', 413);
-      const binary = /\\.(png|jpe?g|gif|webp|ico|pdf|woff2?|ttf|mp4|mp3|zip|wasm|bin)$/i.test(path);
+      const binary = /\.(png|jpe?g|gif|webp|ico|pdf|woff2?|ttf|mp4|mp3|zip|wasm|bin)$/i.test(path);
       if (!binary && containsGithubSecret(bytes.toString('utf8'))) throw new WorkspaceSourceError(`${path} appears to contain a credential or secret. Remove it before syncing.`, 422);
       const blob = await github(githubAuth.token, `/repos/${owner}/${repositoryName}/git/blobs`, {
         method: 'POST', body: JSON.stringify(binary ? { content: bytes.toString('base64'), encoding: 'base64' } : { content: bytes.toString('utf8'), encoding: 'utf-8' }),
