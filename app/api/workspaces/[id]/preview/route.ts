@@ -24,6 +24,9 @@ async function resolvePreviewSource(userId: string, projectId: string, fallback:
       if (entry.dir) continue;
       const path = String(entry.name || '');
       if (!path || path.split('/').some(part => !part || part.startsWith('.') || part === '..')) continue;
+      const fileName = path.slice(path.lastIndexOf('/') + 1);
+      const extension = fileName.slice(fileName.lastIndexOf('.')).toLowerCase();
+      if (!new Set(['.css','.scss','.sass','.html','.js','.jsx','.ts','.tsx','.mjs','.cjs','.json','.md','.mdx','.svg','.txt','.xml','.webmanifest','.yaml','.yml','.toml']).has(extension)) continue;
       const bytes = await entry.async('nodebuffer');
       if (bytes.includes(0)) continue;
       files[path] = bytes.toString('utf8');
