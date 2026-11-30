@@ -830,9 +830,13 @@ export async function POST(request: NextRequest) {
           const starterFiles = projectType === 'game'
             ? (await import('@/lib/builders/godot-starter')).createGodot3dStarter(name, { source: 'mcp_project_creation' })
             : (await import('@/lib/builders/expo-starter')).createExpoMobileStarter(name, { source: 'mcp_project_creation' });
-          const { data, error } = await db.from('projects').insert({ user_id: userId, project_name: name, type: projectType, status: 'draft', progress: 0, files: starterFiles })
-            .select('id,project_name,type,status,progress,created_at').single();
-          if (error || !data) return { data: null, error: error || 'The project workspace could not be created.' };
+          const { data: rows, error } = await db.rpc('create_project_with_limit_v2', {
+            p_actor_user_id: userId, p_organization_id: null, p_project_name: name,
+            p_project_type: projectType, p_files: starterFiles,
+            p_project_limit: isPlatformOwner(profile) ? 2_147_483_647 : effectivePlan.limits.maxProjects,
+          });
+          const data = Array.isArray(rows) ? rows[0] : rows;
+          if (error || !data) return { data: null, error: error || 'The project workspace could not be created within the account quota.' };
           return { data, error: null };
         }
         const requiredFeature = projectType === 'saas' ? 'saas-builder' : projectType === 'web_app' ? 'web-app-builder' : 'website-builder';
@@ -852,15 +856,21 @@ export async function POST(request: NextRequest) {
         if (createError || !websiteProjectId) {
           return { data: null, error: createError?.message || 'The project could not be created under this plan.' };
         }
-        const { data: project, error: projectError } = await db.from('projects')
-          .insert({ user_id: userId, project_name: name, type: projectType, status: 'draft', progress: 0, files: {} })
-          .select('id,project_name,type,status,progress,created_at')
-          .single();
+        const { data: projectRows, error: projectError } = await db.rpc('create_project_with_limit_v2', {
+          p_actor_user_id: userId,
+          p_organization_id: null,
+          p_project_name: name,
+          p_project_type: projectType,
+          p_files: {},
+          p_project_limit: isPlatformOwner(profile) ? 2_147_483_647 : effectivePlan.limits.maxProjects,
+        });
+        const project = Array.isArray(projectRows) ? projectRows[0] : projectRows;
         if (projectError || !project) {
           const { error: cleanupError } = await db.from('website_projects').delete()
             .eq('id', websiteProjectId).eq('owner_user_id', userId);
           if (cleanupError) return { data: null, error: 'The workspace could not be created and its plan-managed project record could not be cleaned up. Contact support before retrying.' };
-          return { data: null, error: 'The project workspace could not be created.' };
+          const quota = String(projectError?.message || '').includes('project_limit_reached');
+          return { data: null, error: quota ? 'Your project limit has been reached.' : 'The project workspace could not be created safely.' };
         }
         const { error: linkError } = await db.from('website_projects').update({ source_project_id: project.id })
           .eq('id', websiteProjectId).eq('owner_user_id', userId);
