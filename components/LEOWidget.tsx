@@ -992,6 +992,17 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           }
         }) : [];
         setMessages((m) => [...m, { role: "assistant", content: d.reply, projectBuilder: d.projectBuilder, ...(typeof d.image === "string" ? { image: d.image } : {}), ...(typeof d.assetId === "string" ? { assetId: d.assetId } : {}), ...(citations.length ? { citations } : {}) }]);
+        if (previewElementForRequest && workProject) {
+          try {
+            const sourceResponse = await fetch(`/api/workspaces/${encodeURIComponent(workProject.id)}/source`, { cache: "no-store" });
+            const sourceData = await sourceResponse.json();
+            if (sourceResponse.ok && Number(sourceData.data?.revision) > Number(workManifest?.revision || 0)) {
+              setWorkManifest(sourceData.data);
+              window.dispatchEvent(new CustomEvent("bram:workspace-saved", { detail: { projectId: workProject.id, savedAt: new Date().toISOString() } }));
+            }
+          } catch { /* The saved source remains available; preview can be refreshed manually. */ }
+          setSelectedPreviewElement(null);
+        }
         if (Number.isSafeInteger(d.platformCreditsRemaining)) setPlatformCredits(d.platformCreditsRemaining);
       }
       if (attachedDocuments.length) {
