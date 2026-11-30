@@ -210,8 +210,9 @@ export async function POST(request: NextRequest) {
       if (String(insertError.message || '').includes('project_limit_reached')) return NextResponse.json({ error: 'Project limit reached.' }, { status: 409 });
       return NextResponse.json({ error: 'The project files were prepared, but the workspace could not be saved safely.' }, { status: 503 });
     }
-    const project = Array.isArray(rows) ? rows[0] : rows;
-    if (!project) return NextResponse.json({ error: 'The project files were prepared, but the workspace could not be saved.' }, { status: 503 });
+    const created = Array.isArray(rows) ? rows[0] : rows;
+    if (!created) return NextResponse.json({ error: 'The project files were prepared, but the workspace could not be saved.' }, { status: 503 });
+    const project = { id: created.id, project_name: created.project_name, type: created.type, status: created.status, progress: created.progress, created_at: created.created_at };
     return NextResponse.json({ project, import: importDetails, workspace_url: '/ide/' + encodeURIComponent(project.id) }, { status: 201, headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Project import failed.';
