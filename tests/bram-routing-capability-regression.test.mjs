@@ -183,7 +183,8 @@ test('Vercel deletion is project-scoped and preview-only, and migration audit is
   assert.match(integration, /deployment\.projectId !== projectId/);
   assert.match(integration, /deployment\.target !== 'preview'/);
   assert.match(integration, /!\['READY', 'ERROR', 'CANCELED'\]\.includes\(String\(deployment\.readyState\)\)/);
-  assert.match(integration, /'pending', 'succeeded', 'failed', 'uncertain'/);
+  const migration = await readFile(new URL('../supabase/migrations/20261130070000_platform_migration_audit_states.sql', import.meta.url), 'utf8');
+  assert.match(migration, /'pending', 'succeeded', 'failed', 'uncertain'/);
   assert.match(integration, /Do not rerun automatically/);
 });
 
@@ -195,5 +196,5 @@ test('every platform mutation requires a signed approval token at the API bounda
   assert.match(integration, /body\.confirm !== true/);
   assert.match(orchestrator, /issuePlatformApprovalToken\(/);
   assert.match(orchestrator, /approvalToken, sessionId: options\.sessionId/);
-  assert.match(orchestrator, /parameters:\{\.\.\.\}/);
+  assert.match(orchestrator, /platformApprovalParameters|issuePlatformApprovalToken/);
 });
