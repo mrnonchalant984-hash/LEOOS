@@ -153,7 +153,7 @@ test('Vercel promotion, rollback and settings writes are included in separate-tu
 test('signed platform approval binds the exact operation, provider, user, session, parameters and expiry', () => {
   const secret = 'unit-test-signing-secret';
   const args = { name: 'braverton-preview', framework: 'nextjs', confirm: true };
-  const proposal = 'Please approve this project creation. <braverton-approval>{"operation":"vercel_create_project","provider":"vercel","parameters":{"name":"braverton-preview","framework":"nextjs"}}</braverton-approval>';
+  const proposal = 'Please approve this project creation. BRAVERTON_APPROVAL_JSON\n```json\n{"operation":"vercel_create_project","provider":"vercel","parameters":{"name":"braverton-preview","framework":"nextjs"}}\n```';
   const token = issuePlatformApprovalToken({ proposal, toolName: 'vercel_create_project', args, userId: 'user-1', sessionId: '11111111-1111-4111-8111-111111111111', secret, now: 1000 });
   assert.ok(token);
   const base = { token, userId: 'user-1', sessionId: '11111111-1111-4111-8111-111111111111', provider: 'vercel', action: 'create-project', body: args, secret, now: 2000 };
@@ -168,7 +168,7 @@ test('signed platform approval binds the exact operation, provider, user, sessio
 test('platform approval refuses missing markers and operation or parameter substitutions', () => {
   const common = { userId: 'user-1', sessionId: '11111111-1111-4111-8111-111111111111', secret: 'secret', now: 1 };
   const args = { projectId: 'prj_123', deploymentId: 'dpl_123', confirm: true };
-  const valid = '<braverton-approval>{"operation":"vercel_delete_deployment","provider":"vercel","parameters":{"projectId":"prj_123","deploymentId":"dpl_123"}}</braverton-approval>';
+  const valid = 'BRAVERTON_APPROVAL_JSON\n```json\n{"operation":"vercel_delete_deployment","provider":"vercel","parameters":{"projectId":"prj_123","deploymentId":"dpl_123"}}\n```';
   assert.ok(issuePlatformApprovalToken({ ...common, proposal: valid, toolName: 'vercel_delete_deployment', args }));
   assert.equal(issuePlatformApprovalToken({ ...common, proposal: 'approve this deletion', toolName: 'vercel_delete_deployment', args }), null);
   assert.equal(issuePlatformApprovalToken({ ...common, proposal: valid, toolName: 'vercel_create_project', args }), null);
