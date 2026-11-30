@@ -1,0 +1,97 @@
+-- Serialize Team seat and project-capacity checks to prevent concurrent over-allocation.
+create or replace function public.create_project_with_limit(
+  p_actor_user_id uuid,
+  p_organization_id uuid,
+  p_project_name text,
+  p_project_limit integer
+) returns setof public.projects
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  organization_owner uuid;
+  current_count integer;
+begin
+  if p_actor_user_id is null or p_project_name is null or length(trim(p_project_name)) not between 1 and 120
+     or p_project_limit is null or p_project_limit < 1 then
+    raise exception 'invalid_project_request';
+  end if;
+
+  if p_organization_id is null then
+    perform 1 from public.profiles where id = p_actor_user_id for update;
+    if not found then raise exception 'project_owner_not_found'; end if;
+    select count(*) into current_count from public.projects
+      where user_id = p_actor_user_id and organization_id is null;
+  else
+    select owner_user_id into organization_owner
+      from public.organizations where id = p_organization_id for update;
+    if not found then raise exception 'organization_not_found'; end if;
+    if organization_owner <> p_actor_user_id and not exists (
+      select 1 from public.organization_members
+      where organization_id = p_organization_id and user_id = p_actor_user_id
+        and upper(role) in ('OWNER','ADMIN','DEVELOPER')
+    ) then
+      raise exception 'organization_write_access_required';
+    end if;
+    select count(*) into current_count from public.projects where organization_id = p_organization_id;
+  end if;
+
+  if current_count >= p_project_limit then raise exception 'project_limit_reached'; end if;
+
+  return query
+    insert into public.projects (user_id, organization_id, project_name, type, status, progress, files)
+    values (p_actor_user_id, p_organization_id, trim(p_project_name), 'web_app', 'draft', 0, '{}'::jsonb)
+    returning *;
+end;
+$$;
+
+revoke all on function public.create_project_with_limit(uuid,uuid,text,integer) from public, anon, authenticated;
+grant execute on function public.create_project_with_limit(uuid,uuid,text,integer) to service_role;
+
+create or replace function public.add_team_organization_member(
+  p_organization_id uuid,
+  p_actor_user_id uuid,
+  p_member_user_id uuid,
+  p_role text,
+  p_seat_limit integer
+) returns setof public.organization_members
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  organization_owner uuid;
+  current_seats integer;
+begin
+  if p_organization_id is null or p_actor_user_id is null or p_member_user_id is null
+     or p_role not in ('ADMIN','DEVELOPER','VIEWER')
+     or p_seat_limit is null or p_seat_limit < 1 then
+    raise exception 'invalid_team_member_request';
+  end if;
+
+  select owner_user_id into organization_owner
+    from public.organizations where id = p_organization_id for update;
+  if not found then raise exception 'organization_not_found'; end if;
+  if organization_owner <> p_actor_user_id then raise exception 'organization_owner_required'; end if;
+  if p_member_user_id = organization_owner then raise exception 'organization_owner_is_already_a_seat'; end if;
+
+  select count(*) into current_seats from public.organization_members
+    where organization_id = p_organization_id;
+  if not exists (
+    select 1 from public.organization_members
+    where organization_id = p_organization_id and user_id = p_member_user_id
+  ) and current_seats >= p_seat_limit then
+    raise exception 'team_seat_limit_reached';
+  end if;
+
+  return query
+    insert into public.organization_members (organization_id, user_id, role)
+    values (p_organization_id, p_member_user_id, p_role)
+    on conflict (organization_id, user_id) do update set role = excluded.role
+    returning *;
+end;
+$$;
+
+revoke all on function public.add_team_organization_member(uuid,uuid,uuid,text,integer) from public, anon, authenticated;
+grant execute on function public.add_team_organization_member(uuid,uuid,uuid,text,integer) to service_role;
