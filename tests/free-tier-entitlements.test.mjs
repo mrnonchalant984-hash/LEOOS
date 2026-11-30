@@ -26,8 +26,8 @@ test('Free chat requires a verified email and consumes daily and monthly shared 
   assert.match(route, /email_confirmed_at/);
   assert.match(route, /braverton-free-chat-monthly/);
   assert.match(route, /braverton-free-chat-daily/);
-  assert.match(route, /30, 30 \* 24 \* 60 \* 60/);
-  assert.match(route, /5, 24 \* 60 \* 60/);
+  assert.match(route, /agentPlan\.limits\.monthlyMessages/);
+  assert.match(route, /agentPlan\.limits\.dailyMessages/);
 });
 
 test('Shared rate-limit RPC accepts the configured 30-day Free chat window', async () => {
@@ -47,8 +47,8 @@ test('Free streaming chat shares the same email and monthly/daily message gates'
 test('Dashboard usage counters count completed AI usage and successful builds only', async () => {
   const route = await readFile(new URL('../app/api/dashboard/route.ts', import.meta.url), 'utf8');
   assert.match(route, /usageLimits:/);
-  assert.match(route, /monthlyMessagesResult\.count/);
-  assert.match(route, /dailyMessagesResult\.count/);
+  assert.match(route, /chatBucketPrefix/);
+  assert.match(route, /messages: \\{ used: monthlyRequestCount/);
   assert.match(route, /\.eq\('status', 'live'\)/);
 });
 
