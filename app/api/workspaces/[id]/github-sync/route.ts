@@ -142,7 +142,7 @@ export async function POST(req: NextRequest, { params }: Context) {
         last_commit_sha: String(head.object?.sha || ''), last_synced_revision: imported.revision,
         last_synced_at: new Date().toISOString(), updated_at: new Date().toISOString(),
       }).eq('project_id', id).eq('user_id', access.user_id);
-      return NextResponse.json({ pulled: true, imported, branch, commit_sha: head.object?.sha || null }, { headers: { 'Cache-Control': 'no-store' } });
+      return NextResponse.json({ pulled: true, imported, repository: repo, branch, commit_sha: head.object?.sha || null }, { headers: { 'Cache-Control': 'no-store' } });
     }
 
     const manifest = await getWorkspaceManifest(access.user_id, id);
