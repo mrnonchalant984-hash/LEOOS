@@ -81,7 +81,7 @@ export async function POST(req: NextRequest, { params }: Context) {
     p_email: email,
     p_role: role,
     p_token_hash: tokenHash,
-    p_seat_limit: entitlement.limits.seats,
+    p_seat_limit: Math.min(entitlement.limits.seats, 2_147_483_647),
   });
   if (error) {
     const message = String(error.message || '');
