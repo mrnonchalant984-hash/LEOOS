@@ -39,7 +39,7 @@ export async function GET(req: NextRequest) {
   if (firstError?.error) return NextResponse.json({ error: 'Dashboard data could not be loaded.' }, { status: 500 });
   let sharedProjects: any[] = [];
   let sharedProjectCount = 0;
-  if (entitlement.key === 'team') {
+  {
     const organizationIds = [...new Set([
       ...(organizationMembershipsResult.data || []).map(row => row.organization_id),
       ...(ownedOrganizationsResult.data || []).map(row => row.id),
@@ -50,7 +50,7 @@ export async function GET(req: NextRequest) {
       if (organizationsError) return NextResponse.json({ error: 'Team project access could not be checked.' }, { status: 503 });
       const ownerIds = [...new Set((organizations || []).map(row => row.owner_user_id).filter((id): id is string => typeof id === 'string'))];
       const ownerPlans = await Promise.all(ownerIds.map(async id => ({ id, plan: await getEffectiveUserPlan(id, false, false) })));
-      const activeTeamOwners = new Set(ownerPlans.filter(row => row.plan.key === 'team').map(row => row.id));
+      const activeTeamOwners = new Set([userId, ...ownerPlans.filter(row => row.plan.key === 'team').map(row => row.id)]);
       const activeTeamOrganizationIds = (organizations || []).filter(row => activeTeamOwners.has(row.owner_user_id)).map(row => row.id);
       if (activeTeamOrganizationIds.length) {
         const [sharedList, sharedCount] = await Promise.all([
