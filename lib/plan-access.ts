@@ -32,7 +32,7 @@ export async function getEffectiveUserPlan(userId: string, isOwner = false) {
     .maybeSingle();
   if (override) {
     const key = String(override.plan_key || 'free').toLowerCase();
-    const planKey = (key in { free:1, standard:1, pro:1, unlimited:1, business:1 } ? key : 'free') as PlanKey;
+    const planKey = (key in { free:1, standard:1, pro:1, unlimited:1, business:1, team:1 } ? key : 'free') as PlanKey;
     return { ...getPlan(planKey), owner: false, subscription: null, entitlementOverride: override };
   }
   const { data } = await db.from('subscriptions')
