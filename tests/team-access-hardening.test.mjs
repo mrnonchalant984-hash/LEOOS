@@ -28,6 +28,8 @@ test('Team member and project limits are serialized in database functions', asyn
   assert.match(migration, /create or replace function public\.add_team_organization_member/);
   assert.match(migration, /from public\.organizations where id = p_organization_id for update/);
   assert.match(migration, /team_seat_limit_reached/);
+  assert.match(migration, /create or replace function public\.create_team_organization/);
+  assert.match(migration, /organization_members \(organization_id, user_id, role\)/);
   assert.match(migration, /create or replace function public\.create_project_with_limit/);
   assert.match(migration, /project_limit_reached/);
   assert.match(memberRoute, /rpc\('add_team_organization_member'/);
@@ -49,6 +51,7 @@ test('Organization creation requires a directly held Team entitlement', async ()
   const route = await read('app/api/organizations/route.ts');
   assert.match(route, /getEffectiveUserPlan\(ctx\.user\.id, false, false\)/);
   assert.match(route, /plan\.key !== 'team'/);
+  assert.match(route, /rpc\('create_team_organization'/);
 });
 
 test('Team members can preview shared projects under their own quota identity', async () => {
