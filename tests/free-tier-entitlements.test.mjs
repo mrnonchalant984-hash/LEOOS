@@ -44,11 +44,12 @@ test('Free streaming chat shares the same email and monthly/daily message gates'
   assert.match(route, /braverton-free-chat-daily/);
 });
 
-test('Dashboard usage counters count completed AI usage and successful builds only', async () => {
+test('Dashboard usage meters match enforced plan request buckets and successful builds', async () => {
   const route = await readFile(new URL('../app/api/dashboard/route.ts', import.meta.url), 'utf8');
   assert.match(route, /usageLimits:/);
   assert.match(route, /chatBucketPrefix/);
-  assert.match(route, /messages: \\{ used: monthlyRequestCount/);
+  assert.match(route, /dailyMessages: \{ used: dailyRequestCount/);
+  assert.match(route, /messages: \{ used: monthlyRequestCount/);
   assert.match(route, /\.eq\('status', 'live'\)/);
 });
 
