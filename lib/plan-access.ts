@@ -10,6 +10,9 @@ export async function getEffectiveUserPlan(userId: string, isOwner = false) {
         maxProjects: 2_147_483_647,
         monthlyBuilds: 2_147_483_647,
         monthlyImageCredits: Number.MAX_SAFE_INTEGER,
+        monthlyMessages: Number.MAX_SAFE_INTEGER,
+        dailyMessages: Number.MAX_SAFE_INTEGER,
+        seats: Number.MAX_SAFE_INTEGER,
       },
     };
   }
