@@ -116,6 +116,9 @@ begin
 
   perform 1 from public.profiles where id = p_owner_user_id for update;
   if not found then raise exception 'organization_owner_not_found'; end if;
+  if exists (select 1 from public.organizations where owner_user_id = p_owner_user_id) then
+    raise exception 'team_organization_already_exists';
+  end if;
 
   insert into public.organizations (name, slug, owner_user_id)
     values (trim(p_name), p_slug, p_owner_user_id)
