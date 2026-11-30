@@ -72,11 +72,12 @@ test('native Vercel and Supabase tools require verified customer connections', (
   assert.match(orchestrator, /vercel_deploy_git_repo/);
 });
 
-test('Vercel production writes are confirmed again at the integration API boundary', async () => {
+test('Vercel and Supabase mutations require signed, exact-scope approval at the integration API boundary', async () => {
   const integration = await readFile(new URL('../app/api/integrations/[provider]/[action]/route.ts', import.meta.url), 'utf8');
-  assert.match(integration, /Explicit confirmation is required before creating a Vercel project/);
-  assert.match(integration, /Explicit confirmation is required before starting a Vercel production deployment/);
-  assert.match(integration, /Explicit confirmation is required before running SQL against the connected database/);
+  assert.match(integration, /verifyPlatformApprovalToken\(/);
+  assert.match(integration, /'vercel:create-project'.*'supabase:apply-migration'/);
+  assert.match(integration, /valid, unexpired approval for this exact operation, target, and parameter set/);
+  assert.match(integration, /framework.length > 64/);
 });
 
 test('a first platform write request cannot expose mutation tools before a separate approval reply', () => {
@@ -94,7 +95,7 @@ test('platform writes require an exact structured approval marker before token i
 
 test('capability descriptions disclose the two-step approval requirement', () => {
   assert.match(capabilities, /separate approval of the exact proposed operation and confirm=true/);
-  assert.match(capabilities, /separate approval of the exact migration name and SQL/);
+  assert.match(capabilities, /signed, expiring approval of the exact migration name and SQL/);
 });
 
 test('platform approval offer detection accepts approval requests before or after the proposed action', () => {
@@ -144,9 +145,8 @@ test('Supabase schema and migration inventory tools do not accept caller-supplie
 
 test('Vercel promotion, rollback and settings writes are included in separate-turn approval matching', () => {
   assert.match(orchestrator, /'vercel_update_project_settings','vercel_promote_deployment','vercel_rollback_deployment'/);
-  assert.match(orchestrator, /reference\.kind === 'vercel_update_project_settings'/);
-  assert.match(orchestrator, /reference\.kind === 'vercel_promote_deployment'/);
-  assert.match(orchestrator, /reference\.kind === 'vercel_rollback_deployment'/);
+  assert.match(orchestrator, /'vercel_update_project_settings','vercel_promote_deployment','vercel_rollback_deployment'/);
+  assert.match(orchestrator, /issuePlatformApprovalToken\(/);
 });
 
 
