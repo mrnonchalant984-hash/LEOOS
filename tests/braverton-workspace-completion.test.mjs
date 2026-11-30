@@ -56,6 +56,7 @@ test('Bram visual selection edits real archive files with revision checks', asyn
   const component = await read('components/BramWorkspacePreview.tsx');
   assert.match(component, /event\.source !== iframeRef\.current\?\.contentWindow/);
   assert.match(component, /Apply text via Bram/);
+  assert.match(component, /action: 'push'/);
   assert.match(component, /Apply colour via Bram/);
   assert.match(component, /Apply spacing via Bram/);
   assert.match(component, /Apply font via Bram/);
