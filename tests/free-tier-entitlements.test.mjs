@@ -89,3 +89,11 @@ test('Team Paystack subscription settlement recognizes the Team plan', async () 
   assert.match(migration, /when 'team' then 30/);
   assert.match(migration, /apply_verified_subscription_payment/);
 });
+
+test('Team members see their inherited Team plan on the dashboard', async () => {
+  const route = await readFile(new URL('../app/api/dashboard/route.ts', import.meta.url), 'utf8');
+  const page = await readFile(new URL('../app/dashboard/page.tsx', import.meta.url), 'utf8');
+  assert.match(route, /entitlement\.subscription \|\| accountSubscription/);
+  assert.match(page, /Chat requests this month/);
+  assert.match(page, /Chat requests today/);
+});
