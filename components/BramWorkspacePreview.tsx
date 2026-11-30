@@ -24,7 +24,7 @@ async function getAccessToken() {
   return data.session?.access_token || '';
 }
 
-export function BramWorkspacePreview({ projectId, projectName, onRequestEdit }: { projectId: string; projectName: string; onRequestEdit?: (prompt: string, element: SelectedElement) => void }) {
+export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, onSelectElement }: { projectId: string; projectName: string; onRequestEdit?: (prompt: string, element: SelectedElement) => void; onSelectElement?: (element: SelectedElement | null) => void }) {
   const [preview, setPreview] = useState<PreviewJob | null>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [selectedElement, setSelectedElement] = useState<SelectedElement | null>(null);
@@ -62,6 +62,7 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit }: 
       };
       if (!selected.selector || /[\u0000-\u001f]/.test(selected.selector)) return;
       setSelectedElement(selected);
+      onSelectElement?.(selected);
       setEditText(selected.text);
       const rgb = selected.color.match(/^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/i);
       if (rgb) setEditColor('#' + rgb.slice(1).map(v => Number(v).toString(16).padStart(2, '0')).join(''));
@@ -70,7 +71,7 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit }: 
     };
     window.addEventListener('message', handleSelection);
     return () => window.removeEventListener('message', handleSelection);
-  }, []);
+  }, [onSelectElement]);
 
   function askBram(prompt: string) {
     if (!selectedElement || !onRequestEdit) return;
@@ -289,7 +290,7 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit }: 
       {selectedElement && <section className="border-b border-violet-200 bg-violet-50 px-3 py-3 text-slate-900">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-wider text-violet-700">Selected element</p><p className="truncate text-xs font-semibold">{selectedElement.selector}</p><p className="mt-1 line-clamp-2 text-[11px] text-slate-600">{selectedElement.text || `<${selectedElement.tag}> · no visible text`}</p></div>
-          <button type="button" onClick={() => setSelectedElement(null)} className="rounded-md px-2 py-1 text-xs text-slate-500 hover:bg-violet-100">Clear</button>
+          <button type="button" onClick={() => { setSelectedElement(null); onSelectElement?.(null); }} className="rounded-md px-2 py-1 text-xs text-slate-500 hover:bg-violet-100">Clear</button>
         </div>
         <div className="mt-3 grid grid-cols-2 gap-2">
           <label className="text-[10px] font-semibold text-slate-600">Text
