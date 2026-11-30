@@ -12,16 +12,26 @@ export async function GET(req: NextRequest) {
   const [{ data: owned, error: ownedError }, { data: memberships, error: membershipError }, { data: ownedOrganizations, error: organizationsError }] = await Promise.all([
     db.from('projects').select('id,project_name,type,status,created_at,organization_id,user_id').eq('user_id', auth.user.id).is('organization_id', null).order('created_at', { ascending: false }).limit(30),
     db.from('organization_members').select('organization_id').eq('user_id', auth.user.id),
-    db.from('organizations').select('id').eq('owner_user_id', auth.user.id),
+    db.from('organizations').select('id,owner_user_id').eq('owner_user_id', auth.user.id),
   ]);
   if (ownedError || membershipError || organizationsError) return NextResponse.json({ error: 'Project workspaces could not be loaded.' }, { status: 503 });
   const organizationIds = [...new Set([...(memberships || []).map(x => x.organization_id), ...(ownedOrganizations || []).map(x => x.id)])];
   let shared: any[] = [];
   if (organizationIds.length) {
-    const { data, error } = await db.from('projects').select('id,project_name,type,status,created_at,organization_id,user_id')
-      .in('organization_id', organizationIds).order('created_at', { ascending: false }).limit(30);
-    if (error) return NextResponse.json({ error: 'Shared team workspaces could not be loaded.' }, { status: 503 });
-    shared = data || [];
+    const { data: organizations, error: organizationsError } = await db.from('organizations')
+      .select('id,owner_user_id').in('id', organizationIds);
+    if (organizationsError) return NextResponse.json({ error: 'Team organizations could not be checked.' }, { status: 503 });
+    const platformOwner = isPlatformOwner(auth.profile);
+    const ownerIds = [...new Set((organizations || []).map(row => row.owner_user_id).filter((id): id is string => typeof id === 'string'))];
+    const ownerPlans = platformOwner ? [] : await Promise.all(ownerIds.map(async id => ({ id, plan: await getEffectiveUserPlan(id, false, false) })));
+    const activeOwners = platformOwner ? new Set(ownerIds) : new Set(ownerPlans.filter(row => row.plan.key === 'team').map(row => row.id));
+    const activeOrganizationIds = (organizations || []).filter(row => activeOwners.has(row.owner_user_id)).map(row => row.id);
+    if (activeOrganizationIds.length) {
+      const { data, error } = await db.from('projects').select('id,project_name,type,status,created_at,organization_id,user_id')
+        .in('organization_id', activeOrganizationIds).order('created_at', { ascending: false }).limit(30);
+      if (error) return NextResponse.json({ error: 'Shared team workspaces could not be loaded.' }, { status: 503 });
+      shared = data || [];
+    }
   }
   const byId = new Map<string, any>();
   for (const project of [...(owned || []), ...shared]) byId.set(project.id, project);
