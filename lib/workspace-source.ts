@@ -92,7 +92,7 @@ async function persistArchive(userId: string, projectId: string, current: any, z
   if (current.storage_path) {
     const { error: historyError } = await db.from('project_workspace_revisions').upsert({
       project_id: projectId,
-      user_id: userId,
+      user_id: storageOwnerId,
       revision: Number(current.revision || 0),
       storage_path: current.storage_path,
       file_count: Number(current.file_count || 0),
