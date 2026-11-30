@@ -186,6 +186,7 @@ test('Vercel deletion is project-scoped and preview-only, and migration audit is
   const migration = await readFile(new URL('../supabase/migrations/20261130070000_platform_migration_audit_states.sql', import.meta.url), 'utf8');
   assert.match(migration, /'pending', 'succeeded', 'failed', 'uncertain'/);
   assert.match(integration, /Do not rerun automatically/);
+  assert.match(integration, /providerError instanceof ProviderOperationError && providerError.status >= 400 && providerError.status < 500 && providerError.status !== 408/);
 });
 
 test('every platform mutation requires a signed approval token at the API boundary', async () => {
