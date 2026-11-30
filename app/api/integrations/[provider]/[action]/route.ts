@@ -148,7 +148,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
       result = { deployment_id: deploymentId, events: events.slice(0, limit).map(event => {
         const textValue = typeof event.text === 'string' ? event.text : typeof event.payload === 'string' ? event.payload : '';
         const redacted = textValue
-          .replace(/(authorization\s*[:=]\s*bearer\s+)\\S+/gi, '$1[REDACTED]')
+          .replace(/(authorization\s*[:=]\s*bearer\s+)\S+/gi, '$1[REDACTED]')
           .replace(/((?:token|secret|password|api[_-]?key)\s*[:=]\s*)[^\s,;]+/gi, '$1[REDACTED]');
         return { type: event.type, createdAt: event.createdAt, date: event.date, text: redacted.slice(0, 4000), level: event.level };
       }) };
