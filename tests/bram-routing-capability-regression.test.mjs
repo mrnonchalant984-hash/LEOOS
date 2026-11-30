@@ -94,3 +94,9 @@ test('capability descriptions disclose the two-step approval requirement', () =>
   assert.match(capabilities, /separate approval of the exact proposed operation and confirm=true/);
   assert.match(capabilities, /separate approval of the exact migration name and SQL/);
 });
+
+test('platform approval offer detection accepts approval requests before or after the proposed action', () => {
+  assert.match(route, /do you approve\|please approve\|reply approve\|confirm/);
+  assert.match(route, /deploy\|redeploy\|promote\|rollback\|apply/);
+  assert.match(route, /assistantOfferedPlatformChange/);
+});
