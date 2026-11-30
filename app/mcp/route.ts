@@ -835,8 +835,9 @@ export async function POST(request: NextRequest) {
             p_project_type: projectType, p_files: starterFiles,
             p_project_limit: isPlatformOwner(profile) ? 2_147_483_647 : effectivePlan.limits.maxProjects,
           });
-          const data = Array.isArray(rows) ? rows[0] : rows;
-          if (error || !data) return { data: null, error: error || 'The project workspace could not be created within the account quota.' };
+          const created = Array.isArray(rows) ? rows[0] : rows;
+          if (error || !created) return { data: null, error: error || 'The project workspace could not be created within the account quota.' };
+          const data = { id: created.id, project_name: created.project_name, type: created.type, status: created.status, progress: created.progress, created_at: created.created_at };
           return { data, error: null };
         }
         const requiredFeature = projectType === 'saas' ? 'saas-builder' : projectType === 'web_app' ? 'web-app-builder' : 'website-builder';
@@ -884,7 +885,8 @@ export async function POST(request: NextRequest) {
           }
           return { data: null, error: 'The project workspace could not be linked to its build record.' };
         }
-        return { data: { ...project, website_project_id: websiteProjectId }, error: null };
+        const safeProject = { id: project.id, project_name: project.project_name, type: project.type, status: project.status, progress: project.progress, created_at: project.created_at, website_project_id: websiteProjectId };
+        return { data: safeProject, error: null };
       },
       async saveProjectFiles(userId: string, projectId: string, files: Record<string, string>) {
         if (!validateIdeFiles(files)) return { data: null, error: 'Files must have safe workspace paths, be fewer than 250 files, and stay within the 2 MB workspace limit.' };
