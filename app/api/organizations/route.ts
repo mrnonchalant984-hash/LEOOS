@@ -50,6 +50,7 @@ export async function POST(req: NextRequest) {
     p_slug: slug,
   });
   if (error) {
+    if (String(error.message || '').includes('team_organization_already_exists')) return NextResponse.json({ error: 'Your Team plan already has an organization. Manage its members and projects here instead.' }, { status: 409 });
     if (error.code === '23505' || String(error.message || '').includes('organizations_slug_key')) {
       return NextResponse.json({ error: 'That organization slug is already in use.' }, { status: 409 });
     }
