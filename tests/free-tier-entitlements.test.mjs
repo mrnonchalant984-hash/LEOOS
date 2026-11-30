@@ -42,8 +42,8 @@ test('Dashboard usage meters match enforced plan request buckets and successful 
   const route = await readFile(new URL('../app/api/dashboard/route.ts', import.meta.url), 'utf8');
   assert.match(route, /usageLimits:/);
   assert.match(route, /chatBucketPrefix/);
-  assert.match(route, /dailyMessages: \{ used: dailyRequestCount/);
-  assert.match(route, /messages: \{ used: monthlyRequestCount/);
+  assert.match(route, /dailyMessages: \{ used: entitlement\.key === 'free' \? Math\.min\(entitlement\.limits\.dailyMessages, dailyRequestCount\)/);
+  assert.match(route, /messages: \{ used: entitlement\.key === 'free' \? Math\.min\(entitlement\.limits\.monthlyMessages, monthlyRequestCount\)/);
   assert.match(route, /\.eq\('status', 'live'\)/);
 });
 
