@@ -44,9 +44,34 @@ export async function getEffectiveUserPlan(userId: string, isOwner = false) {
     .maybeSingle();
   const periodEnd = data?.current_period_end || data?.ends_at;
   const active = Boolean(data && (!periodEnd || new Date(periodEnd) > new Date()));
-  const key = active ? String(data?.plan || 'free').toLowerCase() : 'free';
-  const planKey = (key in { free:1, standard:1, pro:1, unlimited:1, business:1, team:1 } ? key : 'free') as PlanKey | 'free';
-  return { ...getPlan(planKey), owner: false, subscription: active ? data : null };
+  if (active) {
+    const key = String(data?.plan || 'free').toLowerCase();
+    const planKey = (key in { free:1, standard:1, pro:1, unlimited:1, business:1, team:1 } ? key : 'free') as PlanKey;
+    return { ...getPlan(planKey), owner: false, subscription: data };
+  }
+
+  // Team seats inherit the organization owner's active Team subscription.
+  // The membership row is the authorization boundary; no email-domain matching
+  // or unverified invitation data can grant paid entitlements.
+  const { data: memberships } = await db.from('organization_members')
+    .select('organization_id,organizations!inner(owner_user_id)')
+    .eq('user_id', userId);
+  const ownerIds = [...new Set((memberships || [])
+    .map((row: any) => row.organizations?.owner_user_id)
+    .filter((id: unknown): id is string => typeof id === 'string' && id.length > 0))];
+  if (ownerIds.length) {
+    const { data: teamSubscriptions } = await db.from('subscriptions')
+      .select('user_id,plan,status,current_period_end,ends_at')
+      .in('user_id', ownerIds).eq('plan', 'team').eq('status', 'active')
+      .order('created_at', { ascending: false });
+    const teamSubscription = (teamSubscriptions || []).find((row: any) => {
+      const end = row.current_period_end || row.ends_at;
+      return !end || new Date(end) > new Date();
+    });
+    if (teamSubscription) return { ...getPlan('team'), owner: false, subscription: teamSubscription, teamSeat: true };
+  }
+
+  return { ...getPlan('free'), owner: false, subscription: null };
 }
 
 export function planAllows(plan: ReturnType<typeof getPlan>, feature: string) {
