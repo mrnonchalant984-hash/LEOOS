@@ -24,6 +24,8 @@ test('Invitation creation sends or returns a secure seven-day invite link', asyn
   assert.match(route, /api\.resend\.com\/emails/);
   assert.match(route, /invite_url/);
   assert.match(route, /team-invitations/);
+  assert.match(route, /export async function DELETE/);
+  assert.match(route, /is\('accepted_at', null\)/);
 });
 
 test('Invitation acceptance requires authenticated verified matching email', async () => {
@@ -44,5 +46,7 @@ test('Organizations UI supports both existing-account adds and new-account invit
   assert.match(page, /Invite a new account/);
   assert.match(page, /Create secure invitation/);
   assert.match(page, /Copy invitation link/);
+  assert.match(page, /Pending invitations/);
+  assert.match(page, /revokeInvitation/);
   assert.match(page, /invitation link/);
 });
