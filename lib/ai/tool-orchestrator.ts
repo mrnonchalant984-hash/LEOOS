@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { issuePlatformApprovalToken } from '@/lib/integrations/platform-approval';
 import { NextRequest } from 'next/server';
 import { adminSupabase, isPlatformOwner } from '@/lib/auth';
 import { decryptMcpCredential } from '@/lib/mcp/outbound-security';
@@ -712,40 +713,19 @@ export async function createUserAssistantTools(
       if (writeKinds.includes(reference.kind) && (!options.allowPlatformWrites || args.confirm !== true)) {
         return { text: 'This platform write requires a separate approval of the proposed action and confirm=true. No external change was made.', isError: true };
       }
+      let approvalToken: string | undefined;
       if (writeKinds.includes(reference.kind)) {
         const proposal = options.approvedPlatformProposal || '';
-        const settingsValues = reference.kind === 'vercel_update_project_settings' && args.settings && typeof args.settings === 'object'
-          ? Object.entries(args.settings as Record<string, unknown>).flatMap(([key, value]) => [key, value])
-          : [];
-        const values = reference.kind === 'supabase_apply_migration'
-          ? [args.migrationName, args.sql]
-          : ['vercel_promote_deployment','vercel_rollback_deployment'].includes(reference.kind)
-            ? [args.projectId, args.deploymentId]
-            : reference.kind === 'vercel_update_project_settings'
-              ? [args.projectIdOrName, ...settingsValues]
-              : reference.kind === 'vercel_delete_deployment'
-                ? [args.deploymentId]
-                : reference.kind === 'vercel_deploy_git_repo'
-                  ? [args.name, args.repo, args.ref]
-                  : [args.name];
-        if (!proposal || values.some(value => typeof value !== 'string' || !value.trim() || !proposal.includes(value.trim()))) {
-          return { text: 'The requested parameters do not exactly match the operation Bram proposed for approval. No external change was made; present the exact target and ask the user to approve it again.', isError: true };
-        }
-        const requiredAction = reference.kind === 'supabase_apply_migration'
-          ? /\b(?:apply|run|execute|migrate)\b/i
-          : reference.kind === 'vercel_delete_deployment'
-            ? /\bdelete\b/i
-            : reference.kind === 'vercel_create_project'
-              ? /\bcreate\b/i
-              : reference.kind === 'vercel_update_project_settings'
-                ? /\b(?:update|change|modify|configure|set)\b/i
-                : reference.kind === 'vercel_promote_deployment'
-                  ? /\bpromote\b/i
-                  : reference.kind === 'vercel_rollback_deployment'
-                    ? /\brollback\b/i
-                    : /\b(?:deploy|redeploy)\b/i;
-        if (!requiredAction.test(proposal) || !/\b(?:vercel|supabase)\b/i.test(proposal)) {
-          return { text: 'The previous assistant message does not contain the same approved platform action. No external change was made.', isError: true };
+        approvalToken = issuePlatformApprovalToken({
+          proposal,
+          toolName: reference.kind,
+          args,
+          userId,
+          sessionId: options.sessionId || '',
+          secret: process.env.SUPABASE_SERVICE_ROLE_KEY || '',
+        }) || undefined;
+        if (!approvalToken) {
+          return { text: 'The exact operation and complete parameters were not found in a valid, unexpired approval proposal. Bram must present the exact target and parameters again and request approval. No external change was made.', isError: true };
         }
       }
       const providerAction: Record<string, { provider: string; action: string }> = {
@@ -764,7 +744,10 @@ export async function createUserAssistantTools(
       };
       const target = providerAction[reference.kind];
       try {
-        const result = await postAsUser(options.request, `/api/integrations/${target.provider}/${target.action}`, args as Record<string, unknown>);
+        const operationBody = writeKinds.includes(reference.kind)
+          ? { ...args, approvalToken, sessionId: options.sessionId }
+          : args;
+        const result = await postAsUser(options.request, `/api/integrations/${target.provider}/${target.action}`, operationBody as Record<string, unknown>);
         return { text: JSON.stringify(result) };
       } catch (error) {
         return { text: error instanceof Error ? error.message : 'The connected platform operation failed.', isError: true };
