@@ -89,3 +89,8 @@ test('platform writes must match the exact operation and parameters in the appro
   assert.match(orchestrator, /values\.some\(value => typeof value !== 'string' \|\| !value\.trim\(\) \|\| !proposal\.includes\(value\.trim\(\)\)\)/);
   assert.match(orchestrator, /The requested parameters do not exactly match the operation Bram proposed for approval/);
 });
+
+test('capability descriptions disclose the two-step approval requirement', () => {
+  assert.match(capabilities, /separate approval of the exact proposed operation and confirm=true/);
+  assert.match(capabilities, /separate approval of the exact migration name and SQL/);
+});
