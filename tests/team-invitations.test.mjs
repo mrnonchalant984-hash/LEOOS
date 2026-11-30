@@ -9,6 +9,8 @@ test('Team invitations reserve seats and store only a token hash', async () => {
   assert.match(migration, /add column if not exists token_hash text/);
   assert.match(migration, /create_team_invitation/);
   assert.match(migration, /accept_team_invitation/);
+  const seatMigration = await read('supabase/migrations/20261130170000_team_limits_atomic.sql');
+  assert.match(seatMigration, /current_seats \+ pending_seats >= p_seat_limit/);
   assert.match(migration, /current_seats \+ pending_seats >= p_seat_limit/);
   assert.match(migration, /invitation_email_mismatch/);
   assert.match(migration, /expires_at > now\(\)/);
