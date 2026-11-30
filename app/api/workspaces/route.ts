@@ -38,6 +38,7 @@ export async function POST(req: NextRequest) {
   const owner = isPlatformOwner(auth.profile);
   const plan = await getEffectiveUserPlan(auth.user.id, owner);
   if (!owner && (!plan.projectTypes.includes('web_app') || !planAllows(plan, 'web-app-builder'))) return NextResponse.json({ error: 'Project workspaces are not included in your current plan.' }, { status: 403 });
+  let projectLimit = plan.limits.maxProjects;
   if (organizationId) {
     const [{ data: organization, error: organizationError }, role] = await Promise.all([
       adminSupabase().from('organizations').select('owner_user_id').eq('id', organizationId).maybeSingle(),
@@ -46,6 +47,7 @@ export async function POST(req: NextRequest) {
     if (organizationError || !organization) return NextResponse.json({ error: 'Team organization could not be verified.' }, { status: 404 });
     const organizationPlan = await getEffectiveUserPlan(organization.owner_user_id, owner);
     if (!owner && organizationPlan.key !== 'team') return NextResponse.json({ error: 'Shared team workspaces require the organization owner to have an active Team plan.' }, { status: 403 });
+    projectLimit = organizationPlan.limits.maxProjects;
     if (!owner && !canWriteOrganization(role)) return NextResponse.json({ error: 'Team owner, admin, or developer access is required to create a shared project.' }, { status: 403 });
   }
   const db = adminSupabase();
@@ -54,7 +56,7 @@ export async function POST(req: NextRequest) {
     ? await countQuery.eq('organization_id', organizationId)
     : await countQuery.eq('user_id', auth.user.id);
   if (countError) return NextResponse.json({ error: 'Project capacity could not be checked.' }, { status: 503 });
-  if (!owner && (count || 0) >= plan.limits.maxProjects) return NextResponse.json({ error: 'Your project limit has been reached.' }, { status: 409 });
+  if (!owner && (count || 0) >= projectLimit) return NextResponse.json({ error: 'Your project limit has been reached.' }, { status: 409 });
   const { data, error } = await db.from('projects').insert({
     user_id: auth.user.id, ...(organizationId ? { organization_id: organizationId } : {}),
     project_name: name, type: 'web_app', status: 'draft', progress: 0, files: {},
