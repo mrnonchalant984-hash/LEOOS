@@ -75,7 +75,7 @@ export async function POST(req: NextRequest, { params }: Context) {
       const endpoint = githubAuth.accountType === 'Organization' ? `/orgs/${encodeURIComponent(githubAuth.accountLogin)}/repos` : '/user/repos';
       const created = await github(githubAuth.token, endpoint, { method: 'POST', body: JSON.stringify({ name, private: body.private !== false, auto_init: true, description: 'Project source synced from Braverton' }) });
       fullName = String(created.full_name || '');
-      branch = String(created.default_branch || 'main');
+      branch = '';
     }
     const [owner, repositoryName] = fullName.split('/');
     if (!owner || !repositoryName || !branch || branch.length > 250 || /[\r\n]/.test(branch)) throw new Error('The selected GitHub repository or branch is invalid.');
