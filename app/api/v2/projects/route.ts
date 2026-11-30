@@ -40,6 +40,8 @@ export async function POST(req: NextRequest) {
     if (String(error.message || '').includes('project_limit_reached')) return apiResponse({ error: { code: 'PROJECT_LIMIT_REACHED', message: 'Your plan project limit has been reached.' }, request_id: a.requestId }, 409, a.requestId);
     return apiResponse({ error: { code: 'DATABASE_ERROR', message: 'Project could not be created safely.' }, request_id: a.requestId }, 503, a.requestId);
   }
-  const data = Array.isArray(rows) ? rows[0] : rows;
+  const created = Array.isArray(rows) ? rows[0] : rows;
+  if (!created) return apiResponse({ error: { code: 'DATABASE_ERROR', message: 'Project could not be created.' }, request_id: a.requestId }, 503, a.requestId);
+  const data = { id: created.id, project_name: created.project_name, type: created.type, status: created.status, progress: created.progress, created_at: created.created_at };
   return apiResponse({ data, request_id: a.requestId }, 201, a.requestId);
 }
