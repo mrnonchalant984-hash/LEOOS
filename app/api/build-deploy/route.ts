@@ -291,6 +291,7 @@ export async function POST(req: NextRequest) {
 
     const owner = isPlatformOwner(ctx.profile);
     const plan = await getEffectiveUserPlan(ctx.user.id, owner);
+    if (plan.key === 'free' && !owner && !ctx.user.email_confirmed_at) return NextResponse.json({ error: 'Verify your email address before using the Free build allowance.' }, { status: 403 });
     const projectType = String(ownedProject.project_type || 'website') as ProjectType;
     const requiredFeature = projectType === 'saas' ? 'saas-builder' : projectType === 'web_app' ? 'web-app-builder' : 'website-builder';
     if (!plan.projectTypes.includes(projectType) || !planAllows(plan, requiredFeature)) {
