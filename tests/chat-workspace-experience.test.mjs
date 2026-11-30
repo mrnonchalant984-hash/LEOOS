@@ -42,3 +42,8 @@ test('chat workspace has visible keyboard focus and mobile safe-area treatment',
   assert.match(styles, /env\(safe-area-inset-bottom/);
   assert.match(styles, /prefers-reduced-motion/);
 });
+
+test('project preview stays inside the Bram chat workspace beside the conversation', () => {
+  assert.match(widget, /className=\{workProject \? "flex min-h-0 flex-1 flex-col lg:flex-row"/);
+  assert.match(widget, /\{workProject && <BramWorkspacePreview projectId=\{workProject\.id\}/);
+});
