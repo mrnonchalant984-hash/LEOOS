@@ -32,6 +32,10 @@ export default function OrganizationsPage() {
   const [slug, setSlug] = useState('');
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<TeamRole>('DEVELOPER');
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [inviteRole, setInviteRole] = useState<TeamRole>('DEVELOPER');
+  const [inviteUrl, setInviteUrl] = useState('');
+  const [inviteEmailSent, setInviteEmailSent] = useState(false);
   const [roleEdits, setRoleEdits] = useState<Record<string, TeamRole>>({});
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -99,6 +103,37 @@ export default function OrganizationsPage() {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Team member could not be added.');
     } finally { setBusy(false); }
+  }
+
+  async function inviteMember(event: React.FormEvent) {
+    event.preventDefault();
+    if (!selected) return;
+    setBusy(true); setError(''); setNotice(''); setInviteUrl('');
+    try {
+      const response = await fetch(`/api/organizations/${encodeURIComponent(selected.id)}/invitations`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: inviteEmail.trim(), role: inviteRole }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Invitation could not be created.');
+      setInviteEmail('');
+      setInviteUrl(data.invite_url || '');
+      setInviteEmailSent(data.email_sent === true);
+      setNotice(data.message || 'Invitation created.');
+      await load(selected.id);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Invitation could not be created.');
+    } finally { setBusy(false); }
+  }
+
+  async function copyInviteLink() {
+    if (!inviteUrl) return;
+    try {
+      await navigator.clipboard.writeText(inviteUrl);
+      setNotice('Secure invitation link copied.');
+    } catch {
+      setError('Copy was blocked by this browser. Select and copy the invitation link manually.');
+    }
   }
 
   async function removeMember(userId: string) {
@@ -224,6 +259,26 @@ export default function OrganizationsPage() {
             {seatsUsed >= seatLimit && <p className="text-xs text-amber-300">All five seats are occupied. Remove a member before adding another.</p>}
             <p className="text-xs leading-5 text-zinc-500">The account must already exist. New-account email invitations are not part of this release yet.</p>
           </form>
+          <div className="mt-5 border-t border-white/10 pt-4">
+            <div className="flex items-center gap-2"><UserPlus size={15}/><div className="panel-title">Invite a new account</div></div>
+            <form onSubmit={inviteMember} className="mt-3 space-y-3">
+              <label className="block text-xs text-zinc-400">Teammate email
+                <input type="email" required value={inviteEmail} onChange={event => setInviteEmail(event.target.value)} placeholder="new.teammate@example.com" className="mt-1 w-full rounded-xl border border-white/10 bg-transparent p-3 text-sm"/>
+              </label>
+              <label className="block text-xs text-zinc-400">Role
+                <select value={inviteRole} onChange={event => setInviteRole(event.target.value as TeamRole)} className="mt-1 w-full rounded-xl border border-white/10 bg-transparent p-3 text-sm">
+                  <option value="ADMIN">Admin</option><option value="DEVELOPER">Developer</option><option value="VIEWER">Viewer</option>
+                </select>
+              </label>
+              <button disabled={busy || !selected.team_active || !isOwner || seatsUsed >= seatLimit} className="w-full rounded-xl border border-orange-400/50 p-3 text-sm font-semibold text-orange-300 disabled:opacity-50">Create secure invitation</button>
+            </form>
+            {inviteUrl && <div className="mt-3 rounded-xl border border-white/10 p-3">
+              <p className="text-xs font-semibold text-zinc-300">{inviteEmailSent ? 'Invitation email sent' : 'Share this invitation link'}</p>
+              <p className="mt-1 break-all text-[11px] text-zinc-500">{inviteUrl}</p>
+              <button type="button" onClick={() => void copyInviteLink()} className="mt-2 rounded-lg border border-white/10 px-3 py-2 text-xs">Copy invitation link</button>
+            </div>}
+            <p className="mt-2 text-xs leading-5 text-zinc-500">Invitations reserve one of your five seats for seven days. The recipient must sign in or register with the invited email and verify it before accepting.</p>
+          </div>
           <div className="mt-5 border-t border-white/10 pt-4 text-xs leading-5 text-zinc-500">
             <div className="flex items-center gap-2 font-semibold text-zinc-300"><ShieldCheck size={14}/> Role permissions</div>
             <p className="mt-2">Owner, Admin and Developer can edit shared project source. Viewer can inspect and export but cannot modify project files.</p>
