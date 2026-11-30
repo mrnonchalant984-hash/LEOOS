@@ -19,17 +19,22 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!isPlatformOwner(ctx.profile) && entitlement.key !== 'team') {
     return NextResponse.json({ error: 'Team member invitations require an active Team plan.' }, { status: 403 });
   }
-  const [{ count: memberCount, error: countError }, { data: existingMember, error: existingError }] = await Promise.all([
-    db.from('organization_members').select('user_id', { count: 'exact', head: true }).eq('organization_id', id),
-    db.from('organization_members').select('user_id').eq('organization_id', id).eq('user_id', profile.id).maybeSingle(),
-  ]);
-  if (countError || existingError) return NextResponse.json({ error: 'Team seat availability could not be checked.' }, { status: 503 });
-  if (!existingMember && (memberCount || 0) + 1 > entitlement.limits.seats) {
-    return NextResponse.json({ error: `Your ${entitlement.name} plan includes ${entitlement.limits.seats} seat(s), including the owner. Upgrade to add more teammates.` }, { status: 409 });
+  const { data: rows, error } = await db.rpc('add_team_organization_member', {
+    p_organization_id: id,
+    p_actor_user_id: ctx.user.id,
+    p_member_user_id: profile.id,
+    p_role: role,
+    p_seat_limit: entitlement.limits.seats,
+  });
+  if (error) {
+    const message = String(error.message || '');
+    if (message.includes('team_seat_limit_reached')) return NextResponse.json({ error: `Your ${entitlement.name} plan includes ${entitlement.limits.seats} seat(s), including the owner. Upgrade to add more teammates.` }, { status: 409 });
+    if (message.includes('organization_owner_required')) return NextResponse.json({ error: 'Organization owner access required.' }, { status: 403 });
+    if (message.includes('organization_owner_is_already_a_seat')) return NextResponse.json({ error: 'The organization owner already occupies a seat.' }, { status: 409 });
+    return NextResponse.json({ error: 'Member could not be added safely. Confirm the Team limits migration is applied.' }, { status: 503 });
   }
-  const { data, error } = await db.from('organization_members').upsert({ organization_id: id, user_id: profile.id, role }, { onConflict: 'organization_id,user_id' }).select('organization_id,user_id,role,created_at').single();
-  if (error) return NextResponse.json({ error: 'Member could not be added.' }, { status: 500 });
-  return NextResponse.json({ member: data }, { status: 201 });
+  const member = Array.isArray(rows) ? rows[0] : rows;
+  return NextResponse.json({ member }, { status: 201 });
 }
 
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
