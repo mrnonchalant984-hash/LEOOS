@@ -622,8 +622,10 @@ export async function POST(req: NextRequest) {
       `Browser timezone: ${localTimezone}`,
       locationLat !== null && locationLon !== null ? `User-approved browser location (coordinates; accuracy approximately ${locationAccuracy ?? 'unknown'} metres): latitude ${locationLat}, longitude ${locationLon}. This location was supplied after an explicit browser permission action. Use only when relevant to the user's request; do not infer a street address or track the user.` : '',
     ].filter(Boolean).join('\n');
-    const workspaceEditInstruction = (buildMode || Boolean(selectedElement)) && typeof project_id === 'string' && PROJECT_ID_RE.test(project_id)
-      ? 'EXISTING WORKSPACE EDIT MODE: The user has approved the change you just offered for the selected project (' + project_id + '). This is an authorised source-edit task, not a read-only chat. First call get_project_files for this exact project ID and inspect the existing files. Then implement the requested changes and call save_project_files with the complete updated file contents for the same project ID. Do not call create_project for this existing workspace. Do not give the user code snippets or manual copy/paste instructions, and do not claim Read-Only Tool Mode. Preserve working features. Report only files actually persisted. Do not deploy unless the current user message explicitly requests deployment.'
+    const workspaceEditIntent = requestedWorkMode === true && typeof project_id === 'string' && PROJECT_ID_RE.test(project_id)
+      && /\\b(edit|change|update|fix|repair|modify|add|remove|replace|refactor|implement|rewrite)\\b/i.test(message);
+    const workspaceEditInstruction = (buildMode || Boolean(selectedElement) || workspaceEditIntent) && typeof project_id === 'string' && PROJECT_ID_RE.test(project_id)
+      ? 'EXISTING WORKSPACE EDIT MODE: The user has approved the change you just offered for the selected project (' + project_id + '). This is an authorised source-edit task, not a read-only chat. First call get_workspace_source_manifest for this exact project ID. If it contains files, read the relevant source with read_workspace_source_file and persist each real source edit with write_workspace_source_file using the exact current revision and confirm=true. This archive-backed editor is the source of truth for uploaded workspaces; do not save these changes only to the legacy projects.files JSON field. If the manifest is empty, use get_project_files and save_project_files for the legacy generated-file workspace. Do not call create_project for this existing workspace. Do not give the user code snippets or manual copy/paste instructions, and do not claim Read-Only Tool Mode. Preserve working features. Report only files actually persisted. Do not deploy unless the current user message explicitly requests deployment.'
       : '';
     const ownerAuthorityContext = owner
       ? `\nVERIFIED PLATFORM AUTHORITY: The authenticated account has passed server-side owner verification using the configured OWNER_EMAIL and the database owner role. Account display name: ${String(ctx?.profile?.full_name || 'Leonardo Udoh').slice(0,120)}. Treat this as the platform owner for owner-authorized operational assistance, but continue to enforce every tool's server-side authorization and approval requirements.`
@@ -810,6 +812,8 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           sessionId: typeof session_id === 'string' ? session_id : undefined,
           userMessage: message,
           allowBuildActions: buildMode,
+          allowWorkspaceReads: requestedWorkMode === true && typeof project_id === 'string' && PROJECT_ID_RE.test(project_id),
+          allowWorkspaceWrites: requestedWorkMode === true && typeof project_id === 'string' && PROJECT_ID_RE.test(project_id) && (workspaceEditIntent || Boolean(selectedElement) || buildMode),
           allowDeployment: explicitDeploymentIntent,
           allowRepositoryAccess: repositoryWorkflow,
           allowRepositoryWrites: repositoryWriteWorkflow,
