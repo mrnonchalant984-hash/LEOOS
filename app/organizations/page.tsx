@@ -16,6 +16,7 @@ type Organization = {
   name: string;
   slug: string;
   owner_user_id: string;
+  is_owner: boolean;
   team_active: boolean;
   seat_limit: number;
   organization_members: OrganizationMember[];
@@ -60,7 +61,7 @@ export default function OrganizationsPage() {
 
   const selected = useMemo(() => organizations.find(item => item.id === selectedId) || null, [organizations, selectedId]);
   const members = selected?.organization_members || [];
-  const isOwner = Boolean(selected && members.some(member => member.user_id === selected.owner_user_id && member.role === 'OWNER'));
+  const isOwner = Boolean(selected?.is_owner);
   const seatLimit = selected?.seat_limit || 5;
   const seatsUsed = Math.max(members.length, selected ? 1 : 0);
 
