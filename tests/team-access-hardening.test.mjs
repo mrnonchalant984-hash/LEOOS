@@ -42,7 +42,7 @@ test('Customer organizations page exposes real five-seat member and role managem
   assert.match(page, /Add a teammate/);
   assert.match(page, /Save role/);
   assert.match(page, /Remove this member from the organization/);
-  assert.match(page, /seatsUsed\/seatLimit/);
+  assert.match(page, /seatsUsed\}\/\{seatLimit/);
   assert.match(route, /is_owner: org\.owner_user_id === ctx\.user\.id/);
   assert.match(route, /organization_members/);
 });
