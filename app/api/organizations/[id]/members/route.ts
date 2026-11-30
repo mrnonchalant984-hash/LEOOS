@@ -24,7 +24,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     p_actor_user_id: ctx.user.id,
     p_member_user_id: profile.id,
     p_role: role,
-    p_seat_limit: Math.min(entitlement.limits.seats, 2_147_483_647),
+    p_seat_limit: Math.min(entitlement.limits.seats, 5),
   });
   if (error) {
     const message = String(error.message || '');
