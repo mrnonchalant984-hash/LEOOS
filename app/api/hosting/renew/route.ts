@@ -1,6 +1,7 @@
 import { randomUUID, timingSafeEqual, createHmac } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { adminSupabase } from '@/lib/auth';
+import { HOSTING_RENEWAL_PRICE_KOBO } from '@/lib/pricing';
 
 export const runtime = 'nodejs';
 
