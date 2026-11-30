@@ -37,7 +37,7 @@ begin
   select owner_user_id into organization_owner
     from public.organizations where id = p_organization_id for update;
   if not found then raise exception 'organization_not_found'; end if;
-  if organization_owner <> p_actor_user_id then raise exception 'organization_owner_required'; end if;
+  if organization_owner <> p_actor_user_id and not public.is_owner(p_actor_user_id) then raise exception 'organization_owner_required'; end if;
   if not public.is_owner(p_actor_user_id) and not (
     exists (
       select 1 from public.subscriptions s
