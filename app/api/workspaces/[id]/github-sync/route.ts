@@ -26,7 +26,7 @@ function branchName(value: unknown) {
 async function connectionToken(userId: string) {
   const { data, error } = await adminSupabase().from('user_integrations')
     .select('id,credential_ciphertext,status').eq('user_id', userId).eq('provider', 'github')
-    .in('status', ['verified', 'configured']).order('created_at', { ascending: false }).limit(1).maybeSingle();
+    .eq('status', 'verified').order('created_at', { ascending: false }).limit(1).maybeSingle();
   if (error || !data) throw new Error('Connect and verify GitHub in Integrations before syncing.');
   const config = openConnectionConfig(data.credential_ciphertext);
   if (config.auth_method === 'github_app') {
@@ -90,14 +90,21 @@ export async function POST(req: NextRequest, { params }: Context) {
       const defaultBranch = String(info.default_branch || '');
       if (!isSafeGithubRef(defaultBranch)) throw new Error('GitHub did not return a valid default branch.');
       const branch = body.branch ? branchName(body.branch) : `braverton/project-${id.slice(0,8)}`;
-      const refResponse = await gh(token, `https://api.github.com/repos/${repo}/git/ref/heads/${branch.split('/').map(encodeURIComponent).join('/')}`).catch(() => null);
-      if (!refResponse) {
+      let branchHead: string | null = null;
+      try {
+        const refResponse = await gh(token, `https://api.github.com/repos/${repo}/git/ref/heads/${branch.split('/').map(encodeURIComponent).join('/')}`);
+        branchHead = String(refResponse.object?.sha || '');
+      } catch (error) {
+        if (Number((error as any)?.status) !== 404) throw error;
         const source = await gh(token, `https://api.github.com/repos/${repo}/git/ref/heads/${defaultBranch.split('/').map(encodeURIComponent).join('/')}`);
-        await gh(token, `https://api.github.com/repos/${repo}/git/refs`, { method: 'POST', body: JSON.stringify({ ref: `refs/heads/${branch}`, sha: source.object?.sha }) });
+        branchHead = String(source.object?.sha || '');
+        await gh(token, `https://api.github.com/repos/${repo}/git/refs`, { method: 'POST', body: JSON.stringify({ ref: `refs/heads/${branch}`, sha: branchHead }) });
       }
+      if (!branchHead || !/^[0-9a-f]{40}$/i.test(branchHead)) throw new Error('GitHub did not return a valid feature branch head.');
       const payload = {
         project_id: id, user_id: access.user_id, repository_full_name: repo,
         repository_url: `https://github.com/${repo}`, default_branch: defaultBranch, sync_branch: branch,
+        last_commit_sha: branchHead, last_synced_revision: 0, last_synced_at: null,
         updated_at: new Date().toISOString(),
       };
       const { data, error } = await db.from('project_github_connections').upsert(payload, { onConflict: 'project_id' }).select('repository_full_name,repository_url,default_branch').single();
