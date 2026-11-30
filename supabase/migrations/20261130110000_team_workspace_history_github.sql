@@ -35,6 +35,7 @@ create table if not exists public.project_github_connections (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+alter table public.project_github_connections add column if not exists sync_branch text;
 alter table public.project_github_connections enable row level security;
 revoke all on public.project_github_connections from public, anon, authenticated;
 grant all on public.project_github_connections to service_role;
