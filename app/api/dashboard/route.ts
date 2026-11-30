@@ -45,8 +45,8 @@ export async function GET(req: NextRequest) {
   const credits = hasPaidAccess ? (creditResult.data || []).reduce((sum, row) => sum + Number(row.credits_remaining || 0), 0) : 0;
   const now = Date.now();
   const rateBuckets = rateLimitsResult.data || [];
-  const monthlyBucket = rateBuckets.find(row => row.bucket === 'braverton-free-chat-monthly');
-  const dailyBucket = rateBuckets.find(row => row.bucket === 'braverton-free-chat-daily');
+  const monthlyBucket = rateBuckets.find(row => row.bucket === `${chatBucketPrefix}-monthly`);
+  const dailyBucket = rateBuckets.find(row => row.bucket === `${chatBucketPrefix}-daily`);
   const monthlyRequestCount = monthlyBucket && now - new Date(monthlyBucket.window_started_at).getTime() < 30 * 24 * 60 * 60 * 1000 ? Number(monthlyBucket.request_count || 0) : 0;
   const dailyRequestCount = dailyBucket && now - new Date(dailyBucket.window_started_at).getTime() < 24 * 60 * 60 * 1000 ? Number(dailyBucket.request_count || 0) : 0;
   const usage = usageResult.data || [];
@@ -80,8 +80,8 @@ export async function GET(req: NextRequest) {
     conversations: chatsResult.data || [], projects: projectsResult.data || [], websites: websitesResult.data || [],
     notifications: notificationsResult.data || [], activity, usageTrend,
     usageLimits: {
-      messages: { used: monthlyRequestCount, limit: entitlement.limits.monthlyMessages },
-      dailyMessages: { used: dailyRequestCount, limit: entitlement.limits.dailyMessages },
+      messages: { used: entitlement.key === 'free' ? Math.min(entitlement.limits.monthlyMessages, monthlyRequestCount) : (monthlyMessagesResult.count || 0), limit: entitlement.limits.monthlyMessages },
+      dailyMessages: { used: entitlement.key === 'free' ? Math.min(entitlement.limits.dailyMessages, dailyRequestCount) : (dailyMessagesResult.count || 0), limit: entitlement.limits.dailyMessages },
       builds: { used: monthlyBuildsResult.count || 0, limit: entitlement.limits.monthlyBuilds },
       projects: { used: projectsCountResult.count || 0, limit: entitlement.limits.maxProjects },
     },
