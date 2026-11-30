@@ -20,7 +20,7 @@ const TOOL_ACTIONS: Record<string, { provider: string; action: string }> = {
 };
 
 function canonical(value: unknown): string {
-  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'undefined';
   if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
   const entries = Object.entries(value as Record<string, unknown>)
     .filter(([, item]) => item !== undefined)
@@ -48,7 +48,7 @@ export function issuePlatformApprovalToken(input: {
 }): string | null {
   const mapping = TOOL_ACTIONS[input.toolName];
   if (!mapping || !input.secret || !input.userId || !/^[0-9a-f-]{36}$/i.test(input.sessionId)) return null;
-  const match = input.proposal.match(/<braverton-approval>([\\s\\S]*?)<\\/braverton-approval>/i);
+  const match = input.proposal.match(/<braverton-approval>([\s\S]*?)<\/braverton-approval>/i);
   if (!match) return null;
   let record: Record<string, unknown>;
   try { record = JSON.parse(match[1]) as Record<string, unknown>; } catch { return null; }
