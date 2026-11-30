@@ -21,6 +21,17 @@ test('workspace API exposes history and revision restore without weakening authe
   assert.match(route, /restoreWorkspaceRevision/);
 });
 
+test('Bram visual workspace exposes Undo and Redo backed by revision restore', async () => {
+  const component = await read('components/BramWorkspacePreview.tsx');
+  assert.match(component, /function undoHistoryRevision/);
+  assert.match(component, /function redoHistoryRevision/);
+  assert.match(component, /restoreHistoryRevision\(previous\.revision, 'undo'\)/);
+  assert.match(component, /restoreHistoryRevision\(target, 'redo'\)/);
+  assert.match(component, /historyOperation: operation/);
+  assert.match(component, />Undo</);
+  assert.match(component, />Redo</);
+});
+
 test('revision metadata migration is server-only and project-scoped', async () => {
   const migration = await read('supabase/migrations/20261130160000_project_workspace_revisions.sql');
   assert.match(migration, /references public\.projects\(id\) on delete cascade/);
