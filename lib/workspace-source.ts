@@ -231,3 +231,24 @@ export async function restoreWorkspaceRevision(userId: string, projectId: string
   return { restoredFrom: revision, ...(await persistArchive(project.user_id, projectId, current, zip)) };
 }
 
+
+
+const PREVIEW_SOURCE_EXTENSIONS = new Set(['.css','.scss','.sass','.html','.js','.jsx','.ts','.tsx','.mjs','.cjs','.json','.md','.mdx','.svg','.txt','.xml','.webmanifest','.yaml','.yml','.toml']);
+
+export async function getWorkspacePreviewFiles(userId: string, projectId: string): Promise<Record<string, string> | null> {
+  const project = await loadProject(userId, projectId);
+  const record = await ensureRecord(project.user_id, projectId);
+  if (!record.storage_path) return null;
+  const zip = await readArchive(record.storage_path);
+  const files: Record<string, string> = {};
+  for (const entry of Object.values(zip.files) as any[]) {
+    if (entry.dir) continue;
+    const path = safeSourcePath(entry.name);
+    const extension = path.slice(path.lastIndexOf('/')).toLowerCase().match(/\\.[^.]+$/)?.[0] || '';
+    if (!PREVIEW_SOURCE_EXTENSIONS.has(extension)) continue;
+    const bytes = await entry.async('nodebuffer');
+    if (bytes.includes(0)) continue;
+    files[path] = bytes.toString('utf8');
+  }
+  return Object.keys(files).length ? files : null;
+}
