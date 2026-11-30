@@ -119,6 +119,14 @@ export async function POST(req: NextRequest, { params }: Context) {
     const branch = branchName(existing.data.sync_branch);
 
     if (body.action === 'pull') {
+      const localManifest = await getWorkspaceManifest(access.user_id, id);
+      const lastSyncedRevision = Number(existing.data.last_synced_revision || 0);
+      if (localManifest.revision !== lastSyncedRevision) {
+        throw Object.assign(new Error('Your local workspace has edits that have not been pushed to GitHub. Push or export those changes before pulling; Braverton will not overwrite them.'), { status: 409 });
+      }
+      const startingHead = await gh(token, `https://api.github.com/repos/${repo}/git/ref/heads/${branch.split('/').map(encodeURIComponent).join('/')}`);
+      const startingSha = String(startingHead.object?.sha || '');
+      if (!/^[0-9a-f]{40}$/i.test(startingSha)) throw new Error('GitHub branch head could not be resolved before pull.');
       const archiveResponse = await fetch(`https://api.github.com/repos/${repo}/zipball/${encodeURIComponent(branch)}`, {
         headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'Braverton-Workspace-Sync' },
         cache: 'no-store', redirect: 'manual', signal: AbortSignal.timeout(30000),
@@ -145,13 +153,16 @@ export async function POST(req: NextRequest, { params }: Context) {
         clean.file(path, content);
       }
       const zip = await clean.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE', compressionOptions: { level: 5 } });
-      const imported = await importWorkspaceZip(access.user_id, id, zip);
-      const head = await gh(token, `https://api.github.com/repos/${repo}/git/ref/heads/${branch.split('/').map(encodeURIComponent).join('/')}`);
-      await db.from('project_github_connections').update({
-        last_commit_sha: String(head.object?.sha || ''), last_synced_revision: imported.revision,
+      const finalHead = await gh(token, `https://api.github.com/repos/${repo}/git/ref/heads/${branch.split('/').map(encodeURIComponent).join('/')}`);
+      const finalSha = String(finalHead.object?.sha || '');
+      if (finalSha !== startingSha) throw Object.assign(new Error('The GitHub branch changed while its archive was downloading. Nothing was imported; retry the pull.'), { status: 409 });
+      const imported = await importWorkspaceZip(access.user_id, id, zip, localManifest.revision);
+      const { error: syncError } = await db.from('project_github_connections').update({
+        last_commit_sha: finalSha, last_synced_revision: imported.revision,
         last_synced_at: new Date().toISOString(), updated_at: new Date().toISOString(),
       }).eq('project_id', id).eq('user_id', access.user_id);
-      return NextResponse.json({ pulled: true, imported, repository: repo, branch, commit_sha: head.object?.sha || null }, { headers: { 'Cache-Control': 'no-store' } });
+      if (syncError) throw new WorkspaceSourceError('The source was imported, but GitHub sync metadata could not be saved. Refresh the connection status before another sync.', 503);
+      return NextResponse.json({ pulled: true, imported, repository: repo, branch, commit_sha: finalSha }, { headers: { 'Cache-Control': 'no-store' } });
     }
 
     const manifest = await getWorkspaceManifest(access.user_id, id);
