@@ -43,7 +43,6 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
   const [historyRows, setHistoryRows] = useState<Array<{ revision: number; created_at: string | null; current: boolean }>>([]);
   const [githubBusy, setGithubBusy] = useState(false);
   const [githubResult, setGithubResult] = useState<{ repository: string; url: string; branch: string; commit: string } | null>(null);
-  const [githubBusy, setGithubBusy] = useState(false);
   const [githubConnection, setGithubConnection] = useState<{ repository_full_name: string; repository_url: string; default_branch: string; sync_branch?: string | null; last_synced_revision: number | null } | null>(null);
   const autoCreateAfterRef = useRef('');
   const [autoCreateVersion, setAutoCreateVersion] = useState(0);
