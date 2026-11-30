@@ -5,7 +5,7 @@ export type PaidPlanKey = 'standard' | 'pro' | 'unlimited' | 'team';
 export type ProjectType = 'website' | 'web_app' | 'saas' | 'mobile_app' | 'game';
 export const PUBLIC_PAID_PLAN_KEYS = ['standard', 'pro', 'business', 'team'] as const satisfies readonly PublicPaidPlanKey[];
 export const BILLING_PERIODS = ['monthly', 'quarterly', 'yearly'] as const satisfies readonly BillingPeriod[];
-export const PLAN_CURRENCY = 'NGN' as const;
+export const PLAN_CURRENCY = 'NGN' as const;\nexport const FREE_HOSTING_TRIAL_DAYS = 90;\nexport const HOSTING_RENEWAL_PRICE_NGN = 10_000;\nexport const HOSTING_RENEWAL_PRICE_KOBO = HOSTING_RENEWAL_PRICE_NGN * 100;
 export type PlanDefinition = {
   key: PlanKey;
   name: string;
