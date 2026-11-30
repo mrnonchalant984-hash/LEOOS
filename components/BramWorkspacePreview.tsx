@@ -41,6 +41,7 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyBusy, setHistoryBusy] = useState(false);
   const [historyRows, setHistoryRows] = useState<Array<{ revision: number; created_at: string | null; current: boolean }>>([]);
+  const [redoStack, setRedoStack] = useState<number[]>([]);
   const [githubBusy, setGithubBusy] = useState(false);
   const [githubResult, setGithubResult] = useState<{ repository: string; url: string; branch: string; commit: string } | null>(null);
   const [githubConnection, setGithubConnection] = useState<{ repository_full_name: string; repository_url: string; default_branch: string; sync_branch?: string | null; last_synced_revision: number | null } | null>(null);
@@ -164,8 +165,20 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
     finally { setHistoryBusy(false); }
   }
 
-  async function restoreHistoryRevision(revision: number) {
-    if (!window.confirm(`Restore workspace revision ${revision}? Your current source will be saved as a new revision first.`)) return;
+  function undoHistoryRevision() {
+    const currentRevision = historyRows.find(row => row.current)?.revision;
+    const previous = historyRows.filter(row => !row.current && (currentRevision === undefined || row.revision < currentRevision))
+      .sort((a, b) => b.revision - a.revision)[0];
+    if (previous) void restoreHistoryRevision(previous.revision, 'undo');
+  }
+
+  function redoHistoryRevision() {
+    const target = redoStack[redoStack.length - 1];
+    if (target) void restoreHistoryRevision(target, 'redo');
+  }
+
+  async function restoreHistoryRevision(revision: number, operation: 'undo' | 'redo' | 'restore' = 'restore') {
+    if (!window.confirm(`${operation === 'undo' ? 'Undo to' : operation === 'redo' ? 'Redo to' : 'Restore'} workspace revision ${revision}? Your current source will be saved as a new revision first.`)) return;
     setHistoryBusy(true);
     setError('');
     try {
@@ -180,8 +193,11 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'Workspace revision could not be restored.');
+      if (operation === 'undo') setRedoStack(stack => [...stack, Number(manifest.data.revision)]);
+      else if (operation === 'redo') setRedoStack(stack => stack.slice(0, -1));
+      else setRedoStack([]);
       await loadHistory();
-      window.dispatchEvent(new CustomEvent('bram:workspace-saved', { detail: { projectId, savedAt: new Date().toISOString() } }));
+      window.dispatchEvent(new CustomEvent('bram:workspace-saved', { detail: { projectId, savedAt: new Date().toISOString(), historyOperation: operation } }));
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Workspace revision could not be restored.'); }
     finally { setHistoryBusy(false); }
   }
@@ -229,6 +245,15 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
     };
     window.addEventListener('bram:workspace-saved', handleWorkspaceSaved);
     return () => window.removeEventListener('bram:workspace-saved', handleWorkspaceSaved);
+  }, [projectId]);
+
+  useEffect(() => {
+    const clearRedoAfterEdit = (event: Event) => {
+      const detail = (event as CustomEvent<{ projectId?: string; historyOperation?: string }>).detail;
+      if (detail?.projectId === projectId && !detail.historyOperation) setRedoStack([]);
+    };
+    window.addEventListener('bram:workspace-saved', clearRedoAfterEdit);
+    return () => window.removeEventListener('bram:workspace-saved', clearRedoAfterEdit);
   }, [projectId]);
 
   useEffect(() => {
@@ -312,7 +337,7 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
 
         </div>
       </header>
-      {historyOpen && <section className="border-b border-slate-200 bg-white px-3 py-3 text-slate-900"><div className="mb-2 flex items-center justify-between"><p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Workspace versions</p><button type="button" onClick={() => setHistoryOpen(false)} className="text-xs text-slate-500">Close</button></div>{historyRows.length ? <div className="max-h-32 space-y-1 overflow-auto">{historyRows.map(row => <div key={row.revision} className="flex items-center justify-between gap-2 rounded-md bg-slate-50 px-2 py-1.5 text-[11px]"><span className="text-slate-600">Revision {row.revision}{row.current ? ' · Current' : ''}</span>{!row.current && <button type="button" disabled={historyBusy} onClick={() => void restoreHistoryRevision(row.revision)} className="font-semibold text-indigo-600 disabled:opacity-50">Restore</button>}</div>)}</div> : <p className="text-xs text-slate-500">No saved revisions yet.</p>}</section>}
+      {historyOpen && <section className="border-b border-slate-200 bg-white px-3 py-3 text-slate-900"><div className="mb-2 flex items-center justify-between"><p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Workspace versions</p><button type="button" onClick={() => setHistoryOpen(false)} className="text-xs text-slate-500">Close</button></div><div className="mb-2 flex gap-2"><button type="button" onClick={undoHistoryRevision} disabled={historyBusy || historyRows.filter(row => !row.current).length === 0} className="rounded-md border border-slate-200 px-3 py-1.5 text-[10px] font-semibold disabled:opacity-40">Undo</button><button type="button" onClick={redoHistoryRevision} disabled={historyBusy || redoStack.length === 0} className="rounded-md border border-slate-200 px-3 py-1.5 text-[10px] font-semibold disabled:opacity-40">Redo</button></div>{historyRows.length ? <div className="max-h-32 space-y-1 overflow-auto">{historyRows.map(row => <div key={row.revision} className="flex items-center justify-between gap-2 rounded-md bg-slate-50 px-2 py-1.5 text-[11px]"><span className="text-slate-600">Revision {row.revision}{row.current ? ' · Current' : ''}</span>{!row.current && <button type="button" disabled={historyBusy} onClick={() => void restoreHistoryRevision(row.revision)} className="font-semibold text-indigo-600 disabled:opacity-50">Restore</button>}</div>)}</div> : <p className="text-xs text-slate-500">No saved revisions yet.</p>}</section>}
       {githubResult && <div className="border-b border-emerald-200 bg-emerald-50 px-3 py-2 text-[10px] text-emerald-900"><p className="font-semibold">GitHub sync verified</p><a href={githubResult.url} target="_blank" rel="noreferrer" className="underline">{githubResult.repository}</a><p>Branch: {githubResult.branch} · Commit: {githubResult.commit}</p></div>}
       {selectedElement && <section className="border-b border-violet-200 bg-violet-50 px-3 py-3 text-slate-900">
         <div className="flex items-start justify-between gap-2">
