@@ -24,7 +24,7 @@ async function getAccessToken() {
   return data.session?.access_token || '';
 }
 
-export function BramWorkspacePreview({ projectId, projectName, onRequestEdit }: { projectId: string; projectName: string; onRequestEdit?: (prompt: string) => void }) {
+export function BramWorkspacePreview({ projectId, projectName, onRequestEdit }: { projectId: string; projectName: string; onRequestEdit?: (prompt: string, element: SelectedElement) => void }) {
   const [preview, setPreview] = useState<PreviewJob | null>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [selectedElement, setSelectedElement] = useState<SelectedElement | null>(null);
@@ -67,7 +67,7 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit }: 
 
   function askBram(prompt: string) {
     if (!selectedElement || !onRequestEdit) return;
-    onRequestEdit(`Edit the selected element in the real project source files. Target: ${selectedElement.selector} (<${selectedElement.tag}>). Current text: ${selectedElement.text || '(none)'}. Current styles: color ${selectedElement.color}; background ${selectedElement.backgroundColor}; font ${selectedElement.fontFamily} / ${selectedElement.fontSize}; margin ${selectedElement.margin}; padding ${selectedElement.padding}. Requested change: ${prompt}. Inspect the actual source, modify the correct project file(s), save the change, and refresh the preview. Do not merely alter the preview DOM.`);
+    onRequestEdit(`Edit the selected element in the real project source files. Target: ${selectedElement.selector} (<${selectedElement.tag}>). Current text: ${selectedElement.text || '(none)'}. Current styles: color ${selectedElement.color}; background ${selectedElement.backgroundColor}; font ${selectedElement.fontFamily} / ${selectedElement.fontSize}; margin ${selectedElement.margin}; padding ${selectedElement.padding}. Requested change: ${prompt}. Inspect the actual source, modify the correct project file(s), save the change, and refresh the preview. Do not merely alter the preview DOM.`, selectedElement);
   }
 
   const refresh = useCallback(async () => {
