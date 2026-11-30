@@ -40,6 +40,8 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit }: 
   const [shareBusy, setShareBusy] = useState(false);
   const autoCreateAfterRef = useRef('');
   const [autoCreateVersion, setAutoCreateVersion] = useState(0);
+  const [githubBusy, setGithubBusy] = useState(false);
+  const [githubConnection, setGithubConnection] = useState<{ repository_full_name: string; repository_url: string; default_branch: string; last_synced_revision: number | null } | null>(null);
 
   useEffect(() => {
     const handleSelection = (event: MessageEvent) => {
@@ -68,6 +70,46 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit }: 
   function askBram(prompt: string) {
     if (!selectedElement || !onRequestEdit) return;
     onRequestEdit(`Edit the selected element in the real project source files. Target: ${selectedElement.selector} (<${selectedElement.tag}>). Current text: ${selectedElement.text || '(none)'}. Current styles: color ${selectedElement.color}; background ${selectedElement.backgroundColor}; font ${selectedElement.fontFamily} / ${selectedElement.fontSize}; margin ${selectedElement.margin}; padding ${selectedElement.padding}. Requested change: ${prompt}. Inspect the actual source, modify the correct project file(s), save the change, and refresh the preview. Do not merely alter the preview DOM.`, selectedElement);
+  }
+
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const accessToken = await getAccessToken();
+        const response = await fetch(`/api/workspaces/${encodeURIComponent(projectId)}/github`, {
+          headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {}, cache: 'no-store',
+        });
+        const data = await response.json().catch(() => ({}));
+        if (active && response.ok) setGithubConnection(data.connection || null);
+      } catch { /* GitHub connection remains optional until the user syncs. */ }
+    })();
+    return () => { active = false; };
+  }, [projectId]);
+
+  async function syncGithub() {
+    if (githubBusy) return;
+    setGithubBusy(true);
+    setError('');
+    try {
+      const accessToken = await getAccessToken();
+      const response = await fetch(`/api/workspaces/${encodeURIComponent(projectId)}/github`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) },
+        body: JSON.stringify({}),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'GitHub synchronization failed.');
+      setGithubConnection({
+        repository_full_name: data.repository,
+        repository_url: data.url,
+        default_branch: data.branch,
+        last_synced_revision: data.revision,
+      });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'GitHub synchronization failed.');
+    } finally { setGithubBusy(false); }
   }
 
   const refresh = useCallback(async () => {
@@ -182,6 +224,7 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit }: 
         <div className="min-w-0">
           <p className="text-[10px] font-semibold uppercase tracking-[.14em] text-indigo-500">Live workspace</p>
           <h2 className="truncate text-sm font-semibold">{projectName} · Preview</h2>
+          {githubConnection && <a href={githubConnection.repository_url} target="_blank" rel="noreferrer" className="mt-1 block truncate text-[10px] text-indigo-600 underline">{githubConnection.repository_full_name} · {githubConnection.default_branch}</a>}
         </div>
         <div className="flex items-center gap-1">
           <button type="button" onClick={() => setViewport('desktop')} aria-pressed={viewport === 'desktop'} aria-label="Desktop preview" className={'rounded-lg p-2 ' + (viewport === 'desktop' ? 'bg-slate-100' : 'text-slate-400')}><Monitor size={15}/></button>
@@ -189,6 +232,7 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit }: 
           <button type="button" onClick={() => void refresh().catch(cause => setError(cause instanceof Error ? cause.message : 'Preview status could not be loaded.'))} aria-label="Refresh preview status" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><RefreshCw size={15}/></button>
           {url && <a href={url} target="_blank" rel="noopener noreferrer" aria-label="Open preview in a new tab" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><ExternalLink size={15}/></a>}
           {url && <button type="button" onClick={() => void createShare()} disabled={shareBusy} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50">{shareBusy ? 'Sharing…' : 'Share preview'}</button>}
+          <button type="button" onClick={() => void syncGithub()} disabled={githubBusy} className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{githubBusy ? 'Syncing…' : 'Sync GitHub'}</button>
         </div>
       </header>
       {selectedElement && <section className="border-b border-violet-200 bg-violet-50 px-3 py-3 text-slate-900">
