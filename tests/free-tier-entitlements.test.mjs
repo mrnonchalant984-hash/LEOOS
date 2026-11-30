@@ -30,6 +30,14 @@ test('Free chat requires a verified email and consumes daily and monthly shared 
   assert.match(route, /5, 24 \* 60 \* 60/);
 });
 
+test('Free streaming chat shares the same email and monthly/daily message gates', async () => {
+  const route = await readFile(new URL('../app/api/chat/stream/route.ts', import.meta.url), 'utf8');
+  assert.match(route, /getEffectiveUserPlan/);
+  assert.match(route, /email_confirmed_at/);
+  assert.match(route, /braverton-free-chat-monthly/);
+  assert.match(route, /braverton-free-chat-daily/);
+});
+
 test('Dashboard usage counters count completed AI usage and successful builds only', async () => {
   const route = await readFile(new URL('../app/api/dashboard/route.ts', import.meta.url), 'utf8');
   assert.match(route, /usageLimits:/);
