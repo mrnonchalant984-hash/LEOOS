@@ -29,6 +29,7 @@ test('Team member and project limits are serialized in database functions', asyn
   assert.match(migration, /from public\.organizations where id = p_organization_id for update/);
   assert.match(migration, /team_seat_limit_reached/);
   assert.match(migration, /create or replace function public\.create_team_organization/);
+  assert.match(migration, /team_organization_already_exists/);
   assert.match(migration, /organization_members \(organization_id, user_id, role\)/);
   assert.match(migration, /create or replace function public\.create_project_with_limit/);
   assert.match(migration, /project_limit_reached/);
