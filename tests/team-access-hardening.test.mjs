@@ -40,6 +40,22 @@ test('Organization creation requires a directly held Team entitlement', async ()
   assert.match(route, /plan\.key !== 'team'/);
 });
 
+test('Team members can preview shared projects under their own quota identity', async () => {
+  const preview = await read('app/api/workspaces/[id]/preview/route.ts');
+  assert.match(preview, /getEffectiveUserPlan\(context\.user\.id, owner\)/);
+  assert.match(preview, /p_user_id: context\.user\.id/);
+  const migration = await read('supabase/migrations/20261130171000_team_preview_access.sql');
+  assert.match(migration, /organization_members/);
+  assert.match(migration, /preview_team_plan_inactive/);
+  assert.match(migration, /owner_plan_entitlement_overrides/);
+});
+
+test('Team seats inherit direct owner subscriptions or owner-granted overrides without nesting', async () => {
+  const plan = await read('lib/plan-access.ts');
+  assert.match(plan, /ownerIds\.map\(id => getEffectiveUserPlan\(id, false, false\)\)/);
+  assert.match(plan, /teamOwnerPlan/);
+});
+
 test('Dashboard and workspace list include active shared projects without exposing expired member access', async () => {
   const dashboard = await read('app/api/dashboard/route.ts');
   const workspaces = await read('app/api/workspaces/route.ts');
