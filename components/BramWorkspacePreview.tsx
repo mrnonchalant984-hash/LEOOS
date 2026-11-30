@@ -95,23 +95,28 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit }: 
 
   async function syncGithub() {
     if (githubBusy) return;
-    if (!window.confirm('Sync this workspace to GitHub on a new feature branch? The default branch will not be overwritten.')) return;
+    if (!window.confirm(githubConnection
+      ? 'Push the latest workspace files to the linked GitHub feature branch? Remote changes since the last sync will be reported as a conflict.'
+      : 'Connect this workspace to GitHub and create a protected feature branch? The default branch will not be overwritten.')) return;
     setGithubBusy(true);
     setError('');
     try {
       const accessToken = await getAccessToken();
-      const response = await fetch(`/api/workspaces/${encodeURIComponent(projectId)}/github`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) },
-        body: JSON.stringify({ confirm: true }),
-      });
+      const headers = { 'Content-Type': 'application/json', ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) };
+      const response = githubConnection
+        ? await fetch(`/api/workspaces/${encodeURIComponent(projectId)}/github-sync`, {
+            method: 'POST', headers, body: JSON.stringify({ action: 'push', confirm: true }),
+          })
+        : await fetch(`/api/workspaces/${encodeURIComponent(projectId)}/github`, {
+            method: 'POST', headers, body: JSON.stringify({ confirm: true }),
+          });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'GitHub synchronization failed.');
-      setGithubConnection({
-        repository_full_name: data.repository, repository_url: data.url,
-        default_branch: data.defaultBranch, sync_branch: data.branch,
-        last_synced_revision: data.revision,
+      const statusResponse = await fetch(`/api/workspaces/${encodeURIComponent(projectId)}/github`, {
+        headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {}, cache: 'no-store',
       });
+      const statusData = await statusResponse.json().catch(() => ({}));
+      if (statusResponse.ok && statusData.connection) setGithubConnection(statusData.connection);
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'GitHub synchronization failed.'); }
     finally { setGithubBusy(false); }
   }
