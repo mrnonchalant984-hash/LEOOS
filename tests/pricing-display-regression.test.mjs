@@ -30,3 +30,11 @@ test('every AI specialist can read canonical Braverton pricing without write per
   assert.match(tools, /auto_renew: false/);
   assert.match(tools, /prepaid_plan_access/);
 });
+
+test('public pricing advertises the five-seat Team plan and post-trial hosting rate', () => {
+  assert.match(pricingSource, /team: 15_000/);
+  assert.match(pricingSource, /seats: 5/);
+  assert.match(pricingPage, /plan\.limits\.seats/);
+  assert.match(pricingPage, /₦10,000 per month/);
+  assert.match(pricingPage, /monthlyMessages/);
+});
