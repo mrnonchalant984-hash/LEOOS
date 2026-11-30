@@ -232,7 +232,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
         // Supabase Management API executes this using the user's own project access token.
         result = await providerFetch(`https://api.supabase.com/v1/projects/${encodeURIComponent(projectRef)}/database/query`, c.access_token, { method: 'POST', body: JSON.stringify({ query: sql }) });
       } catch (providerError) {
-        const confirmedRejection = providerError instanceof ProviderOperationError;
+        const confirmedRejection = providerError instanceof ProviderOperationError && providerError.status >= 400 && providerError.status < 500 && providerError.status !== 408;
         const nextStatus = confirmedRejection ? 'failed' : 'uncertain';
         const { error: auditUpdateError } = await auditDb.from('integration_migration_runs')
           .update({ status: nextStatus, completed_at: new Date().toISOString() }).eq('id', audit.id).eq('user_id', ctx.user.id);
