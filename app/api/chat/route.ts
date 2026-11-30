@@ -86,6 +86,16 @@ function isRepositoryWriteIntent(message: string) {
   return asksToWrite && !negatesAction;
 }
 
+function isPlatformWriteIntent(message: string) {
+  const action = /\b(?:deploy|redeploy|promote|rollback|apply|execute|migrate|create|update|delete|alter|change|modify|configure|connect|disconnect|enable|disable|restart|restore|drop|insert|upsert|write|publish|release|revert)\b/i.test(message);
+  const runMigration = /\brun\b/i.test(message) && /\bmigrations?\b/i.test(message);
+  const namesPlatformTarget = /\b(?:vercel|supabase|database|schema|migration|deployment|production|hosting|project settings|environment variables?|mcp integration)\b/i.test(message);
+  const negatesAction = /\b(?:do not|don't|never|not|without)\b.{0,48}\b(?:deploy|redeploy|promote|rollback|apply|execute|migrate|create|update|delete|alter|change|modify|configure|connect|disconnect|enable|disable|restart|restore|drop|insert|upsert|write|publish|release|revert)\b/i.test(message);
+  const informational = /\b(?:how (?:do|can|to)|what (?:is|does|happens)|should i|can you explain|explain|tell me about|would it be safe to)\b/i.test(message);
+  const conditional = /\b(?:if (?:needed|required|necessary)|only if|unless)\b/i.test(message);
+  return (action || runMigration) && namesPlatformTarget && !negatesAction && !informational && !conditional;
+}
+
 export async function GET(req: NextRequest) {
   const sid = req.nextUrl.searchParams.get("session_id");
   if (!sid) return NextResponse.json({ messages: [] });
@@ -302,8 +312,14 @@ export async function POST(req: NextRequest) {
       typeof project_id === 'string' && PROJECT_ID_RE.test(project_id) &&
       affirmativeFollowUp && assistantOfferedWorkspaceChange
     );
+    const recentProjectType = [...recentUserMessages].reverse()
+      .map((item) => inferProjectType(item.content))
+      .find((type): type is ProjectType => type !== null) ?? null;
+    // Historical project context is valid only for a tightly-scoped affirmative
+    // continuation of an assistant-offered workspace change. Unrelated questions
+    // must never inherit a stale website/app intent from earlier chat messages.
     const requestedProjectType = customAgent ? null : inferProjectType(message) ??
-      [...recentUserMessages].reverse().map((item) => inferProjectType(item.content)).find((type): type is ProjectType => type !== null) ?? null;
+      ((shortBuildContinuation || affirmativeBuildContinuation) ? recentProjectType : null);
     const webProjectRequest = requestedProjectType !== null && ['website', 'web_app', 'saas'].includes(requestedProjectType);
     const negatesDeployment = /\b(?:do not|don't|never|not)\b.{0,32}\b(?:deploy|deployment|publish|launch|go live|put it online|make it live|host it)\b/i.test(message);
     const explicitDeploymentIntent = Boolean(!customAgent && !negatesDeployment &&
@@ -324,6 +340,21 @@ export async function POST(req: NextRequest) {
     const websiteWriteWorkflow = Boolean(ctx && !customAgent && isWebsiteWriteIntent(message));
     const webResearchWorkflow = Boolean(ctx && !customAgent && (isWebsiteResearchIntent(message) || websiteWriteWorkflow));
     const repositoryWriteWorkflow = Boolean(repositoryWorkflow && isRepositoryWriteIntent(message));
+    // Enable approved remote MCP write tools for explicit platform operations,
+    // not only website-content edits. The remote executor still rechecks the
+    // user's MCP write grant, current request intent, and confirm=true.
+    const platformWriteIntent = Boolean(ctx && !customAgent && isPlatformWriteIntent(message));
+    const assistantOfferedPlatformChange =
+      (
+        /\b(?:would you like me to|shall i|should i|do you approve|do you want me to|want me to|please approve|reply approve|confirm whether)\b[\s\S]{0,1000}\b(?:deploy|redeploy|promote|rollback|apply|run|execute|migrate|create|update|delete|alter|change|modify|configure|restore)\b/i.test(lastAssistantMessage) ||
+        /\b(?:deploy|redeploy|promote|rollback|apply|run|execute|migrate|create|update|delete|alter|change|modify|configure|restore)\b[\s\S]{0,1000}\b(?:do you approve|please approve|reply approve|confirm)\b/i.test(lastAssistantMessage)
+      ) &&
+      /\b(?:vercel|supabase|database|schema|migration|deployment|production)\b/i.test(lastAssistantMessage);
+    const platformApprovalFollowUp = affirmativeFollowUp && assistantOfferedPlatformChange;
+    // Sensitive platform writes are exposed only on a separate affirmative
+    // turn after Bram has proposed the exact operation and asked for approval.
+    const platformWriteWorkflow = Boolean(ctx && !customAgent && platformApprovalFollowUp);
+    const platformOperationsWorkflow = Boolean(ctx && !customAgent && (/\b(?:vercel|supabase|deployment logs?|build logs?|project settings?|database schema|schema inspection|migration history|applied migrations?)\b/i.test(message) || platformWriteIntent || platformApprovalFollowUp));
     const accountReadWorkflow = Boolean(ctx && !customAgent && /\b(my account|my subscription|subscription status|billing history|payment history|my payments|my plan|what plan am i on|transaction history|renewal status)\b/i.test(message));
     const pricingWorkflow = Boolean(ctx && !customAgent && /\b(pric(?:e|ing)|plan|subscription|billing|cost|how much|promo|promotion)\b/i.test(message));
     const browserWorkflow = Boolean(owner && !customAgent && isBrowserTaskIntent(message));
@@ -335,7 +366,7 @@ export async function POST(req: NextRequest) {
     // Explicit web research uses the authenticated Tavily-backed research tool,
     // not Gemini's native Search grounding (which is unavailable on the free tier).
     const webSearchRequested = !webResearchWorkflow && mode !== 'tools' && (requestedWebSearch === true || shouldUseWebSearch(message));
-    if (mode === "tools" || requestedCustomAgentId || buildMode || repositoryWorkflow || webResearchWorkflow || websiteWriteWorkflow || pricingWorkflow) {
+    if (mode === "tools" || requestedCustomAgentId || buildMode || repositoryWorkflow || webResearchWorkflow || websiteWriteWorkflow || platformWriteWorkflow || platformOperationsWorkflow || pricingWorkflow) {
       if (!ctx) return NextResponse.json({ error: "Sign in to use account and approved MCP tools." }, { status: 401 });
       const limited = await enforceUserRateLimit(ctx.user.id, requestedCustomAgentId ? 'leo-custom-agent-run' : buildMode ? 'leo-chat-build' : repositoryWorkflow ? 'leo-chat-repository' : 'leo-chat-tools', 10, 60);
       if (limited) return limited;
@@ -434,7 +465,7 @@ export async function POST(req: NextRequest) {
     }
     let projectBuilder: { projectType: ProjectType; status: string; message: string; href?: string; provider?: string } | undefined;
     let builderContext = "";
-    if (requestedProjectType) {
+    if (requestedProjectType && (isExplicitBuildIntent(message) || shortBuildContinuation || affirmativeBuildContinuation)) {
       const provider = ctx
         ? await getAccountBuilderAvailability(requestedProjectType, ctx.user.id)
         : getBuilderAvailability(requestedProjectType);
@@ -548,7 +579,7 @@ export async function POST(req: NextRequest) {
       knowledgeContext = "";
     }
     let capabilityContext = '';
-    if (mode === 'tools' || buildMode || repositoryWorkflow || webResearchWorkflow || websiteWriteWorkflow || requestedWorkMode === true) {
+    if (mode === 'tools' || buildMode || repositoryWorkflow || webResearchWorkflow || websiteWriteWorkflow || platformWriteWorkflow || platformOperationsWorkflow || requestedWorkMode === true) {
       try {
         const capabilityUrl = new URL('/api/bram/capabilities', req.url);
         capabilityUrl.searchParams.set('timezone', localTimezone);
@@ -591,6 +622,10 @@ export async function POST(req: NextRequest) {
       knowledgeContext +
       durableWorkspaceContext +
       capabilityContext +
+      (platformOperationsWorkflow ? (platformWriteWorkflow
+        ? '\nPLATFORM WRITE APPROVAL: The user has approved the platform operation proposed in the immediately preceding assistant message. Execute only the exact operation and complete parameters encoded in its BRAVERTON_APPROVAL_JSON fenced block. Do not expand scope or substitute defaults. Set confirm=true. The server will reject a missing, malformed, expired, or parameter-mismatched approval. If the exact approval block is absent, ask again and do not execute.'
+        : '\nPLATFORM WRITE SAFETY: The user has requested or asked about a Vercel/Supabase operation, but has not yet approved a specific proposed change in a separate turn. Use available read-only tools only. Explain the exact target and effect; for migrations show the complete SQL. Ask for explicit approval, then wait. Do not execute a platform write during this turn. For every proposed platform mutation, include exactly one machine-readable approval block in your final proposal using the literal heading BRAVERTON_APPROVAL_JSON followed by one fenced JSON block, for example the heading and a json code fence containing {"operation":"TOOL_NAME","provider":"vercel","parameters":{...}}. Use provider exactly "vercel" or "supabase". The operation must be the exact native tool name, and parameters must be the complete tool arguments excluding confirm. Include every consequential optional parameter (including framework, repository, branch/ref, project ID, deployment ID, settings, migration name and full SQL). Do not invent parameter values; if any are unknown, ask before proposing. Never execute until the user replies affirmatively in the next turn.')
+        : '') +
       (agentOrchestrationWorkflow ? `
 BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. For this substantive task, call run_specialist_team with a concise, bounded task. Omit agent_ids unless you know a valid available specialist ID; when omitted, the server selects specialists allowed by this user's plan. Wait for actual results, review their evidence and failures, and synthesize one response. Specialist work is read-only; after reviewing it, use your own currently available and authorized tools to perform only the actions explicitly requested by the user. Never claim a specialist or follow-up action succeeded without its returned result.` : '') +
       (accountReadWorkflow ? '\nACCOUNT BILLING READ: Use get_my_account_billing to answer the signed-in user’s own account, subscription, or payment-history question. Do not query another account or infer missing payment details.' : '') +
@@ -710,7 +745,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           : "Image generation is temporarily unavailable. Check your saved assets before retrying.";
         return NextResponse.json({ error: safeMessage }, { status: statusCode >= 400 && statusCode <= 599 ? statusCode : 502 });
       }
-    } else if (requestedProjectType && projectBuilder && !buildMode) {
+    } else if (explicitBuildIntent && requestedProjectType && projectBuilder && !buildMode) {
       reply = `I can help with a ${requestedProjectType.replaceAll("_", " ")} project. ${projectBuilder.message} I have not created or deployed a project yet.`;
     } else {
       const messages: ModelMessage[] = [
@@ -750,7 +785,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           customAgentUsageId = usageId;
         }
       }
-      if (mode === "tools" || buildMode || repositoryWorkflow || webResearchWorkflow || websiteWriteWorkflow || accountReadWorkflow || browserWorkflow || agentOrchestrationWorkflow || pricingWorkflow) {
+      if (mode === "tools" || buildMode || repositoryWorkflow || webResearchWorkflow || websiteWriteWorkflow || platformWriteWorkflow || platformOperationsWorkflow || accountReadWorkflow || browserWorkflow || agentOrchestrationWorkflow || pricingWorkflow) {
         if (!ctx) return NextResponse.json({ error: "Sign in to use account and approved MCP tools." }, { status: 401 });
         let specialistDelegationCount = 0;
         const available = await createUserAssistantTools(ctx.user.id, {
@@ -766,6 +801,11 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           allowBrowserGame: requestedProjectType === 'game',
           allowAccountRead: !customAgent && (accountReadWorkflow || mode === 'tools'),
           allowPriceRead: !customAgent && (pricingWorkflow || mode === 'tools'),
+          // The platform-wide status tool is owner-only and must be explicitly enabled here.
+          allowPlatformStatusRead: owner,
+          allowPlatformOperations: platformOperationsWorkflow,
+          allowPlatformWrites: platformWriteWorkflow,
+          approvedPlatformProposal: platformWriteWorkflow ? lastAssistantMessage : undefined,
           allowComputerUse: browserWorkflow,
           allowSpecialistExecution: agentOrchestrationWorkflow,
           runSpecialists: agentOrchestrationWorkflow ? (specialistTask, agentIds) => {

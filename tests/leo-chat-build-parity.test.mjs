@@ -27,9 +27,8 @@ test('Leo build tools create an owned project and persist generated files with p
 
 test('production deployment tool is only registered for explicit deploy intent and requires verified success', () => {
   assert.match(route, /explicitDeploymentIntent/);
-  assert.match(tools, /if \(options\.allowDeployment && !options\.allowBrowserGame\) buildTools\.push/);
+  assert.match(tools, /if \(!options\?\.allowDeployment \|\| args\.confirm !== true\)/);
   assert.match(tools, /if \(options\.allowDeployment && options\.allowBrowserGame\) buildTools\.push/);
-  assert.match(tools, /if \(!options\?\.allowDeployment\)/);
   assert.match(tools, /body\.status !== 'deployed'/);
   assert.match(tools, /body\.liveUrl/);
   assert.match(tools, /idempotency_key: idempotencyKey/);
