@@ -3,7 +3,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { randomUUID } from 'node:crypto';
 import { getLeoSystemPrompt } from '@/lib/leo-system-prompt';
 import { generateTextStream, getDefaultTextModel, ModelProviderError, type ModelMessage } from '@/lib/ai/provider-registry';
-import { getProfile, adminSupabase } from '@/lib/auth';
+import { getProfile, adminSupabase, isPlatformOwner } from '@/lib/auth';
+import { getEffectiveUserPlan } from '@/lib/plan-access';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
 import { enforceLeoCodeDailyQuota } from '@/lib/leocode-entitlement';
 
@@ -23,6 +24,15 @@ export async function POST(req: NextRequest) {
     if (quota.response) return quota.response;
   } catch {
     return NextResponse.json({ error: 'Leo access could not be verified. Try again later.' }, { status: 503 });
+  }
+  const owner = isPlatformOwner(ctx.profile);
+  const plan = await getEffectiveUserPlan(ctx.user.id, owner);
+  if (plan.key === 'free' && !owner) {
+    if (!ctx.user.email_confirmed_at) return NextResponse.json({ error: 'Verify your email address before using the Free plan.' }, { status: 403 });
+    const monthlyLimit = await enforceUserRateLimit(ctx.user.id, 'braverton-free-chat-monthly', 30, 30 * 24 * 60 * 60);
+    if (monthlyLimit) return monthlyLimit;
+    const dailyLimit = await enforceUserRateLimit(ctx.user.id, 'braverton-free-chat-daily', 5, 24 * 60 * 60);
+    if (dailyLimit) return dailyLimit;
   }
   const limited = await enforceUserRateLimit(ctx.user.id, 'leo-chat-stream', 30, 60);
   if (limited) return limited;
