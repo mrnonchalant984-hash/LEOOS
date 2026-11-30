@@ -44,10 +44,17 @@ export async function POST(req: NextRequest) {
     const plan = await getEffectiveUserPlan(ctx.user.id, false, false);
     if (plan.key !== 'team') return NextResponse.json({ error: 'Creating a team organization requires an active Team plan.' }, { status: 403 });
   }
-  const db = adminSupabase();
-  const { data: org, error } = await db.from('organizations').insert({ name, slug, owner_user_id: ctx.user.id }).select('id,name,slug,owner_user_id,created_at').single();
-  if (error) return NextResponse.json({ error: error.code === '23505' ? 'That organization slug is already in use.' : 'Organization could not be created.' }, { status: error.code === '23505' ? 409 : 500 });
-  const { error: memberError } = await db.from('organization_members').insert({ organization_id: org.id, user_id: ctx.user.id, role: 'OWNER' });
-  if (memberError) return NextResponse.json({ error: 'Organization was created but membership setup failed.' }, { status: 500 });
+  const { data: rows, error } = await adminSupabase().rpc('create_team_organization', {
+    p_owner_user_id: ctx.user.id,
+    p_name: name,
+    p_slug: slug,
+  });
+  if (error) {
+    if (error.code === '23505' || String(error.message || '').includes('organizations_slug_key')) {
+      return NextResponse.json({ error: 'That organization slug is already in use.' }, { status: 409 });
+    }
+    return NextResponse.json({ error: 'Organization and owner seat could not be created safely. Confirm the Team limits migration is applied.' }, { status: 503 });
+  }
+  const org = Array.isArray(rows) ? rows[0] : rows;
   return NextResponse.json({ organization: org }, { status: 201 });
 }
