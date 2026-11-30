@@ -38,6 +38,8 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit }: 
   const [viewport, setViewport] = useState<'desktop' | 'mobile'>('desktop');
   const [shareUrl, setShareUrl] = useState('');
   const [shareBusy, setShareBusy] = useState(false);
+  const [githubBusy, setGithubBusy] = useState(false);
+  const [githubConnection, setGithubConnection] = useState<{ repository_full_name: string; repository_url: string; default_branch: string; sync_branch?: string | null; last_synced_revision: number | null } | null>(null);
   const autoCreateAfterRef = useRef('');
   const [autoCreateVersion, setAutoCreateVersion] = useState(0);
 
@@ -70,6 +72,44 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit }: 
     onRequestEdit(`Edit the selected element in the real project source files. Target: ${selectedElement.selector} (<${selectedElement.tag}>). Current text: ${selectedElement.text || '(none)'}. Current styles: color ${selectedElement.color}; background ${selectedElement.backgroundColor}; font ${selectedElement.fontFamily} / ${selectedElement.fontSize}; margin ${selectedElement.margin}; padding ${selectedElement.padding}. Requested change: ${prompt}. Inspect the actual source, modify the correct project file(s), save the change, and refresh the preview. Do not merely alter the preview DOM.`, selectedElement);
   }
 
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const accessToken = await getAccessToken();
+        const response = await fetch(`/api/workspaces/${encodeURIComponent(projectId)}/github`, {
+          headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {}, cache: 'no-store',
+        });
+        const data = await response.json().catch(() => ({}));
+        if (active && response.ok) setGithubConnection(data.connection || null);
+      } catch { /* GitHub is optional until connected. */ }
+    })();
+    return () => { active = false; };
+  }, [projectId]);
+
+  async function syncGithub() {
+    if (githubBusy) return;
+    if (!window.confirm('Sync this workspace to GitHub on a new feature branch? The default branch will not be overwritten.')) return;
+    setGithubBusy(true);
+    setError('');
+    try {
+      const accessToken = await getAccessToken();
+      const response = await fetch(`/api/workspaces/${encodeURIComponent(projectId)}/github`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) },
+        body: JSON.stringify({ confirm: true }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'GitHub synchronization failed.');
+      setGithubConnection({
+        repository_full_name: data.repository, repository_url: data.url,
+        default_branch: data.defaultBranch, sync_branch: data.branch,
+        last_synced_revision: data.revision,
+      });
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'GitHub synchronization failed.'); }
+    finally { setGithubBusy(false); }
+  }
 
   const refresh = useCallback(async () => {
     const accessToken = await getAccessToken();
@@ -191,6 +231,7 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit }: 
           <button type="button" onClick={() => void refresh().catch(cause => setError(cause instanceof Error ? cause.message : 'Preview status could not be loaded.'))} aria-label="Refresh preview status" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><RefreshCw size={15}/></button>
           {url && <a href={url} target="_blank" rel="noopener noreferrer" aria-label="Open preview in a new tab" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><ExternalLink size={15}/></a>}
           {url && <button type="button" onClick={() => void createShare()} disabled={shareBusy} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50">{shareBusy ? 'Sharing…' : 'Share preview'}</button>}
+          <button type="button" onClick={() => void syncGithub()} disabled={githubBusy} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50">{githubBusy ? 'Syncing…' : 'Sync GitHub'}</button>
 
         </div>
       </header>
