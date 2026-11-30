@@ -3,6 +3,7 @@ import JSZip from 'jszip';
 import { getProfile, adminSupabase } from '@/lib/auth';
 import { decryptMcpCredential } from '@/lib/mcp/outbound-security';
 import { getGitHubAppInstallationTokenForId } from '@/lib/mcp/github-app-auth';
+import { enforceUserRateLimit } from '@/lib/rate-limit';
 import { assertWorkspaceAccess, downloadWorkspaceArchive, getWorkspaceManifest, safeSourcePath, WorkspaceSourceError } from '@/lib/workspace-source';
 import { containsGithubSecret } from '@/lib/integrations/github-repository-security';
 
@@ -57,6 +58,8 @@ export async function GET(req: NextRequest, { params }: Context) {
 export async function POST(req: NextRequest, { params }: Context) {
   const auth = await getProfile(req);
   if (!auth) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
+  const limited = await enforceUserRateLimit(auth.user.id, 'workspace-github-sync', 3, 60 * 60);
+  if (limited) return limited;
   try {
     const { id } = await params;
     const project = await assertWorkspaceAccess(auth.user.id, id, true);
@@ -87,7 +90,7 @@ export async function POST(req: NextRequest, { params }: Context) {
     const zip = await JSZip.loadAsync(archive, { checkCRC32: true, createFolders: false });
     const entries = Object.values(zip.files).filter((entry: any) => !entry.dir) as any[];
     if (entries.length > 150) throw new WorkspaceSourceError('GitHub sync is limited to 150 files per commit. Use the full ZIP export for larger projects.', 413);
-    const baseRef = await github(githubAuth.token, `/repos/${owner}/${repositoryName}/git/ref/heads/${encodeURIComponent(defaultBranch)}`);
+    const baseRef = await github(githubAuth.token, `/repos/${owner}/${repositoryName}/git/ref/heads/${defaultBranch.split('/').map(encodeURIComponent).join('/')}`);
     const parentSha = String(baseRef.object?.sha || '');
     if (!/^[0-9a-f]{40}$/i.test(parentSha)) throw new Error('GitHub default branch head could not be resolved.');
     branch = branch || `braverton-sync/${id.slice(0, 8)}-${Date.now()}`;
@@ -116,8 +119,8 @@ export async function POST(req: NextRequest, { params }: Context) {
     if (!tree.length) throw new Error('No exportable source files were found.');
     const nextTree = await github(githubAuth.token, `/repos/${owner}/${repositoryName}/git/trees`, { method: 'POST', body: JSON.stringify({ base_tree: parent.tree.sha, tree }) });
     const commit = await github(githubAuth.token, `/repos/${owner}/${repositoryName}/git/commits`, { method: 'POST', body: JSON.stringify({ message: 'Sync project from Braverton', tree: nextTree.sha, parents: [parentSha] }) });
-    await github(githubAuth.token, `/repos/${owner}/${repositoryName}/git/refs/heads/${encodeURIComponent(branch)}`, { method: 'PATCH', body: JSON.stringify({ sha: commit.sha, force: false }) });
-    const verifiedRef = await github(githubAuth.token, `/repos/${owner}/${repositoryName}/git/ref/heads/${encodeURIComponent(branch)}`);
+    await github(githubAuth.token, `/repos/${owner}/${repositoryName}/git/refs/heads/${branch.split('/').map(encodeURIComponent).join('/')}`, { method: 'PATCH', body: JSON.stringify({ sha: commit.sha, force: false }) });
+    const verifiedRef = await github(githubAuth.token, `/repos/${owner}/${repositoryName}/git/ref/heads/${branch.split('/').map(encodeURIComponent).join('/')}`);
     if (String(verifiedRef.object?.sha || '') !== String(commit.sha)) throw new Error('GitHub accepted the commit but branch read-back verification did not match.');
     const { error: saveError } = await db.from('project_github_connections').upsert({
       project_id: id, user_id: project.user_id, repository_full_name: fullName,
