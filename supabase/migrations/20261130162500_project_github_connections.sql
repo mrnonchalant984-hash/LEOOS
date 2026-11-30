@@ -18,3 +18,14 @@ create index if not exists project_github_connections_user_idx
 
 alter table public.project_github_connections enable row level security;
 -- No client policies: all access is mediated by authenticated server routes.
+
+-- Earlier branch migrations may already have created this table without the
+-- sync branch column. Make this migration safe for either migration order.
+alter table public.project_github_connections
+  add column if not exists sync_branch text;
+update public.project_github_connections
+  set last_synced_revision = 0
+  where last_synced_revision is null;
+alter table public.project_github_connections
+  alter column last_synced_revision set default 0,
+  alter column last_synced_revision set not null;
