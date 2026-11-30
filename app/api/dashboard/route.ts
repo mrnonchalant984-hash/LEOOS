@@ -14,6 +14,7 @@ export async function GET(req: NextRequest) {
   const entitlement = await getEffectiveUserPlan(userId, isOwner);
   const monthStart = new Date(); monthStart.setUTCDate(1); monthStart.setUTCHours(0, 0, 0, 0);
   const dayStart = new Date(); dayStart.setUTCHours(0, 0, 0, 0);
+  const chatBucketPrefix = entitlement.key === 'free' ? 'braverton-free-chat' : `braverton-${entitlement.key}-chat`;
   const [subscriptionResult, creditResult, chatsResult, chatsCountResult, memoriesResult, projectsResult, projectsCountResult, websitesResult, websitesCountResult, notificationsResult, notificationsCountResult, usageResult, monthlyMessagesResult, dailyMessagesResult, monthlyBuildsResult, rateLimitsResult] = await Promise.all([
     db.from('subscriptions').select('plan,billing_period,status,ends_at,current_period_end,created_at').eq('user_id', userId).eq('status', 'active').order('created_at', { ascending: false }).limit(1).maybeSingle(),
     db.from('credits').select('credits_remaining,credits_used,feature').eq('user_id', userId),
@@ -30,7 +31,7 @@ export async function GET(req: NextRequest) {
     db.from('ai_usage').select('id', { count: 'exact', head: true }).eq('user_id', userId).in('feature', ['chat','deep_reasoning','chat_tools','website_build']).gte('created_at', monthStart.toISOString()),
     db.from('ai_usage').select('id', { count: 'exact', head: true }).eq('user_id', userId).in('feature', ['chat','deep_reasoning','chat_tools','website_build']).gte('created_at', dayStart.toISOString()),
     db.from('project_builds').select('id', { count: 'exact', head: true }).eq('owner_user_id', userId).eq('status', 'live').gte('created_at', monthStart.toISOString()),
-    db.from('user_rate_limits').select('bucket,request_count,window_started_at').eq('user_id', userId).in('bucket', ['braverton-free-chat-monthly','braverton-free-chat-daily']),
+    db.from('user_rate_limits').select('bucket,request_count,window_started_at').eq('user_id', userId).in('bucket', [`${chatBucketPrefix}-monthly`, `${chatBucketPrefix}-daily`]),
   ]);
   const firstError = [subscriptionResult, creditResult, chatsResult, chatsCountResult, memoriesResult, projectsResult, projectsCountResult, websitesResult, websitesCountResult, notificationsResult, notificationsCountResult, usageResult, monthlyMessagesResult, dailyMessagesResult, monthlyBuildsResult, rateLimitsResult].find(r => r.error);
   if (firstError?.error) return NextResponse.json({ error: 'Dashboard data could not be loaded.' }, { status: 500 });
@@ -78,8 +79,8 @@ export async function GET(req: NextRequest) {
     conversations: chatsResult.data || [], projects: projectsResult.data || [], websites: websitesResult.data || [],
     notifications: notificationsResult.data || [], activity, usageTrend,
     usageLimits: {
-      messages: { used: entitlement.key === 'free' ? monthlyRequestCount : (monthlyMessagesResult.count || 0), limit: entitlement.limits.monthlyMessages },
-      dailyMessages: { used: entitlement.key === 'free' ? dailyRequestCount : (dailyMessagesResult.count || 0), limit: entitlement.limits.dailyMessages },
+      messages: { used: monthlyRequestCount, limit: entitlement.limits.monthlyMessages },
+      dailyMessages: { used: dailyRequestCount, limit: entitlement.limits.dailyMessages },
       builds: { used: monthlyBuildsResult.count || 0, limit: entitlement.limits.monthlyBuilds },
       projects: { used: projectsCountResult.count || 0, limit: entitlement.limits.maxProjects },
     },
