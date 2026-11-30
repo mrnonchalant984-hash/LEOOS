@@ -53,7 +53,7 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit }: 
         backgroundColor: text(raw.backgroundColor, 80), fontSize: text(raw.fontSize, 40),
         fontFamily: text(raw.fontFamily, 120), margin: text(raw.margin, 80), padding: text(raw.padding, 80),
       };
-      if (!selected.selector || !/^[a-z0-9#.:>\-\[\]="'_ ]+$/i.test(selected.selector)) return;
+      if (!selected.selector || /[\u0000-\u001f]/.test(selected.selector)) return;
       setSelectedElement(selected);
       setEditText(selected.text);
       const rgb = selected.color.match(/^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/i);
