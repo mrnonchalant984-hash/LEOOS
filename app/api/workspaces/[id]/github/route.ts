@@ -94,7 +94,7 @@ export async function POST(req: NextRequest, { params }: Context) {
     const parentSha = String(baseRef.object?.sha || '');
     if (!/^[0-9a-f]{40}$/i.test(parentSha)) throw new Error('GitHub default branch head could not be resolved.');
     branch = branch || `braverton-sync/${id.slice(0, 8)}-${Date.now()}`;
-    if (!/^[A-Za-z0-9_.\\/-]{1,200}$/.test(branch) || branch.startsWith('/') || branch === defaultBranch || branch.split('/').some((part: string) => !part || part === '.' || part === '..')) {
+    if (!branch || branch.length > 200 || branch === defaultBranch || branch.split('/').some((part: string) => !/^[A-Za-z0-9_.-]+$/.test(part) || part === '.' || part === '..')) {
       throw new WorkspaceSourceError('Choose a valid non-default GitHub feature branch.', 400);
     }
     await github(githubAuth.token, `/repos/${owner}/${repositoryName}/git/refs`, {
