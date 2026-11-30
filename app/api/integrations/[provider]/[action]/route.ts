@@ -107,7 +107,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
       const to = typeof body.to === 'string' ? body.to.trim() : '';
       const subject = typeof body.subject === 'string' ? body.subject.trim() : '';
       const message = typeof body.message === 'string' ? body.message.trim() : '';
-      if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(to) || !subject || subject.length > 250 || !message || message.length > 12000) throw new Error('Provide a valid recipient, subject, and message (maximum 12,000 characters).');
+      if (!/^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(to) || !subject || subject.length > 250 || !message || message.length > 12000) throw new Error('Provide a valid recipient, subject, and message (maximum 12,000 characters).');
       if (body.confirm !== true) throw new Error('Sending email requires confirm=true after reviewing the exact recipient, subject, and message.');
       const raw = Buffer.from(`To: ${to}\r\nSubject: ${subject.replace(/[\r\n]/g, ' ')}\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n${message}`, 'utf8').toString('base64url');
       result = await providerFetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', c.access_token, { method: 'POST', body: JSON.stringify({ raw }) });
@@ -148,8 +148,8 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
       result = { deployment_id: deploymentId, events: events.slice(0, limit).map(event => {
         const textValue = typeof event.text === 'string' ? event.text : typeof event.payload === 'string' ? event.payload : '';
         const redacted = textValue
-          .replace(/(authorization\\s*[:=]\\s*bearer\\s+)\\S+/gi, '$1[REDACTED]')
-          .replace(/((?:token|secret|password|api[_-]?key)\\s*[:=]\\s*)[^\\s,;]+/gi, '$1[REDACTED]');
+          .replace(/(authorization\s*[:=]\s*bearer\s+)\\S+/gi, '$1[REDACTED]')
+          .replace(/((?:token|secret|password|api[_-]?key)\s*[:=]\s*)[^\s,;]+/gi, '$1[REDACTED]');
         return { type: event.type, createdAt: event.createdAt, date: event.date, text: redacted.slice(0, 4000), level: event.level };
       }) };
     } else if (provider === 'vercel' && action === 'project-settings') {
@@ -509,7 +509,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
         if (!response.ok) return { path: targetPath, verified: false };
         const file = await response.json() as Json;
         if (typeof file.content !== 'string' || file.encoding !== 'base64') return { path: targetPath, verified: false };
-        const actual = Buffer.from(file.content.replace(/\\s/g, ''), 'base64').toString('utf8');
+        const actual = Buffer.from(file.content.replace(/\s/g, ''), 'base64').toString('utf8');
         const destinationMatches = actual === operation.content;
         if (operation.kind !== 'rename') return { path: targetPath, verified: destinationMatches };
         const sourceResponse = await fetch(`https://api.github.com/repos/${repo}/contents/${operation.previousPath.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(branch)}`, { headers: { Authorization: `Bearer ${c.token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'Braverton' }, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15000) });
