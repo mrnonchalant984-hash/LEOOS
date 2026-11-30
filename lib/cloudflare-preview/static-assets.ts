@@ -146,11 +146,11 @@ function injectNextPreviewBridge(files: Record<string, string>) {
       .find(path => Object.hasOwn(files, path));
     if (documentPath) {
       if (!files[documentPath].includes(scriptTag)) {
-        if (!/<\\/body\\s*>/i.test(files[documentPath])) return false;
         const source = files[documentPath];
         const bodyIndex = source.toLowerCase().lastIndexOf('</body');
         if (bodyIndex < 0) return false;
         files[documentPath] = source.slice(0, bodyIndex) + scriptTag + source.slice(bodyIndex);
+      }
     } else {
       const root = Object.hasOwn(files, 'src/pages/index.tsx') || Object.hasOwn(files, 'src/pages/index.jsx') || Object.hasOwn(files, 'src/pages/index.js') ? 'src/pages' : 'pages';
       files[`${root}/_document.js`] = "import { Html, Head, Main, NextScript } from 'next/document';\\nexport default function Document() { return <Html><Head /><body><Main /><NextScript /><script src='/braverton-preview-bridge.js' defer /></body></Html>; }\\n";
