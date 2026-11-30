@@ -2407,7 +2407,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
               {composer}
             </div></div>}
             </div>
-            {workProject && <BramWorkspacePreview projectId={workProject.id} projectName={workProject.name} onRequestEdit={(prompt) => { setSelectedPreviewElement(selectedPreviewElement); setInput(prompt); }} />}
+            {workProject && <BramWorkspacePreview projectId={workProject.id} projectName={workProject.name} onRequestEdit={(prompt, element) => { setSelectedPreviewElement(element); setInput(prompt); }} />}
             </div>
             {voiceOpen && (
               <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xl">
