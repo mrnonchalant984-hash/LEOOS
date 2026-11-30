@@ -102,3 +102,22 @@ export async function POST(req: NextRequest, { params }: Context) {
     message: emailSent ? 'Invitation email sent.' : 'Invitation created. Copy the secure invitation link and share it with the teammate.',
   }, { status: 201, headers: { 'Cache-Control': 'no-store' } });
 }
+
+export async function DELETE(req: NextRequest, { params }: Context) {
+  const ctx = await getProfile(req);
+  if (!ctx) return NextResponse.json({ error: 'Sign in before managing invitations.' }, { status: 401 });
+  const { id } = await params;
+  const { data: organization, error: organizationError } = await adminSupabase().from('organizations')
+    .select('id,owner_user_id').eq('id', id).maybeSingle();
+  if (organizationError || !organization) return NextResponse.json({ error: 'Organization not found.' }, { status: 404 });
+  if (organization.owner_user_id !== ctx.user.id && !isPlatformOwner(ctx.profile)) {
+    return NextResponse.json({ error: 'Only the organization owner can revoke invitations.' }, { status: 403 });
+  }
+  const invitationId = req.nextUrl.searchParams.get('invitation_id') || '';
+  if (!/^[0-9a-f-]{36}$/i.test(invitationId)) return NextResponse.json({ error: 'A valid invitation ID is required.' }, { status: 400 });
+  const { data, error } = await adminSupabase().from('organization_invitations').delete()
+    .eq('organization_id', id).eq('id', invitationId).is('accepted_at', null).select('id').maybeSingle();
+  if (error) return NextResponse.json({ error: 'Invitation could not be revoked.' }, { status: 503 });
+  if (!data) return NextResponse.json({ error: 'Pending invitation was not found.' }, { status: 404 });
+  return NextResponse.json({ revoked: true, invitation_id: data.id });
+}
