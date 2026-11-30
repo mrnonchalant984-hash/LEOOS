@@ -87,7 +87,7 @@ export async function GET(req: NextRequest, { params }: RouteContext) {
   const { data: preview, error } = await adminSupabase().from('cloudflare_preview_jobs')
     .select('id,status,branch_name,deployment_url,error_code,created_at,completed_at')
     .eq('project_id', id)
-    .eq('user_id', access.user_id)
+    .eq('user_id', context.user.id)
     .order('created_at', { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -114,7 +114,7 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
   if (!project) return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
 
   const owner = isPlatformOwner(context.profile);
-  const plan = await getEffectiveUserPlan(access.user_id, owner);
+  const plan = await getEffectiveUserPlan(context.user.id, owner);
   const projectType = typeof project.type === 'string' ? project.type : '';
   const requiredFeature = projectType === 'saas' ? 'saas-builder' : projectType === 'web_app' ? 'web-app-builder' : 'website-builder';
   if (!plan.projectTypes.includes(projectType as 'website' | 'web_app' | 'saas') || !planAllows(plan, requiredFeature)) {
@@ -146,7 +146,7 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
   }
 
   const { data, error } = await db.rpc('create_cloudflare_preview_job', {
-    p_user_id: access.user_id,
+    p_user_id: context.user.id,
     p_project_id: id,
     p_static_files: validation.files,
     p_monthly_limit: plan.limits.monthlyBuilds,
