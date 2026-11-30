@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createBrowserClient } from '@supabase/ssr';
 import { ExternalLink, Monitor, RefreshCw, Smartphone } from 'lucide-react';
 
+type SelectedElement = { selector: string; tag: string; id: string; classes: string; text: string; color: string; backgroundColor: string; fontSize: string; fontFamily: string; margin: string; padding: string };
 type PreviewJob = {
   id: string;
   status: 'queued' | 'running' | 'deployed' | 'failed';
@@ -23,8 +24,15 @@ async function getAccessToken() {
   return data.session?.access_token || '';
 }
 
-export function BramWorkspacePreview({ projectId, projectName }: { projectId: string; projectName: string }) {
+export function BramWorkspacePreview({ projectId, projectName, onRequestEdit }: { projectId: string; projectName: string; onRequestEdit?: (prompt: string) => void }) {
   const [preview, setPreview] = useState<PreviewJob | null>(null);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const [selectedElement, setSelectedElement] = useState<SelectedElement | null>(null);
+  const [editText, setEditText] = useState('');
+  const [editColor, setEditColor] = useState('#111827');
+  const [editPadding, setEditPadding] = useState('');
+  const [editFont, setEditFont] = useState('');
+  const [editImageUrl, setEditImageUrl] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [viewport, setViewport] = useState<'desktop' | 'mobile'>('desktop');
@@ -32,6 +40,35 @@ export function BramWorkspacePreview({ projectId, projectName }: { projectId: st
   const [shareBusy, setShareBusy] = useState(false);
   const autoCreateAfterRef = useRef('');
   const [autoCreateVersion, setAutoCreateVersion] = useState(0);
+
+  useEffect(() => {
+    const handleSelection = (event: MessageEvent) => {
+      if (event.source !== iframeRef.current?.contentWindow) return;
+      if (!event.data || event.data.type !== 'braverton:preview-select' || !event.data.payload || typeof event.data.payload !== 'object') return;
+      const raw = event.data.payload as Record<string, unknown>;
+      const text = (value: unknown, max: number) => typeof value === 'string' ? value.slice(0, max) : '';
+      const selected: SelectedElement = {
+        selector: text(raw.selector, 300), tag: text(raw.tag, 40), id: text(raw.id, 100),
+        classes: text(raw.classes, 240), text: text(raw.text, 500), color: text(raw.color, 80),
+        backgroundColor: text(raw.backgroundColor, 80), fontSize: text(raw.fontSize, 40),
+        fontFamily: text(raw.fontFamily, 120), margin: text(raw.margin, 80), padding: text(raw.padding, 80),
+      };
+      if (!selected.selector || !/^[a-z0-9#.:>\-\[\]="'_ ]+$/i.test(selected.selector)) return;
+      setSelectedElement(selected);
+      setEditText(selected.text);
+      const rgb = selected.color.match(/^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/i);
+      if (rgb) setEditColor('#' + rgb.slice(1).map(v => Number(v).toString(16).padStart(2, '0')).join(''));
+      setEditPadding(selected.padding);
+      setEditFont(selected.fontFamily);
+    };
+    window.addEventListener('message', handleSelection);
+    return () => window.removeEventListener('message', handleSelection);
+  }, []);
+
+  function askBram(prompt: string) {
+    if (!selectedElement || !onRequestEdit) return;
+    onRequestEdit(`Edit the selected element in the real project source files. Target: ${selectedElement.selector} (<${selectedElement.tag}>). Current text: ${selectedElement.text || '(none)'}. Current styles: color ${selectedElement.color}; background ${selectedElement.backgroundColor}; font ${selectedElement.fontFamily} / ${selectedElement.fontSize}; margin ${selectedElement.margin}; padding ${selectedElement.padding}. Requested change: ${prompt}. Inspect the actual source, modify the correct project file(s), save the change, and refresh the preview. Do not merely alter the preview DOM.`);
+  }
 
   const refresh = useCallback(async () => {
     const accessToken = await getAccessToken();
@@ -154,12 +191,41 @@ export function BramWorkspacePreview({ projectId, projectName }: { projectId: st
           {url && <button type="button" onClick={() => void createShare()} disabled={shareBusy} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50">{shareBusy ? 'Sharing…' : 'Share preview'}</button>}
         </div>
       </header>
+      {selectedElement && <section className="border-b border-violet-200 bg-violet-50 px-3 py-3 text-slate-900">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-wider text-violet-700">Selected element</p><p className="truncate text-xs font-semibold">{selectedElement.selector}</p><p className="mt-1 line-clamp-2 text-[11px] text-slate-600">{selectedElement.text || `<${selectedElement.tag}> · no visible text`}</p></div>
+          <button type="button" onClick={() => setSelectedElement(null)} className="rounded-md px-2 py-1 text-xs text-slate-500 hover:bg-violet-100">Clear</button>
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <label className="text-[10px] font-semibold text-slate-600">Text
+            <input value={editText} onChange={e => setEditText(e.target.value)} className="mt-1 w-full rounded-md border border-slate-200 bg-white px-2 py-2 text-xs font-normal"/>
+            <button type="button" onClick={() => askBram(`Change the selected element's visible text to: ${editText}`)} className="mt-1 rounded-md bg-violet-700 px-2 py-1.5 text-[10px] font-semibold text-white">Apply text via Bram</button>
+          </label>
+          <label className="text-[10px] font-semibold text-slate-600">Text colour
+            <input type="color" value={editColor} onChange={e => setEditColor(e.target.value)} className="mt-1 h-9 w-full rounded-md border border-slate-200 bg-white p-1"/>
+            <button type="button" onClick={() => askBram(`Set the selected element's text color to ${editColor}`)} className="mt-1 rounded-md bg-violet-700 px-2 py-1.5 text-[10px] font-semibold text-white">Apply colour via Bram</button>
+          </label>
+          <label className="text-[10px] font-semibold text-slate-600">Padding / spacing
+            <input value={editPadding} onChange={e => setEditPadding(e.target.value)} placeholder="e.g. 16px 24px" className="mt-1 w-full rounded-md border border-slate-200 bg-white px-2 py-2 text-xs font-normal"/>
+            <button type="button" onClick={() => askBram(`Set the selected element's CSS padding to ${editPadding}`)} className="mt-1 rounded-md bg-violet-700 px-2 py-1.5 text-[10px] font-semibold text-white">Apply spacing via Bram</button>
+          </label>
+          <label className="text-[10px] font-semibold text-slate-600">Font family
+            <input value={editFont} onChange={e => setEditFont(e.target.value)} placeholder="e.g. Inter, sans-serif" className="mt-1 w-full rounded-md border border-slate-200 bg-white px-2 py-2 text-xs font-normal"/>
+            <button type="button" onClick={() => askBram(`Set the selected element's font family to ${editFont}`)} className="mt-1 rounded-md bg-violet-700 px-2 py-1.5 text-[10px] font-semibold text-white">Apply font via Bram</button>
+          </label>
+          <label className="col-span-2 text-[10px] font-semibold text-slate-600">Image replacement URL or description
+            <input value={editImageUrl} onChange={e => setEditImageUrl(e.target.value)} placeholder="Paste an image URL or describe the image" className="mt-1 w-full rounded-md border border-slate-200 bg-white px-2 py-2 text-xs font-normal"/>
+            <button type="button" onClick={() => askBram(`Update the selected image or image-bearing element using this source or description: ${editImageUrl}`)} className="mt-1 rounded-md bg-violet-700 px-2 py-1.5 text-[10px] font-semibold text-white">Apply image change via Bram</button>
+          </label>
+        </div>
+        <p className="mt-2 text-[10px] text-slate-500">Changes are sent to Bram to edit the project source; they are not applied to the preview until the source is saved and a new preview is built.</p>
+      </section>}
       {error && <div role="alert" className="border-b border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">{error}</div>}
       {shareUrl && <div className="border-b border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-950"><span className="font-semibold">Share link created:</span> <a className="break-all underline" href={shareUrl} target="_blank" rel="noreferrer">{shareUrl}</a></div>}
       <div className="flex min-h-[320px] flex-1 items-center justify-center overflow-auto p-3 sm:p-4">
         {url ? (
           <div className={'h-full min-h-[320px] overflow-hidden rounded-xl border border-slate-300 bg-white shadow-lg ' + (viewport === 'mobile' ? 'w-[390px] max-w-full' : 'w-full')}>
-            <iframe title={projectName + ' live preview'} src={url} loading="lazy" sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" className="h-full min-h-[320px] w-full bg-white"/>
+            <iframe ref={iframeRef} title={projectName + ' live preview'} src={url} loading="lazy" sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" className="h-full min-h-[320px] w-full bg-white"/>
           </div>
         ) : (
           <div className="max-w-sm text-center">
