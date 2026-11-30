@@ -63,15 +63,9 @@ export async function getEffectiveUserPlan(userId: string, isOwner = false, incl
     .map((row: any) => row.organizations?.owner_user_id)
     .filter((id: unknown): id is string => typeof id === 'string' && id.length > 0))];
   if (ownerIds.length) {
-    const { data: teamSubscriptions } = await db.from('subscriptions')
-      .select('user_id,plan,billing_period,status,current_period_end,ends_at')
-      .in('user_id', ownerIds).eq('plan', 'team').eq('status', 'active')
-      .order('created_at', { ascending: false });
-    const teamSubscription = (teamSubscriptions || []).find((row: any) => {
-      const end = row.current_period_end || row.ends_at;
-      return !end || new Date(end) > new Date();
-    });
-    if (teamSubscription) return { ...getPlan('team'), owner: false, subscription: teamSubscription, teamSeat: true };
+    const ownerPlans = await Promise.all(ownerIds.map(id => getEffectiveUserPlan(id, false, false)));
+    const teamOwnerPlan = ownerPlans.find(plan => plan.key === 'team');
+    if (teamOwnerPlan) return { ...getPlan('team'), owner: false, subscription: teamOwnerPlan.subscription, teamSeat: true };
   }
 
   return { ...getPlan('free'), owner: false, subscription: null };
