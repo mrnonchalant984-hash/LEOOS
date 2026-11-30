@@ -75,6 +75,8 @@ export async function POST(req: NextRequest) {
     if (message.includes('organization_write_access_required')) return NextResponse.json({ error: 'Team owner, admin, or developer access is required to create a shared project.' }, { status: 403 });
     return NextResponse.json({ error: 'Project workspace could not be created safely. Confirm the Team limits migration is applied.' }, { status: 503 });
   }
-  const data = Array.isArray(createdRows) ? createdRows[0] : createdRows;
+  const created = Array.isArray(createdRows) ? createdRows[0] : createdRows;
+  if (!created) return NextResponse.json({ error: 'Project workspace could not be created.' }, { status: 503 });
+  const data = { id: created.id, project_name: created.project_name, type: created.type, status: created.status, progress: created.progress, created_at: created.created_at, organization_id: created.organization_id, user_id: created.user_id };
   return NextResponse.json({ data }, { status: 201, headers: { 'Cache-Control': 'private, no-store' } });
 }
