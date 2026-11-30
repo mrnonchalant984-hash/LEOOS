@@ -11,6 +11,7 @@ type OrganizationMember = {
   role: TeamRole;
   profile?: { email?: string | null; full_name?: string | null } | null;
 };
+type OrganizationInvitation = { id: string; email: string; role: TeamRole; expires_at: string };
 type Organization = {
   id: string;
   name: string;
@@ -20,6 +21,7 @@ type Organization = {
   team_active: boolean;
   seat_limit: number;
   organization_members: OrganizationMember[];
+  organization_invitations?: OrganizationInvitation[];
 };
 
 const roles: TeamRole[] = ['ADMIN', 'DEVELOPER', 'VIEWER'];
@@ -66,7 +68,7 @@ export default function OrganizationsPage() {
   const members = selected?.organization_members || [];
   const isOwner = Boolean(selected?.is_owner);
   const seatLimit = selected?.seat_limit || 5;
-  const seatsUsed = Math.max(members.length, selected ? 1 : 0);
+  const seatsUsed = Math.max(members.length + (selected?.organization_invitations?.length || 0), selected ? 1 : 0);
 
   async function createOrganization(event: React.FormEvent) {
     event.preventDefault();
@@ -134,6 +136,20 @@ export default function OrganizationsPage() {
     } catch {
       setError('Copy was blocked by this browser. Select and copy the invitation link manually.');
     }
+  }
+
+  async function revokeInvitation(invitationId: string) {
+    if (!selected || !window.confirm('Revoke this pending invitation and release its reserved seat?')) return;
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const response = await fetch(`/api/organizations/${encodeURIComponent(selected.id)}/invitations?invitation_id=${encodeURIComponent(invitationId)}`, { method: 'DELETE' });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Invitation could not be revoked.');
+      setNotice('Invitation revoked and seat released.');
+      await load(selected.id);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Invitation could not be revoked.');
+    } finally { setBusy(false); }
   }
 
   async function removeMember(userId: string) {
@@ -241,6 +257,15 @@ export default function OrganizationsPage() {
               </div>}
             </div>)}
           </div>
+          {isOwner && (selected.organization_invitations?.length || 0) > 0 && <div className="mt-5 border-t border-white/10 pt-4">
+            <p className="text-xs font-semibold text-zinc-300">Pending invitations · seats reserved</p>
+            <div className="mt-2 space-y-2">
+              {selected.organization_invitations?.map(invitation => <div key={invitation.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 p-2">
+                <div><strong className="text-xs">{invitation.email}</strong><p className="text-[10px] text-zinc-500">{invitation.role} · expires {new Date(invitation.expires_at).toLocaleDateString()}</p></div>
+                <button type="button" onClick={() => void revokeInvitation(invitation.id)} disabled={busy} className="text-xs text-red-300 disabled:opacity-50">Revoke</button>
+              </div>)}
+            </div>
+          </div>}
         </Panel>
 
         <Panel>
