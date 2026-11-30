@@ -45,22 +45,24 @@ export async function POST(req: NextRequest) {
       getOrganizationRole(auth.user.id, organizationId),
     ]);
     if (organizationError || !organization) return NextResponse.json({ error: 'Team organization could not be verified.' }, { status: 404 });
-    const organizationPlan = await getEffectiveUserPlan(organization.owner_user_id, false, false);
+    const organizationPlan = owner ? await getEffectiveUserPlan(auth.user.id, true, false) : await getEffectiveUserPlan(organization.owner_user_id, false, false);
     if (!owner && organizationPlan.key !== 'team') return NextResponse.json({ error: 'Shared team workspaces require the organization owner to have an active Team plan.' }, { status: 403 });
     projectLimit = organizationPlan.limits.maxProjects;
     if (!owner && !canWriteOrganization(role)) return NextResponse.json({ error: 'Team owner, admin, or developer access is required to create a shared project.' }, { status: 403 });
   }
   const db = adminSupabase();
-  const countQuery = db.from('projects').select('id', { count: 'exact', head: true });
-  const { count, error: countError } = organizationId
-    ? await countQuery.eq('organization_id', organizationId)
-    : await countQuery.eq('user_id', auth.user.id);
-  if (countError) return NextResponse.json({ error: 'Project capacity could not be checked.' }, { status: 503 });
-  if (!owner && (count || 0) >= projectLimit) return NextResponse.json({ error: 'Your project limit has been reached.' }, { status: 409 });
-  const { data, error } = await db.from('projects').insert({
-    user_id: auth.user.id, ...(organizationId ? { organization_id: organizationId } : {}),
-    project_name: name, type: 'web_app', status: 'draft', progress: 0, files: {},
-  }).select('id,project_name,type,status,created_at,organization_id,user_id').single();
-  if (error) return NextResponse.json({ error: 'Project workspace could not be created.' }, { status: 503 });
+  const { data: createdRows, error } = await db.rpc('create_project_with_limit', {
+    p_actor_user_id: auth.user.id,
+    p_organization_id: organizationId,
+    p_project_name: name,
+    p_project_limit: owner ? 2_147_483_647 : projectLimit,
+  });
+  if (error) {
+    const message = String(error.message || '');
+    if (message.includes('project_limit_reached')) return NextResponse.json({ error: 'Your project limit has been reached.' }, { status: 409 });
+    if (message.includes('organization_write_access_required')) return NextResponse.json({ error: 'Team owner, admin, or developer access is required to create a shared project.' }, { status: 403 });
+    return NextResponse.json({ error: 'Project workspace could not be created safely. Confirm the Team limits migration is applied.' }, { status: 503 });
+  }
+  const data = Array.isArray(createdRows) ? createdRows[0] : createdRows;
   return NextResponse.json({ data }, { status: 201, headers: { 'Cache-Control': 'private, no-store' } });
 }
