@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { adminSupabase, getProfile, isPlatformOwner } from '@/lib/auth';
 import { getEffectiveUserPlan, planAllows } from '@/lib/plan-access';
+import { getProjectAccess } from '@/lib/project-access';
 import { getCloudflarePreviewConfig } from '@/lib/cloudflare-preview/config';
 import {
   MAX_CLOUDFLARE_PREVIEW_FILE_BYTES,
@@ -45,10 +46,12 @@ export async function GET(req: NextRequest, { params }: RouteContext) {
   if (!context) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
   const { id } = await params;
   if (!UUID_PATTERN.test(id)) return NextResponse.json({ error: 'Workspace ID is invalid.' }, { status: 400 });
+  const access = await getProjectAccess(context.user.id, context.profile, id, 'read');
+  if (!access) return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
   const { data: preview, error } = await adminSupabase().from('cloudflare_preview_jobs')
     .select('id,status,branch_name,deployment_url,error_code,created_at,completed_at')
     .eq('project_id', id)
-    .eq('user_id', context.user.id)
+    .eq('user_id', access.user_id)
     .order('created_at', { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -64,17 +67,18 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
 
   const { id } = await params;
   if (!UUID_PATTERN.test(id)) return NextResponse.json({ error: 'Workspace ID is invalid.' }, { status: 400 });
+  const access = await getProjectAccess(context.user.id, context.profile, id, 'write');
+  if (!access) return NextResponse.json({ error: 'Workspace edit access required to create a preview.' }, { status: 403 });
   const db = adminSupabase();
   const { data: project, error: projectError } = await db.from('projects')
     .select('id,type,files')
     .eq('id', id)
-    .eq('user_id', context.user.id)
     .maybeSingle();
   if (projectError) return NextResponse.json({ error: 'Workspace could not be loaded.' }, { status: 503 });
   if (!project) return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
 
   const owner = isPlatformOwner(context.profile);
-  const plan = await getEffectiveUserPlan(context.user.id, owner);
+  const plan = await getEffectiveUserPlan(access.user_id, owner);
   const projectType = typeof project.type === 'string' ? project.type : '';
   const requiredFeature = projectType === 'saas' ? 'saas-builder' : projectType === 'web_app' ? 'web-app-builder' : 'website-builder';
   if (!plan.projectTypes.includes(projectType as 'website' | 'web_app' | 'saas') || !planAllows(plan, requiredFeature)) {
@@ -103,7 +107,7 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
   }
 
   const { data, error } = await db.rpc('create_cloudflare_preview_job', {
-    p_user_id: context.user.id,
+    p_user_id: access.user_id,
     p_project_id: id,
     p_static_files: validation.files,
     p_monthly_limit: plan.limits.monthlyBuilds,
