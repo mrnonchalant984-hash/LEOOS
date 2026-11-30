@@ -38,9 +38,10 @@ export async function GET(req: NextRequest) {
 
   const displayName = [ctx.profile?.full_name, ctx.user.user_metadata?.full_name, ctx.user.user_metadata?.name, ctx.user.email?.split('@')[0], 'there']
     .map(v => typeof v === 'string' ? v.trim() : '').find(v => Boolean(v) && !/^user$/i.test(v)) || 'there';
-  const subscription = subscriptionResult.data;
+  const accountSubscription = subscriptionResult.data;
+  const subscription = entitlement.subscription || accountSubscription;
   const endsAt = subscription?.ends_at || subscription?.current_period_end || null;
-  const hasPaidAccess = Boolean(subscription && (!endsAt || new Date(endsAt) > new Date()));
+  const hasPaidAccess = entitlement.key !== 'free' && Boolean(subscription || entitlement.entitlementOverride);
   const credits = hasPaidAccess ? (creditResult.data || []).reduce((sum, row) => sum + Number(row.credits_remaining || 0), 0) : 0;
   const now = Date.now();
   const rateBuckets = rateLimitsResult.data || [];
@@ -70,8 +71,8 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     user: { name: displayName, email: ctx.user.email },
     owner: isOwner,
-    plan: isOwner ? 'OWNER' : hasPaidAccess ? getPlanDisplayName(subscription?.plan || 'free') : 'FREE',
-    status: isOwner ? 'owner' : hasPaidAccess ? subscription?.status || 'active' : subscription ? 'expired' : 'free',
+    plan: isOwner ? 'OWNER' : hasPaidAccess ? getPlanDisplayName(entitlement.key) : 'FREE',
+    status: isOwner ? 'owner' : hasPaidAccess ? 'active' : accountSubscription ? 'expired' : 'free',
     billingPeriod: subscription?.billing_period || null,
     endsAt,
     credits: isOwner ? 'Unlimited' : credits,
