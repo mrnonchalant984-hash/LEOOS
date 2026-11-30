@@ -39,7 +39,6 @@ export default function OrganizationsPage() {
   const [notice, setNotice] = useState('');
 
   const load = useCallback(async (preferredId?: string) => {
-    setLoading(true);
     try {
       const response = await fetch('/api/organizations', { cache: 'no-store' });
       const data = await response.json().catch(() => ({}));
@@ -167,7 +166,7 @@ export default function OrganizationsPage() {
         <Panel>
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2"><Users size={17}/><div className="panel-title">Your organizations</div></div>
-            <button type="button" onClick={() => void load()} disabled={loading || busy} className="rounded-lg border border-white/10 p-2 text-zinc-400 disabled:opacity-50" aria-label="Refresh organizations"><RefreshCw size={14}/></button>
+            <button type="button" onClick={() => { setLoading(true); void load(); }} disabled={loading || busy} className="rounded-lg border border-white/10 p-2 text-zinc-400 disabled:opacity-50" aria-label="Refresh organizations"><RefreshCw size={14}/></button>
           </div>
           {loading ? <p className="mt-4 text-sm text-zinc-500">Loading organizations…</p> : organizations.length === 0 ? (
             <div className="mt-5 rounded-xl border border-dashed border-white/15 p-5 text-center">
