@@ -41,7 +41,7 @@ export async function GET(req: NextRequest) {
   const accountSubscription = subscriptionResult.data;
   const subscription = entitlement.subscription || accountSubscription;
   const endsAt = subscription?.ends_at || subscription?.current_period_end || null;
-  const hasPaidAccess = entitlement.key !== 'free' && Boolean(subscription || entitlement.entitlementOverride);
+  const hasPaidAccess = entitlement.key !== 'free';
   const credits = hasPaidAccess ? (creditResult.data || []).reduce((sum, row) => sum + Number(row.credits_remaining || 0), 0) : 0;
   const now = Date.now();
   const rateBuckets = rateLimitsResult.data || [];
