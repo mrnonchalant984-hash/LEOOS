@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { test } from 'node:test';
+
+const read = path => readFile(new URL('../' + path, import.meta.url), 'utf8');
+
+test('Organization owners cannot pass inherited Team seats to their own organizations', async () => {
+  const plan = await read('lib/plan-access.ts');
+  const access = await read('lib/workspace-access.ts');
+  const workspaces = await read('app/api/workspaces/route.ts');
+  assert.match(plan, /includeTeamSeat = true/);
+  assert.match(plan, /if \(!includeTeamSeat\) return \{ \.\.\.getPlan\('free'\)/);
+  assert.match(access, /getEffectiveUserPlan\(organization\.owner_user_id, false, false\)/);
+  assert.match(workspaces, /getEffectiveUserPlan\(organization\.owner_user_id, false, false\)/);
+});
+
+test('Removed team members cannot keep access through project creator ownership', async () => {
+  const access = await read('lib/workspace-access.ts');
+  assert.match(access, /if \(!project\.organization_id\)/);
+  assert.match(access, /if \(organization\.owner_user_id === userId\)/);
+  assert.match(access, /if \(!membership\) throw new WorkspaceAccessError\('Project not found\.'/);
+});
+
+test('Team member and project limits are serialized in database functions', async () => {
+  const migration = await read('supabase/migrations/20261130170000_team_limits_atomic.sql');
+  const memberRoute = await read('app/api/organizations/[id]/members/route.ts');
+  const workspaceRoute = await read('app/api/workspaces/route.ts');
+  assert.match(migration, /create or replace function public\.add_team_organization_member/);
+  assert.match(migration, /from public\.organizations where id = p_organization_id for update/);
+  assert.match(migration, /team_seat_limit_reached/);
+  assert.match(migration, /create or replace function public\.create_project_with_limit/);
+  assert.match(migration, /project_limit_reached/);
+  assert.match(memberRoute, /rpc\('add_team_organization_member'/);
+  assert.match(workspaceRoute, /rpc\('create_project_with_limit'/);
+});
+
+test('Organization creation requires a directly held Team entitlement', async () => {
+  const route = await read('app/api/organizations/route.ts');
+  assert.match(route, /getEffectiveUserPlan\(ctx\.user\.id, false, false\)/);
+  assert.match(route, /plan\.key !== 'team'/);
+});
+
+test('Dashboard and workspace list include active shared projects without exposing expired member access', async () => {
+  const dashboard = await read('app/api/dashboard/route.ts');
+  const workspaces = await read('app/api/workspaces/route.ts');
+  assert.match(dashboard, /activeTeamOrganizationIds/);
+  assert.match(dashboard, /sharedProjectCount/);
+  assert.match(workspaces, /activeOrganizationIds/);
+  assert.match(workspaces, /getEffectiveUserPlan\(id, false, false\)/);
+});
