@@ -48,7 +48,7 @@ export function issuePlatformApprovalToken(input: {
 }): string | null {
   const mapping = TOOL_ACTIONS[input.toolName];
   if (!mapping || !input.secret || !input.userId || !/^[0-9a-f-]{36}$/i.test(input.sessionId)) return null;
-  const match = input.proposal.match(/<braverton-approval>([\s\S]*?)<\/braverton-approval>/i);
+  const match = input.proposal.match(/BRAVERTON_APPROVAL_JSON\s*\`\`\`json\s*([\s\S]*?)\`\`\`/i);
   if (!match) return null;
   let record: Record<string, unknown>;
   try { record = JSON.parse(match[1]) as Record<string, unknown>; } catch { return null; }
