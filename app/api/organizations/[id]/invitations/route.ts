@@ -66,6 +66,13 @@ export async function POST(req: NextRequest, { params }: Context) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
     return NextResponse.json({ error: 'Enter a valid teammate email address.' }, { status: 400 });
   }
+  let base: URL;
+  try { base = new URL(process.env.NEXT_PUBLIC_SITE_URL || req.nextUrl.origin); }
+  catch { return NextResponse.json({ error: 'The invitation site URL is not configured correctly.' }, { status: 503 }); }
+  if (process.env.NODE_ENV === 'production' && base.protocol !== 'https:') {
+    return NextResponse.json({ error: 'A verified HTTPS site URL is required for invitations.' }, { status: 503 });
+  }
+
   const token = randomBytes(32).toString('hex');
   const tokenHash = createHash('sha256').update(token).digest('hex');
   const { data, error } = await adminSupabase().rpc('create_team_invitation', {
@@ -84,12 +91,6 @@ export async function POST(req: NextRequest, { params }: Context) {
     return NextResponse.json({ error: 'The invitation could not be created safely. Confirm the Team invitations migration is applied.' }, { status: 503 });
   }
 
-  let base: URL;
-  try { base = new URL(process.env.NEXT_PUBLIC_SITE_URL || req.nextUrl.origin); }
-  catch { return NextResponse.json({ error: 'The invitation site URL is not configured correctly.' }, { status: 503 }); }
-  if (process.env.NODE_ENV === 'production' && base.protocol !== 'https:') {
-    return NextResponse.json({ error: 'A verified HTTPS site URL is required for invitations.' }, { status: 503 });
-  }
   const inviteUrl = new URL('/invite', base.origin);
   inviteUrl.searchParams.set('token', token);
   const emailSent = await sendInvitationEmail(email, organization.name, role, inviteUrl.toString());
