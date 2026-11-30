@@ -161,9 +161,6 @@ export async function POST(request: NextRequest) {
   const plan = await getEffectiveUserPlan(context.user.id, platformOwner);
   if (!platformOwner && (!plan.projectTypes.includes('web_app') || !planAllows(plan, 'web-app-builder'))) return NextResponse.json({ error: 'Project workspaces are not included in your current plan.' }, { status: 403 });
   const db = adminSupabase();
-  const { count, error: countError } = await db.from('projects').select('id', { count: 'exact', head: true }).eq('user_id', context.user.id);
-  if (countError) return NextResponse.json({ error: 'Project capacity could not be checked.' }, { status: 503 });
-  if (!platformOwner && (count || 0) >= plan.limits.maxProjects) return NextResponse.json({ error: 'Project limit reached.' }, { status: 409 });
 
   try {
     let projectName = typeof body.project_name === 'string' && body.project_name.trim() ? safeProjectName(body.project_name) : '';
@@ -201,10 +198,20 @@ export async function POST(request: NextRequest) {
       projectName = projectName || safeProjectName(zipFile.name.replace(/\.zip$/i, ''));
       importDetails = { source: 'zip', filename: zipFile.name.slice(0, 160), imported_files: imported.imported, skipped_files: imported.skipped };
     }
-    const { data: project, error: insertError } = await db.from('projects').insert({
-      user_id: context.user.id, project_name: projectName || 'Imported project', type: 'web_app', status: 'draft', progress: 0, files,
-    }).select('id,project_name,type,status,created_at').single();
-    if (insertError || !project) return NextResponse.json({ error: 'The project files were prepared, but the workspace could not be saved.' }, { status: 503 });
+    const { data: rows, error: insertError } = await db.rpc('create_project_with_limit_v2', {
+      p_actor_user_id: context.user.id,
+      p_organization_id: null,
+      p_project_name: projectName || 'Imported project',
+      p_project_type: 'web_app',
+      p_files: files,
+      p_project_limit: platformOwner ? 2_147_483_647 : plan.limits.maxProjects,
+    });
+    if (insertError) {
+      if (String(insertError.message || '').includes('project_limit_reached')) return NextResponse.json({ error: 'Project limit reached.' }, { status: 409 });
+      return NextResponse.json({ error: 'The project files were prepared, but the workspace could not be saved safely.' }, { status: 503 });
+    }
+    const project = Array.isArray(rows) ? rows[0] : rows;
+    if (!project) return NextResponse.json({ error: 'The project files were prepared, but the workspace could not be saved.' }, { status: 503 });
     return NextResponse.json({ project, import: importDetails, workspace_url: '/ide/' + encodeURIComponent(project.id) }, { status: 201, headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Project import failed.';
