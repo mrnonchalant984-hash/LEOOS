@@ -209,6 +209,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
     [muted, setMuted] = useState(false),
     [voiceLocked, setVoiceLocked] = useState(false),
     [voiceFallbackMode, setVoiceFallbackMode] = useState(false);
+  const [selectedPreviewElement, setSelectedPreviewElement] = useState<{ selector: string; tag: string; id: string; classes: string; text: string; color: string; backgroundColor: string; fontSize: string; fontFamily: string; margin: string; padding: string } | null>(null);
   const [platformCredits, setPlatformCredits] = useState<number | null>(null);
   const [activityLabel, setActivityLabel] = useState("Thinking");
   const [projectResources, setProjectResources] = useState<{ projectId: string; items: BramProjectResource[] } | null>(null);
@@ -953,7 +954,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         }
         if (!streamedText.trim() && !aborter.signal.aborted) throw new Error("Bram returned an empty response.");
       } else {
-        const chatRequestBody = { session_id: sidRef.current, message: next, work_mode: workspaceMode === "work", ...(workspaceMode === "work" && workProject ? { project_id: workProject.id } : {}), mode: effectiveMode, request_id: crypto.randomUUID(), ...(attachedTool ? { tool_name: attachedTool.name } : {}), ...(attachedAgent ? { custom_agent_id: attachedAgent.id } : {}), ...(selectedModel !== 'auto' && selectedModel !== 'unavailable' ? { model: selectedModel } : {}), ...(forceWebSearch ? { web_search: true } : {}), ...(attachedDocuments.length ? { document_asset_ids: attachedDocuments.map(document => document.assetId) } : {}), ...(attachedImages.length ? { image_asset_ids: attachedImages.map(image => image.assetId) } : {}), local_context: { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", local_datetime: new Date().toString(), ...(localContextEnabled && localLocation ? { location: localLocation } : {}) } };
+        const chatRequestBody = { session_id: sidRef.current, message: next, work_mode: workspaceMode === "work", ...(workspaceMode === "work" && workProject ? { project_id: workProject.id } : {}), ...(selectedPreviewElement && workProject ? { selected_element: selectedPreviewElement } : {}), mode: effectiveMode, request_id: crypto.randomUUID(), ...(attachedTool ? { tool_name: attachedTool.name } : {}), ...(attachedAgent ? { custom_agent_id: attachedAgent.id } : {}), ...(selectedModel !== 'auto' && selectedModel !== 'unavailable' ? { model: selectedModel } : {}), ...(forceWebSearch ? { web_search: true } : {}), ...(attachedDocuments.length ? { document_asset_ids: attachedDocuments.map(document => document.assetId) } : {}), ...(attachedImages.length ? { image_asset_ids: attachedImages.map(image => image.assetId) } : {}), local_context: { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", local_datetime: new Date().toString(), ...(localContextEnabled && localLocation ? { location: localLocation } : {}) } };
         const r = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json", ...(t ? { Authorization: `Bearer ${t}` } : {}) },
@@ -2406,7 +2407,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
               {composer}
             </div></div>}
             </div>
-            {workProject && <BramWorkspacePreview projectId={workProject.id} projectName={workProject.name} />}
+            {workProject && <BramWorkspacePreview projectId={workProject.id} projectName={workProject.name} onRequestEdit={(prompt) => { setSelectedPreviewElement(selectedPreviewElement); setInput(prompt); }} />}
             </div>
             {voiceOpen && (
               <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xl">
