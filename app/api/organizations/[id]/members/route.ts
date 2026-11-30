@@ -16,6 +16,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const db = adminSupabase(); const { data: profile } = await db.from('profiles').select('id').eq('email', email).maybeSingle();
   if (!profile) return NextResponse.json({ error: 'No Braverton account exists for that email yet.' }, { status: 404 });
   const entitlement = await getEffectiveUserPlan(ctx.user.id, isPlatformOwner(ctx.profile));
+  if (!isPlatformOwner(ctx.profile) && entitlement.key !== 'team') {
+    return NextResponse.json({ error: 'Team member invitations require an active Team plan.' }, { status: 403 });
+  }
   const [{ count: memberCount, error: countError }, { data: existingMember, error: existingError }] = await Promise.all([
     db.from('organization_members').select('user_id', { count: 'exact', head: true }).eq('organization_id', id),
     db.from('organization_members').select('user_id').eq('organization_id', id).eq('user_id', profile.id).maybeSingle(),
