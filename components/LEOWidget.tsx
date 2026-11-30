@@ -2333,7 +2333,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
               <a href="/account" className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-300"><UserCircle size={14}/> Account</a>
               <a href="/pricing" className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-300"><CreditCard size={14}/> Upgrade</a>
             </div>
-            <div className={workspaceMode === "work" && workProject ? "flex min-h-0 flex-1 flex-col lg:flex-row" : "flex min-h-0 flex-1 flex-col"}>
+            <div className={workProject ? "flex min-h-0 flex-1 flex-col lg:flex-row" : "flex min-h-0 flex-1 flex-col"}>
             <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             <div ref={chatScrollRef} onScroll={(event) => {
               const element = event.currentTarget;
@@ -2370,7 +2370,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
               {composer}
             </div></div>}
             </div>
-            {workspaceMode === "work" && workProject && <BramWorkspacePreview projectId={workProject.id} projectName={workProject.name} />}
+            {workProject && <BramWorkspacePreview projectId={workProject.id} projectName={workProject.name} />}
             </div>
             {voiceOpen && (
               <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xl">
