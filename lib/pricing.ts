@@ -1,9 +1,9 @@
 export type BillingPeriod = 'monthly' | 'quarterly' | 'yearly';
-export type PublicPaidPlanKey = 'standard' | 'pro' | 'business';
-export type PlanKey = 'free' | 'standard' | 'pro' | 'unlimited' | 'business';
-export type PaidPlanKey = 'standard' | 'pro' | 'unlimited';
+export type PublicPaidPlanKey = 'standard' | 'pro' | 'business' | 'team';
+export type PlanKey = 'free' | 'standard' | 'pro' | 'unlimited' | 'business' | 'team';
+export type PaidPlanKey = 'standard' | 'pro' | 'unlimited' | 'team';
 export type ProjectType = 'website' | 'web_app' | 'saas' | 'mobile_app' | 'game';
-export const PUBLIC_PAID_PLAN_KEYS = ['standard', 'pro', 'business'] as const satisfies readonly PublicPaidPlanKey[];
+export const PUBLIC_PAID_PLAN_KEYS = ['standard', 'pro', 'business', 'team'] as const satisfies readonly PublicPaidPlanKey[];
 export const BILLING_PERIODS = ['monthly', 'quarterly', 'yearly'] as const satisfies readonly BillingPeriod[];
 export const PLAN_CURRENCY = 'NGN' as const;
 export type PlanDefinition = {
@@ -12,31 +12,36 @@ export type PlanDefinition = {
   description: string;
   features: string[];
   projectTypes: ProjectType[];
-  limits: { maxProjects: number; monthlyBuilds: number; monthlyImageCredits: number };
+  limits: { maxProjects: number; monthlyBuilds: number; monthlyImageCredits: number; monthlyMessages: number; dailyMessages: number; seats: number };
 };
 
 export const planConfig: Record<PaidPlanKey, PlanDefinition> = {
   standard: {
     key: 'standard', name: 'STANDARD', description: 'Websites, web apps, and SaaS projects with standard build capacity.',
     features: ['chat', 'file-review', 'image-generation', 'code-review', 'website-builder', 'web-app-builder', 'saas-builder'],
-    projectTypes: ['website', 'web_app', 'saas'], limits: { maxProjects: 3, monthlyBuilds: 10, monthlyImageCredits: 30 },
+    projectTypes: ['website', 'web_app', 'saas'], limits: { maxProjects: 3, monthlyBuilds: 10, monthlyImageCredits: 30, monthlyMessages: 500, dailyMessages: 100, seats: 1 },
   },
   pro: {
     key: 'pro', name: 'PRO', description: 'Advanced web product development with higher project and build capacity.',
     features: ['chat', 'file-review', 'image-generation', 'code-review', 'agent-access', 'video-generation', 'website-builder', 'web-app-builder', 'saas-builder', 'voice'],
-    projectTypes: ['website', 'web_app', 'saas'], limits: { maxProjects: 10, monthlyBuilds: 30, monthlyImageCredits: 100 },
+    projectTypes: ['website', 'web_app', 'saas'], limits: { maxProjects: 10, monthlyBuilds: 30, monthlyImageCredits: 100, monthlyMessages: 1_500, dailyMessages: 200, seats: 1 },
   },
   unlimited: {
     key: 'unlimited', name: 'BUSINESS', description: 'Higher-capacity development for teams and growing businesses.',
     features: ['chat', 'file-review', 'image-generation', 'code-review', 'agent-access', 'video-generation', 'website-builder', 'web-app-builder', 'saas-builder', 'voice'],
-    projectTypes: ['website', 'web_app', 'saas'], limits: { maxProjects: 25, monthlyBuilds: 100, monthlyImageCredits: 500 },
+    projectTypes: ['website', 'web_app', 'saas'], limits: { maxProjects: 25, monthlyBuilds: 100, monthlyImageCredits: 500, monthlyMessages: 5_000, dailyMessages: 500, seats: 1 },
+  },
+  team: {
+    key: 'team', name: 'TEAM', description: 'Shared development for a five-person team, with collaborative projects and role-based access.',
+    features: ['chat', 'file-review', 'image-generation', 'code-review', 'agent-access', 'video-generation', 'website-builder', 'web-app-builder', 'saas-builder', 'voice', 'team-projects', 'team-roles'],
+    projectTypes: ['website', 'web_app', 'saas'], limits: { maxProjects: 20, monthlyBuilds: 60, monthlyImageCredits: 200, monthlyMessages: 3_000, dailyMessages: 300, seats: 5 },
   },
 };
 
 export const freePlan: PlanDefinition = {
   key: 'free', name: 'FREE', description: 'One free website project and one build/deployment each month. Eligible deployments include a 90-day hosting trial; hosting renewal is separate.',
   features: ['chat', 'image-generation', 'website-builder'], projectTypes: ['website'],
-  limits: { maxProjects: 1, monthlyBuilds: 1, monthlyImageCredits: 1 },
+  limits: { maxProjects: 1, monthlyBuilds: 1, monthlyImageCredits: 1, monthlyMessages: 30, dailyMessages: 5, seats: 1 },
 };
 
 export function getPlan(key: string): PlanDefinition {
@@ -50,7 +55,7 @@ export function getPlan(key: string): PlanDefinition {
 export const planPricingNgn: Record<PublicPaidPlanKey, number> = {
   standard: 12_500,
   pro: 31_500,
-  business: 63_000,
+  business: 63_000,\n  team: 15_000,
 };
 
 export const billingIntervalMonths: Record<BillingPeriod, number> = {
@@ -62,11 +67,11 @@ export const billingIntervalMonths: Record<BillingPeriod, number> = {
 export const publicPlanToInternal: Record<PublicPaidPlanKey, PaidPlanKey> = {
   standard: 'standard',
   pro: 'pro',
-  business: 'unlimited',
+  business: 'unlimited',\n  team: 'team',
 };
 
 export function resolvePaidPlan(input: string): PaidPlanKey | null {
-  if (input === 'business') return 'unlimited';
+  if (input === 'business') return 'unlimited';\n  if (input === 'team') return 'team';
   return input === 'standard' || input === 'pro' || input === 'unlimited' ? input : null;
 }
 
