@@ -62,7 +62,28 @@ export default function OrganizationsPage() {
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    let active = true;
+    fetch('/api/organizations', { cache: 'no-store' })
+      .then(async response => {
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'Organizations could not be loaded.');
+        return data;
+      })
+      .then(data => {
+        if (!active) return;
+        const rows = Array.isArray(data.organizations) ? data.organizations as Organization[] : [];
+        setOrganizations(rows);
+        setSelectedId(rows[0]?.id || '');
+      })
+      .catch(cause => {
+        if (active) setError(cause instanceof Error ? cause.message : 'Organizations could not be loaded.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, []);
 
   const selected = useMemo(() => organizations.find(item => item.id === selectedId) || null, [organizations, selectedId]);
   const members = selected?.organization_members || [];
