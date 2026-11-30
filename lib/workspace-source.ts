@@ -2,6 +2,7 @@ import JSZip from 'jszip';
 import { randomUUID } from 'node:crypto';
 import { adminSupabase } from '@/lib/auth';
 import { normalizeIdePath } from '@/lib/ide-files';
+import { requireWorkspaceAccess, WorkspaceAccessError } from '@/lib/workspace-access';
 
 export const WORKSPACE_SOURCE_BUCKET = 'leo-files';
 export const WORKSPACE_SOURCE_MAX_ARCHIVE_BYTES = 25 * 1024 * 1024;
@@ -26,24 +27,11 @@ export function safeSourcePath(value: unknown): string {
 }
 
 async function loadProject(userId: string, projectId: string, requireWrite = false) {
-  const db = adminSupabase();
-  const { data, error } = await db.from('projects').select('id,project_name,user_id,organization_id').eq('id', projectId).maybeSingle();
-  if (error) throw new WorkspaceSourceError('Project access could not be verified.', 503);
-  if (!data) throw new WorkspaceSourceError('Project not found.', 404);
-  if (data.user_id === userId) return data;
-  if (!data.organization_id) throw new WorkspaceSourceError('Project not found.', 404);
-  const [{ data: organization, error: organizationError }, { data: membership, error: membershipError }] = await Promise.all([
-    db.from('organizations').select('owner_user_id').eq('id', data.organization_id).maybeSingle(),
-    db.from('organization_members').select('role').eq('organization_id', data.organization_id).eq('user_id', userId).maybeSingle(),
-  ]);
-  if (organizationError || membershipError) throw new WorkspaceSourceError('Team project access could not be verified.', 503);
-  const isOrganizationOwner = organization?.owner_user_id === userId;
-  const role = String(membership?.role || '').toUpperCase();
-  if (!isOrganizationOwner && !membership) throw new WorkspaceSourceError('Project not found.', 404);
-  if (requireWrite && !isOrganizationOwner && !['ADMIN', 'DEVELOPER'].includes(role)) {
-    throw new WorkspaceSourceError('Your team role is read-only for this project.', 403);
+  try { return await requireWorkspaceAccess(userId, projectId, requireWrite); }
+  catch (error) {
+    if (error instanceof WorkspaceAccessError) throw new WorkspaceSourceError(error.message, error.status);
+    throw new WorkspaceSourceError('Project access could not be verified.', 503);
   }
-  return data;
 }
 
 async function ensureRecord(userId: string, projectId: string) {
