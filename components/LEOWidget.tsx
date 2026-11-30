@@ -857,6 +857,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
   async function send(text = input, mode: "normal" | "deep" | "tools" = "normal", attachedTool = selectedTool, attachedAgent = selectedAgent, forceWebSearch = false) {
     if ((!text.trim() && !pendingImages.length && !pendingDocuments.length) || loading) return;
     const next = text.trim() || (pendingImages.length ? 'Please analyse the attached image(s) and describe what you can see.' : 'Please inspect the attached project files and tell me what you can help with.');
+    const previewElementForRequest = selectedPreviewElement;
     const attachedDocuments = pendingDocuments;
     const attachedImages = pendingImages;
     const requestedMode = effort === "deep" && mode === "normal" ? "deep" : mode;
@@ -875,6 +876,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       return;
     }
     setInput("");
+    setSelectedPreviewElement(null);
     setMenu(false);
     chatPinnedToBottom.current = true;
     setShowJumpToLatest(false);
@@ -957,7 +959,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         }
         if (!streamedText.trim() && !aborter.signal.aborted) throw new Error("Bram returned an empty response.");
       } else {
-        const chatRequestBody = { session_id: sidRef.current, message: next, work_mode: workspaceMode === "work", ...(workspaceMode === "work" && workProject ? { project_id: workProject.id } : {}), ...(selectedPreviewElement && workProject ? { selected_element: selectedPreviewElement } : {}), mode: effectiveMode, request_id: crypto.randomUUID(), ...(attachedTool ? { tool_name: attachedTool.name } : {}), ...(attachedAgent ? { custom_agent_id: attachedAgent.id } : {}), ...(selectedModel !== 'auto' && selectedModel !== 'unavailable' ? { model: selectedModel } : {}), ...(forceWebSearch ? { web_search: true } : {}), ...(attachedDocuments.length ? { document_asset_ids: attachedDocuments.map(document => document.assetId) } : {}), ...(attachedImages.length ? { image_asset_ids: attachedImages.map(image => image.assetId) } : {}), local_context: { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", local_datetime: new Date().toString(), ...(localContextEnabled && localLocation ? { location: localLocation } : {}) } };
+        const chatRequestBody = { session_id: sidRef.current, message: next, work_mode: workspaceMode === "work", ...(workspaceMode === "work" && workProject ? { project_id: workProject.id } : {}), ...(previewElementForRequest && workProject ? { selected_element: previewElementForRequest } : {}), mode: effectiveMode, request_id: crypto.randomUUID(), ...(attachedTool ? { tool_name: attachedTool.name } : {}), ...(attachedAgent ? { custom_agent_id: attachedAgent.id } : {}), ...(selectedModel !== 'auto' && selectedModel !== 'unavailable' ? { model: selectedModel } : {}), ...(forceWebSearch ? { web_search: true } : {}), ...(attachedDocuments.length ? { document_asset_ids: attachedDocuments.map(document => document.assetId) } : {}), ...(attachedImages.length ? { image_asset_ids: attachedImages.map(image => image.assetId) } : {}), local_context: { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", local_datetime: new Date().toString(), ...(localContextEnabled && localLocation ? { location: localLocation } : {}) } };
         const r = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json", ...(t ? { Authorization: `Bearer ${t}` } : {}) },
