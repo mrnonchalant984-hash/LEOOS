@@ -244,7 +244,8 @@ export async function getWorkspacePreviewFiles(userId: string, projectId: string
   for (const entry of Object.values(zip.files) as any[]) {
     if (entry.dir) continue;
     const path = safeSourcePath(entry.name);
-    const extension = path.slice(path.lastIndexOf('/')).toLowerCase().match(/\\.[^.]+$/)?.[0] || '';
+    const fileName = path.slice(path.lastIndexOf('/') + 1);
+    const extension = fileName.slice(fileName.lastIndexOf('.')).toLowerCase();
     if (!PREVIEW_SOURCE_EXTENSIONS.has(extension)) continue;
     const bytes = await entry.async('nodebuffer');
     if (bytes.includes(0)) continue;
