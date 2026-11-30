@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
     const platformOwner = isPlatformOwner(auth.profile);
     const ownerIds = [...new Set((organizations || []).map(row => row.owner_user_id).filter((id): id is string => typeof id === 'string'))];
     const ownerPlans = platformOwner ? [] : await Promise.all(ownerIds.map(async id => ({ id, plan: await getEffectiveUserPlan(id, false, false) })));
-    const activeOwners = platformOwner ? new Set(ownerIds) : new Set(ownerPlans.filter(row => row.plan.key === 'team').map(row => row.id));
+    const activeOwners = platformOwner ? new Set(ownerIds) : new Set([auth.user.id, ...ownerPlans.filter(row => row.plan.key === 'team').map(row => row.id)]);
     const activeOrganizationIds = (organizations || []).filter(row => activeOwners.has(row.owner_user_id)).map(row => row.id);
     if (activeOrganizationIds.length) {
       const { data, error } = await db.from('projects').select('id,project_name,type,status,created_at,organization_id,user_id')
