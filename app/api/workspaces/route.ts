@@ -10,7 +10,7 @@ export async function GET(req: NextRequest) {
   if (!auth) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
   const db = adminSupabase();
   const [{ data: owned, error: ownedError }, { data: memberships, error: membershipError }, { data: ownedOrganizations, error: organizationsError }] = await Promise.all([
-    db.from('projects').select('id,project_name,type,status,created_at,organization_id,user_id').eq('user_id', auth.user.id).order('created_at', { ascending: false }).limit(30),
+    db.from('projects').select('id,project_name,type,status,created_at,organization_id,user_id').eq('user_id', auth.user.id).is('organization_id', null).order('created_at', { ascending: false }).limit(30),
     db.from('organization_members').select('organization_id').eq('user_id', auth.user.id),
     db.from('organizations').select('id').eq('owner_user_id', auth.user.id),
   ]);
@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
   let shared: any[] = [];
   if (organizationIds.length) {
     const { data, error } = await db.from('projects').select('id,project_name,type,status,created_at,organization_id,user_id')
-      .in('organization_id', organizationIds).neq('user_id', auth.user.id).order('created_at', { ascending: false }).limit(30);
+      .in('organization_id', organizationIds).order('created_at', { ascending: false }).limit(30);
     if (error) return NextResponse.json({ error: 'Shared team workspaces could not be loaded.' }, { status: 503 });
     shared = data || [];
   }
@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
       getOrganizationRole(auth.user.id, organizationId),
     ]);
     if (organizationError || !organization) return NextResponse.json({ error: 'Team organization could not be verified.' }, { status: 404 });
-    const organizationPlan = await getEffectiveUserPlan(organization.owner_user_id, owner);
+    const organizationPlan = await getEffectiveUserPlan(organization.owner_user_id, false, false);
     if (!owner && organizationPlan.key !== 'team') return NextResponse.json({ error: 'Shared team workspaces require the organization owner to have an active Team plan.' }, { status: 403 });
     projectLimit = organizationPlan.limits.maxProjects;
     if (!owner && !canWriteOrganization(role)) return NextResponse.json({ error: 'Team owner, admin, or developer access is required to create a shared project.' }, { status: 403 });
