@@ -39,8 +39,13 @@ export async function POST(req: NextRequest) {
   const plan = await getEffectiveUserPlan(auth.user.id, owner);
   if (!owner && (!plan.projectTypes.includes('web_app') || !planAllows(plan, 'web-app-builder'))) return NextResponse.json({ error: 'Project workspaces are not included in your current plan.' }, { status: 403 });
   if (organizationId) {
-    if (!owner && plan.key !== 'team') return NextResponse.json({ error: 'Shared team workspaces require an active Team plan.' }, { status: 403 });
-    const role = await getOrganizationRole(auth.user.id, organizationId);
+    const [{ data: organization, error: organizationError }, role] = await Promise.all([
+      adminSupabase().from('organizations').select('owner_user_id').eq('id', organizationId).maybeSingle(),
+      getOrganizationRole(auth.user.id, organizationId),
+    ]);
+    if (organizationError || !organization) return NextResponse.json({ error: 'Team organization could not be verified.' }, { status: 404 });
+    const organizationPlan = await getEffectiveUserPlan(organization.owner_user_id, owner);
+    if (!owner && organizationPlan.key !== 'team') return NextResponse.json({ error: 'Shared team workspaces require the organization owner to have an active Team plan.' }, { status: 403 });
     if (!owner && !canWriteOrganization(role)) return NextResponse.json({ error: 'Team owner, admin, or developer access is required to create a shared project.' }, { status: 403 });
   }
   const db = adminSupabase();
