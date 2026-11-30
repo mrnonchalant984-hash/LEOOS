@@ -28,7 +28,7 @@ test('GitHub sync supports feature-branch push, pull, secret filtering, conflict
   const route = await read('app/api/workspaces/[id]/github-sync/route.ts');
   assert.match(route, /body\.action === 'pull'/);
   assert.match(route, /body\.action === 'connect'/);
-  assert.match(route, /body\.action === 'push'/);
+  assert.match(route, /!\['connect','push','pull'\]\.includes\(body\.action\)/);
   assert.match(route, /isSensitiveGithubPath/);
   assert.match(route, /containsGithubSecret/);
   assert.match(route, /last_commit_sha/);
