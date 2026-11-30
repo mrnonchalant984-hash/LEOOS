@@ -223,6 +223,10 @@ export default function Pricing() {
                   <p className="text-lg font-bold text-white">{plan.limits.monthlyImageCredits}</p>
                   <p className="mt-1 text-[11px] text-zinc-500">Image credits / mo</p>
                 </div>
+                <div>
+                  <p className="text-lg font-bold text-white">{plan.limits.seats}</p>
+                  <p className="mt-1 text-[11px] text-zinc-500">Seats</p>
+                </div>
               </div>
 
               <ul className="mt-5 grid flex-1 content-start gap-3 text-sm text-zinc-300">
