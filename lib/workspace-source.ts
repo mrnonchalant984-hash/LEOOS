@@ -9,7 +9,7 @@ export const WORKSPACE_SOURCE_MAX_TOTAL_BYTES = 50 * 1024 * 1024;
 export const WORKSPACE_SOURCE_MAX_FILE_BYTES = 5 * 1024 * 1024;
 export const WORKSPACE_SOURCE_MAX_FILES = 1500;
 const EXCLUDED = new Set(['.git', 'node_modules', '.next', 'dist', 'build', 'coverage', '.turbo', '.vercel']);
-const SENSITIVE = /(^|\/)(\.env(?:\..*)?|id_rsa|id_ed25519|.*\.(pem|key|p12|pfx|keystore))$/i;
+const SENSITIVE = /(^|\/)(\.env(?!\.example$|\.sample$)(?:\..*)?|id_rsa|id_ed25519|.*\.(pem|key|p12|pfx|keystore))$/i;
 const TEXT_EXT = /(^|\/)(Dockerfile|Makefile|Procfile|\.gitignore|\.gitattributes|\.editorconfig)$|\.(txt|md|mdx|json|jsonc|jsonl|ya?ml|toml|ini|conf|config|js|jsx|ts|tsx|mjs|cjs|css|scss|sass|less|html?|svg|xml|sh|bash|zsh|py|ipynb|go|rs|java|kt|kts|swift|c|h|cc|cpp|hpp|cs|fs|php|rb|sql|graphql|gql|prisma|dockerfile|gitignore|gitattributes|editorconfig|lock)$/i;
 
 export type SourceEntry = { path: string; size: number; kind: 'text' | 'binary'; updatedAt?: string };
@@ -111,6 +111,8 @@ async function persistArchive(userId: string, projectId: string, current: any, z
   }
   return { revision: nextRevision, totalBytes: total, fileCount: files.length };
 }
+
+export async function assertWorkspaceAccess(userId: string, projectId: string, requireWrite = false) { return loadProject(userId, projectId, requireWrite); }
 
 export async function getWorkspaceManifest(userId: string, projectId: string): Promise<SourceManifest> {
   await loadProject(userId, projectId);
