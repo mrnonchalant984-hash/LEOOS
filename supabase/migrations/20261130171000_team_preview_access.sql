@@ -33,14 +33,14 @@ begin
   else
     select owner_user_id into organization_owner from public.organizations where id = project_row.organization_id;
     if not found then raise exception 'preview_project_not_found' using errcode = 'P0002'; end if;
-    if p_user_id <> organization_owner and not exists (
+    if p_user_id <> organization_owner and not public.is_owner(p_user_id) and not exists (
       select 1 from public.organization_members
       where organization_id = project_row.organization_id and user_id = p_user_id
         and upper(role) in ('OWNER','ADMIN','DEVELOPER')
     ) then
       raise exception 'preview_project_not_found' using errcode = 'P0002';
     end if;
-    if not (
+    if not public.is_owner(p_user_id) and not (
       exists (
         select 1 from public.subscriptions s
         where s.user_id = organization_owner and s.plan = 'team' and s.status = 'active'
