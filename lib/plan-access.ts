@@ -6,6 +6,7 @@ export async function getEffectiveUserPlan(userId: string, isOwner = false) {
     return {
       ...getPlan('unlimited'),
       owner: true,
+      subscription: null,
       limits: {
         maxProjects: 2_147_483_647,
         monthlyBuilds: 2_147_483_647,
