@@ -588,10 +588,19 @@ export async function createUserAssistantTools(
       }
       const { data: websiteId, error: rpcError } = await db.rpc('create_customer_project', { p_owner_user_id: userId, p_project_type: projectType, p_website_type: projectType === 'website' ? 'company' : projectType, p_business_name: name, p_chatbot_enabled: false, p_payment_mode: 'manual_email', p_requirements: { source: 'leo_chat', ai_provider: 'configured_leo_model' }, p_project_limit: plan.limits.maxProjects });
       if (rpcError || !websiteId) return { text: rpcError?.message || 'Project creation failed under the current account plan.', isError: true };
-      const { data: project, error: projectError } = await db.from('projects').insert({ user_id: userId, project_name: name, type: projectType, status: 'draft', progress: 0, files: {} }).select('id,project_name,type,status,progress,created_at').single();
+      const { data: projectRows, error: projectError } = await db.rpc('create_project_with_limit_v2', {
+        p_actor_user_id: userId,
+        p_organization_id: null,
+        p_project_name: name,
+        p_project_type: projectType,
+        p_files: {},
+        p_project_limit: owner ? 2_147_483_647 : plan.limits.maxProjects,
+      });
+      const project = Array.isArray(projectRows) ? projectRows[0] : projectRows;
       if (projectError || !project) {
         await db.from('website_projects').delete().eq('id', websiteId).eq('owner_user_id', userId);
-        return { text: 'The project workspace could not be created. No build was started.', isError: true };
+        const quota = String(projectError?.message || '').includes('project_limit_reached');
+        return { text: quota ? 'Your project limit has been reached. No project was created.' : 'The project workspace could not be created safely. No build was started.', isError: true };
       }
       const { error: linkError } = await db.from('website_projects').update({ source_project_id: project.id }).eq('id', websiteId).eq('owner_user_id', userId);
       if (linkError) {
