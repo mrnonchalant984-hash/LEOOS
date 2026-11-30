@@ -136,8 +136,10 @@ function injectNextPreviewBridge(files: Record<string, string>) {
     .find(path => Object.hasOwn(files, path));
   if (appLayout) {
     if (!files[appLayout].includes(scriptTag)) {
-      if (!/<\\/body\\s*>/i.test(files[appLayout])) return false;
-      files[appLayout] = files[appLayout].replace(/<\\/body\\s*>/i, scriptTag + '</body>');
+      const source = files[appLayout];
+      const bodyIndex = source.toLowerCase().lastIndexOf('</body');
+      if (bodyIndex < 0) return false;
+      files[appLayout] = source.slice(0, bodyIndex) + scriptTag + source.slice(bodyIndex);
     }
   } else {
     const documentPath = ['pages/_document.tsx', 'pages/_document.jsx', 'pages/_document.js', 'src/pages/_document.tsx', 'src/pages/_document.jsx', 'src/pages/_document.js']
@@ -145,8 +147,10 @@ function injectNextPreviewBridge(files: Record<string, string>) {
     if (documentPath) {
       if (!files[documentPath].includes(scriptTag)) {
         if (!/<\\/body\\s*>/i.test(files[documentPath])) return false;
-        files[documentPath] = files[documentPath].replace(/<\\/body\\s*>/i, scriptTag + '</body>');
-      }
+        const source = files[documentPath];
+        const bodyIndex = source.toLowerCase().lastIndexOf('</body');
+        if (bodyIndex < 0) return false;
+        files[documentPath] = source.slice(0, bodyIndex) + scriptTag + source.slice(bodyIndex);
     } else {
       const root = Object.hasOwn(files, 'src/pages/index.tsx') || Object.hasOwn(files, 'src/pages/index.jsx') || Object.hasOwn(files, 'src/pages/index.js') ? 'src/pages' : 'pages';
       files[`${root}/_document.js`] = "import { Html, Head, Main, NextScript } from 'next/document';\\nexport default function Document() { return <Html><Head /><body><Main /><NextScript /><script src='/braverton-preview-bridge.js' defer /></body></Html>; }\\n";
@@ -194,7 +198,8 @@ export function validateCloudflareWorkerPreviewFiles(value: unknown): Cloudflare
     files[scriptPath] = PREVIEW_BRIDGE_SCRIPT;
     let html = files['index.html'];
     if (!html.includes(scriptTag)) {
-      html = /<\\/body\\s*>/i.test(html) ? html.replace(/<\\/body\\s*>/i, scriptTag + '</body>') : html + scriptTag;
+      const bodyIndex = html.toLowerCase().lastIndexOf('</body');
+      html = bodyIndex >= 0 ? html.slice(0, bodyIndex) + scriptTag + html.slice(bodyIndex) : html + scriptTag;
     }
     files['index.html'] = html;
     const injectedTotal = Object.values(files).reduce((sum, content) => sum + new TextEncoder().encode(content).byteLength, 0);
