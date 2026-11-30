@@ -34,7 +34,7 @@ test('GitHub sync supports feature-branch push, pull, secret filtering, conflict
   assert.match(route, /last_commit_sha/);
   assert.match(route, /branch has advanced since the last sync/);
   assert.match(route, /force: false/);
-  assert.match(route, /verify\\.object\\?\\.sha/);
+  assert.match(route, /verify\.object\?\.sha/);
   const migration = await read('supabase/migrations/20261130162500_project_github_connections.sql');
   assert.match(migration, /add column if not exists sync_branch/);
 });
