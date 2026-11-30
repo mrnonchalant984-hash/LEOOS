@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { issuePlatformApprovalToken, verifyPlatformApprovalToken } from '../lib/integrations/platform-approval.ts';
 
 const route = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
 const capabilities = await readFile(new URL('../app/api/bram/capabilities/route.ts', import.meta.url), 'utf8');
@@ -146,4 +147,53 @@ test('Vercel promotion, rollback and settings writes are included in separate-tu
   assert.match(orchestrator, /reference\.kind === 'vercel_update_project_settings'/);
   assert.match(orchestrator, /reference\.kind === 'vercel_promote_deployment'/);
   assert.match(orchestrator, /reference\.kind === 'vercel_rollback_deployment'/);
+});
+
+
+test('signed platform approval binds the exact operation, provider, user, session, parameters and expiry', () => {
+  const secret = 'unit-test-signing-secret';
+  const args = { name: 'braverton-preview', framework: 'nextjs', confirm: true };
+  const proposal = 'Please approve this project creation. <braverton-approval>{"operation":"vercel_create_project","provider":"vercel","parameters":{"name":"braverton-preview","framework":"nextjs"}}</braverton-approval>';
+  const token = issuePlatformApprovalToken({ proposal, toolName: 'vercel_create_project', args, userId: 'user-1', sessionId: '11111111-1111-4111-8111-111111111111', secret, now: 1000 });
+  assert.ok(token);
+  const base = { token, userId: 'user-1', sessionId: '11111111-1111-4111-8111-111111111111', provider: 'vercel', action: 'create-project', body: args, secret, now: 2000 };
+  assert.equal(verifyPlatformApprovalToken(base), true);
+  assert.equal(verifyPlatformApprovalToken({ ...base, body: { ...args, framework: 'other-framework' } }), false);
+  assert.equal(verifyPlatformApprovalToken({ ...base, userId: 'user-2' }), false);
+  assert.equal(verifyPlatformApprovalToken({ ...base, sessionId: '22222222-2222-4222-8222-222222222222' }), false);
+  assert.equal(verifyPlatformApprovalToken({ ...base, action: 'delete-deployment' }), false);
+  assert.equal(verifyPlatformApprovalToken({ ...base, now: 700_000 }), false);
+});
+
+test('platform approval refuses missing markers and operation or parameter substitutions', () => {
+  const common = { userId: 'user-1', sessionId: '11111111-1111-4111-8111-111111111111', secret: 'secret', now: 1 };
+  const args = { projectId: 'prj_123', deploymentId: 'dpl_123', confirm: true };
+  const valid = '<braverton-approval>{"operation":"vercel_delete_deployment","provider":"vercel","parameters":{"projectId":"prj_123","deploymentId":"dpl_123"}}</braverton-approval>';
+  assert.ok(issuePlatformApprovalToken({ ...common, proposal: valid, toolName: 'vercel_delete_deployment', args }));
+  assert.equal(issuePlatformApprovalToken({ ...common, proposal: 'approve this deletion', toolName: 'vercel_delete_deployment', args }), null);
+  assert.equal(issuePlatformApprovalToken({ ...common, proposal: valid, toolName: 'vercel_create_project', args }), null);
+  assert.equal(issuePlatformApprovalToken({ ...common, proposal: valid.replace('dpl_123', 'dpl_other'), toolName: 'vercel_delete_deployment', args }), null);
+});
+
+test('Vercel deletion is project-scoped and preview-only, and migration audit is written before provider execution', async () => {
+  const integration = await readFile(new URL('../app/api/integrations/[provider]/[action]/route.ts', import.meta.url), 'utf8');
+  const auditInsert = integration.indexOf(".insert({ user_id: ctx.user.id, integration_id: connection.id, project_ref: projectRef");
+  const providerExecute = integration.indexOf("result = await providerFetch(`https://api.supabase.com/v1/projects/${encodeURIComponent(projectRef)}/database/query`, c.access_token");
+  assert.ok(auditInsert >= 0 && providerExecute > auditInsert);
+  assert.match(integration, /deployment\.projectId !== projectId/);
+  assert.match(integration, /deployment\.target !== 'preview'/);
+  assert.match(integration, /!\['READY', 'ERROR', 'CANCELED'\]\.includes\(String\(deployment\.readyState\)\)/);
+  assert.match(integration, /'pending', 'succeeded', 'failed', 'uncertain'/);
+  assert.match(integration, /Do not rerun automatically/);
+});
+
+test('every platform mutation requires a signed approval token at the API boundary', async () => {
+  const integration = await readFile(new URL('../app/api/integrations/[provider]/[action]/route.ts', import.meta.url), 'utf8');
+  const orchestrator = await readFile(new URL('../lib/ai/tool-orchestrator.ts', import.meta.url), 'utf8');
+  assert.match(integration, /verifyPlatformApprovalToken\(/);
+  assert.match(integration, /body\.approvalToken/);
+  assert.match(integration, /body\.confirm !== true/);
+  assert.match(orchestrator, /issuePlatformApprovalToken\(/);
+  assert.match(orchestrator, /approvalToken, sessionId: options\.sessionId/);
+  assert.match(orchestrator, /parameters:\{\.\.\.\}/);
 });
