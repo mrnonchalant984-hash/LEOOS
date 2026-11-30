@@ -10,6 +10,10 @@ export async function GET(req: NextRequest) {
   if (!ctx) return NextResponse.json({ error: 'Login required' }, { status: 401 });
   const db = adminSupabase();
   const userId = ctx.user.id;
+  const isOwner = isPlatformOwner(ctx.profile);
+  const entitlement = await getEffectiveUserPlan(userId, isOwner);
+  const monthStart = new Date(); monthStart.setUTCDate(1); monthStart.setUTCHours(0, 0, 0, 0);
+  const dayStart = new Date(); dayStart.setUTCHours(0, 0, 0, 0);
   const [subscriptionResult, creditResult, chatsResult, chatsCountResult, memoriesResult, projectsResult, projectsCountResult, websitesResult, websitesCountResult, notificationsResult, notificationsCountResult, usageResult, monthlyMessagesResult, dailyMessagesResult, monthlyBuildsResult] = await Promise.all([
     db.from('subscriptions').select('plan,billing_period,status,ends_at,current_period_end,created_at').eq('user_id', userId).eq('status', 'active').order('created_at', { ascending: false }).limit(1).maybeSingle(),
     db.from('credits').select('credits_remaining,credits_used,feature').eq('user_id', userId),
@@ -32,7 +36,6 @@ export async function GET(req: NextRequest) {
 
   const displayName = [ctx.profile?.full_name, ctx.user.user_metadata?.full_name, ctx.user.user_metadata?.name, ctx.user.email?.split('@')[0], 'there']
     .map(v => typeof v === 'string' ? v.trim() : '').find(v => Boolean(v) && !/^user$/i.test(v)) || 'there';
-  const isOwner = isPlatformOwner(ctx.profile);
   const subscription = subscriptionResult.data;
   const endsAt = subscription?.ends_at || subscription?.current_period_end || null;
   const hasPaidAccess = Boolean(subscription && (!endsAt || new Date(endsAt) > new Date()));
@@ -67,5 +70,11 @@ export async function GET(req: NextRequest) {
     counts: { conversations: chatsCountResult.count || 0, memories: memoriesResult.count || 0, projects: projectsCountResult.count || 0, websites: websitesCountResult.count || 0, unreadNotifications: notificationsCountResult.count || 0 },
     conversations: chatsResult.data || [], projects: projectsResult.data || [], websites: websitesResult.data || [],
     notifications: notificationsResult.data || [], activity, usageTrend,
+    usageLimits: {
+      messages: { used: monthlyMessagesResult.count || 0, limit: entitlement.limits.monthlyMessages },
+      dailyMessages: { used: dailyMessagesResult.count || 0, limit: entitlement.limits.dailyMessages },
+      builds: { used: monthlyBuildsResult.count || 0, limit: entitlement.limits.monthlyBuilds },
+      projects: { used: projectsCountResult.count || 0, limit: entitlement.limits.maxProjects },
+    },
   }, { headers: { 'Cache-Control': 'no-store, max-age=0' } });
 }
