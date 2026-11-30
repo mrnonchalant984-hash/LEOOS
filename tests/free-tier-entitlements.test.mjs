@@ -44,3 +44,32 @@ test('Team organization membership enforces plan seat limits server-side', async
   assert.match(route, /entitlement\.limits\.seats/);
   assert.match(route, /memberCount/);
 });
+
+test('Streamed and non-streamed Free chat share verified-email and rolling quota gates', async () => {
+  const stream = await readFile(new URL('../app/api/chat/stream/route.ts', import.meta.url), 'utf8');
+  assert.match(stream, /email_confirmed_at/);
+  assert.match(stream, /braverton-free-chat-monthly/);
+  assert.match(stream, /braverton-free-chat-daily/);
+});
+
+test('Rolling 30-day chat quota is accepted by the database limiter', async () => {
+  const migration = await readFile(new URL('../supabase/migrations/20261130110000_team_workspace_history_github.sql', import.meta.url), 'utf8');
+  assert.match(migration, /p_window_seconds > 2678400/);
+  assert.match(migration, /sync_branch text/);
+});
+
+test('GitHub sync creates and verifies a feature branch instead of updating the default branch', async () => {
+  const route = await readFile(new URL('../app/api/workspaces/[id]/github/route.ts', import.meta.url), 'utf8');
+  assert.match(route, /refs\/heads\/\$\{branch\}/);
+  assert.match(route, /verifiedRef\.object\?\.sha/);
+  assert.match(route, /branch === defaultBranch/);
+  assert.match(route, /containsGithubSecret/);
+});
+
+test('Workspace history uses compare-and-swap revision restore', async () => {
+  const route = await readFile(new URL('../app/api/workspaces/[id]/history/route.ts', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../lib/workspace-source.ts', import.meta.url), 'utf8');
+  assert.match(route, /expected_revision/);
+  assert.match(source, /Number\(expectedRevision\) !== Number\(current\.revision/);
+  assert.match(source, /project_workspace_revisions/);
+});
