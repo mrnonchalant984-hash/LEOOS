@@ -4,6 +4,7 @@ import { enforceUserRateLimit } from '@/lib/rate-limit';
 import { openConnectionConfig, sealConnectionConfig, type CustomerProvider } from '@/lib/integrations/customer-connections';
 import { getGitHubAppInstallationTokenForId } from '@/lib/mcp/github-app-auth';
 import { containsGithubSecret, isSafeGithubPath, isSafeGithubRef, isSensitiveGithubPath } from '@/lib/integrations/github-repository-security';
+import { verifyPlatformApprovalToken } from '@/lib/integrations/platform-approval';
 
 export const runtime = 'nodejs';
 type Json = Record<string, unknown>;
@@ -65,7 +66,26 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
   const provider = providerParam as CustomerProvider;
   try {
     const connection = await getConnection(ctx.user.id, provider, typeof body.connectionId === 'string' ? body.connectionId : undefined);
-    const c = connection.config;
+        const c = connection.config;
+    const platformWriteActions = new Set([
+      'vercel:update-project-settings', 'vercel:promote-deployment', 'vercel:rollback-deployment',
+      'vercel:create-project', 'vercel:deploy-git-repo', 'vercel:delete-deployment', 'supabase:apply-migration',
+    ]);
+    if (platformWriteActions.has(`${provider}:${action}`)) {
+      const secret = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+      const approved = verifyPlatformApprovalToken({
+        token: body.approvalToken,
+        userId: ctx.user.id,
+        sessionId: body.sessionId,
+        provider,
+        action,
+        body,
+        secret,
+      });
+      if (!approved || body.confirm !== true) {
+        return NextResponse.json({ error: 'This platform change requires a valid, unexpired approval for this exact operation, target, and parameter set. No provider request was made.' }, { status: 403 });
+      }
+    }
     let result: Json;
     if (provider === 'firebase' && action === 'project') {
       const projectId = typeof body.projectId === 'string' ? body.projectId : c.project_id;
@@ -200,26 +220,52 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
       const sql = typeof body.sql === 'string' ? body.sql.trim() : '';
       const migrationName = typeof body.migrationName === 'string' ? body.migrationName.trim().slice(0, 120) : '';
       if (!migrationName || !sql || sql.length > 100_000) throw new Error('Provide a migration name and SQL between 1 and 100,000 characters.');
-      if (body.confirm !== true) throw new Error('Explicit confirmation is required before running SQL against the connected database.');
-      // Supabase Management API executes this using the user's own project access token.
-      result = await providerFetch(`https://api.supabase.com/v1/projects/${encodeURIComponent(projectRef)}/database/query`, c.access_token, { method: 'POST', body: JSON.stringify({ query: sql }) });
-      const { error: auditError } = await adminSupabase().from('integration_migration_runs').insert({ user_id: ctx.user.id, integration_id: connection.id, project_ref: projectRef, migration_name: migrationName, sql_sha256: await (async()=>{ const bytes = new TextEncoder().encode(sql); const digest = await crypto.subtle.digest('SHA-256', bytes); return Array.from(new Uint8Array(digest)).map(v=>v.toString(16).padStart(2,'0')).join(''); })(), status: 'succeeded' });
-      if (auditError) return NextResponse.json({ error: 'SQL was accepted by the provider, but audit persistence failed. Check the database before retrying to avoid applying a migration twice.' }, { status: 502 });
+      const digestBytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(sql));
+      const sqlHash = Array.from(new Uint8Array(digestBytes)).map(value => value.toString(16).padStart(2, '0')).join('');
+      const auditDb = adminSupabase();
+      // Persist intent before contacting Supabase. If this insert fails, no SQL is sent.
+      const { data: audit, error: auditInsertError } = await auditDb.from('integration_migration_runs')
+        .insert({ user_id: ctx.user.id, integration_id: connection.id, project_ref: projectRef, migration_name: migrationName, sql_sha256: sqlHash, status: 'pending' })
+        .select('id').single();
+      if (auditInsertError || !audit?.id) throw new ProviderOperationError('The migration audit record could not be created. No SQL was sent to Supabase.', 503);
+      try {
+        // Supabase Management API executes this using the user's own project access token.
+        result = await providerFetch(`https://api.supabase.com/v1/projects/${encodeURIComponent(projectRef)}/database/query`, c.access_token, { method: 'POST', body: JSON.stringify({ query: sql }) });
+      } catch (providerError) {
+        const confirmedRejection = providerError instanceof ProviderOperationError;
+        const nextStatus = confirmedRejection ? 'failed' : 'uncertain';
+        const { error: auditUpdateError } = await auditDb.from('integration_migration_runs')
+          .update({ status: nextStatus, completed_at: new Date().toISOString() }).eq('id', audit.id).eq('user_id', ctx.user.id);
+        if (auditUpdateError || !confirmedRejection) {
+          return NextResponse.json({ error: 'The migration outcome is uncertain. Its audit record is retained; inspect the provider database and migration history before any retry. Do not rerun automatically.', migration_run_id: audit.id, audit_status: auditUpdateError ? 'pending' : nextStatus }, { status: 502 });
+        }
+        throw providerError;
+      }
+      const { error: auditUpdateError } = await auditDb.from('integration_migration_runs')
+        .update({ status: 'succeeded', completed_at: new Date().toISOString() }).eq('id', audit.id).eq('user_id', ctx.user.id);
+      if (auditUpdateError) {
+        return NextResponse.json({ error: 'Supabase accepted the migration, but its completion audit could not be saved. The audit remains pending; inspect migration history before any retry.', migration_run_id: audit.id, audit_status: 'pending' }, { status: 502 });
+      }
     } else if (provider === 'vercel' && action === 'deployment-status') {
       const deploymentId = typeof body.deploymentId === 'string' ? body.deploymentId.trim() : '';
       if (!deploymentId || !/^[A-Za-z0-9_.-]{1,200}$/.test(deploymentId)) throw new Error('Provide a valid Vercel deployment ID.');
       result = await providerFetch(`https://api.vercel.com/v13/deployments/${encodeURIComponent(deploymentId)}`, c.token);
     } else if (provider === 'vercel' && action === 'delete-deployment') {
+      const projectId = typeof body.projectId === 'string' ? body.projectId.trim() : '';
       const deploymentId = typeof body.deploymentId === 'string' ? body.deploymentId.trim() : '';
-      if (body.confirm !== true) throw new Error('Explicit confirmation is required before deleting a production deployment.');
-      if (!deploymentId || !/^[A-Za-z0-9_.-]{1,200}$/.test(deploymentId)) throw new Error('Provide a valid Vercel deployment ID.');
+      if (!/^[A-Za-z0-9_-]{3,200}$/.test(projectId) || !/^[A-Za-z0-9_.-]{1,200}$/.test(deploymentId)) throw new Error('Provide the exact Vercel project ID and deployment ID.');
+      const deployment = await providerFetch(`https://api.vercel.com/v13/deployments/${encodeURIComponent(deploymentId)}`, c.token);
+      if (deployment.projectId !== projectId) throw new Error('The deployment does not belong to the approved Vercel project.');
+      if (deployment.target === 'production') throw new Error('Production deployments cannot be deleted through this operation. Use an explicitly approved rollback or promotion workflow instead.');
+      if (!['READY', 'ERROR', 'CANCELED'].includes(String(deployment.readyState))) throw new Error('Only completed preview deployments in READY, ERROR, or CANCELED state can be deleted.');
       await providerFetch(`https://api.vercel.com/v13/deployments/${encodeURIComponent(deploymentId)}`, c.token, { method: 'DELETE' });
-      result = { deleted: true, deployment_id: deploymentId };
+      result = { deleted: true, deployment_id: deploymentId, project_id: projectId, target: deployment.target ?? null, ready_state: deployment.readyState };
     } else if (provider === 'vercel' && action === 'create-project') {
-      if (body.confirm !== true) throw new Error('Explicit confirmation is required before creating a Vercel project.');
       const name = typeof body.name === 'string' ? body.name.trim() : '';
+      const framework = typeof body.framework === 'string' ? body.framework.trim() : '';
       if (!/^[a-z0-9][a-z0-9-]{0,99}$/.test(name)) throw new Error('Project name must use lowercase letters, numbers, and hyphens.');
-      result = await providerFetch('https://api.vercel.com/v10/projects', c.token, { method: 'POST', body: JSON.stringify({ name, ...(typeof body.framework === 'string' ? { framework: body.framework } : {}), ...(typeof body.gitRepository === 'object' && body.gitRepository ? { gitRepository: body.gitRepository } : {}) }) });
+      if (body.framework !== undefined && (!framework || framework.length > 64)) throw new Error('Framework must be a non-empty identifier no longer than 64 characters.');
+      result = await providerFetch('https://api.vercel.com/v10/projects', c.token, { method: 'POST', body: JSON.stringify({ name, ...(framework ? { framework } : {}) }) });
     } else if (provider === 'vercel' && action === 'deploy-git-repo') {
       if (body.confirm !== true) throw new Error('Explicit confirmation is required before starting a Vercel production deployment.');
       const name = typeof body.name === 'string' ? body.name.trim() : ''; const repo = typeof body.repo === 'string' ? body.repo : ''; const ref = typeof body.ref === 'string' ? body.ref : 'main';
