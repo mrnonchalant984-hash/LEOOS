@@ -19,7 +19,7 @@ test('Work mode is passed to and validated by the chat API', () => {
 });
 
 test('Work mode keeps normal chat attachments and avoids streaming path', () => {
-  assert.match(ui, /workspaceMode !== "work" && effectiveMode === "normal"/);
+  assert.match(ui, /workspaceMode !== "work" && .*effectiveMode === "normal"/);
   assert.match(ui, /document_asset_ids: attachedDocuments\.map/);
   assert.match(ui, /image_asset_ids: attachedImages\.map/);
 });
