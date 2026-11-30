@@ -189,7 +189,7 @@ export async function POST(req: NextRequest) {
     const localContext = requestedLocalContext && typeof requestedLocalContext === 'object' && !Array.isArray(requestedLocalContext) ? requestedLocalContext as Record<string, unknown> : {};
     const rawSelected = requestedSelectedElement && typeof requestedSelectedElement === 'object' && !Array.isArray(requestedSelectedElement) ? requestedSelectedElement as Record<string, unknown> : null;
     const selectedElement = rawSelected && typeof rawSelected.selector === 'string' && rawSelected.selector.length <= 300
-      && /^[a-z0-9#.:>\\-\\[\\]="'_ ]+$/i.test(rawSelected.selector)
+      && !/[\u0000-\u001f]/.test(rawSelected.selector)
       ? Object.fromEntries(['selector','tag','id','classes','text','color','backgroundColor','fontSize','fontFamily','margin','padding'].map(key => [key, typeof rawSelected[key] === 'string' ? (rawSelected[key] as string).slice(0, key === 'text' ? 500 : 240) : ''])) as Record<string, string>
       : null;
     const localTimezone = typeof localContext.timezone === 'string' && localContext.timezone.length <= 80 ? localContext.timezone : 'UTC';
