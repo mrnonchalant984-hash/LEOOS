@@ -2,6 +2,7 @@ import { Readable } from 'node:stream';
 import { NextRequest, NextResponse } from 'next/server';
 import { adminSupabase, getProfile } from '@/lib/auth';
 import { validateIdeFiles } from '@/lib/ide-files';
+import { getProjectAccess } from '@/lib/project-access';
 import {
   createWorkspaceZipStream,
   workspaceFileDownloadFilename,
@@ -19,10 +20,11 @@ export async function GET(req: NextRequest, { params }: RouteContext) {
   const auth = await getProfile(req);
   if (!auth) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
   const { id } = await params;
+  const access = await getProjectAccess(auth.user.id, auth.profile, id, 'read');
+  if (!access) return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
   const { data: project, error } = await adminSupabase().from('projects')
     .select('id,project_name,files')
     .eq('id', id)
-    .eq('user_id', auth.user.id)
     .maybeSingle();
   if (error) return NextResponse.json({ error: 'Workspace could not be loaded for export.' }, { status: 503 });
   if (!project) return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
