@@ -36,7 +36,7 @@ export async function getEffectiveUserPlan(userId: string, isOwner = false) {
     return { ...getPlan(planKey), owner: false, subscription: null, entitlementOverride: override };
   }
   const { data } = await db.from('subscriptions')
-    .select('plan,status,current_period_end,ends_at')
+    .select('plan,billing_period,status,current_period_end,ends_at')
     .eq('user_id', userId)
     .eq('status', 'active')
     .order('created_at', { ascending: false })
@@ -61,7 +61,7 @@ export async function getEffectiveUserPlan(userId: string, isOwner = false) {
     .filter((id: unknown): id is string => typeof id === 'string' && id.length > 0))];
   if (ownerIds.length) {
     const { data: teamSubscriptions } = await db.from('subscriptions')
-      .select('user_id,plan,status,current_period_end,ends_at')
+      .select('user_id,plan,billing_period,status,current_period_end,ends_at')
       .in('user_id', ownerIds).eq('plan', 'team').eq('status', 'active')
       .order('created_at', { ascending: false });
     const teamSubscription = (teamSubscriptions || []).find((row: any) => {
