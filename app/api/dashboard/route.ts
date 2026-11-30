@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
   const entitlement = await getEffectiveUserPlan(userId, isOwner);
   const monthStart = new Date(); monthStart.setUTCDate(1); monthStart.setUTCHours(0, 0, 0, 0);
   const dayStart = new Date(); dayStart.setUTCHours(0, 0, 0, 0);
-  const [subscriptionResult, creditResult, chatsResult, chatsCountResult, memoriesResult, projectsResult, projectsCountResult, websitesResult, websitesCountResult, notificationsResult, notificationsCountResult, usageResult, monthlyMessagesResult, dailyMessagesResult, monthlyBuildsResult] = await Promise.all([
+  const [subscriptionResult, creditResult, chatsResult, chatsCountResult, memoriesResult, projectsResult, projectsCountResult, websitesResult, websitesCountResult, notificationsResult, notificationsCountResult, usageResult, monthlyMessagesResult, dailyMessagesResult, monthlyBuildsResult, rateLimitsResult] = await Promise.all([
     db.from('subscriptions').select('plan,billing_period,status,ends_at,current_period_end,created_at').eq('user_id', userId).eq('status', 'active').order('created_at', { ascending: false }).limit(1).maybeSingle(),
     db.from('credits').select('credits_remaining,credits_used,feature').eq('user_id', userId),
     db.from('chats_v2').select('id,title,updated_at').eq('user_id', userId).order('updated_at', { ascending: false }).limit(5),
@@ -30,8 +30,9 @@ export async function GET(req: NextRequest) {
     db.from('ai_usage').select('id', { count: 'exact', head: true }).eq('user_id', userId).in('feature', ['chat','deep_reasoning','chat_tools','website_build']).gte('created_at', monthStart.toISOString()),
     db.from('ai_usage').select('id', { count: 'exact', head: true }).eq('user_id', userId).in('feature', ['chat','deep_reasoning','chat_tools','website_build']).gte('created_at', dayStart.toISOString()),
     db.from('project_builds').select('id', { count: 'exact', head: true }).eq('owner_user_id', userId).eq('status', 'live').gte('created_at', monthStart.toISOString()),
+    db.from('user_rate_limits').select('bucket,request_count,window_started_at').eq('user_id', userId).in('bucket', ['braverton-free-chat-monthly','braverton-free-chat-daily']),
   ]);
-  const firstError = [subscriptionResult, creditResult, chatsResult, chatsCountResult, memoriesResult, projectsResult, projectsCountResult, websitesResult, websitesCountResult, notificationsResult, notificationsCountResult, usageResult, monthlyMessagesResult, dailyMessagesResult, monthlyBuildsResult].find(r => r.error);
+  const firstError = [subscriptionResult, creditResult, chatsResult, chatsCountResult, memoriesResult, projectsResult, projectsCountResult, websitesResult, websitesCountResult, notificationsResult, notificationsCountResult, usageResult, monthlyMessagesResult, dailyMessagesResult, monthlyBuildsResult, rateLimitsResult].find(r => r.error);
   if (firstError?.error) return NextResponse.json({ error: 'Dashboard data could not be loaded.' }, { status: 500 });
 
   const displayName = [ctx.profile?.full_name, ctx.user.user_metadata?.full_name, ctx.user.user_metadata?.name, ctx.user.email?.split('@')[0], 'there']
@@ -40,6 +41,12 @@ export async function GET(req: NextRequest) {
   const endsAt = subscription?.ends_at || subscription?.current_period_end || null;
   const hasPaidAccess = Boolean(subscription && (!endsAt || new Date(endsAt) > new Date()));
   const credits = hasPaidAccess ? (creditResult.data || []).reduce((sum, row) => sum + Number(row.credits_remaining || 0), 0) : 0;
+  const now = Date.now();
+  const rateBuckets = rateLimitsResult.data || [];
+  const monthlyBucket = rateBuckets.find(row => row.bucket === 'braverton-free-chat-monthly');
+  const dailyBucket = rateBuckets.find(row => row.bucket === 'braverton-free-chat-daily');
+  const monthlyRequestCount = monthlyBucket && now - new Date(monthlyBucket.window_started_at).getTime() < 30 * 24 * 60 * 60 * 1000 ? Number(monthlyBucket.request_count || 0) : 0;
+  const dailyRequestCount = dailyBucket && now - new Date(dailyBucket.window_started_at).getTime() < 24 * 60 * 60 * 1000 ? Number(dailyBucket.request_count || 0) : 0;
   const usage = usageResult.data || [];
   const usageByDay = new Map<string, number>();
   for (const row of usage) {
@@ -71,8 +78,8 @@ export async function GET(req: NextRequest) {
     conversations: chatsResult.data || [], projects: projectsResult.data || [], websites: websitesResult.data || [],
     notifications: notificationsResult.data || [], activity, usageTrend,
     usageLimits: {
-      messages: { used: monthlyMessagesResult.count || 0, limit: entitlement.limits.monthlyMessages },
-      dailyMessages: { used: dailyMessagesResult.count || 0, limit: entitlement.limits.dailyMessages },
+      messages: { used: entitlement.key === 'free' ? monthlyRequestCount : (monthlyMessagesResult.count || 0), limit: entitlement.limits.monthlyMessages },
+      dailyMessages: { used: entitlement.key === 'free' ? dailyRequestCount : (dailyMessagesResult.count || 0), limit: entitlement.limits.dailyMessages },
       builds: { used: monthlyBuildsResult.count || 0, limit: entitlement.limits.monthlyBuilds },
       projects: { used: projectsCountResult.count || 0, limit: entitlement.limits.maxProjects },
     },
