@@ -27,7 +27,7 @@ begin
     select owner_user_id into organization_owner
       from public.organizations where id = p_organization_id for update;
     if not found then raise exception 'organization_not_found'; end if;
-    if organization_owner <> p_actor_user_id and not exists (
+    if organization_owner <> p_actor_user_id and not public.is_owner(p_actor_user_id) and not exists (
       select 1 from public.organization_members
       where organization_id = p_organization_id and user_id = p_actor_user_id
         and upper(role) in ('OWNER','ADMIN','DEVELOPER')
