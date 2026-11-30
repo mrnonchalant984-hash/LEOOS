@@ -16,6 +16,7 @@ import { validateIdeFiles } from '@/lib/ide-files';
 import { POST as buildDeployPost } from '@/app/api/build-deploy/route';
 import { mcpToolGrantedToAgent } from '@/lib/agents/mcp-capabilities';
 import { recordBramExecutionEvent } from '@/lib/bram/execution-events';
+import { getWorkspaceManifest, readWorkspaceTextFile, writeWorkspaceTextFile, WorkspaceSourceError } from '@/lib/workspace-source';
 
 type RemoteToolReference = {
   kind: 'remote';
@@ -25,7 +26,7 @@ type RemoteToolReference = {
   accessLevel: 'read' | 'write';
 };
 
-type LocalToolReference = { kind: 'run_agent' } | { kind: 'run_specialist_team' } | { kind: 'gmail_list_messages' } | { kind: 'gmail_get_message' } | { kind: 'gmail_send_message' } | { kind: 'list_projects' } | { kind: 'get_project_status' } | { kind: 'get_project_files' } | { kind: 'load_skill' } | { kind: 'read_skill_file' } | { kind: 'get_observability_events' } | { kind: 'get_provider_readiness' } | { kind: 'get_model_router_status' } | { kind: 'get_knowledge_cache_status' } | { kind: 'get_build_status' } | { kind: 'create_project' } | { kind: 'save_website_intake' } | { kind: 'create_website_from_intake' } | { kind: 'save_project_files' } | { kind: 'build_and_deploy_project' } | { kind: 'github_repository_tree' } | { kind: 'github_read_file' } | { kind: 'github_commit_status' } | { kind: 'github_commit_files' } | { kind: 'github_create_repository' } | { kind: 'github_create_branch' } | { kind: 'github_create_file' } | { kind: 'github_compare_refs' } | { kind: 'github_pull_request_details' } | { kind: 'github_pull_request_files' } | { kind: 'github_actions_runs' } | { kind: 'web_research' } | { kind: 'publish_browser_game' } | { kind: 'bram_computer_use' } | { kind: 'bram_computer_use_status' } | { kind: 'get_my_account_billing' } | { kind: 'list_braverton_prices' } | { kind: 'get_platform_status' } | { kind: 'vercel_deployment_status' } | { kind: 'vercel_deployment_logs' } | { kind: 'vercel_project_settings' } | { kind: 'vercel_update_project_settings' } | { kind: 'vercel_promote_deployment' } | { kind: 'vercel_rollback_deployment' } | { kind: 'vercel_create_project' } | { kind: 'vercel_deploy_git_repo' } | { kind: 'vercel_delete_deployment' } | { kind: 'supabase_inspect_schema' } | { kind: 'supabase_list_migrations' } | { kind: 'supabase_apply_migration' };
+type LocalToolReference = { kind: 'run_agent' } | { kind: 'run_specialist_team' } | { kind: 'gmail_list_messages' } | { kind: 'gmail_get_message' } | { kind: 'gmail_send_message' } | { kind: 'list_projects' } | { kind: 'get_project_status' } | { kind: 'get_project_files' } | { kind: 'get_workspace_source_manifest' } | { kind: 'read_workspace_source_file' } | { kind: 'write_workspace_source_file' } | { kind: 'load_skill' } | { kind: 'read_skill_file' } | { kind: 'get_observability_events' } | { kind: 'get_provider_readiness' } | { kind: 'get_model_router_status' } | { kind: 'get_knowledge_cache_status' } | { kind: 'get_build_status' } | { kind: 'create_project' } | { kind: 'save_website_intake' } | { kind: 'create_website_from_intake' } | { kind: 'save_project_files' } | { kind: 'build_and_deploy_project' } | { kind: 'github_repository_tree' } | { kind: 'github_read_file' } | { kind: 'github_commit_status' } | { kind: 'github_commit_files' } | { kind: 'github_create_repository' } | { kind: 'github_create_branch' } | { kind: 'github_create_file' } | { kind: 'github_compare_refs' } | { kind: 'github_pull_request_details' } | { kind: 'github_pull_request_files' } | { kind: 'github_actions_runs' } | { kind: 'web_research' } | { kind: 'publish_browser_game' } | { kind: 'bram_computer_use' } | { kind: 'bram_computer_use_status' } | { kind: 'get_my_account_billing' } | { kind: 'list_braverton_prices' } | { kind: 'get_platform_status' } | { kind: 'vercel_deployment_status' } | { kind: 'vercel_deployment_logs' } | { kind: 'vercel_project_settings' } | { kind: 'vercel_update_project_settings' } | { kind: 'vercel_promote_deployment' } | { kind: 'vercel_rollback_deployment' } | { kind: 'vercel_create_project' } | { kind: 'vercel_deploy_git_repo' } | { kind: 'vercel_delete_deployment' } | { kind: 'supabase_inspect_schema' } | { kind: 'supabase_list_migrations' } | { kind: 'supabase_apply_migration' };
 type ToolReference = RemoteToolReference | LocalToolReference;
 
 function schemaObject(input: unknown, depth = 0): Record<string, unknown> | null {
@@ -140,6 +141,21 @@ const localTools: Array<{ name: string; description: string; inputSchema: Record
     inputSchema: { type: 'object', properties: { project_id: { type: 'string', description: 'UUID of the source project.' }, paths: { type: 'array', items: { type: 'string' }, description: 'Optional exact relative paths to retrieve.' } }, required: ['project_id'], additionalProperties: false },
   },
   {
+    name: 'get_workspace_source_manifest',
+    description: 'List files and the current revision in the persistent uploaded project workspace archive. Use this for Work mode and visual preview source editing.',
+    inputSchema: { type: 'object', properties: { project_id: { type: 'string' } }, required: ['project_id'], additionalProperties: false },
+  },
+  {
+    name: 'read_workspace_source_file',
+    description: 'Read one exact text/code file from the persistent project source archive after checking its manifest.',
+    inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, path: { type: 'string' } }, required: ['project_id','path'], additionalProperties: false },
+  },
+  {
+    name: 'write_workspace_source_file',
+    description: 'Persist one source-code file edit to the actual project ZIP archive. Requires the exact current revision from the manifest and confirm=true. This creates a restorable revision and does not deploy.',
+    inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, path: { type: 'string' }, content: { type: 'string' }, expected_revision: { type: 'integer' }, confirm: { type: 'boolean', const: true } }, required: ['project_id','path','content','expected_revision','confirm'], additionalProperties: false },
+  },
+  {
     name: 'load_skill',
     description: 'Load the full instructions for an enabled skill only when it matches the task.',
     inputSchema: { type: 'object', properties: { name: { type: 'string', description: 'Skill name.' } }, required: ['name'], additionalProperties: false },
@@ -185,6 +201,8 @@ type LeoBuildToolOptions = {
   request: Request;
   userMessage: string;
   allowBuildActions: boolean;
+  allowWorkspaceReads?: boolean;
+  allowWorkspaceWrites?: boolean;
   allowDeployment: boolean;
   allowRepositoryAccess?: boolean;
   allowRepositoryWrites?: boolean;
@@ -445,6 +463,32 @@ export async function createUserAssistantTools(
       if (!options?.request || !options.allowEmailSend) return { text: 'Gmail sending is not enabled for this request. The user must explicitly request sending.', isError: true };
       const result = await postAsUser(options.request, '/api/integrations/gmail/send-message', args);
       return { text: JSON.stringify(result) };
+    }
+    if (reference.kind === 'get_workspace_source_manifest') {
+      if (!options?.allowWorkspaceReads) return { text: 'Persistent workspace source reads are available in Work mode only.', isError: true };
+      const projectId = typeof args.project_id === 'string' ? args.project_id : '';
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId)) return { text: 'Provide a valid project UUID.', isError: true };
+      try { return { text: JSON.stringify(await getWorkspaceManifest(userId, projectId)) }; }
+      catch (error) { return { text: error instanceof Error ? error.message : 'Workspace source manifest could not be loaded.', isError: true }; }
+    }
+    if (reference.kind === 'read_workspace_source_file') {
+      if (!options?.allowWorkspaceReads) return { text: 'Persistent workspace source reads are available in Work mode only.', isError: true };
+      const projectId = typeof args.project_id === 'string' ? args.project_id : '';
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId) || typeof args.path !== 'string') return { text: 'Provide a valid project UUID and exact relative file path.', isError: true };
+      try { return { text: JSON.stringify(await readWorkspaceTextFile(userId, projectId, args.path)) }; }
+      catch (error) { return { text: error instanceof Error ? error.message : 'Workspace source file could not be read.', isError: true }; }
+    }
+    if (reference.kind === 'write_workspace_source_file') {
+      if (!options?.allowWorkspaceWrites || args.confirm !== true) return { text: 'Workspace source writes require an explicit edit request in Work mode and confirm=true. No file was changed.', isError: true };
+      const projectId = typeof args.project_id === 'string' ? args.project_id : '';
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId) || typeof args.path !== 'string' || typeof args.content !== 'string' || !Number.isSafeInteger(args.expected_revision)) return { text: 'Provide a valid project ID, path, content, and expected revision.', isError: true };
+      try {
+        const result = await writeWorkspaceTextFile(userId, projectId, args.path, args.content, args.expected_revision);
+        return { text: JSON.stringify({ ...result, persisted: true, restorable_revision_created: true, deployed: false }) };
+      } catch (error) {
+        const status = error instanceof WorkspaceSourceError ? error.status : 500;
+        return { text: error instanceof Error ? error.message : `Workspace source save failed (HTTP ${status}).`, isError: true };
+      }
     }
     if (reference.kind === 'get_project_files') {
       const projectId = typeof args.project_id === 'string' ? args.project_id : '';
