@@ -354,7 +354,7 @@ export async function POST(req: NextRequest) {
     // Sensitive platform writes are exposed only on a separate affirmative
     // turn after Bram has proposed the exact operation and asked for approval.
     const platformWriteWorkflow = Boolean(ctx && !customAgent && platformApprovalFollowUp);
-    const platformOperationsWorkflow = Boolean(ctx && !customAgent && (/\b(?:vercel|supabase)\b/i.test(message) || platformWriteIntent || platformApprovalFollowUp));
+    const platformOperationsWorkflow = Boolean(ctx && !customAgent && (/\b(?:vercel|supabase|deployment logs?|build logs?|project settings?|database schema|schema inspection|migration history|applied migrations?)\b/i.test(message) || platformWriteIntent || platformApprovalFollowUp));
     const accountReadWorkflow = Boolean(ctx && !customAgent && /\b(my account|my subscription|subscription status|billing history|payment history|my payments|my plan|what plan am i on|transaction history|renewal status)\b/i.test(message));
     const pricingWorkflow = Boolean(ctx && !customAgent && /\b(pric(?:e|ing)|plan|subscription|billing|cost|how much|promo|promotion)\b/i.test(message));
     const browserWorkflow = Boolean(owner && !customAgent && isBrowserTaskIntent(message));
