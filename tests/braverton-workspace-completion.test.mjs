@@ -43,6 +43,8 @@ test('Uploaded source archive feeds the real preview and records safe element se
   const preview = await read('app/api/workspaces/[id]/preview/route.ts');
   assert.match(preview, /downloadWorkspaceArchive/);
   assert.match(preview, /resolvePreviewSource/);
+  assert.match(preview, /candidateRoot/);
+  assert.match(preview, /projectEntries/);
   const assets = await read('lib/cloudflare-preview/static-assets.ts');
   assert.match(assets, /PREVIEW_BRIDGE_SCRIPT/);
   assert.match(assets, /braverton:preview-select/);
