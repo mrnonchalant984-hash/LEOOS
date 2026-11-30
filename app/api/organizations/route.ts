@@ -7,7 +7,7 @@ export async function GET(req: NextRequest) {
   if (!ctx) return NextResponse.json({ error: 'Sign in required' }, { status: 401 });
   const db = adminSupabase();
   const { data, error } = await db.from('organizations')
-    .select('id,name,slug,owner_user_id,created_at,organization_members(user_id,role)')
+    .select('id,name,slug,owner_user_id,created_at,organization_members(user_id,role),organization_invitations(id,email,role,expires_at,accepted_at)')
     .or(`owner_user_id.eq.${ctx.user.id},organization_members.user_id.eq.${ctx.user.id}`)
     .order('created_at', { ascending: false });
   if (error) return NextResponse.json({ error: 'Organizations could not be loaded.' }, { status: 500 });
@@ -24,6 +24,7 @@ export async function GET(req: NextRequest) {
       is_owner: org.owner_user_id === ctx.user.id,
       team_active: plan.key === 'team',
       seat_limit: plan.key === 'team' ? plan.limits.seats : 0,
+      organization_invitations: org.owner_user_id === ctx.user.id ? (org.organization_invitations || []).filter((invitation: any) => !invitation.accepted_at && new Date(invitation.expires_at) > new Date()) : [],
       organization_members: (org.organization_members || []).map((member: any) => ({
         ...member,
         profile: profileById.get(member.user_id) || null,
