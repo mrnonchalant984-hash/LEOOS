@@ -596,12 +596,13 @@ export async function createUserAssistantTools(
         p_files: {},
         p_project_limit: owner ? 2_147_483_647 : plan.limits.maxProjects,
       });
-      const project = Array.isArray(projectRows) ? projectRows[0] : projectRows;
-      if (projectError || !project) {
+      const createdProject = Array.isArray(projectRows) ? projectRows[0] : projectRows;
+      if (projectError || !createdProject) {
         await db.from('website_projects').delete().eq('id', websiteId).eq('owner_user_id', userId);
         const quota = String(projectError?.message || '').includes('project_limit_reached');
         return { text: quota ? 'Your project limit has been reached. No project was created.' : 'The project workspace could not be created safely. No build was started.', isError: true };
       }
+      const project = { id: createdProject.id, project_name: createdProject.project_name, type: createdProject.type, status: createdProject.status, progress: createdProject.progress, created_at: createdProject.created_at };
       const { error: linkError } = await db.from('website_projects').update({ source_project_id: project.id }).eq('id', websiteId).eq('owner_user_id', userId);
       if (linkError) {
         await db.from('projects').delete().eq('id', project.id).eq('user_id', userId);
