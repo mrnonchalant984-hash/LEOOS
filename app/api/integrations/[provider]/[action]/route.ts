@@ -256,7 +256,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
       if (!/^[A-Za-z0-9_-]{3,200}$/.test(projectId) || !/^[A-Za-z0-9_.-]{1,200}$/.test(deploymentId)) throw new Error('Provide the exact Vercel project ID and deployment ID.');
       const deployment = await providerFetch(`https://api.vercel.com/v13/deployments/${encodeURIComponent(deploymentId)}`, c.token);
       if (deployment.projectId !== projectId) throw new Error('The deployment does not belong to the approved Vercel project.');
-      if (deployment.target === 'production') throw new Error('Production deployments cannot be deleted through this operation. Use an explicitly approved rollback or promotion workflow instead.');
+      if (deployment.target !== 'preview') throw new Error('Only Vercel preview deployments can be deleted through this operation. Production or unclassified deployments are protected.');
       if (!['READY', 'ERROR', 'CANCELED'].includes(String(deployment.readyState))) throw new Error('Only completed preview deployments in READY, ERROR, or CANCELED state can be deleted.');
       await providerFetch(`https://api.vercel.com/v13/deployments/${encodeURIComponent(deploymentId)}`, c.token, { method: 'DELETE' });
       result = { deleted: true, deployment_id: deploymentId, project_id: projectId, target: deployment.target ?? null, ready_state: deployment.readyState };
