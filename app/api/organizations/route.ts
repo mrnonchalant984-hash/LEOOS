@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { adminSupabase, getProfile } from '@/lib/auth';
+import { adminSupabase, getProfile, isPlatformOwner } from '@/lib/auth';
+import { getEffectiveUserPlan } from '@/lib/plan-access';
 
 export async function GET(req: NextRequest) {
   const ctx = await getProfile(req);
@@ -16,6 +17,10 @@ export async function POST(req: NextRequest) {
   const name = typeof body.name === 'string' ? body.name.trim().slice(0, 100) : '';
   const slug = typeof body.slug === 'string' ? body.slug.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 60) : '';
   if (!name || !slug) return NextResponse.json({ error: 'A name and URL-safe slug are required.' }, { status: 400 });
+  if (!isPlatformOwner(ctx.profile)) {
+    const plan = await getEffectiveUserPlan(ctx.user.id, false, false);
+    if (plan.key !== 'team') return NextResponse.json({ error: 'Creating a team organization requires an active Team plan.' }, { status: 403 });
+  }
   const db = adminSupabase();
   const { data: org, error } = await db.from('organizations').insert({ name, slug, owner_user_id: ctx.user.id }).select('id,name,slug,owner_user_id,created_at').single();
   if (error) return NextResponse.json({ error: error.code === '23505' ? 'That organization slug is already in use.' : 'Organization could not be created.' }, { status: error.code === '23505' ? 409 : 500 });
