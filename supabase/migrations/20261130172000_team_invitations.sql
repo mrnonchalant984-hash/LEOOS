@@ -103,26 +103,27 @@ declare
   invitation_row public.organization_invitations%rowtype;
   organization_owner uuid;
   user_email text;
+  target_organization_id uuid;
   current_seats integer;
 begin
   if p_user_id is null or p_token_hash is null or p_token_hash !~ '^[a-f0-9]{64}$' then
     raise exception 'invalid_invitation_token';
   end if;
 
-  select i.organization_id into organization_id
+  select i.organization_id into target_organization_id
     from public.organization_invitations i
     where i.token_hash = p_token_hash and i.accepted_at is null and i.expires_at > now();
   if not found then raise exception 'invitation_invalid_or_expired'; end if;
 
-  perform 1 from public.organizations o where o.id = organization_id for update;
+  perform 1 from public.organizations o where o.id = target_organization_id for update;
   select * into invitation_row from public.organization_invitations i
-    where i.organization_id = organization_id and i.token_hash = p_token_hash
+    where i.organization_id = target_organization_id and i.token_hash = p_token_hash
       and i.accepted_at is null and i.expires_at > now()
     for update;
   if not found then raise exception 'invitation_invalid_or_expired'; end if;
 
   select o.owner_user_id into organization_owner
-    from public.organizations o where o.id = organization_id;
+    from public.organizations o where o.id = target_organization_id;
   select lower(p.email) into user_email from public.profiles p where p.id = p_user_id;
   if user_email is null or user_email <> lower(invitation_row.email) then
     raise exception 'invitation_email_mismatch';
@@ -143,25 +144,23 @@ begin
     )
   ) then raise exception 'team_plan_inactive'; end if;
 
-  select count(*) into current_seats from public.organization_members
-    where organization_members.organization_id = accept_team_invitation.organization_id;
+  select count(*) into current_seats from public.organization_members m
+    where m.organization_id = target_organization_id;
   if not exists (
     select 1 from public.organization_members m
-    where m.organization_members.organization_id = accept_team_invitation.organization_id
-      and m.user_id = p_user_id
+    where m.organization_id = target_organization_id and m.user_id = p_user_id
   ) and current_seats >= 5 then
     raise exception 'team_seat_limit_reached';
   end if;
 
   insert into public.organization_members (organization_id,user_id,role)
-    values (organization_id,p_user_id,invitation_row.role)
+    values (target_organization_id,p_user_id,invitation_row.role)
     on conflict (organization_id,user_id) do update set role = excluded.role;
   update public.organization_invitations set accepted_at = now(), token_hash = null
     where id = invitation_row.id;
 
-  return query select organization_id, invitation_row.role;
+  return query select target_organization_id, invitation_row.role;
 end;
 $$;
-
 revoke all on function public.accept_team_invitation(uuid,text) from public, anon, authenticated;
 grant execute on function public.accept_team_invitation(uuid,text) to service_role;
