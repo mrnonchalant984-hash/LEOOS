@@ -1,6 +1,6 @@
 import JSZip from 'jszip';
 import { randomUUID } from 'node:crypto';
-import { adminSupabase } from '@/lib/auth';
+import { adminSupabase, isPlatformOwner } from '@/lib/auth';
 import { normalizeIdePath } from '@/lib/ide-files';
 import { requireWorkspaceAccess, WorkspaceAccessError } from '@/lib/workspace-access';
 
@@ -96,6 +96,12 @@ async function persistArchive(userId: string, projectId: string, current: any, z
   if (error || !data) {
     await db.storage.from(WORKSPACE_SOURCE_BUCKET).remove([path]);
     throw new WorkspaceSourceError('Another workspace change was saved first. Reload the workspace and retry your edit.', 409);
+  }
+  const { data: staleRevisions } = await db.from('project_workspace_revisions')
+    .select('id,storage_path').eq('project_id', projectId).order('revision', { ascending: false }).range(30, 1000);
+  if (staleRevisions?.length) {
+    await db.from('project_workspace_revisions').delete().in('id', staleRevisions.map((row: any) => row.id));
+    await db.storage.from(WORKSPACE_SOURCE_BUCKET).remove(staleRevisions.map((row: any) => row.storage_path));
   }
   return { revision: nextRevision, totalBytes: total, fileCount: files.length };
 }
