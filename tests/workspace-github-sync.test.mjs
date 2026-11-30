@@ -22,6 +22,16 @@ test('workspace GitHub sync pushes to a feature branch and verifies the resultin
   assert.match(route, /default_branch: defaultBranch/);
 });
 
+test('GitHub pull refuses to overwrite local edits and verifies the remote head stayed stable', async () => {
+  const route = await read('app/api/workspaces/[id]/github-sync/route.ts');
+  assert.match(route, /localManifest\.revision !== lastSyncedRevision/);
+  assert.match(route, /localManifest\.revision\);/);
+  assert.match(route, /finalSha !== startingSha/);
+  assert.match(route, /syncError/);
+  const source = await read('lib/workspace-source.ts');
+  assert.match(source, /expectedRevision !== undefined/);
+});
+
 test('workspace GitHub sync excludes secrets and enforces bounded file uploads', async () => {
   const route = await read('app/api/workspaces/[id]/github/route.ts');
   assert.match(route, /safeSourcePath/);
