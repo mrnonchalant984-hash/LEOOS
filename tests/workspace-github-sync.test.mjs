@@ -24,6 +24,15 @@ test('workspace GitHub sync pushes to a feature branch and verifies the resultin
   assert.match(route, /default_branch: defaultBranch/);
 });
 
+test('Bram exposes separate Push GitHub and Pull GitHub actions with confirmation', async () => {
+  const component = await read('components/BramWorkspacePreview.tsx');
+  assert.match(component, /Push GitHub/);
+  assert.match(component, /Pull GitHub/);
+  assert.match(component, /action: 'pull', confirm: true/);
+  assert.match(component, /window\.confirm\('Pull the linked GitHub feature branch/);
+  assert.match(component, /bram:workspace-saved/);
+});
+
 test('GitHub pull refuses to overwrite local edits and verifies the remote head stayed stable', async () => {
   const route = await read('app/api/workspaces/[id]/github-sync/route.ts');
   assert.match(route, /localManifest\.revision !== lastSyncedRevision/);
