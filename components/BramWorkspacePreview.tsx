@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createBrowserClient } from '@supabase/ssr';
-import { ExternalLink, Monitor, RefreshCw, Smartphone } from 'lucide-react';
+import { ExternalLink, History, Monitor, RefreshCw, Smartphone } from 'lucide-react';
 
 type SelectedElement = { selector: string; tag: string; id: string; classes: string; text: string; color: string; backgroundColor: string; fontSize: string; fontFamily: string; margin: string; padding: string };
 type PreviewJob = {
@@ -38,6 +38,9 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit }: 
   const [viewport, setViewport] = useState<'desktop' | 'mobile'>('desktop');
   const [shareUrl, setShareUrl] = useState('');
   const [shareBusy, setShareBusy] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyBusy, setHistoryBusy] = useState(false);
+  const [historyRows, setHistoryRows] = useState<Array<{ revision: number; created_at: string | null; current: boolean }>>([]);
   const [githubBusy, setGithubBusy] = useState(false);
   const [githubConnection, setGithubConnection] = useState<{ repository_full_name: string; repository_url: string; default_branch: string; sync_branch?: string | null; last_synced_revision: number | null } | null>(null);
   const autoCreateAfterRef = useRef('');
@@ -109,6 +112,44 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit }: 
       });
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'GitHub synchronization failed.'); }
     finally { setGithubBusy(false); }
+  }
+
+  async function loadHistory() {
+    setHistoryBusy(true);
+    setError('');
+    try {
+      const accessToken = await getAccessToken();
+      const response = await fetch(`/api/workspaces/${encodeURIComponent(projectId)}/source?history=1`, {
+        headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {}, cache: 'no-store',
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Version history could not be loaded.');
+      setHistoryRows(Array.isArray(data.data?.revisions) ? data.data.revisions : []);
+      setHistoryOpen(true);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Version history could not be loaded.'); }
+    finally { setHistoryBusy(false); }
+  }
+
+  async function restoreHistoryRevision(revision: number) {
+    if (!window.confirm(`Restore workspace revision ${revision}? Your current source will be saved as a new revision first.`)) return;
+    setHistoryBusy(true);
+    setError('');
+    try {
+      const accessToken = await getAccessToken();
+      const headers = { 'Content-Type': 'application/json', ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) };
+      const manifestResponse = await fetch(`/api/workspaces/${encodeURIComponent(projectId)}/source`, { headers, cache: 'no-store' });
+      const manifest = await manifestResponse.json().catch(() => ({}));
+      if (!manifestResponse.ok) throw new Error(manifest.error || 'Current workspace revision could not be loaded.');
+      const response = await fetch(`/api/workspaces/${encodeURIComponent(projectId)}/source`, {
+        method: 'PUT', headers,
+        body: JSON.stringify({ action: 'restore', restore_revision: revision, revision: manifest.data.revision }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Workspace revision could not be restored.');
+      await loadHistory();
+      window.dispatchEvent(new CustomEvent('bram:workspace-saved', { detail: { projectId, savedAt: new Date().toISOString() } }));
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Workspace revision could not be restored.'); }
+    finally { setHistoryBusy(false); }
   }
 
   const refresh = useCallback(async () => {
@@ -228,6 +269,7 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit }: 
         <div className="flex items-center gap-1">
           <button type="button" onClick={() => setViewport('desktop')} aria-pressed={viewport === 'desktop'} aria-label="Desktop preview" className={'rounded-lg p-2 ' + (viewport === 'desktop' ? 'bg-slate-100' : 'text-slate-400')}><Monitor size={15}/></button>
           <button type="button" onClick={() => setViewport('mobile')} aria-pressed={viewport === 'mobile'} aria-label="Mobile preview" className={'rounded-lg p-2 ' + (viewport === 'mobile' ? 'bg-slate-100' : 'text-slate-400')}><Smartphone size={15}/></button>
+          <button type="button" onClick={() => void loadHistory()} disabled={historyBusy} aria-label="Workspace version history" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 disabled:opacity-50"><History size={15}/></button>
           <button type="button" onClick={() => void refresh().catch(cause => setError(cause instanceof Error ? cause.message : 'Preview status could not be loaded.'))} aria-label="Refresh preview status" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><RefreshCw size={15}/></button>
           {url && <a href={url} target="_blank" rel="noopener noreferrer" aria-label="Open preview in a new tab" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><ExternalLink size={15}/></a>}
           {url && <button type="button" onClick={() => void createShare()} disabled={shareBusy} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50">{shareBusy ? 'Sharing…' : 'Share preview'}</button>}
@@ -235,6 +277,7 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit }: 
 
         </div>
       </header>
+      {historyOpen && <section className="border-b border-slate-200 bg-white px-3 py-3 text-slate-900"><div className="mb-2 flex items-center justify-between"><p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Workspace versions</p><button type="button" onClick={() => setHistoryOpen(false)} className="text-xs text-slate-500">Close</button></div>{historyRows.length ? <div className="max-h-32 space-y-1 overflow-auto">{historyRows.map(row => <div key={row.revision} className="flex items-center justify-between gap-2 rounded-md bg-slate-50 px-2 py-1.5 text-[11px]"><span className="text-slate-600">Revision {row.revision}{row.current ? ' · Current' : ''}</span>{!row.current && <button type="button" disabled={historyBusy} onClick={() => void restoreHistoryRevision(row.revision)} className="font-semibold text-indigo-600 disabled:opacity-50">Restore</button>}</div>)}</div> : <p className="text-xs text-slate-500">No saved revisions yet.</p>}</section>}
       {selectedElement && <section className="border-b border-violet-200 bg-violet-50 px-3 py-3 text-slate-900">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-wider text-violet-700">Selected element</p><p className="truncate text-xs font-semibold">{selectedElement.selector}</p><p className="mt-1 line-clamp-2 text-[11px] text-slate-600">{selectedElement.text || `<${selectedElement.tag}> · no visible text`}</p></div>
