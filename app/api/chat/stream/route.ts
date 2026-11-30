@@ -44,6 +44,15 @@ export async function POST(req: NextRequest) {
   if (!/^[0-9a-f-]{36}$/i.test(sessionId) || !message || message.length > 20_000) {
     return NextResponse.json({ error: 'A valid chat session and message are required.' }, { status: 400 });
   }
+  const owner = isPlatformOwner(ctx.profile);
+  const plan = await getEffectiveUserPlan(ctx.user.id, owner);
+  if (plan.key === 'free' && !owner) {
+    if (!ctx.user.email_confirmed_at) return NextResponse.json({ error: 'Verify your email address before using the Free plan.' }, { status: 403 });
+    const monthlyLimit = await enforceUserRateLimit(ctx.user.id, 'braverton-free-chat-monthly', 30, 30 * 24 * 60 * 60);
+    if (monthlyLimit) return monthlyLimit;
+    const dailyLimit = await enforceUserRateLimit(ctx.user.id, 'braverton-free-chat-daily', 5, 24 * 60 * 60);
+    if (dailyLimit) return dailyLimit;
+  }
   const model = typeof body.model === 'string' && body.model.length <= 160 ? body.model : getDefaultTextModel();
   const db = adminSupabase();
   const { data: chat, error: chatError } = await db.from('chats_v2').select('messages,user_id').eq('id', sessionId).maybeSingle();
