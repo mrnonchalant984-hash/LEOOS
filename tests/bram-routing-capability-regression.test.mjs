@@ -75,7 +75,8 @@ test('native Vercel and Supabase tools require verified customer connections', (
 test('Vercel and Supabase mutations require signed, exact-scope approval at the integration API boundary', async () => {
   const integration = await readFile(new URL('../app/api/integrations/[provider]/[action]/route.ts', import.meta.url), 'utf8');
   assert.match(integration, /verifyPlatformApprovalToken\(/);
-  assert.match(integration, /'vercel:create-project'/);\n  assert.match(integration, /'supabase:apply-migration'/);
+  assert.match(integration, /'vercel:create-project'/);
+  assert.match(integration, /'supabase:apply-migration'/);
   assert.match(integration, /valid, unexpired approval for this exact operation, target, and parameter set/);
   assert.match(integration, /framework.length > 64/);
 });
