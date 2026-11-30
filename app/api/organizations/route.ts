@@ -18,12 +18,12 @@ export async function GET(req: NextRequest) {
   if (profilesError) return NextResponse.json({ error: 'Team member details could not be loaded.' }, { status: 503 });
   const profileById = new Map((profiles || []).map(profile => [profile.id, profile]));
   const organizations = await Promise.all((data || []).map(async org => {
-    const plan = await getEffectiveUserPlan(org.owner_user_id, false, false);
+    const plan = await getEffectiveUserPlan(org.owner_user_id, org.owner_user_id === ctx.user.id && isPlatformOwner(ctx.profile), false);
     return {
       ...org,
       is_owner: org.owner_user_id === ctx.user.id,
-      team_active: plan.key === 'team',
-      seat_limit: plan.key === 'team' ? plan.limits.seats : 0,
+      team_active: plan.key === 'team' || plan.owner,
+      seat_limit: plan.owner ? 5 : plan.key === 'team' ? plan.limits.seats : 0,
       organization_invitations: org.owner_user_id === ctx.user.id ? (org.organization_invitations || []).filter((invitation: any) => !invitation.accepted_at && new Date(invitation.expires_at) > new Date()) : [],
       organization_members: (org.organization_members || []).map((member: any) => ({
         ...member,
