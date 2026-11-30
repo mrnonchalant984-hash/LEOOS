@@ -26,7 +26,10 @@ test('Cloudflare Worker preview validator accepts static bundles and full Next.j
     'assets/site.css': 'body { font-family: sans-serif; }',
   });
   assert.equal(staticResult.ok, true);
-  if (staticResult.ok) assert.equal(staticResult.framework, 'static');
+  if (staticResult.ok) {
+    assert.equal(staticResult.framework, 'static');
+    assert.match(staticResult.files['index.html'], /data-braverton-preview-bridge/);
+  }
 
   const nextResult = validateCloudflareWorkerPreviewFiles({
     'package.json': JSON.stringify({ dependencies: { next: '14.1.0', react: '18.2.0', 'react-dom': '18.2.0' } }),
@@ -35,7 +38,11 @@ test('Cloudflare Worker preview validator accepts static bundles and full Next.j
     'tsconfig.json': '{}',
   });
   assert.equal(nextResult.ok, true);
-  if (nextResult.ok) assert.equal(nextResult.framework, 'nextjs');
+  if (nextResult.ok) {
+    assert.equal(nextResult.framework, 'nextjs');
+    assert.match(nextResult.files['public/braverton-preview-bridge.js'], /braverton:preview-select/);
+    assert.match(nextResult.files['app/layout.tsx'], /braverton-preview-bridge\\.js/);
+  }
 });
 
 test('Cloudflare Worker preview validator rejects traversal, hidden files, secrets, and unsupported frameworks', () => {
