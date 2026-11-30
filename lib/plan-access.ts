@@ -1,7 +1,7 @@
 import { adminSupabase } from '@/lib/auth';
 import { getPlan, type PlanKey } from '@/lib/pricing';
 
-export async function getEffectiveUserPlan(userId: string, isOwner = false) {
+export async function getEffectiveUserPlan(userId: string, isOwner = false, includeTeamSeat = true) {
   if (isOwner) {
     return {
       ...getPlan('unlimited'),
@@ -50,6 +50,8 @@ export async function getEffectiveUserPlan(userId: string, isOwner = false) {
     const planKey = (key in { free:1, standard:1, pro:1, unlimited:1, business:1, team:1 } ? key : 'free') as PlanKey;
     return { ...getPlan(planKey), owner: false, subscription: data };
   }
+
+  if (!includeTeamSeat) return { ...getPlan('free'), owner: false, subscription: null };
 
   // Team seats inherit the organization owner's active Team subscription.
   // The membership row is the authorization boundary; no email-domain matching
