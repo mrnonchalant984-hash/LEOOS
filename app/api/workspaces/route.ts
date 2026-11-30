@@ -61,10 +61,12 @@ export async function POST(req: NextRequest) {
     if (!owner && !canWriteOrganization(role)) return NextResponse.json({ error: 'Team owner, admin, or developer access is required to create a shared project.' }, { status: 403 });
   }
   const db = adminSupabase();
-  const { data: createdRows, error } = await db.rpc('create_project_with_limit', {
+  const { data: createdRows, error } = await db.rpc('create_project_with_limit_v2', {
     p_actor_user_id: auth.user.id,
     p_organization_id: organizationId,
     p_project_name: name,
+    p_project_type: 'web_app',
+    p_files: {},
     p_project_limit: owner ? 2_147_483_647 : projectLimit,
   });
   if (error) {
