@@ -52,12 +52,12 @@ test('Bram visual selection is routed into the real project-edit request', () =>
   const preview = readFileSync(new URL('../components/BramWorkspacePreview.tsx', import.meta.url), 'utf8');
   assert.match(preview, /onRequestEdit/);
   assert.match(preview, /Edit the selected element in the real project source files/);
-  assert.match(widget, /selected_element: selectedPreviewElement/);
+  assert.match(widget, /selected_element: previewElementForRequest/);
   assert.match(widget, /setSelectedPreviewElement\(element\)/);
 });
 
 test('Team project source permissions distinguish editors from viewers', async () => {
-  const source = readFileSync(new URL('../lib/workspace-source.ts', import.meta.url), 'utf8');
-  assert.match(source, /\['ADMIN', 'DEVELOPER'\]/);
-  assert.match(source, /read-only for this project/);
+  const access = readFileSync(new URL('../lib/workspace-access.ts', import.meta.url), 'utf8');
+  assert.match(access, /role === 'ADMIN' \|\| role === 'DEVELOPER'/);
+  assert.match(access, /read-only for this project/);
 });
