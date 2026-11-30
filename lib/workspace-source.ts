@@ -1,6 +1,7 @@
 import JSZip from 'jszip';
 import { randomUUID } from 'node:crypto';
 import { adminSupabase } from '@/lib/auth';
+import { getProjectAccess } from '@/lib/project-access';
 import { normalizeIdePath } from '@/lib/ide-files';
 
 export const WORKSPACE_SOURCE_BUCKET = 'leo-files';
@@ -115,8 +116,8 @@ async function persistArchive(userId: string, projectId: string, current: any, z
 export async function assertWorkspaceAccess(userId: string, projectId: string, requireWrite = false) { return loadProject(userId, projectId, requireWrite); }
 
 export async function getWorkspaceManifest(userId: string, projectId: string): Promise<SourceManifest> {
-  await loadProject(userId, projectId);
-  const record = await ensureRecord(userId, projectId);
+  const project = await loadProject(userId, projectId);
+  const record = await ensureRecord(project.user_id, projectId);
   const zip = await readArchive(record.storage_path);
   const files: SourceEntry[] = [];
   for (const f of Object.values(zip.files) as any[]) {
@@ -145,7 +146,7 @@ export async function importWorkspaceZip(userId: string, projectId: string, byte
     if (entry.unixPermissions && ((Number(entry.unixPermissions) & 0o170000) === 0o120000)) throw new WorkspaceSourceError('Symbolic links are not permitted in uploaded projects.', 422);
     clean.file(path, await entry.async('nodebuffer'));
   }
-  const result = await persistArchive(userId, projectId, current, clean);
+  const result = await persistArchive(project.user_id, projectId, current, clean);
   return result;
 }
 
@@ -173,19 +174,19 @@ export async function writeWorkspaceTextFile(userId: string, projectId: string, 
   if (Number(expectedRevision) !== Number(current.revision || 0)) throw new WorkspaceSourceError('The workspace changed since it was opened. Reload before saving.', 409);
   const zip = await readArchive(current.storage_path);
   zip.file(path, bytes);
-  const result = await persistArchive(userId, projectId, current, zip);
+  const result = await persistArchive(project.user_id, projectId, current, zip);
   return { path, ...result };
 }
 
 export async function deleteWorkspaceFile(userId: string, projectId: string, rawPath: unknown, expectedRevision: unknown) {
   const path = safeSourcePath(rawPath);
-  await loadProject(userId, projectId);
-  const current = await ensureRecord(userId, projectId);
+  const project = await loadProject(userId, projectId, 'write');
+  const current = await ensureRecord(project.user_id, projectId);
   if (Number(expectedRevision) !== Number(current.revision || 0)) throw new WorkspaceSourceError('The workspace changed since it was opened. Reload before deleting.', 409);
   const zip = await readArchive(current.storage_path);
   if (!zip.file(path)) throw new WorkspaceSourceError('File not found.', 404);
   zip.remove(path);
-  return { path, ...(await persistArchive(userId, projectId, current, zip)) };
+  return { path, ...(await persistArchive(project.user_id, projectId, current, zip)) };
 }
 
 
@@ -261,4 +262,18 @@ export async function restoreWorkspaceRevision(userId: string, projectId: string
   try { zip = await JSZip.loadAsync(Buffer.from(await blob.arrayBuffer()), { checkCRC32: true, createFolders: false }); }
   catch { throw new WorkspaceSourceError('The selected revision archive is corrupted.', 422); }
   return { restoredFrom: revision, ...(await persistArchive(userId, projectId, current, zip)) };
+}
+
+export async function restoreWorkspaceSourceVersion(userId: string, projectId: string, targetRevision: number) {
+  const project = await loadProject(userId, projectId, 'write');
+  const ownerId = project.user_id;
+  const current = await ensureRecord(ownerId, projectId);
+  const { data: version, error } = await adminSupabase().from('project_workspace_source_versions')
+    .select('storage_path,revision').eq('project_id', projectId).eq('user_id', ownerId)
+    .eq('revision', targetRevision).maybeSingle();
+  if (error) throw new WorkspaceSourceError('Version history could not be loaded.', 503);
+  if (!version) throw new WorkspaceSourceError('That saved version no longer exists.', 404);
+  const targetZip = await readArchive(version.storage_path);
+  const result = await persistArchive(ownerId, projectId, current, targetZip);
+  return { restored_from_revision: targetRevision, ...result };
 }
