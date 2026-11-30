@@ -4,6 +4,7 @@ import { authenticateApiKey } from '@/lib/api-auth';
 import { getDefaultTextModel } from '@/lib/ai/model-catalog';
 import { generateText } from '@/lib/ai/provider-registry';
 import { generateWithExplicitFallback, getSafeFallbackModel } from '@/lib/ai/provider-fallback';
+import { FREE_HOSTING_TRIAL_DAYS } from '@/lib/pricing';
 import { getEffectiveUserPlan, planAllows } from '@/lib/plan-access';
 import type { ProjectType } from '@/lib/pricing';
 import { getBuilderAvailability, getExternalModelBuilderAvailability } from '@/lib/builders/providers';
@@ -617,7 +618,7 @@ export async function POST(req: NextRequest) {
         p_project_id: customerProjectId,
         p_owner_user_id: ctx.user.id,
         p_client_email: String(body.client_email || ctx.profile.email || ''),
-        p_trial_days: Number(process.env.HOSTING_TRIAL_DAYS || 90),
+        p_trial_days: FREE_HOSTING_TRIAL_DAYS,
       });
       if (trialError) {
         hostingTrialError = trialError.message;
