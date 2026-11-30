@@ -24,7 +24,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     db.from('organization_members').select('user_id').eq('organization_id', id).eq('user_id', profile.id).maybeSingle(),
   ]);
   if (countError || existingError) return NextResponse.json({ error: 'Team seat availability could not be checked.' }, { status: 503 });
-  if (!existingMember && (memberCount || 0) + 1 >= entitlement.limits.seats) {
+  if (!existingMember && (memberCount || 0) + 1 > entitlement.limits.seats) {
     return NextResponse.json({ error: `Your ${entitlement.name} plan includes ${entitlement.limits.seats} seat(s), including the owner. Upgrade to add more teammates.` }, { status: 409 });
   }
   const { data, error } = await db.from('organization_members').upsert({ organization_id: id, user_id: profile.id, role }, { onConflict: 'organization_id,user_id' }).select('organization_id,user_id,role,created_at').single();
