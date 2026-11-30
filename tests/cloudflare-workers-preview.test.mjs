@@ -28,7 +28,8 @@ test('Cloudflare Worker preview validator accepts static bundles and full Next.j
   assert.equal(staticResult.ok, true);
   if (staticResult.ok) {
     assert.equal(staticResult.framework, 'static');
-    assert.match(staticResult.files['index.html'], /data-braverton-preview-bridge/);
+    assert.match(staticResult.files['index.html'], /<script src="\\/braverton-preview-bridge\\.js" defer><\\/script>/);
+    assert.match(staticResult.files['braverton-preview-bridge.js'], /braverton:preview-select/);
   }
 
   const nextResult = validateCloudflareWorkerPreviewFiles({
