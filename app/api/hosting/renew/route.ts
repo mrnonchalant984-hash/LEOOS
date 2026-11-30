@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Hosting payments are not configured.' }, { status: 503 });
   }
 
-  const amount = Number(process.env.HOSTING_RENEWAL_AMOUNT_KOBO);
+  const amount = Number(process.env.HOSTING_RENEWAL_AMOUNT_KOBO || HOSTING_RENEWAL_PRICE_KOBO);
   if (!Number.isSafeInteger(amount) || amount <= 0) {
     return NextResponse.json({ error: 'Hosting renewal pricing is not configured.' }, { status: 503 });
   }
