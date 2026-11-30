@@ -28,7 +28,7 @@ test('Cloudflare Worker preview validator accepts static bundles and full Next.j
   assert.equal(staticResult.ok, true);
   if (staticResult.ok) {
     assert.equal(staticResult.framework, 'static');
-    assert.match(staticResult.files['index.html'], /<script src="\\/braverton-preview-bridge\\.js" defer><\\/script>/);
+    assert.match(staticResult.files['index.html'], /<script src="\/braverton-preview-bridge\.js" defer><\/script>/);
     assert.match(staticResult.files['braverton-preview-bridge.js'], /braverton:preview-select/);
   }
 
@@ -42,7 +42,7 @@ test('Cloudflare Worker preview validator accepts static bundles and full Next.j
   if (nextResult.ok) {
     assert.equal(nextResult.framework, 'nextjs');
     assert.match(nextResult.files['public/braverton-preview-bridge.js'], /braverton:preview-select/);
-    assert.match(nextResult.files['app/layout.tsx'], /braverton-preview-bridge\\.js/);
+    assert.match(nextResult.files['app/layout.tsx'], /braverton-preview-bridge\.js/);
   }
 });
 
