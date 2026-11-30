@@ -24,7 +24,7 @@ test('platform capability reporting does not imply unrestricted database adminis
 });
 
 test('Vercel management gaps and Supabase admin boundaries are reported honestly', () => {
-  assert.match(capabilities, /deployment-status reads and project creation, Git-based production deployment, and deployment deletion/);
+  assert.match(capabilities, /deployment-status and bounded build-log reads, safe project-settings inspection, project creation/);
   assert.match(capabilities, /bounded build-log reads, safe project-settings inspection/);
   assert.match(capabilities, /metadata-only schema inspection \(schemas, tables, columns, RLS flags, and policies\)/);
 });
