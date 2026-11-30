@@ -34,6 +34,17 @@ test('Team member and project limits are serialized in database functions', asyn
   assert.match(workspaceRoute, /rpc\('create_project_with_limit'/);
 });
 
+test('Customer organizations page exposes real five-seat member and role management', async () => {
+  const page = await read('app/organizations/page.tsx');
+  const route = await read('app/api/organizations/route.ts');
+  assert.match(page, /Add a teammate/);
+  assert.match(page, /Save role/);
+  assert.match(page, /Remove this member from the organization/);
+  assert.match(page, /seatsUsed\/seatLimit/);
+  assert.match(route, /is_owner: org\.owner_user_id === ctx\.user\.id/);
+  assert.match(route, /organization_members/);
+});
+
 test('Organization creation requires a directly held Team entitlement', async () => {
   const route = await read('app/api/organizations/route.ts');
   assert.match(route, /getEffectiveUserPlan\(ctx\.user\.id, false, false\)/);
