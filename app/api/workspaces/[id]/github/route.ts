@@ -67,7 +67,7 @@ export async function POST(req: NextRequest, { params }: Context) {
     if (body.confirm !== true) throw new WorkspaceSourceError('Confirm the GitHub sync after reviewing the repository and proposed branch.', 400);
     const manifest = await getWorkspaceManifest(auth.user.id, id);
     if (!manifest.files.length) return NextResponse.json({ error: 'Add or import project source files before syncing to GitHub.' }, { status: 409 });
-    const githubAuth = await getGithubAuth(project.user_id);
+    const githubAuth = await getGithubAuth(auth.user.id);
     const db = adminSupabase();
     const { data: existing, error: existingError } = await db.from('project_github_connections').select('*').eq('project_id', id).maybeSingle();
     if (existingError) throw existingError;
