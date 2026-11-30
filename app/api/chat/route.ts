@@ -499,6 +499,12 @@ export async function POST(req: NextRequest) {
       builderContext = `\nRequested project type: ${requestedProjectType}. Current builder state: ${projectBuilder.message} Never claim a project has been created, built, tested, or deployed until the corresponding operation confirms it.`;
     }
     const agentPlan = ctx ? await getEffectiveUserPlan(ctx.user.id, owner) : null;
+    if (ctx && agentPlan?.key === 'free' && !owner && mode === 'normal') {
+      const monthlyLimit = await enforceUserRateLimit(ctx.user.id, 'braverton-free-chat-monthly', 30, 30 * 24 * 60 * 60);
+      if (monthlyLimit) return monthlyLimit;
+      const dailyLimit = await enforceUserRateLimit(ctx.user.id, 'braverton-free-chat-daily', 5, 24 * 60 * 60);
+      if (dailyLimit) return dailyLimit;
+    }
     const availableSkills = ctx ? await listSkills(ctx.user.id) : await listSkills();
     if (ctx && agentPlan && !owner && /\bdesign system\b/i.test(message) && !['business', 'unlimited'].includes(agentPlan.key)) {
       return NextResponse.json({ error: "Design system workflows are available on the Business plan." }, { status: 403 });
