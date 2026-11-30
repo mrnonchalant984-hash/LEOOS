@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
+import JSZip from 'jszip';
 import { adminSupabase, getProfile, isPlatformOwner } from '@/lib/auth';
 import { getEffectiveUserPlan, planAllows } from '@/lib/plan-access';
 import { getProjectAccess } from '@/lib/project-access';
+import { downloadWorkspaceArchive, WorkspaceSourceError } from '@/lib/workspace-source';
 import { getCloudflarePreviewConfig } from '@/lib/cloudflare-preview/config';
 import {
   MAX_CLOUDFLARE_PREVIEW_FILE_BYTES,
@@ -12,6 +14,26 @@ import {
 
 type RouteContext = { params: Promise<{ id: string }> };
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+async function resolvePreviewSource(userId: string, projectId: string, fallback: unknown) {
+  try {
+    const archive = await downloadWorkspaceArchive(userId, projectId);
+    const zip = await JSZip.loadAsync(archive, { checkCRC32: true, createFolders: false });
+    const files: Record<string, string> = {};
+    for (const entry of Object.values(zip.files) as any[]) {
+      if (entry.dir) continue;
+      const path = String(entry.name || '');
+      if (!path || path.split('/').some(part => !part || part.startsWith('.') || part === '..')) continue;
+      const bytes = await entry.async('nodebuffer');
+      if (bytes.includes(0)) continue;
+      files[path] = bytes.toString('utf8');
+    }
+    return Object.keys(files).length ? files : fallback;
+  } catch (error) {
+    if (error instanceof WorkspaceSourceError && error.status === 404) return fallback;
+    throw error;
+  }
+}
 
 function unavailableResponse() {
   return NextResponse.json({
@@ -85,7 +107,10 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
     return NextResponse.json({ error: 'Previews are not included for this project type or plan.' }, { status: 403 });
   }
 
-  const validation = validateCloudflareWorkerPreviewFiles(project.files);
+  let previewSource: unknown;
+  try { previewSource = await resolvePreviewSource(context.user.id, id, project.files); }
+  catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : 'Workspace source could not be loaded for preview.' }, { status: error instanceof WorkspaceSourceError ? error.status : 503 }); }
+  const validation = validateCloudflareWorkerPreviewFiles(previewSource);
   if (!validation.ok) {
     const error = validation.code === 'missing_index'
       ? 'A root index.html or supported Next.js app entry is required for a preview.'
