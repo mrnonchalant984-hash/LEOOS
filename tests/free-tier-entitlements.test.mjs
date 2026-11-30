@@ -51,6 +51,7 @@ test('Team organization membership enforces plan seat limits server-side', async
   assert.match(route, /getEffectiveUserPlan/);
   assert.match(route, /entitlement\.limits\.seats/);
   assert.match(route, /memberCount/);
+  assert.match(route, /\(memberCount \|\| 0\) \+ 1 > entitlement\.limits\.seats/);
 });
 
 test('Streamed and non-streamed Free chat share verified-email and rolling quota gates', async () => {
