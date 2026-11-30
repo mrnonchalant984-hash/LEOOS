@@ -24,8 +24,9 @@ test('Hosting uses the approved 90-day trial and NGN 10,000 renewal price', () =
 test('Free chat requires a verified email and consumes daily and monthly shared limits', async () => {
   const route = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
   assert.match(route, /email_confirmed_at/);
-  assert.match(route, /braverton-free-chat-monthly/);
-  assert.match(route, /braverton-free-chat-daily/);
+  assert.match(route, /const bucketPrefix = agentPlan\.key === 'free' \? 'braverton-free-chat'/);
+  assert.match(route, /\$\{bucketPrefix\}-monthly/);
+  assert.match(route, /\$\{bucketPrefix\}-daily/);
   assert.match(route, /agentPlan\.limits\.monthlyMessages/);
   assert.match(route, /agentPlan\.limits\.dailyMessages/);
 });
@@ -58,8 +59,9 @@ test('Team organization membership enforces plan seat limits server-side', async
 test('Streamed and non-streamed Free chat share verified-email and rolling quota gates', async () => {
   const stream = await readFile(new URL('../app/api/chat/stream/route.ts', import.meta.url), 'utf8');
   assert.match(stream, /email_confirmed_at/);
-  assert.match(stream, /braverton-free-chat-monthly/);
-  assert.match(stream, /braverton-free-chat-daily/);
+  assert.match(stream, /const bucketPrefix = plan\.key === 'free' \? 'braverton-free-chat'/);
+  assert.match(stream, /\$\{bucketPrefix\}-monthly/);
+  assert.match(stream, /\$\{bucketPrefix\}-daily/);
 });
 
 test('Rolling 30-day chat quota is accepted by the database limiter', async () => {
