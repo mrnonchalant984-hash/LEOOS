@@ -10,6 +10,8 @@ test('workspace GitHub sync requires an explicit confirmation and uses the custo
   assert.match(route, /assertWorkspaceAccess\(auth\.user\.id, id, true\)/);
   assert.match(route, /body\.confirm !== true/);
   assert.match(route, /getGitHubAppInstallationTokenForId/);
+  assert.match(route, /getGithubAuth\(auth\.user\.id\)/);
+  assert.doesNotMatch(route, /getGithubAuth\(project\.user_id\)/);
   assert.match(route, /workspace-github-sync/);
 });
 
