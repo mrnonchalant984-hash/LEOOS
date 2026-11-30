@@ -16,7 +16,7 @@ import { validateIdeFiles } from '@/lib/ide-files';
 import { POST as buildDeployPost } from '@/app/api/build-deploy/route';
 import { mcpToolGrantedToAgent } from '@/lib/agents/mcp-capabilities';
 import { recordBramExecutionEvent } from '@/lib/bram/execution-events';
-import { getWorkspaceManifest, readWorkspaceTextFile, writeWorkspaceTextFile, WorkspaceSourceError } from '@/lib/workspace-source';
+import { assertWorkspaceAccess, getWorkspaceManifest, readWorkspaceTextFile, writeWorkspaceTextFile, WorkspaceSourceError } from '@/lib/workspace-source';
 
 type RemoteToolReference = {
   kind: 'remote';
@@ -493,25 +493,33 @@ export async function createUserAssistantTools(
     if (reference.kind === 'get_project_files') {
       const projectId = typeof args.project_id === 'string' ? args.project_id : '';
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId)) return { text: 'Provide a valid project UUID.', isError: true };
-      const { data, error } = await db.from('projects').select('id,project_name,type,files').eq('id', projectId).eq('user_id', userId).maybeSingle();
-      if (error || !data) return { text: 'Project files could not be loaded or the project is not owned by this account.', isError: true };
-      const allFiles = data.files && typeof data.files === 'object' && !Array.isArray(data.files) ? data.files as Record<string, unknown> : {};
-      const requestedPaths = Array.isArray(args.paths) ? args.paths.filter((path): path is string => typeof path === 'string').slice(0, 250) : null;
-      const selected = Object.fromEntries(Object.entries(allFiles).filter(([path, content]) => (!requestedPaths || requestedPaths.includes(path)) && typeof content === 'string').slice(0, 250));
-      const bytes = Buffer.byteLength(JSON.stringify(selected));
-      if (bytes > 1_500_000) return { text: 'The selected source files exceed the chat retrieval limit. Request fewer exact paths.', isError: true };
-      return { text: JSON.stringify({ project_id: data.id, project_name: data.project_name, type: data.type, files: selected, file_count: Object.keys(selected).length, persisted: true }) };
+      try {
+        const project = await assertWorkspaceAccess(userId, projectId, false);
+        const manifest = await getWorkspaceManifest(userId, projectId);
+        const requestedPaths = Array.isArray(args.paths) ? args.paths.filter((path): path is string => typeof path === 'string').slice(0, 250) : null;
+        const entries = manifest.files.filter(entry => entry.kind === 'text' && (!requestedPaths || requestedPaths.includes(entry.path))).slice(0, 250);
+        const selected: Record<string, string> = {};
+        for (const entry of entries) {
+          const file = await readWorkspaceTextFile(userId, projectId, entry.path);
+          selected[entry.path] = file.content;
+          if (Buffer.byteLength(JSON.stringify(selected)) > 1_500_000) return { text: 'The selected source files exceed the chat retrieval limit. Request fewer exact paths.', isError: true };
+        }
+        return { text: JSON.stringify({ project_id: project.id, project_name: project.project_name, type: project.type, revision: manifest.revision, files: selected, file_count: Object.keys(selected).length, persisted: true }) };
+      } catch (error) {
+        return { text: error instanceof Error ? error.message : 'Project files could not be loaded for this account.', isError: true };
+      }
     }
     if (reference.kind === 'get_build_status') {
       const projectId = typeof args.project_id === 'string' ? args.project_id : '';
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId)) return { text: 'Provide a valid project UUID.', isError: true };
-      const { data: project, error: projectError } = await db.from('projects').select('id,project_name,type,status,progress').eq('id', projectId).eq('user_id', userId).maybeSingle();
-      if (projectError || !project) return { text: 'Project not found in this account or its status is temporarily unavailable.', isError: true };
-      const { data: websiteProject, error: websiteError } = await db.from('website_projects').select('id,status,live_url,build_status,build_step').eq('source_project_id', projectId).eq('owner_user_id', userId).maybeSingle();
+      let project;
+      try { project = await assertWorkspaceAccess(userId, projectId, false); }
+      catch { return { text: 'Project not found or its status is not available to this account.', isError: true }; }
+      const { data: websiteProject, error: websiteError } = await db.from('website_projects').select('id,status,live_url,build_status,build_step').eq('source_project_id', projectId).eq('owner_user_id', project.user_id).maybeSingle();
       if (websiteError) return { text: 'Build status is temporarily unavailable. Retry the status check.', isError: true };
       if (!websiteProject) return { text: JSON.stringify({ project, build: null, message: 'No website build workspace is linked to this project yet.' }) };
       const [builds, events] = await Promise.all([
-        db.from('project_builds').select('id,provider,status,step,deployment_id,deployment_url,error,created_at,started_at,completed_at').eq('website_project_id', websiteProject.id).eq('owner_user_id', userId).order('created_at', { ascending: false }).limit(5),
+        db.from('project_builds').select('id,provider,status,step,deployment_id,deployment_url,error,created_at,started_at,completed_at').eq('website_project_id', websiteProject.id).eq('owner_user_id', project.user_id).order('created_at', { ascending: false }).limit(5),
         db.from('deployment_events').select('event_type,status,message,created_at').eq('website_project_id', websiteProject.id).order('created_at', { ascending: false }).limit(10),
       ]);
       if (builds.error || events.error) return { text: 'Build history could not be loaded. Check database migrations and retry.', isError: true };
