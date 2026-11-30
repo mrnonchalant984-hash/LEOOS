@@ -123,11 +123,12 @@ export async function getWorkspaceManifest(userId: string, projectId: string): P
   return { projectId, revision: Number(record.revision || 0), files, totalBytes: Number(record.total_bytes || 0), updatedAt: record.updated_at || null };
 }
 
-export async function importWorkspaceZip(userId: string, projectId: string, bytes: Buffer) {
+export async function importWorkspaceZip(userId: string, projectId: string, bytes: Buffer, expectedRevision?: unknown) {
   if (bytes.length < 4 || bytes.length > WORKSPACE_SOURCE_MAX_ARCHIVE_BYTES) throw new WorkspaceSourceError('ZIP uploads must be between 4 bytes and 25 MB.', 413);
   if (bytes[0] !== 0x50 || bytes[1] !== 0x4b) throw new WorkspaceSourceError('Upload a valid ZIP archive.', 415);
   const project = await loadProject(userId, projectId, true);
   const current = await ensureRecord(project.user_id, projectId);
+  if (expectedRevision !== undefined && Number(expectedRevision) !== Number(current.revision || 0)) throw new WorkspaceSourceError('The workspace changed while the GitHub pull was being prepared. Nothing was overwritten; reload and retry.', 409);
   let zip: JSZip;
   try { zip = await JSZip.loadAsync(bytes, { checkCRC32: true, createFolders: false }); }
   catch { throw new WorkspaceSourceError('The ZIP archive is invalid, encrypted, or corrupted.', 422); }
