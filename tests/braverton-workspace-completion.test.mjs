@@ -32,7 +32,7 @@ test('GitHub sync supports feature-branch push, pull, secret filtering, conflict
   assert.match(route, /isSensitiveGithubPath/);
   assert.match(route, /containsGithubSecret/);
   assert.match(route, /last_commit_sha/);
-  assert.match(route, /branch changed since the last sync/);
+  assert.match(route, /branch has advanced since the last sync/);
   assert.match(route, /force: false/);
   assert.match(route, /verifiedRef\.object\?\.sha/);
   const migration = await read('supabase/migrations/20261130162500_project_github_connections.sql');
@@ -61,7 +61,7 @@ test('Bram visual selection edits real archive files with revision checks', asyn
   assert.match(component, /Apply spacing via Bram/);
   assert.match(component, /Apply font via Bram/);
   const widget = await read('components/LEOWidget.tsx');
-  assert.match(widget, /selected_element: selectedPreviewElement/);
+  assert.match(widget, /selected_element: previewElementForRequest/);
   assert.match(widget, /!selectedPreviewElement/);
   const chat = await read('app/api/chat/route.ts');
   assert.match(chat, /USER-SELECTED PREVIEW ELEMENT/);
