@@ -90,6 +90,7 @@ export async function POST(req: NextRequest, { params }: Context) {
       const defaultBranch = String(info.default_branch || '');
       if (!isSafeGithubRef(defaultBranch)) throw new Error('GitHub did not return a valid default branch.');
       const branch = body.branch ? branchName(body.branch) : `braverton/project-${id.slice(0,8)}`;
+      if (branch.toLowerCase() === defaultBranch.toLowerCase()) throw new Error('The sync branch must be different from the repository default branch.');
       let branchHead: string | null = null;
       try {
         const refResponse = await gh(token, `https://api.github.com/repos/${repo}/git/ref/heads/${branch.split('/').map(encodeURIComponent).join('/')}`);
@@ -114,7 +115,8 @@ export async function POST(req: NextRequest, { params }: Context) {
 
     if (existing.error || !existing.data) return fail('Link a GitHub repository to this workspace first.', 409);
     const repo = repoName(existing.data.repository_full_name);
-    const branch = branchName(existing.data.sync_branch || existing.data.default_branch);
+    if (!existing.data.sync_branch) return fail('This repository has no protected Braverton sync branch. Reconnect it before syncing.', 409);
+    const branch = branchName(existing.data.sync_branch);
 
     if (body.action === 'pull') {
       const archiveResponse = await fetch(`https://api.github.com/repos/${repo}/zipball/${encodeURIComponent(branch)}`, {
