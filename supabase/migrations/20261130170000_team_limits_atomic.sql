@@ -95,3 +95,39 @@ $$;
 
 revoke all on function public.add_team_organization_member(uuid,uuid,uuid,text,integer) from public, anon, authenticated;
 grant execute on function public.add_team_organization_member(uuid,uuid,uuid,text,integer) to service_role;
+
+
+create or replace function public.create_team_organization(
+  p_owner_user_id uuid,
+  p_name text,
+  p_slug text
+) returns setof public.organizations
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  created_organization public.organizations%rowtype;
+begin
+  if p_owner_user_id is null or p_name is null or length(trim(p_name)) not between 2 and 100
+     or p_slug is null or p_slug !~ '^[a-z0-9]+(-[a-z0-9]+)*$' or length(p_slug) > 60 then
+    raise exception 'invalid_organization_request';
+  end if;
+
+  perform 1 from public.profiles where id = p_owner_user_id for update;
+  if not found then raise exception 'organization_owner_not_found'; end if;
+
+  insert into public.organizations (name, slug, owner_user_id)
+    values (trim(p_name), p_slug, p_owner_user_id)
+    returning * into created_organization;
+
+  insert into public.organization_members (organization_id, user_id, role)
+    values (created_organization.id, p_owner_user_id, 'OWNER');
+
+  return next created_organization;
+  return;
+end;
+$$;
+
+revoke all on function public.create_team_organization(uuid,text,text) from public, anon, authenticated;
+grant execute on function public.create_team_organization(uuid,text,text) to service_role;
