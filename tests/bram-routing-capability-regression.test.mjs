@@ -86,10 +86,10 @@ test('a first platform write request cannot expose mutation tools before a separ
   assert.match(orchestrator, /if \(writeKinds\.includes\(reference\.kind\) && \(!options\.allowPlatformWrites \|\| args\.confirm !== true\)\)/);
 });
 
-test('platform writes must match the exact operation and parameters in the approved proposal', () => {
+test('platform writes require an exact structured approval marker before token issuance', () => {
   assert.match(route, /approvedPlatformProposal: platformWriteWorkflow \? lastAssistantMessage : undefined/);
-  assert.match(orchestrator, /values\.some\(value => typeof value !== 'string' \|\| !value\.trim\(\) \|\| !proposal\.includes\(value\.trim\(\)\)\)/);
-  assert.match(orchestrator, /The requested parameters do not exactly match the operation Bram proposed for approval/);
+  assert.match(orchestrator, /issuePlatformApprovalToken\(/);
+  assert.match(orchestrator, /The exact operation and complete parameters were not found/);
 });
 
 test('capability descriptions disclose the two-step approval requirement', () => {
