@@ -53,8 +53,12 @@ test('Team organization membership enforces plan seat limits server-side', async
   const route = await readFile(new URL('../app/api/organizations/[id]/members/route.ts', import.meta.url), 'utf8');
   assert.match(route, /getEffectiveUserPlan/);
   assert.match(route, /entitlement\.limits\.seats/);
-  assert.match(route, /memberCount/);
-  assert.match(route, /\(memberCount \|\| 0\) \+ 1 > entitlement\.limits\.seats/);
+  assert.match(route, /rpc\('add_team_organization_member'/);
+  assert.match(route, /p_seat_limit: Math\.min\(entitlement\.limits\.seats, 5\)/);
+  assert.match(route, /team_seat_limit_reached/);
+  const migration = await readFile(new URL('../supabase/migrations/20261130170000_team_limits_atomic.sql', import.meta.url), 'utf8');
+  assert.match(migration, /from public\.organizations where id = p_organization_id for update/);
+  assert.match(migration, /current_seats \+ pending_seats >= p_seat_limit/);
 });
 
 test('Streamed and non-streamed Free chat share verified-email and rolling quota gates', async () => {
