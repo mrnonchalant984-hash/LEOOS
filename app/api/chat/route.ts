@@ -381,9 +381,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Invalid project ID." }, { status: 400 });
     }
     if (ctx && db && project_id) {
-      const { data: project, error: projectError } = await db.from("projects").select("id").eq("id", project_id).eq("user_id", ctx.user.id).maybeSingle();
-      if (projectError) return NextResponse.json({ error: "Project context is temporarily unavailable." }, { status: 503 });
-      if (!project) return NextResponse.json({ error: "Project not found." }, { status: 404 });
+      try {
+        await requireWorkspaceAccess(ctx.user.id, project_id, false);
+      } catch (error) {
+        const status = typeof error === 'object' && error && 'status' in error && typeof error.status === 'number' ? error.status : 503;
+        return NextResponse.json({ error: status === 404 ? "Project not found." : status === 403 ? "You do not have access to this project workspace." : "Project context is temporarily unavailable." }, { status });
+      }
     }
     const referencedDocumentIds = [...new Set([
       ...documentAssetIds,
