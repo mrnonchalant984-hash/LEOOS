@@ -10,7 +10,7 @@ LeonardX is a Next.js App Router application using React, TypeScript, Supabase A
 
 1. `/studio` renders within the existing application shell.
 2. The client calls authenticated App Router handlers; it never receives provider credentials or selects arbitrary provider URLs.
-3. Text-to-image delegates to `/api/generate-image`, which uses the image-capable Gemini model configured by `LEO_GEMINI_IMAGE_MODEL` (default `gemini-nano-banana-2.1`). Explicit image-generation requests in normal Leo Chat use the same server-side generation and credit path.
+3. Text-to-image delegates to `/api/generate-image`, which uses the image-capable Gemini model configured by `LEO_GEMINI_IMAGE_MODEL` (default `gemini-2.5-flash-image`). Explicit image-generation requests in normal Leo Chat use the same server-side generation and credit path.
 4. Image editing posts a multipart image and prompt to `/api/studio/edit-image`. The server validates authentication, rate limits, prompt length, image size, declared MIME type and file signature before calling the Gemini image model.
 5. Source and result images are stored as user-owned rows in `media_assets` under private paths in the existing `leo-files` bucket. Jobs and assets are associated with the authenticated user; signed URLs are created only after checking ownership.
 6. `/api/studio/history` returns a bounded page of the current user's generation jobs and signed URLs for that user's stored assets.
