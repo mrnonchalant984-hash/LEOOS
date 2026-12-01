@@ -4,6 +4,15 @@ import { test } from 'node:test';
 
 const read = path => readFile(new URL('../' + path, import.meta.url), 'utf8');
 
+test('device timezone is distinct from optional GPS coordinates', async () => {
+  const widget = await read('components/LEOWidget.tsx');
+  assert.match(widget, /Device time zone:/);
+  assert.match(widget, /Device time and time zone do not require GPS/);
+  assert.match(widget, /Include location when browser permission is granted/);
+  assert.match(widget, /localContextEnabled && localLocation \? \{ location: localLocation \} : \{\}/);
+  assert.match(widget, /locationPermissionStatus === 'denied'/);
+});
+
 test('npm approves only the pinned install scripts required by the production and Cloudflare builds', async () => {
   const packageJson = JSON.parse(await read('package.json'));
   assert.equal(packageJson.allowScripts['esbuild@0.25.4'], true);
