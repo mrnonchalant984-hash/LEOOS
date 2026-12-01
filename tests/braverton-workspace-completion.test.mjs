@@ -4,6 +4,14 @@ import { test } from 'node:test';
 
 const read = path => readFile(new URL('../' + path, import.meta.url), 'utf8');
 
+test('Core readiness does not fail solely because optional background workers are disabled', async () => {
+  const route = await read('app/api/health/ready/route.ts');
+  assert.match(route, /requiredConfiguration/);
+  assert.match(route, /Object\.values\(requiredConfiguration\)\.every\(Boolean\)/);
+  assert.match(route, /capabilities:/);
+  assert.doesNotMatch(route, /Object\.values\(env\)\.every\(Boolean\)/);
+});
+
 test('Project runtime jobs retain their project association and expose owner-scoped status', async () => {
   const runner = await read('lib/project-runner.ts');
   assert.match(runner, /projectId: input\.projectId/);
