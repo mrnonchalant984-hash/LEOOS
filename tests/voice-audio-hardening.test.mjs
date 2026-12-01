@@ -9,6 +9,13 @@ test('voice validates audio size and supported content types before provider pro
   assert.match(route, /audio\/wav/);
   assert.match(route, /Choose an audio recording no larger than 15 MB/);
 });
+test('voice extracts dedicated audio transcription parts and uses the free-tier Gemini model', () => {
+  assert.match(route, /audioTranscription\?\.text/);
+  assert.match(route, /audio_transcription\?\.text/);
+  assert.match(route, /const audioModel = 'gemini-3\.1-flash-lite'/);
+  assert.doesNotMatch(route, /const audioModel = 'gemini-3\.5-transcribe'/);
+});
+
 test('voice reads transcript text from candidate parts when response.text is empty', () => {
   assert.match(route, /function extractTranscript/);
   assert.match(route, /response\.candidates \|\| \[\]/);
