@@ -8,7 +8,7 @@ export class WorkspaceAccessError extends Error {
 export async function requireWorkspaceAccess(userId: string, projectId: string, write = false) {
   const db = adminSupabase();
   const { data: project, error } = await db.from('projects')
-    .select('id,project_name,user_id,organization_id')
+    .select('id,project_name,type,user_id,organization_id')
     .eq('id', projectId).maybeSingle();
   if (error) throw new WorkspaceAccessError('Project access could not be verified.', 503);
   if (!project) throw new WorkspaceAccessError('Project not found.', 404);
