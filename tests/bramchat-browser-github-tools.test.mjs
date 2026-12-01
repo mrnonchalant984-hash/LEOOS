@@ -12,7 +12,7 @@ const mcpCall = await readFile(new URL('../app/api/mcp/servers/[id]/call/route.t
 const mcpMigration = await readFile(new URL('../supabase/migrations/20261118100000_mcp_remote_tool_write_access.sql', import.meta.url), 'utf8');
 
 test('BramChat exposes connected GitHub repository, branch and file creation tools', () => {
-  assert.match(chat, /isRepositoryWriteIntent/);
+  assert.match(chat, /hasExplicitRepositoryWriteIntent/);
   assert.match(chat, /create\|make\|add/);
   assert.match(tools, /github_create_repository/);
   assert.match(tools, /github_create_branch/);
