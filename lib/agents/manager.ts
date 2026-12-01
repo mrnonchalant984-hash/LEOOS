@@ -54,7 +54,7 @@ function allowedTool(agent: AgentDefinition, toolName: string, task: string) {
   if (toolName === 'github_commit_files') {
     return permissions.has('github_write') && hasExplicitRepositoryCommitIntent(task);
   }
-  if (toolName === 'github_create_branch' || toolName === 'github_create_file') {
+  if (['github_create_repository','github_create_branch','github_create_file','github_apply_changes','github_create_pull_request','github_update_pull_request'].includes(toolName)) {
     return permissions.has('github_write') && hasExplicitRepositoryWriteIntent(task);
   }
   if (toolName === 'generate_brand_image') {
