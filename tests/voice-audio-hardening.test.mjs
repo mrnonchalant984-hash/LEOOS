@@ -19,6 +19,6 @@ test('voice extracts dedicated audio transcription parts and uses the free-tier 
 test('voice reads transcript text from candidate parts when response.text is empty', () => {
   assert.match(route, /function extractTranscript/);
   assert.match(route, /response\.candidates \|\| \[\]/);
-  assert.match(route, /Gemini returned no transcript/);
+  assert.match(route, /Gemini model .* returned no transcript/);
   assert.match(route, /text\.length > 12_000/);
 });
