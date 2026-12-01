@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { Footer } from '@/components/Footer';
 import { Header } from '@/components/Header';
 import { GlobalLEOWidget } from '@/components/GlobalLEOWidget';
+import { AdSenseUnit } from '@/components/ads/AdSenseUnit';
 
 function StoreHeader() {
   const pathname = usePathname();
@@ -67,9 +68,31 @@ const preservedThemePrefixes = [
   '/resources', '/status', '/support', '/templates', '/tutorials', '/setup/keys',
 ];
 
+const adExcludedPrefixes = [
+  '/auth', '/getting-started', '/app', '/dashboard', '/admin', '/account', '/agents', '/analytics', '/api-keys',
+  '/audit', '/deployments', '/integrations', '/notifications', '/observability', '/organizations',
+  '/projects', '/settings', '/studio', '/team', '/webhooks', '/workflows', '/workforce', '/ide',
+  '/meeting-room', '/offline', '/mcp', '/payment', '/setup/keys',
+  '/store/account', '/store/orders', '/store/messages', '/store/seller', '/store/affiliates',
+  '/store/suppliers', '/store/cart', '/store/checkout', '/store/join',
+];
+
+function shouldShowAds(pathname: string) {
+  return !adExcludedPrefixes.some(prefix => pathname === prefix || pathname.startsWith(`${prefix}/`));
+}
+
+function PageAds({ pathname }: { pathname: string }) {
+  if (!shouldShowAds(pathname)) return null;
+
+  return <>
+    <AdSenseUnit key={`display-${pathname}`} slot="8292996242" format="auto" />
+    <AdSenseUnit key={`multiplex-${pathname}`} slot="4834590828" format="autorelaxed" />
+  </>;
+}
+
 export function StoreChrome({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() || '/';
-  if (pathname === '/store' || pathname.startsWith('/store/')) return <div className="store-shell min-h-screen bg-[#f5f2ea] text-stone-900"><StoreHeader />{children}<footer className="mt-16 border-t border-stone-200 bg-[#201a14] px-5 py-9 text-sm text-amber-50"><div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-5"><div><strong className="text-lg">Braverton Market</strong><p className="mt-1 text-xs text-amber-100/65">A marketplace from Braverton · Made for discovery across Africa</p></div><nav className="flex flex-wrap gap-4 text-xs text-amber-100/75"><Link href="/store/privacy">Privacy</Link><Link href="/terms">Terms</Link><Link href="/support">Help</Link><Link href="/">Braverton</Link></nav></div></footer></div>;
+  if (pathname === '/store' || pathname.startsWith('/store/')) return <div className="store-shell min-h-screen bg-[#f5f2ea] text-stone-900"><StoreHeader /><PageAds pathname={pathname} />{children}<footer className="mt-16 border-t border-stone-200 bg-[#201a14] px-5 py-9 text-sm text-amber-50"><div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-5"><div><strong className="text-lg">Braverton Market</strong><p className="mt-1 text-xs text-amber-100/65">A marketplace from Braverton · Made for discovery across Africa</p></div><nav className="flex flex-wrap gap-4 text-xs text-amber-100/75"><Link href="/store/privacy">Privacy</Link><Link href="/terms">Terms</Link><Link href="/support">Help</Link><Link href="/">Braverton</Link></nav></div></footer></div>;
   const preserveExistingVisualSystem = preservedThemePrefixes.some(prefix => pathname === prefix || pathname.startsWith(`${prefix}/`));
-  return <div className="lx-route-scope" data-lx-theme-scope={preserveExistingVisualSystem ? 'preserve' : 'public'}><Header />{children}<GlobalLEOWidget /><Footer /></div>;
+  return <div className="lx-route-scope" data-lx-theme-scope={preserveExistingVisualSystem ? 'preserve' : 'public'}><Header /><PageAds pathname={pathname} />{children}<GlobalLEOWidget /><Footer /></div>;
 }
