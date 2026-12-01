@@ -4,6 +4,16 @@ import { test } from 'node:test';
 
 const read = path => readFile(new URL('../' + path, import.meta.url), 'utf8');
 
+test('npm approves only the pinned install scripts required by the production and Cloudflare builds', async () => {
+  const packageJson = JSON.parse(await read('package.json'));
+  assert.equal(packageJson.allowScripts['esbuild@0.25.4'], true);
+  assert.equal(packageJson.allowScripts['esbuild@0.28.2'], true);
+  assert.equal(packageJson.allowScripts['unrs-resolver@1.12.2'], true);
+  assert.equal(packageJson.allowScripts['workerd@1.20261109.1'], true);
+  assert.equal(packageJson.allowScripts['dtrace-provider@0.8.8'], undefined);
+  assert.equal(packageJson.allowScripts['@google/genai@2.29.1'], undefined);
+});
+
 test('Core readiness does not fail solely because optional background workers are disabled', async () => {
   const route = await read('app/api/health/ready/route.ts');
   assert.match(route, /requiredConfiguration/);
