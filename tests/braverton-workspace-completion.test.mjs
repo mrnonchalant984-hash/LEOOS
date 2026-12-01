@@ -68,6 +68,6 @@ test('Bram visual selection edits real archive files with revision checks', asyn
   assert.match(chat, /allowWorkspaceWrites:/);
   const tools = await read('lib/ai/tool-orchestrator.ts');
   assert.match(tools, /name: 'write_workspace_source_file'/);
-  assert.match(tools, /writeWorkspaceTextFile\(userId, projectId, args\.path, args\.content, args\.expected_revision\)/);
+  assert.match(tools, /writeWorkspaceTextFile\(userId, sourceId, args\.path, args\.content, args\.expected_revision\)/);
   assert.match(tools, /restorable_revision_created: true/);
 });
