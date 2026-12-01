@@ -106,6 +106,22 @@ export function createUserMcpServer(userId: string, scopes: string[], projects: 
     maxToolInputElements: 2048,
   });
   const writeAccess = scopes.includes('mcp:write');
+  if (scopes.includes('mcp:read') && projects.getProjectOperationStatus) {
+    server.registerTool('get_project_operation_status', {
+      title: 'Read project operation result',
+      description: 'Read the actual status, exit code, stdout and stderr for a project install, test, typecheck, lint or build job. Results are restricted to the authenticated owner and project. This is read-only and does not start or retry an operation.',
+      inputSchema: {
+        project_id: z.string().uuid(),
+        job_id: z.string().uuid(),
+      },
+      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    }, async ({ project_id, job_id }) => {
+      const result = await projects.getProjectOperationStatus!(userId, project_id, job_id);
+      if (result.error) return toolError(typeof result.error === 'string' ? result.error : 'Project operation status could not be loaded.');
+      return { content: [{ type: 'text', text: JSON.stringify(result.data) }] };
+    });
+  }
+
   const getMainWebsiteStatus = projects.getMainWebsiteStatus;
   if (projects.isPlatformOwner && getMainWebsiteStatus) {
     server.registerTool('inspect_main_website', {
@@ -740,22 +756,6 @@ export function createUserMcpServer(userId: string, scopes: string[], projects: 
       if (error) return toolError(typeof error === 'string' ? error : 'Files could not be saved. Check ownership, file paths, and size limits.');
       return { content: [{ type: 'text', text: JSON.stringify(data) }] };
     });
-
-  if (scopes.includes('mcp:read') && projects.getProjectOperationStatus) {
-    server.registerTool('get_project_operation_status', {
-      title: 'Read project operation result',
-      description: 'Read the actual status, exit code, stdout and stderr for a project install, test, typecheck, lint or build job. Results are restricted to the authenticated owner and project. This is read-only and does not start or retry an operation.',
-      inputSchema: {
-        project_id: z.string().uuid(),
-        job_id: z.string().uuid(),
-      },
-      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
-    }, async ({ project_id, job_id }) => {
-      const result = await projects.getProjectOperationStatus!(userId, project_id, job_id);
-      if (result.error) return toolError(typeof result.error === 'string' ? result.error : 'Project operation status could not be loaded.');
-      return { content: [{ type: 'text', text: JSON.stringify(result.data) }] };
-    });
-  }
 
   server.registerTool('build_and_deploy_project', {
       title: 'Build and deploy supplied project code',
