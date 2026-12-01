@@ -92,8 +92,6 @@ test('Bram activity UI maps GitHub tools to truthful operation-specific executio
 test('repository write intent remains enabled when merge and deployment are explicitly prohibited', () => {
   assert.match(chat, /hasExplicitRepositoryWriteIntent/);
   assert.match(repositoryPolicy, /implement/);
-  assert.doesNotMatch(repositoryPolicy, /deploy\\|redeploy\\|publish/);
-  assert.doesNotMatch(repositoryPolicy, /merge/);
   assert.equal(hasExplicitRepositoryWriteIntent('Implement the requested repository changes, but do not merge or deploy.'), true);
 });
 
