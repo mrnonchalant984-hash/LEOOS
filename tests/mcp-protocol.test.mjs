@@ -64,6 +64,7 @@ function createReader(overrides = {}) {
     async advanceEngineeringWorkflow() { return { data: { status: 'RUNNING' }, error: null }; },
     async cancelEngineeringWorkflow() { return { data: { status: 'CANCELLED' }, error: null }; },
     async runProjectOperation(_userId, projectId, operation) { return { data: { job_id: projectId, status: 'completed', operation }, error: null }; },
+    async getProjectOperationStatus(_userId, projectId, jobId) { return { data: { job_id: jobId, project_id: projectId, status: 'completed', succeeded: true }, error: null }; },
     async retryCloudBuild(_userId, provider, jobId) { return { data: { job_id: jobId, provider, status: 'queued' }, error: null }; },
     ...overrides,
   };
@@ -91,6 +92,7 @@ test('Streamable HTTP MCP server initializes, lists tools, and calls a harmless 
       'get_configuration_status',
       'get_engineering_workflow_status',
       'get_project_hosting_status',
+      'get_project_operation_status',
       'get_project_status',
       'leo_ai_get_execution_status',
       'list_agent_executions',
@@ -226,6 +228,7 @@ test('MCP write tools require the write scope and explicit confirmation input', 
     assert.equal(deploy.annotations?.destructiveHint, true);
     assert.equal(cloudBuild.inputSchema.properties.confirm.const, true);
     assert.equal(tools.find(tool => tool.name === 'run_project_operation').inputSchema.properties.confirm.const, true);
+    assert.equal(tools.find(tool => tool.name === 'get_project_operation_status').annotations?.readOnlyHint, true);
     assert.equal(tools.find(tool => tool.name === 'retry_cloud_build').inputSchema.properties.confirm.const, true);
     assert.equal(tools.find(tool => tool.name === 'cancel_agent_execution').inputSchema.properties.confirm.const, true);
     assert.equal(tools.find(tool => tool.name === 'approve_agent_execution').inputSchema.properties.confirm.const, true);
@@ -319,6 +322,7 @@ test('MCP write tools dispatch approved project actions to their account-scoped 
     async buildAndDeploy(...args) { calls.push(['build_and_deploy_project', ...args]); return { data: { status: 'deployed' }, error: null }; },
     async submitCloudBuild(...args) { calls.push(['start_cloud_build', ...args]); return { data: { status: 'queued' }, error: null }; },
     async getCloudBuildStatus(...args) { calls.push(['get_cloud_build_status', ...args]); return { data: { status: 'completed' }, error: null }; },
+    async getProjectOperationStatus(...args) { calls.push(['get_project_operation_status', ...args]); return { data: { job_id: args[2], project_id: args[1], status: 'completed', succeeded: true }, error: null }; },
     async leoAiChat(...args) { calls.push(['leo_ai_chat', ...args]); return { data: { status: 'completed', reply: 'Leo reply' }, error: null }; },
     async invokeAgent(...args) { calls.push(['invoke_agent', ...args]); return { data: { run_id: 'agent-run', status: 'queued' }, error: null }; },
     async approveAgentExecution(...args) { calls.push(['approve_agent_execution', ...args]); return { data: { approval_id: args[1], status: 'completed' }, error: null }; },
@@ -341,6 +345,7 @@ test('MCP write tools dispatch approved project actions to their account-scoped 
       ['cancel_agent_execution', { run_id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', confirm: true }],
       ['approve_agent_execution', { approval_id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', confirm: true }],
       ['get_cloud_build_status', { provider: 'expo-eas', job_id: project.id }],
+      ['get_project_operation_status', { project_id: project.id, job_id: '22222222-2222-4222-8222-222222222222' }],
       ['run_project_operation', { project_id: project.id, operation: 'test', confirm: true }],
     ];
     for (const [name, arguments_] of actions) {
@@ -371,6 +376,7 @@ test('MCP write tools dispatch approved project actions to their account-scoped 
       ['invoke_agent', 'authenticated-user', { agent_id: 'code-review', task: 'Review my code', context: undefined, idempotency_key: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' }],
       ['approve_agent_execution', 'authenticated-user', 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'],
       ['get_cloud_build_status', 'authenticated-user', 'expo-eas', project.id],
+      ['get_project_operation_status', 'authenticated-user', project.id, '22222222-2222-4222-8222-222222222222'],
     ]);
   } finally {
     await client.close();
