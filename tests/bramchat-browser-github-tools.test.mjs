@@ -13,7 +13,7 @@ const mcpMigration = await readFile(new URL('../supabase/migrations/202611181000
 
 test('BramChat exposes connected GitHub repository, branch and file creation tools', () => {
   assert.match(chat, /hasExplicitRepositoryWriteIntent/);
-  assert.match(chat, /create\|make\|add/);
+  assert.match(repositoryPolicy, /create\|make\|add/);
   assert.match(tools, /github_create_repository/);
   assert.match(tools, /github_create_branch/);
   assert.match(tools, /github_create_file/);
