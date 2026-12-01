@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 
 const chat = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
 const repositoryPolicy = await readFile(new URL('../lib/agents/repository-policy.ts', import.meta.url), 'utf8');
+const repositoryPolicy = await readFile(new URL('../lib/agents/repository-policy.ts', import.meta.url), 'utf8');
 const tools = await readFile(new URL('../lib/ai/tool-orchestrator.ts', import.meta.url), 'utf8');
 const github = await readFile(new URL('../app/api/integrations/[provider]/[action]/route.ts', import.meta.url), 'utf8');
 const research = await readFile(new URL('../app/api/research/route.ts', import.meta.url), 'utf8');
