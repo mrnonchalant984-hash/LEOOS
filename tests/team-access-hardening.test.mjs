@@ -31,10 +31,10 @@ test('Team member and project limits are serialized in database functions', asyn
   assert.match(migration, /create or replace function public\.create_team_organization/);
   assert.match(migration, /team_organization_already_exists/);
   assert.match(migration, /organization_members \(organization_id, user_id, role\)/);
-  assert.match(migration, /create or replace function public\.create_project_with_limit/);
+  assert.match(migration, /create or replace function public\.add_team_organization_member/);
   assert.match(migration, /project_limit_reached/);
   assert.match(memberRoute, /rpc\('add_team_organization_member'/);
-  assert.match(workspaceRoute, /rpc\('create_project_with_limit'/);
+  assert.match(workspaceRoute, /rpc\('create_project_with_limit_v2'/);
 });
 
 test('Customer organizations page exposes real five-seat member and role management', async () => {
