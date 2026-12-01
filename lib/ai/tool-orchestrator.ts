@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import JSZip from 'jszip';
 import { issuePlatformApprovalToken } from '@/lib/integrations/platform-approval';
 import { NextRequest } from 'next/server';
 import { adminSupabase, isPlatformOwner } from '@/lib/auth';
@@ -16,7 +17,7 @@ import { validateIdeFiles } from '@/lib/ide-files';
 import { POST as buildDeployPost } from '@/app/api/build-deploy/route';
 import { mcpToolGrantedToAgent } from '@/lib/agents/mcp-capabilities';
 import { recordBramExecutionEvent } from '@/lib/bram/execution-events';
-import { assertWorkspaceAccess, getWorkspaceManifest, readWorkspaceTextFile, writeWorkspaceTextFile, WorkspaceSourceError } from '@/lib/workspace-source';
+import { assertWorkspaceAccess, getWorkspaceManifest, readWorkspaceTextFile, writeWorkspaceTextFile, importWorkspaceZip, WorkspaceSourceError } from '@/lib/workspace-source';
 
 type RemoteToolReference = {
   kind: 'remote';
@@ -235,6 +236,17 @@ export async function createUserAssistantTools(
   agentPolicy?: AgentToolPolicy,
 ): Promise<{ tools: AssistantTool[]; execute: AssistantToolExecutor }> {
   const db = adminSupabase();
+  // Bram may be given either the canonical source-project UUID or the linked
+  // website_projects UUID by older tool responses. Resolve once, then authorize
+  // the canonical project through the workspace access layer.
+  const resolveSourceProjectId = async (inputId: string) => {
+    const { data: sourceProject, error: sourceError } = await db.from('projects').select('id').eq('id', inputId).maybeSingle();
+    if (sourceError) throw new Error('Project identity could not be verified.');
+    if (sourceProject?.id) return String(sourceProject.id);
+    const { data: websiteProject, error: websiteError } = await db.from('website_projects').select('source_project_id').eq('id', inputId).maybeSingle();
+    if (websiteError || typeof websiteProject?.source_project_id !== 'string') throw new Error('Project not found. Use the source project ID returned by Bram.');
+    return websiteProject.source_project_id;
+  };
   const references = new Map<string, ToolReference>();
   const tools: AssistantTool[] = localTools.map(tool => {
     references.set(tool.name, { kind: tool.name } as LocalToolReference);
@@ -468,14 +480,14 @@ export async function createUserAssistantTools(
       if (!options?.allowWorkspaceReads) return { text: 'Persistent workspace source reads are available in Work mode only.', isError: true };
       const projectId = typeof args.project_id === 'string' ? args.project_id : '';
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId)) return { text: 'Provide a valid project UUID.', isError: true };
-      try { return { text: JSON.stringify(await getWorkspaceManifest(userId, projectId)) }; }
+      try { const sourceId = await resolveSourceProjectId(projectId); return { text: JSON.stringify(await getWorkspaceManifest(userId, sourceId)) }; }
       catch (error) { return { text: error instanceof Error ? error.message : 'Workspace source manifest could not be loaded.', isError: true }; }
     }
     if (reference.kind === 'read_workspace_source_file') {
       if (!options?.allowWorkspaceReads) return { text: 'Persistent workspace source reads are available in Work mode only.', isError: true };
       const projectId = typeof args.project_id === 'string' ? args.project_id : '';
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId) || typeof args.path !== 'string') return { text: 'Provide a valid project UUID and exact relative file path.', isError: true };
-      try { return { text: JSON.stringify(await readWorkspaceTextFile(userId, projectId, args.path)) }; }
+      try { const sourceId = await resolveSourceProjectId(projectId); return { text: JSON.stringify(await readWorkspaceTextFile(userId, sourceId, args.path)) }; }
       catch (error) { return { text: error instanceof Error ? error.message : 'Workspace source file could not be read.', isError: true }; }
     }
     if (reference.kind === 'write_workspace_source_file') {
@@ -483,7 +495,8 @@ export async function createUserAssistantTools(
       const projectId = typeof args.project_id === 'string' ? args.project_id : '';
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId) || typeof args.path !== 'string' || typeof args.content !== 'string' || !Number.isSafeInteger(args.expected_revision)) return { text: 'Provide a valid project ID, path, content, and expected revision.', isError: true };
       try {
-        const result = await writeWorkspaceTextFile(userId, projectId, args.path, args.content, args.expected_revision);
+        const sourceId = await resolveSourceProjectId(projectId);
+        const result = await writeWorkspaceTextFile(userId, sourceId, args.path, args.content, args.expected_revision);
         return { text: JSON.stringify({ ...result, persisted: true, restorable_revision_created: true, deployed: false }) };
       } catch (error) {
         const status = error instanceof WorkspaceSourceError ? error.status : 500;
@@ -494,17 +507,18 @@ export async function createUserAssistantTools(
       const projectId = typeof args.project_id === 'string' ? args.project_id : '';
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId)) return { text: 'Provide a valid project UUID.', isError: true };
       try {
-        const project = await assertWorkspaceAccess(userId, projectId, false);
-        const manifest = await getWorkspaceManifest(userId, projectId);
+        const sourceId = await resolveSourceProjectId(projectId);
+        const project = await assertWorkspaceAccess(userId, sourceId, false);
+        const manifest = await getWorkspaceManifest(userId, sourceId);
         const requestedPaths = Array.isArray(args.paths) ? args.paths.filter((path): path is string => typeof path === 'string').slice(0, 250) : null;
         const entries = manifest.files.filter(entry => entry.kind === 'text' && (!requestedPaths || requestedPaths.includes(entry.path))).slice(0, 250);
         const selected: Record<string, string> = {};
         for (const entry of entries) {
-          const file = await readWorkspaceTextFile(userId, projectId, entry.path);
+          const file = await readWorkspaceTextFile(userId, sourceId, entry.path);
           selected[entry.path] = file.content;
           if (Buffer.byteLength(JSON.stringify(selected)) > 1_500_000) return { text: 'The selected source files exceed the chat retrieval limit. Request fewer exact paths.', isError: true };
         }
-        return { text: JSON.stringify({ project_id: project.id, project_name: project.project_name, revision: manifest.revision, files: selected, file_count: Object.keys(selected).length, persisted: true }) };
+        return { text: JSON.stringify({ project_id: project.id, source_project_id: project.id, website_project_id: projectId !== sourceId ? projectId : null, project_name: project.project_name, revision: manifest.revision, files: selected, file_count: Object.keys(selected).length, persisted: true }) };
       } catch (error) {
         return { text: error instanceof Error ? error.message : 'Project files could not be loaded for this account.', isError: true };
       }
@@ -513,9 +527,9 @@ export async function createUserAssistantTools(
       const projectId = typeof args.project_id === 'string' ? args.project_id : '';
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId)) return { text: 'Provide a valid project UUID.', isError: true };
       let project;
-      try { project = await assertWorkspaceAccess(userId, projectId, false); }
+      try { const sourceId = await resolveSourceProjectId(projectId); project = await assertWorkspaceAccess(userId, sourceId, false); }
       catch { return { text: 'Project not found or its status is not available to this account.', isError: true }; }
-      const { data: websiteProject, error: websiteError } = await db.from('website_projects').select('id,status,live_url,build_status,build_step').eq('source_project_id', projectId).eq('owner_user_id', project.user_id).maybeSingle();
+      const { data: websiteProject, error: websiteError } = await db.from('website_projects').select('id,status,live_url,build_status,build_step').eq('source_project_id', project.id).eq('owner_user_id', project.user_id).maybeSingle();
       if (websiteError) return { text: 'Build status is temporarily unavailable. Retry the status check.', isError: true };
       if (!websiteProject) return { text: JSON.stringify({ project, build: null, message: 'No website build workspace is linked to this project yet.' }) };
       const [builds, events] = await Promise.all([
@@ -686,9 +700,18 @@ export async function createUserAssistantTools(
       const fileEntries = Array.isArray(args.files) ? args.files.filter((file): file is { path: string; content: string } => Boolean(file && typeof file === 'object' && typeof (file as Record<string, unknown>).path === 'string' && typeof (file as Record<string, unknown>).content === 'string')) : [];
       const files = Object.fromEntries(fileEntries.map(file => [file.path, file.content]));
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId) || !fileEntries.length || Object.keys(files).length !== fileEntries.length || !validateIdeFiles(files)) return { text: 'Files were not saved: provide an owned project ID and valid relative file paths within the workspace limits.', isError: true };
-      const { data, error } = await db.from('projects').update({ files }).eq('id', projectId).eq('user_id', userId).select('id,project_name,type,status,progress').maybeSingle();
-      if (error || !data) return { text: 'Files could not be saved. Verify that the project belongs to your account and retry.', isError: true };
-      return { text: JSON.stringify({ ...data, files_saved: Object.keys(files).length, persisted: true }) };
+      try {
+        const sourceId = await resolveSourceProjectId(projectId);
+        const project = await assertWorkspaceAccess(userId, sourceId, true);
+        const manifest = await getWorkspaceManifest(userId, sourceId);
+        const archive = new JSZip();
+        for (const [filePath, content] of Object.entries(files)) archive.file(filePath, content);
+        const bytes = await archive.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE', compressionOptions: { level: 5 } });
+        const saved = await importWorkspaceZip(userId, sourceId, bytes, manifest.revision);
+        return { text: JSON.stringify({ project_id: sourceId, source_project_id: sourceId, project_name: project.project_name, revision: saved.revision, files_saved: Object.keys(files).length, persisted: true, restorable_revision_created: true, deployed: false }) };
+      } catch (error) {
+        return { text: error instanceof Error ? error.message : 'Files could not be saved to the persistent workspace.', isError: true };
+      }
     }
     if (reference.kind === 'build_and_deploy_project') {
       if (!options?.allowDeployment || args.confirm !== true) return { text: 'Deployment requires an explicit deployment request in the current user message and confirm=true. No deployment was started.', isError: true };
