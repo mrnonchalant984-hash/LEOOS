@@ -4,6 +4,21 @@ import { test } from 'node:test';
 
 const read = path => readFile(new URL('../' + path, import.meta.url), 'utf8');
 
+test('Project runtime jobs retain their project association and expose owner-scoped status', async () => {
+  const runner = await read('lib/project-runner.ts');
+  assert.match(runner, /projectId: input\.projectId/);
+  assert.match(runner, /getProjectRunnerOperationStatus/);
+  assert.match(runner, /\.eq\('owner_id', input\.ownerId\)/);
+  assert.match(runner, /\.eq\('kind', 'workspace'\)/);
+  assert.match(runner, /mcp_project_runner/);
+  const route = await read('app/mcp/route.ts');
+  assert.match(route, /runProjectRunnerOperation\(\{ ownerId: userId, projectId, files: project\.files, operation \}\)/);
+  assert.match(route, /getProjectRunnerOperationStatus\(\{ ownerId: userId, projectId, jobId \}\)/);
+  const server = await read('lib/mcp/server.ts');
+  assert.match(server, /registerTool\('get_project_operation_status'/);
+  assert.match(server, /readOnlyHint: true/);
+});
+
 test('Team workspace access is centralized and role/plan checked', async () => {
   const access = await read('lib/workspace-access.ts');
   assert.match(access, /ownerPlan\.key !== 'team'/);
