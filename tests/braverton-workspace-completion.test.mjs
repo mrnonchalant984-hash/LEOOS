@@ -10,7 +10,7 @@ test('device timezone is distinct from optional GPS coordinates', async () => {
   assert.match(widget, /Device time and time zone do not require GPS/);
   assert.match(widget, /Include location when browser permission is granted/);
   assert.match(widget, /localContextEnabled && localLocation \? \{ location: localLocation \} : \{\}/);
-  assert.match(widget, /locationPermissionStatus === 'denied'/);
+  assert.match(widget, /locationPermissionStatus === [\"']denied[\"']/);
 });
 
 test('npm approves only the pinned install scripts required by the production and Cloudflare builds', async () => {
