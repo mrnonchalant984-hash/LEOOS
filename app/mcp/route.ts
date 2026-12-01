@@ -1064,7 +1064,11 @@ export async function POST(request: NextRequest) {
           .eq('id', projectId).eq('user_id', userId).maybeSingle();
         if (error || !project) return { data: null, error: error || 'Project not found.' };
         const { runProjectRunnerOperation } = await import('@/lib/project-runner');
-        return runProjectRunnerOperation({ ownerId: userId, files: project.files, operation });
+        return runProjectRunnerOperation({ ownerId: userId, projectId, files: project.files, operation });
+      },
+      async getProjectOperationStatus(userId: string, projectId: string, jobId: string) {
+        const { getProjectRunnerOperationStatus } = await import('@/lib/project-runner');
+        return getProjectRunnerOperationStatus({ ownerId: userId, projectId, jobId });
       },
       async retryCloudBuild(userId: string, provider: 'expo-eas' | 'godot-build-service', jobId: string) {
         const { data: job, error } = await db.from('cloud_build_jobs')
