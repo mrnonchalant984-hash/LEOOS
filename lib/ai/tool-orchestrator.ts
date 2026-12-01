@@ -631,7 +631,7 @@ export async function createUserAssistantTools(
         await db.from('website_projects').delete().eq('id', websiteId).eq('owner_user_id', userId);
         return { text: 'The project workspace was created but could not be linked safely; cleanup was attempted and deployment was not started.', isError: true };
       }
-      return { text: JSON.stringify({ ...project, website_project_id: websiteId, files_persisted: true }) };
+      return { text: JSON.stringify({ ...project, project_id: project.id, source_project_id: project.id, website_project_id: websiteId, files_persisted: true, next_step: 'Use project_id or source_project_id for get_project_files, save_project_files and get_project_status. website_project_id is only for the website build record.' }) };
     }
     if (reference.kind === 'web_research') {
       if (!options?.request || !options.allowWebResearch) return { text: 'Website research is not enabled for this request.', isError: true };
@@ -770,27 +770,46 @@ export async function createUserAssistantTools(
     }
     if (reference.kind === 'list_projects') {
       const limit = typeof args.limit === 'number' && Number.isInteger(args.limit) ? Math.min(50, Math.max(1, args.limit)) : 20;
-      const { data, error } = await db.from('projects')
-        .select('id,project_name,type,status,progress,created_at')
-        .eq('user_id', userId)
-        .order('created_at', { ascending: false })
-        .limit(limit);
+      const [{ data: personal, error }, { data: memberships }, { data: ownedOrganizations }] = await Promise.all([
+        db.from('projects').select('id,project_name,type,status,progress,created_at,organization_id,user_id')
+          .eq('user_id', userId).is('organization_id', null).order('created_at', { ascending: false }).limit(limit),
+        db.from('organization_members').select('organization_id').eq('user_id', userId),
+        db.from('organizations').select('id,owner_user_id').eq('owner_user_id', userId),
+      ]);
       if (error) return { text: 'Projects could not be loaded.', isError: true };
-      return { text: JSON.stringify(data || []) };
+      const organizationIds = [...new Set([...(memberships || []).map(row => row.organization_id), ...(ownedOrganizations || []).map(row => row.id)])];
+      let shared: any[] = [];
+      if (organizationIds.length) {
+        const { data: organizations, error: orgError } = await db.from('organizations').select('id,owner_user_id').in('id', organizationIds);
+        if (orgError) return { text: 'Team projects could not be checked.', isError: true };
+        const ownerIds = [...new Set((organizations || []).map(row => row.owner_user_id).filter((id): id is string => typeof id === 'string'))];
+        const ownerPlans = await Promise.all(ownerIds.filter(id => id !== userId).map(async id => ({ id, plan: await getEffectiveUserPlan(id, false, false) })));
+        const activeOwners = new Set([userId, ...ownerPlans.filter(row => row.plan.key === 'team').map(row => row.id)]);
+        const activeOrganizationIds = (organizations || []).filter(row => activeOwners.has(row.owner_user_id)).map(row => row.id);
+        if (activeOrganizationIds.length) {
+          const { data, error: sharedError } = await db.from('projects')
+            .select('id,project_name,type,status,progress,created_at,organization_id,user_id')
+            .in('organization_id', activeOrganizationIds).order('created_at', { ascending: false }).limit(limit);
+          if (sharedError) return { text: 'Shared team projects could not be loaded.', isError: true };
+          shared = data || [];
+        }
+      }
+      const combined = [...new Map([...(personal || []), ...shared].map(project => [project.id, project])).values()]
+        .sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at)).slice(0, limit);
+      return { text: JSON.stringify(combined.map(project => ({ ...project, access_scope: project.organization_id ? 'team' : 'personal' }))) };
     }
     if (reference.kind === 'get_project_status') {
       const projectId = typeof args.project_id === 'string' ? args.project_id : '';
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId)) {
         return { text: 'Provide a valid project UUID.', isError: true };
       }
-      const { data, error } = await db.from('projects')
-        .select('id,project_name,type,status,progress,created_at')
-        .eq('id', projectId)
-        .eq('user_id', userId)
-        .maybeSingle();
-      if (error) return { text: 'Project status could not be loaded.', isError: true };
-      if (!data) return { text: 'Project not found.', isError: true };
-      return { text: JSON.stringify(data) };
+      try {
+        const sourceId = await resolveSourceProjectId(projectId);
+        const project = await assertWorkspaceAccess(userId, sourceId, false);
+        return { text: JSON.stringify({ ...project, project_id: sourceId, source_project_id: sourceId, website_project_id: sourceId !== projectId ? projectId : null }) };
+      } catch (error) {
+        return { text: error instanceof Error ? error.message : 'Project status could not be loaded for this account.', isError: true };
+      }
     }
     if (['vercel_deployment_status','vercel_deployment_logs','vercel_project_settings','vercel_update_project_settings','vercel_promote_deployment','vercel_rollback_deployment','vercel_create_project','vercel_deploy_git_repo','vercel_delete_deployment','supabase_inspect_schema','supabase_list_migrations','supabase_apply_migration'].includes(reference.kind)) {
       if (!options?.request || !options.allowPlatformOperations) return { text: 'Vercel and Supabase operations are not enabled for this request.', isError: true };
