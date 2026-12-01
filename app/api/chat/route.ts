@@ -28,6 +28,7 @@ import { requestsImageGeneration } from '@/lib/ai/chat-image-intent';
 import { generateAndPersistImage } from '@/lib/generation/images';
 import { inspectImageUpload, MAX_STUDIO_IMAGE_BYTES } from '@/lib/generation/image-input';
 import { getWorkspaceManifest, readWorkspaceTextFile } from '@/lib/workspace-source';
+import { requireWorkspaceAccess } from '@/lib/workspace-access';
 import { recordBramExecutionEvent } from '@/lib/bram/execution-events';
 export const runtime = "nodejs";
 export const maxDuration = 110;
