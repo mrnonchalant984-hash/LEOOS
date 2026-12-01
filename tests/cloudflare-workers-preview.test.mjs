@@ -19,6 +19,7 @@ const workerRoute = await readFile(new URL('../app/api/internal/previews/worker/
 const resultRoute = await readFile(new URL('../app/api/internal/previews/result/route.ts', import.meta.url), 'utf8');
 const migration = await readFile(new URL('../supabase/migrations/20261122172741_allow_cloudflare_worker_preview_error_codes.sql', import.meta.url), 'utf8');
 const previewRoute = await readFile(new URL('../app/api/workspaces/[id]/preview/route.ts', import.meta.url), 'utf8');
+const previewQuotaMigration = await readFile(new URL('../supabase/migrations/20261201090000_fix_preview_build_quota_separation.sql', import.meta.url), 'utf8');
 
 test('Cloudflare Worker preview validator accepts static bundles and full Next.js source trees', () => {
   const staticResult = validateCloudflareWorkerPreviewFiles({
@@ -91,6 +92,15 @@ test('Cloudflare preview runner is valid JavaScript and the API passes/verifies 
   assert.ok(workerScript.indexOf("await writeWranglerConfig(directory, workerName, 'nextjs')") < workerScript.indexOf("['opennextjs-cloudflare', 'build']"));
   assert.match(migration, /preview_build_failed/);
   assert.match(migration, /preview_worker_configuration_failed/);
+});
+
+test('Cloudflare previews use independent preview caps and never consume production build quota', () => {
+  assert.match(previewQuotaMigration, /create or replace function public\.create_cloudflare_preview_job/);
+  assert.match(previewQuotaMigration, /preview_user_daily_limit/);
+  assert.match(previewQuotaMigration, /preview_account_monthly_limit/);
+  assert.doesNotMatch(previewQuotaMigration, /from public\.project_builds/);
+  assert.match(previewQuotaMigration, /Preview jobs are not production builds/);
+  assert.match(previewQuotaMigration, /grant execute .* to service_role/);
 });
 
 test('selects the current secure OpenNext adapter and upgrades legacy Next.js preview versions', () => {
