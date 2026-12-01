@@ -12,8 +12,8 @@ test('project import authenticates, rate limits, enforces plan and saves only to
   assert.match(route, /getProfile\(request\)/);
   assert.match(route, /enforceUserRateLimit\(context\.user\.id, 'project-import'/);
   assert.match(route, /planAllows\(plan, 'web-app-builder'\)/);
-  assert.match(route, /\.eq\('user_id', context\.user\.id\)/);
-  assert.match(route, /db\.from\('projects'\)\.insert/);
+  assert.match(route, /p_actor_user_id: context\.user\.id/);
+  assert.match(route, /db\.rpc\('create_project_with_limit_v2'/);
 });
 
 test('GitHub and ZIP imports exclude credentials, private keys, binary files and generated folders', () => {

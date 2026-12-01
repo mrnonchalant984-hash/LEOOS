@@ -180,7 +180,7 @@ export default function Pricing() {
           const savingsPercent = savings > 0 && expectedTotal
             ? Math.round((savings / expectedTotal) * 100)
             : 0;
-          const recommended = publicKey === "standard";
+          const recommended = publicKey === "team";
 
           return (
             <article
@@ -210,7 +210,7 @@ export default function Pricing() {
                 <p className="mt-1 text-xs text-zinc-500">{displayedPeriod}</p>
               </div>
 
-              <div className="mt-5 grid grid-cols-3 gap-2 border-y border-white/10 py-4 text-center">
+              <div className="mt-5 grid grid-cols-4 gap-2 border-y border-white/10 py-4 text-center">
                 <div>
                   <p className="text-lg font-bold text-white">{plan.limits.maxProjects}</p>
                   <p className="mt-1 text-[11px] text-zinc-500">Projects</p>
@@ -222,6 +222,10 @@ export default function Pricing() {
                 <div>
                   <p className="text-lg font-bold text-white">{plan.limits.monthlyImageCredits}</p>
                   <p className="mt-1 text-[11px] text-zinc-500">Image credits / mo</p>
+                </div>
+                <div>
+                  <p className="text-lg font-bold text-white">{plan.limits.seats}</p>
+                  <p className="mt-1 text-[11px] text-zinc-500">Seats</p>
                 </div>
               </div>
 
@@ -266,7 +270,7 @@ export default function Pricing() {
           <p className="text-xs font-bold uppercase tracking-[.16em] text-zinc-400">Start free</p>
           <h2 className="mt-2 text-xl font-bold">{freePlan.name} plan</h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-400">
-            {freePlan.description} Includes {freePlan.limits.maxProjects} project, {freePlan.limits.monthlyBuilds} build per month, and {freePlan.limits.monthlyImageCredits} image credit per month.
+            {freePlan.description} Includes {freePlan.limits.maxProjects} project, {freePlan.limits.monthlyMessages} messages per month (up to {freePlan.limits.dailyMessages} per day), {freePlan.limits.monthlyBuilds} successful build per month, and {freePlan.limits.monthlyImageCredits} image credit per month.
           </p>
         </div>
         <Link
@@ -292,7 +296,7 @@ export default function Pricing() {
         </Link>
       </div>
       <p className="mx-auto mt-5 max-w-6xl text-xs leading-5 text-zinc-500">
-        Quarterly and yearly totals are calculated from the configured monthly prices. These are prepaid, time-limited plan purchases—not automatic recurring Paystack subscriptions. You can choose another period and pay again when you want to extend access. Plan access unlocks only after Paystack confirms payment. Hosting is separate after each eligible project’s 90-day trial.
+        Quarterly and yearly totals are calculated from the configured monthly prices. These are prepaid, time-limited plan purchases—not automatic recurring Paystack subscriptions. You can choose another period and pay again when you want to extend access. Plan access unlocks only after Paystack confirms payment. Eligible projects include a 90-day hosting trial. Hosting after the trial is ₦10,000 per month, billed separately from the plan.
       </p>
     </main>
   );

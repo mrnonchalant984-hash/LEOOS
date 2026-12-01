@@ -38,9 +38,10 @@ test('voice UI no longer displays the obsolete Gemini quota and five-minute disc
 });
 
 
-test('Leo voice uses dedicated Gemini transcription and current TTS models', () => {
+test('Leo voice uses the configured free-tier Gemini transcription model and current TTS model', () => {
   assert.match(voice, /LEO_GEMINI_AUDIO_MODEL/);
-  assert.ok(voice.includes('gemini-3.5-transcribe'));
+  assert.ok(voice.includes("const audioModel = 'gemini-3.1-flash-lite'"));
+  assert.doesNotMatch(voice, /gemini-3\.5-transcribe/);
   assert.match(voice, /LEO_GEMINI_TTS_MODEL/);
   assert.ok(voice.includes('gemini-3.8-flash-lite-tts'));
   assert.match(voice, /responseModalities: \['AUDIO'\]/);

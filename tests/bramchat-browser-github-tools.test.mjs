@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 const chat = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
+const repositoryPolicy = await readFile(new URL('../lib/agents/repository-policy.ts', import.meta.url), 'utf8');
 const tools = await readFile(new URL('../lib/ai/tool-orchestrator.ts', import.meta.url), 'utf8');
 const github = await readFile(new URL('../app/api/integrations/[provider]/[action]/route.ts', import.meta.url), 'utf8');
 const research = await readFile(new URL('../app/api/research/route.ts', import.meta.url), 'utf8');
@@ -11,8 +12,8 @@ const mcpCall = await readFile(new URL('../app/api/mcp/servers/[id]/call/route.t
 const mcpMigration = await readFile(new URL('../supabase/migrations/20261118100000_mcp_remote_tool_write_access.sql', import.meta.url), 'utf8');
 
 test('BramChat exposes connected GitHub repository, branch and file creation tools', () => {
-  assert.match(chat, /isRepositoryWriteIntent/);
-  assert.match(chat, /create\|make\|add/);
+  assert.match(chat, /hasExplicitRepositoryWriteIntent/);
+  assert.match(repositoryPolicy, /create\|make\|add/);
   assert.match(tools, /github_create_repository/);
   assert.match(tools, /github_create_branch/);
   assert.match(tools, /github_create_file/);

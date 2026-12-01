@@ -188,6 +188,11 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
     [editingWorkspaceFile, setEditingWorkspaceFile] = useState(""),
     [workspaceFileContent, setWorkspaceFileContent] = useState(""),
     [workspaceFileBusy, setWorkspaceFileBusy] = useState(false),
+    [workspaceRevisions, setWorkspaceRevisions] = useState<Array<{ revision: number; file_count: number; total_bytes: number; created_at: string | null; current: boolean }>>([]),
+    [workspaceHistoryBusy, setWorkspaceHistoryBusy] = useState(false),
+    [githubRepository, setGithubRepository] = useState(""),
+    [githubSyncBusy, setGithubSyncBusy] = useState(false),
+    [githubSyncResult, setGithubSyncResult] = useState<{ repository: string; branch: string; url: string; commit: string; changedFiles: number; verified: boolean } | null>(null),
     [workspaceRuntimeBusy, setWorkspaceRuntimeBusy] = useState(""),
     [workspaceRuntimeResult, setWorkspaceRuntimeResult] = useState<{ operation: string; ok?: boolean; exit_code?: number; stdout?: string; stderr?: string; status?: string; provider?: string; job_id?: string; message?: string } | null>(null),
     [messages, setMessages] = useState<Msg[]>([]),
@@ -207,6 +212,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
     [muted, setMuted] = useState(false),
     [voiceLocked, setVoiceLocked] = useState(false),
     [voiceFallbackMode, setVoiceFallbackMode] = useState(false);
+  const [selectedPreviewElement, setSelectedPreviewElement] = useState<{ selector: string; tag: string; id: string; classes: string; text: string; color: string; backgroundColor: string; fontSize: string; fontFamily: string; margin: string; padding: string } | null>(null);
   const [platformCredits, setPlatformCredits] = useState<number | null>(null);
   const [activityLabel, setActivityLabel] = useState("Thinking");
   const [projectResources, setProjectResources] = useState<{ projectId: string; items: BramProjectResource[] } | null>(null);
@@ -851,6 +857,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
   async function send(text = input, mode: "normal" | "deep" | "tools" = "normal", attachedTool = selectedTool, attachedAgent = selectedAgent, forceWebSearch = false) {
     if ((!text.trim() && !pendingImages.length && !pendingDocuments.length) || loading) return;
     const next = text.trim() || (pendingImages.length ? 'Please analyse the attached image(s) and describe what you can see.' : 'Please inspect the attached project files and tell me what you can help with.');
+    const previewElementForRequest = selectedPreviewElement;
     const attachedDocuments = pendingDocuments;
     const attachedImages = pendingImages;
     const requestedMode = effort === "deep" && mode === "normal" ? "deep" : mode;
@@ -869,6 +876,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       return;
     }
     setInput("");
+    setSelectedPreviewElement(null);
     setMenu(false);
     chatPinnedToBottom.current = true;
     setShowJumpToLatest(false);
@@ -902,7 +910,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       const t = await token();
       const imageIntent = /\b(generate|create|make|draw)\b.{0,40}\b(image|picture|illustration|visual)\b/i.test(next);
       const repositoryIntent = /\b(github|git\s?hub|repository|repo)\b/i.test(next);
-      const shouldStream = workspaceMode !== "work" && effectiveMode === "normal" && !attachedTool && !attachedAgent && !buildIntent && !imageIntent && !repositoryIntent && !forceWebSearch && !attachedDocuments.length && !attachedImages.length && !isCurrentResearchRequest(next);
+      const shouldStream = workspaceMode !== "work" && !workProject && !selectedPreviewElement && effectiveMode === "normal" && !attachedTool && !attachedAgent && !buildIntent && !imageIntent && !repositoryIntent && !forceWebSearch && !attachedDocuments.length && !attachedImages.length && !isCurrentResearchRequest(next);
       if (shouldStream) {
         const aborter = new AbortController();
         chatAbortController.current = aborter;
@@ -951,7 +959,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         }
         if (!streamedText.trim() && !aborter.signal.aborted) throw new Error("Bram returned an empty response.");
       } else {
-        const chatRequestBody = { session_id: sidRef.current, message: next, work_mode: workspaceMode === "work", ...(workspaceMode === "work" && workProject ? { project_id: workProject.id } : {}), mode: effectiveMode, request_id: crypto.randomUUID(), ...(attachedTool ? { tool_name: attachedTool.name } : {}), ...(attachedAgent ? { custom_agent_id: attachedAgent.id } : {}), ...(selectedModel !== 'auto' && selectedModel !== 'unavailable' ? { model: selectedModel } : {}), ...(forceWebSearch ? { web_search: true } : {}), ...(attachedDocuments.length ? { document_asset_ids: attachedDocuments.map(document => document.assetId) } : {}), ...(attachedImages.length ? { image_asset_ids: attachedImages.map(image => image.assetId) } : {}), local_context: { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", local_datetime: new Date().toString(), ...(localContextEnabled && localLocation ? { location: localLocation } : {}) } };
+        const chatRequestBody = { session_id: sidRef.current, message: next, work_mode: workspaceMode === "work", ...(workspaceMode === "work" && workProject ? { project_id: workProject.id } : {}), ...(previewElementForRequest && workProject ? { selected_element: previewElementForRequest } : {}), mode: effectiveMode, request_id: crypto.randomUUID(), ...(attachedTool ? { tool_name: attachedTool.name } : {}), ...(attachedAgent ? { custom_agent_id: attachedAgent.id } : {}), ...(selectedModel !== 'auto' && selectedModel !== 'unavailable' ? { model: selectedModel } : {}), ...(forceWebSearch ? { web_search: true } : {}), ...(attachedDocuments.length ? { document_asset_ids: attachedDocuments.map(document => document.assetId) } : {}), ...(attachedImages.length ? { image_asset_ids: attachedImages.map(image => image.assetId) } : {}), local_context: { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", local_datetime: new Date().toString(), ...(localContextEnabled && localLocation ? { location: localLocation } : {}) } };
         const r = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json", ...(t ? { Authorization: `Bearer ${t}` } : {}) },
@@ -984,6 +992,17 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           }
         }) : [];
         setMessages((m) => [...m, { role: "assistant", content: d.reply, projectBuilder: d.projectBuilder, ...(typeof d.image === "string" ? { image: d.image } : {}), ...(typeof d.assetId === "string" ? { assetId: d.assetId } : {}), ...(citations.length ? { citations } : {}) }]);
+        if (previewElementForRequest && workProject) {
+          try {
+            const sourceResponse = await fetch(`/api/workspaces/${encodeURIComponent(workProject.id)}/source`, { cache: "no-store" });
+            const sourceData = await sourceResponse.json();
+            if (sourceResponse.ok && Number(sourceData.data?.revision) > Number(workManifest?.revision || 0)) {
+              setWorkManifest(sourceData.data);
+              window.dispatchEvent(new CustomEvent("bram:workspace-saved", { detail: { projectId: workProject.id, savedAt: new Date().toISOString() } }));
+            }
+          } catch { /* The saved source remains available; preview can be refreshed manually. */ }
+          setSelectedPreviewElement(null);
+        }
         if (Number.isSafeInteger(d.platformCreditsRemaining)) setPlatformCredits(d.platformCreditsRemaining);
       }
       if (attachedDocuments.length) {
@@ -1190,6 +1209,94 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       setEditingWorkspaceFile("");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "File could not be saved."); }
     finally { setWorkspaceFileBusy(false); }
+  }
+
+  async function loadWorkspaceHistory() {
+    if (!workProject) return;
+    setWorkspaceHistoryBusy(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/workspaces/${encodeURIComponent(workProject.id)}/history`, { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Version history could not be loaded.");
+      setWorkspaceRevisions(Array.isArray(result.revisions) ? result.revisions : []);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Version history could not be loaded."); }
+    finally { setWorkspaceHistoryBusy(false); }
+  }
+  async function restoreWorkspaceVersion(revision: number) {
+    if (!workProject || !workManifest || workspaceFileBusy) return;
+    if (!window.confirm(`Restore workspace revision ${revision}? Your current files will be preserved as a new revision.`)) return;
+    setWorkspaceFileBusy(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/workspaces/${encodeURIComponent(workProject.id)}/history`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ revision, expected_revision: workManifest.revision }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Workspace revision could not be restored.");
+      const manifestResponse = await fetch(`/api/workspaces/${encodeURIComponent(workProject.id)}/source`, { cache: "no-store" });
+      const manifestData = await manifestResponse.json();
+      if (!manifestResponse.ok) throw new Error(manifestData.error || "Revision restored, but the file list could not refresh.");
+      setWorkManifest(manifestData.data);
+      setEditingWorkspaceFile("");
+      await loadWorkspaceHistory();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Workspace revision could not be restored."); }
+    finally { setWorkspaceFileBusy(false); }
+  }
+
+  async function syncWorkspaceToGithub() {
+    if (!workProject || githubSyncBusy) return;
+    const target = githubRepository.trim();
+    if (!window.confirm(target ? `Sync this project to ${target} on a new feature branch? No default branch will be overwritten.` : "Create a private GitHub repository and sync this project to a new feature branch?")) return;
+    setGithubSyncBusy(true); setGithubSyncResult(null); setError("");
+    try {
+      const syncUrl = `/api/workspaces/${encodeURIComponent(workProject.id)}/github-sync`;
+      const connectionResponse = await fetch(syncUrl, { cache: "no-store" });
+      const connectionData = await connectionResponse.json().catch(() => ({}));
+      let result: any;
+      if (connectionResponse.ok && connectionData.connection &&
+          (!target || target.toLowerCase() === String(connectionData.connection.repository_full_name || "").toLowerCase())) {
+        const response = await fetch(syncUrl, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "push", confirm: true }),
+        });
+        result = await response.json();
+        if (!response.ok) throw new Error(result.error || "GitHub push failed.");
+        setGithubSyncResult({ repository: connectionData.connection.repository_full_name, branch: result.branch, url: result.commit_url || connectionData.connection.repository_url, commit: result.commit_sha, changedFiles: Array.isArray(result.changed_files) ? result.changed_files.length : 0, verified: result.verified === true });
+      } else {
+        const response = await fetch(`/api/workspaces/${encodeURIComponent(workProject.id)}/github`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ repository_full_name: target, confirm: true }),
+        });
+        result = await response.json();
+        if (!response.ok) throw new Error(result.error || "GitHub sync failed.");
+        setGithubSyncResult({ repository: result.repository, branch: result.branch, url: result.url, commit: result.commit, changedFiles: workManifest?.files.length ?? 0, verified: result.verified === true });
+      }
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "GitHub sync failed."); }
+    finally { setGithubSyncBusy(false); }
+  }
+
+  async function pullWorkspaceFromGithub() {
+    if (!workProject || githubSyncBusy) return;
+    if (!window.confirm("Pull the linked GitHub feature branch into this workspace? Your current source will be saved as a restorable revision first.")) return;
+    setGithubSyncBusy(true); setError("");
+    try {
+      const response = await fetch(`/api/workspaces/${encodeURIComponent(workProject.id)}/github-sync`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "pull", confirm: true }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "GitHub pull failed.");
+      const manifestResponse = await fetch(`/api/workspaces/${encodeURIComponent(workProject.id)}/source`, { cache: "no-store" });
+      const manifestData = await manifestResponse.json();
+      if (!manifestResponse.ok) throw new Error(manifestData.error || "GitHub files were imported, but the workspace manifest could not refresh.");
+      setWorkManifest(manifestData.data);
+      setGithubRepository(result.repository || githubRepository);
+      setGithubSyncResult({ repository: result.repository, branch: result.branch, url: `https://github.com/${result.repository}`, commit: result.commit_sha || "", changedFiles: result.imported?.fileCount ?? 0, verified: true });
+      await loadWorkspaceHistory();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "GitHub pull failed."); }
+    finally { setGithubSyncBusy(false); }
   }
 
   async function runWorkspaceOperation(operation: "inspect" | "install" | "test" | "typecheck" | "lint" | "build" | "git_status" | "git_diff") {
@@ -2086,7 +2193,8 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           <button type="button" onClick={() => void requestBrowserLocation()} disabled={locationPermissionStatus === "requesting"} className="rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-300 hover:border-[var(--gold)]/50 disabled:opacity-50">{locationPermissionStatus === "requesting" ? "Requesting permission…" : locationPermissionStatus === "granted" ? "Refresh GPS permission" : "Allow location"}</button>
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-3 text-[10px] text-zinc-500">
-          <span>{Intl.DateTimeFormat().resolvedOptions().timeZone || "Local timezone"} · {new Date().toLocaleString()}</span>
+          <span>Device time zone: {Intl.DateTimeFormat().resolvedOptions().timeZone || "Local timezone"} · {new Date().toLocaleString()}</span>
+          <p className="text-xs text-slate-500">Device time and time zone do not require GPS. Braverton sends precise coordinates only after you grant browser location permission and enable location sharing.</p>
           <label className="inline-flex items-center gap-1.5"><input type="checkbox" checked={localContextEnabled} onChange={event => setLocalContextEnabled(event.target.checked)} /> Include location when browser permission is granted</label>
           {locationPermissionStatus === "granted" && <span className="text-emerald-400">GPS permission granted</span>}
           {locationPermissionStatus === "denied" && <span className="text-amber-400">Location permission denied by browser</span>}
@@ -2333,7 +2441,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
               <a href="/account" className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-300"><UserCircle size={14}/> Account</a>
               <a href="/pricing" className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-300"><CreditCard size={14}/> Upgrade</a>
             </div>
-            <div className={workspaceMode === "work" && workProject ? "flex min-h-0 flex-1 flex-col lg:flex-row" : "flex min-h-0 flex-1 flex-col"}>
+            <div className={workProject ? "flex min-h-0 flex-1 flex-col lg:flex-row" : "flex min-h-0 flex-1 flex-col"}>
             <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             <div ref={chatScrollRef} onScroll={(event) => {
               const element = event.currentTarget;
@@ -2353,7 +2461,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
                   <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-zinc-400">
                     {workspaceMode === "work" ? "Upload a ZIP archive or source files to create a persistent project workspace. Edit and review the same project with Bram in this conversation." : "Tell Bram what you want to work on. Your projects, tools and conversation context stay connected as you go."}
                   </p>
-                  {workspaceMode === "work" && <div className="mx-auto mt-8 w-full max-w-2xl text-left"><p className="mb-3 text-xs font-medium text-zinc-500">Suggested ways to work</p><div className="flex flex-wrap gap-2">{[{label:"Review project files",prompt:"Inspect the uploaded project files. Explain the architecture, current state, and the highest-priority improvements."},{label:"Debug an issue",prompt:"Help me investigate and fix the issue described here. Start by inspecting the available files and evidence."},{label:"Improve a document",prompt:"Review the uploaded document and help me improve it while preserving its purpose and structure."},{label:"Analyse a dataset",prompt:"Inspect the uploaded data, explain its structure, identify quality issues, and summarize useful findings."}].map(item => <button key={item.label} type="button" onClick={() => setInput(item.prompt)} className="rounded-xl border border-white/10 bg-white/[.035] px-3 py-2.5 text-xs text-zinc-300 transition hover:border-[var(--gold)]/40 hover:bg-white/[.07]">{item.label}</button>)}</div><div className="mt-5 rounded-2xl border border-white/10 bg-white/[.025] p-4"><div className="flex items-start gap-3"><Paperclip size={17} className="mt-0.5 text-[var(--gold)]"/><div><p className="text-sm font-medium text-zinc-200">Bring your project files</p><p className="mt-1 text-xs leading-5 text-zinc-500">Upload a ZIP project archive or source files to create a durable, private workspace. Files are saved to your project, can be listed and edited, and remain available when you return. Uploads exclude secrets and generated dependency folders.</p><button type="button" onClick={() => fileRef.current?.click()} className="mt-3 rounded-lg border border-white/10 px-3 py-2 text-xs font-semibold text-zinc-200 hover:bg-white/5">Upload files</button>{workUploading && <p className="mt-2 text-xs text-[var(--gold)]">Saving project files…</p>}{workProject && <div className="mt-3 rounded-lg bg-white/[.04] p-3"><p className="text-xs font-semibold text-zinc-200">{workProject.name}</p><p className="mt-1 text-[11px] text-zinc-500">{workManifest ? `${workManifest.files.length} files · ${(workManifest.totalBytes / 1024 / 1024).toFixed(2)} MB · revision ${workManifest.revision}` : "Workspace created"}</p><a href={`/api/workspaces/${encodeURIComponent(workProject.id)}/source?download=1`} className="mt-2 inline-block text-[11px] font-semibold text-[var(--gold)] underline underline-offset-4">Download project ZIP</a><div className="mt-3 border-t border-white/10 pt-3"><p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-400">GitHub Actions runtime</p><div className="flex flex-wrap gap-2">{([ ["Inspect", "inspect"], ["Install", "install"], ["Test", "test"], ["Typecheck", "typecheck"], ["Lint", "lint"], ["Build", "build"], ["Git status", "git_status"], ["Git diff", "git_diff"] ] as const).map(([label, operation]) => <button key={operation} type="button" disabled={Boolean(workspaceRuntimeBusy) || !workManifest?.files.length} onClick={() => void runWorkspaceOperation(operation)} className="rounded-lg border border-white/10 px-2.5 py-1.5 text-[11px] text-zinc-300 hover:border-[var(--gold)]/40 disabled:opacity-40">{workspaceRuntimeBusy === operation ? "Running…" : label}</button>)}</div><p className="mt-2 text-[10px] leading-4 text-zinc-500">Runs bounded operations on a fresh GitHub-hosted runner. Jobs are queued; this is not an always-on terminal or live preview server.</p>{workspaceRuntimeResult && <div className="mt-3 rounded-lg border border-white/10 bg-black/20 p-3"><p className={`text-xs font-semibold ${workspaceRuntimeResult.ok ? "text-emerald-400" : "text-amber-400"}`}>{workspaceRuntimeResult.operation} · {workspaceRuntimeResult.status === "queued" ? "Queued" : workspaceRuntimeResult.ok ? "Completed" : `Failed (${workspaceRuntimeResult.exit_code ?? "unknown"})`}</p>{workspaceRuntimeResult.message && <p className="mt-1 text-[11px] leading-4 text-zinc-400">{workspaceRuntimeResult.message}</p>}{workspaceRuntimeResult.job_id && <p className="mt-1 break-all text-[10px] text-zinc-500">Job ID: {workspaceRuntimeResult.job_id}</p>}{(workspaceRuntimeResult.stdout || workspaceRuntimeResult.stderr) && <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-words text-[10px] leading-4 text-zinc-400">{[workspaceRuntimeResult.stdout, workspaceRuntimeResult.stderr].filter(Boolean).join("\n")}</pre>}</div>}</div><div className="mt-2 max-h-36 overflow-auto text-[11px] text-zinc-400">{workManifest?.files.slice(0, 40).map(file => <button key={file.path} type="button" disabled={file.kind !== "text" || workspaceFileBusy} onClick={() => void openWorkspaceFile(file.path)} className="block w-full truncate rounded px-1 py-1 text-left hover:bg-white/[.06] disabled:opacity-50">{file.kind === "text" ? "▤ " : "◇ "}{file.path}</button>)}</div>{editingWorkspaceFile && <div className="mt-3 border-t border-white/10 pt-3"><div className="mb-2 flex items-center justify-between gap-2"><p className="truncate text-xs font-semibold text-zinc-200">{editingWorkspaceFile}</p><button type="button" onClick={() => setEditingWorkspaceFile("")} className="text-xs text-zinc-500">Close</button></div><textarea value={workspaceFileContent} onChange={event => setWorkspaceFileContent(event.target.value)} spellCheck={false} className="min-h-48 w-full resize-y rounded-lg border border-white/10 bg-black/30 p-3 font-mono text-[11px] leading-5 text-zinc-200 outline-none focus:border-[var(--gold)]"/><button type="button" disabled={workspaceFileBusy} onClick={() => void saveWorkspaceFile()} className="mt-2 rounded-lg bg-[var(--gold)] px-3 py-2 text-xs font-semibold text-black disabled:opacity-50">{workspaceFileBusy ? "Saving…" : "Save file"}</button></div>}</div>}</div></div></div><p className="mt-4 text-[11px] text-zinc-600"><Link href="/engineering" className="text-zinc-400 underline underline-offset-4 hover:text-white">Open Engineering workflow</Link> if you specifically want the dedicated engineering pipeline.</p></div>}
+                  {workspaceMode === "work" && <div className="mx-auto mt-8 w-full max-w-2xl text-left"><p className="mb-3 text-xs font-medium text-zinc-500">Suggested ways to work</p><div className="flex flex-wrap gap-2">{[{label:"Review project files",prompt:"Inspect the uploaded project files. Explain the architecture, current state, and the highest-priority improvements."},{label:"Debug an issue",prompt:"Help me investigate and fix the issue described here. Start by inspecting the available files and evidence."},{label:"Improve a document",prompt:"Review the uploaded document and help me improve it while preserving its purpose and structure."},{label:"Analyse a dataset",prompt:"Inspect the uploaded data, explain its structure, identify quality issues, and summarize useful findings."}].map(item => <button key={item.label} type="button" onClick={() => setInput(item.prompt)} className="rounded-xl border border-white/10 bg-white/[.035] px-3 py-2.5 text-xs text-zinc-300 transition hover:border-[var(--gold)]/40 hover:bg-white/[.07]">{item.label}</button>)}</div><div className="mt-5 rounded-2xl border border-white/10 bg-white/[.025] p-4"><div className="flex items-start gap-3"><Paperclip size={17} className="mt-0.5 text-[var(--gold)]"/><div><p className="text-sm font-medium text-zinc-200">Bring your project files</p><p className="mt-1 text-xs leading-5 text-zinc-500">Upload a ZIP project archive or source files to create a durable, private workspace. Files are saved to your project, can be listed and edited, and remain available when you return. Uploads exclude secrets and generated dependency folders.</p><button type="button" onClick={() => fileRef.current?.click()} className="mt-3 rounded-lg border border-white/10 px-3 py-2 text-xs font-semibold text-zinc-200 hover:bg-white/5">Upload files</button>{workUploading && <p className="mt-2 text-xs text-[var(--gold)]">Saving project files…</p>}{workProject && <div className="mt-3 rounded-lg bg-white/[.04] p-3"><p className="text-xs font-semibold text-zinc-200">{workProject.name}</p><p className="mt-1 text-[11px] text-zinc-500">{workManifest ? `${workManifest.files.length} files · ${(workManifest.totalBytes / 1024 / 1024).toFixed(2)} MB · revision ${workManifest.revision}` : "Workspace created"}</p><div className="mt-2 flex flex-wrap items-center gap-3"><a href={`/api/workspaces/${encodeURIComponent(workProject.id)}/source?download=1`} className="text-[11px] font-semibold text-[var(--gold)] underline underline-offset-4">Download project ZIP</a><button type="button" onClick={() => void loadWorkspaceHistory()} disabled={workspaceHistoryBusy} className="text-[11px] font-semibold text-zinc-300 underline underline-offset-4 disabled:opacity-50">{workspaceHistoryBusy ? "Loading history…" : "Version history"}</button></div>{workspaceRevisions.length > 0 && <div className="mt-2 max-h-28 space-y-1 overflow-auto rounded-lg border border-white/10 p-2">{workspaceRevisions.map(item => <div key={item.revision} className="flex items-center justify-between gap-2 text-[10px]"><span className="text-zinc-400">Revision {item.revision}{item.current ? " · Current" : ""}</span>{!item.current && <button type="button" disabled={workspaceFileBusy || !workManifest} onClick={() => void restoreWorkspaceVersion(item.revision)} className="text-[var(--gold)] underline disabled:opacity-40">Restore</button>}</div>)}</div>}<div className="mt-3 border-t border-white/10 pt-3"><p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-400">GitHub sync</p><div className="flex gap-2"><input value={githubRepository} onChange={event => setGithubRepository(event.target.value)} placeholder="owner/repository (optional)" className="min-w-0 flex-1 rounded-lg border border-white/10 bg-black/30 px-2.5 py-2 text-[11px] text-zinc-200 outline-none focus:border-[var(--gold)]"/><button type="button" onClick={() => void syncWorkspaceToGithub()} disabled={githubSyncBusy || !workManifest?.files.length} className="rounded-lg bg-[var(--gold)] px-3 py-2 text-[11px] font-semibold text-black disabled:opacity-50">{githubSyncBusy ? "Syncing…" : "Sync"}</button><button type="button" onClick={() => void pullWorkspaceFromGithub()} disabled={githubSyncBusy} className="rounded-lg border border-white/10 px-3 py-2 text-[11px] font-semibold text-zinc-200 disabled:opacity-50">Pull</button></div><p className="mt-1 text-[10px] leading-4 text-zinc-500">Requires your verified Braverton GitHub App connection. Sync creates a feature branch; it does not overwrite the default branch. Leave blank to create a private repository.</p>{githubSyncResult && <div className="mt-2 rounded-lg border border-white/10 bg-black/20 p-2 text-[10px]"><p className="font-semibold text-emerald-400">{githubSyncResult.verified ? "GitHub sync verified" : "GitHub sync completed"}</p><a href={githubSyncResult.url} target="_blank" rel="noreferrer" className="mt-1 block break-all text-[var(--gold)] underline">{githubSyncResult.repository}</a><p className="mt-1 text-zinc-400">Branch: {githubSyncResult.branch} · {githubSyncResult.changedFiles} files</p><p className="break-all text-zinc-500">Commit: {githubSyncResult.commit}</p></div>}</div><div className="mt-3 border-t border-white/10 pt-3"><p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-400">GitHub Actions runtime</p><div className="flex flex-wrap gap-2">{([ ["Inspect", "inspect"], ["Install", "install"], ["Test", "test"], ["Typecheck", "typecheck"], ["Lint", "lint"], ["Build", "build"], ["Git status", "git_status"], ["Git diff", "git_diff"] ] as const).map(([label, operation]) => <button key={operation} type="button" disabled={Boolean(workspaceRuntimeBusy) || !workManifest?.files.length} onClick={() => void runWorkspaceOperation(operation)} className="rounded-lg border border-white/10 px-2.5 py-1.5 text-[11px] text-zinc-300 hover:border-[var(--gold)]/40 disabled:opacity-40">{workspaceRuntimeBusy === operation ? "Running…" : label}</button>)}</div><p className="mt-2 text-[10px] leading-4 text-zinc-500">Runs bounded operations on a fresh GitHub-hosted runner. Jobs are queued; this is not an always-on terminal or live preview server.</p>{workspaceRuntimeResult && <div className="mt-3 rounded-lg border border-white/10 bg-black/20 p-3"><p className={`text-xs font-semibold ${workspaceRuntimeResult.ok ? "text-emerald-400" : "text-amber-400"}`}>{workspaceRuntimeResult.operation} · {workspaceRuntimeResult.status === "queued" ? "Queued" : workspaceRuntimeResult.ok ? "Completed" : `Failed (${workspaceRuntimeResult.exit_code ?? "unknown"})`}</p>{workspaceRuntimeResult.message && <p className="mt-1 text-[11px] leading-4 text-zinc-400">{workspaceRuntimeResult.message}</p>}{workspaceRuntimeResult.job_id && <p className="mt-1 break-all text-[10px] text-zinc-500">Job ID: {workspaceRuntimeResult.job_id}</p>}{(workspaceRuntimeResult.stdout || workspaceRuntimeResult.stderr) && <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-words text-[10px] leading-4 text-zinc-400">{[workspaceRuntimeResult.stdout, workspaceRuntimeResult.stderr].filter(Boolean).join("\n")}</pre>}</div>}</div><div className="mt-2 max-h-36 overflow-auto text-[11px] text-zinc-400">{workManifest?.files.slice(0, 40).map(file => <button key={file.path} type="button" disabled={file.kind !== "text" || workspaceFileBusy} onClick={() => void openWorkspaceFile(file.path)} className="block w-full truncate rounded px-1 py-1 text-left hover:bg-white/[.06] disabled:opacity-50">{file.kind === "text" ? "▤ " : "◇ "}{file.path}</button>)}</div>{editingWorkspaceFile && <div className="mt-3 border-t border-white/10 pt-3"><div className="mb-2 flex items-center justify-between gap-2"><p className="truncate text-xs font-semibold text-zinc-200">{editingWorkspaceFile}</p><button type="button" onClick={() => setEditingWorkspaceFile("")} className="text-xs text-zinc-500">Close</button></div><textarea value={workspaceFileContent} onChange={event => setWorkspaceFileContent(event.target.value)} spellCheck={false} className="min-h-48 w-full resize-y rounded-lg border border-white/10 bg-black/30 p-3 font-mono text-[11px] leading-5 text-zinc-200 outline-none focus:border-[var(--gold)]"/><button type="button" disabled={workspaceFileBusy} onClick={() => void saveWorkspaceFile()} className="mt-2 rounded-lg bg-[var(--gold)] px-3 py-2 text-xs font-semibold text-black disabled:opacity-50">{workspaceFileBusy ? "Saving…" : "Save file"}</button></div>}</div>}</div></div></div><p className="mt-4 text-[11px] text-zinc-600"><Link href="/engineering" className="text-zinc-400 underline underline-offset-4 hover:text-white">Open Engineering workflow</Link> if you specifically want the dedicated engineering pipeline.</p></div>}
                 </div>
               ) : (
                 messagesView
@@ -2370,7 +2478,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
               {composer}
             </div></div>}
             </div>
-            {workspaceMode === "work" && workProject && <BramWorkspacePreview projectId={workProject.id} projectName={workProject.name} />}
+            {workProject && <BramWorkspacePreview projectId={workProject.id} projectName={workProject.name} onSelectElement={setSelectedPreviewElement} onRequestEdit={(prompt, element) => { setSelectedPreviewElement(element); setInput(prompt); }} />}
             </div>
             {voiceOpen && (
               <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xl">

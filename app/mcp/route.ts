@@ -830,9 +830,14 @@ export async function POST(request: NextRequest) {
           const starterFiles = projectType === 'game'
             ? (await import('@/lib/builders/godot-starter')).createGodot3dStarter(name, { source: 'mcp_project_creation' })
             : (await import('@/lib/builders/expo-starter')).createExpoMobileStarter(name, { source: 'mcp_project_creation' });
-          const { data, error } = await db.from('projects').insert({ user_id: userId, project_name: name, type: projectType, status: 'draft', progress: 0, files: starterFiles })
-            .select('id,project_name,type,status,progress,created_at').single();
-          if (error || !data) return { data: null, error: error || 'The project workspace could not be created.' };
+          const { data: rows, error } = await db.rpc('create_project_with_limit_v2', {
+            p_actor_user_id: userId, p_organization_id: null, p_project_name: name,
+            p_project_type: projectType, p_files: starterFiles,
+            p_project_limit: isPlatformOwner(profile) ? 2_147_483_647 : effectivePlan.limits.maxProjects,
+          });
+          const created = Array.isArray(rows) ? rows[0] : rows;
+          if (error || !created) return { data: null, error: error || 'The project workspace could not be created within the account quota.' };
+          const data = { id: created.id, project_name: created.project_name, type: created.type, status: created.status, progress: created.progress, created_at: created.created_at };
           return { data, error: null };
         }
         const requiredFeature = projectType === 'saas' ? 'saas-builder' : projectType === 'web_app' ? 'web-app-builder' : 'website-builder';
@@ -852,15 +857,21 @@ export async function POST(request: NextRequest) {
         if (createError || !websiteProjectId) {
           return { data: null, error: createError?.message || 'The project could not be created under this plan.' };
         }
-        const { data: project, error: projectError } = await db.from('projects')
-          .insert({ user_id: userId, project_name: name, type: projectType, status: 'draft', progress: 0, files: {} })
-          .select('id,project_name,type,status,progress,created_at')
-          .single();
+        const { data: projectRows, error: projectError } = await db.rpc('create_project_with_limit_v2', {
+          p_actor_user_id: userId,
+          p_organization_id: null,
+          p_project_name: name,
+          p_project_type: projectType,
+          p_files: {},
+          p_project_limit: isPlatformOwner(profile) ? 2_147_483_647 : effectivePlan.limits.maxProjects,
+        });
+        const project = Array.isArray(projectRows) ? projectRows[0] : projectRows;
         if (projectError || !project) {
           const { error: cleanupError } = await db.from('website_projects').delete()
             .eq('id', websiteProjectId).eq('owner_user_id', userId);
           if (cleanupError) return { data: null, error: 'The workspace could not be created and its plan-managed project record could not be cleaned up. Contact support before retrying.' };
-          return { data: null, error: 'The project workspace could not be created.' };
+          const quota = String(projectError?.message || '').includes('project_limit_reached');
+          return { data: null, error: quota ? 'Your project limit has been reached.' : 'The project workspace could not be created safely.' };
         }
         const { error: linkError } = await db.from('website_projects').update({ source_project_id: project.id })
           .eq('id', websiteProjectId).eq('owner_user_id', userId);
@@ -874,7 +885,8 @@ export async function POST(request: NextRequest) {
           }
           return { data: null, error: 'The project workspace could not be linked to its build record.' };
         }
-        return { data: { ...project, website_project_id: websiteProjectId }, error: null };
+        const safeProject = { id: project.id, project_name: project.project_name, type: project.type, status: project.status, progress: project.progress, created_at: project.created_at, website_project_id: websiteProjectId };
+        return { data: safeProject, error: null };
       },
       async saveProjectFiles(userId: string, projectId: string, files: Record<string, string>) {
         if (!validateIdeFiles(files)) return { data: null, error: 'Files must have safe workspace paths, be fewer than 250 files, and stay within the 2 MB workspace limit.' };
@@ -1052,7 +1064,35 @@ export async function POST(request: NextRequest) {
           .eq('id', projectId).eq('user_id', userId).maybeSingle();
         if (error || !project) return { data: null, error: error || 'Project not found.' };
         const { runProjectRunnerOperation } = await import('@/lib/project-runner');
-        return runProjectRunnerOperation({ ownerId: userId, files: project.files, operation });
+        return runProjectRunnerOperation({ ownerId: userId, projectId, files: project.files, operation });
+      },
+      async getProjectOperationStatus(userId: string, projectId: string, jobId: string) {
+        const { data: job, error } = await adminSupabase().from('private_runtime_jobs')
+          .select('id,project_id,kind,operation,status,metadata,result,error,created_at,started_at,completed_at,expires_at')
+          .eq('id', jobId).eq('owner_id', userId).eq('kind', 'workspace').maybeSingle();
+        if (error || !job) return { data: null, error: error || 'Project operation not found for this account.' };
+        if (job.project_id && job.project_id !== projectId) return { data: null, error: 'Project operation not found for this account.' };
+        if ((job.metadata as Record<string, unknown> | null)?.source !== 'mcp_project_runner') {
+          return { data: null, error: 'This job is not a project validation operation.' };
+        }
+        const result = job.result && typeof job.result === 'object' ? job.result as Record<string, unknown> : {};
+        const exitCode = Number.isInteger(result.exit_code) ? Number(result.exit_code) : null;
+        return {
+          data: {
+            job_id: job.id, project_id: job.project_id || null, operation: job.operation,
+            status: job.status, succeeded: job.status === 'completed' && exitCode === 0,
+            legacy_unlinked: !job.project_id,
+            result: {
+              stdout: typeof result.stdout === 'string' ? result.stdout.slice(0, 50_000) : '',
+              stderr: typeof result.stderr === 'string' ? result.stderr.slice(0, 20_000) : '',
+              exit_code: exitCode,
+              duration_ms: Number.isFinite(result.duration_ms) ? Math.max(0, Number(result.duration_ms)) : null,
+            },
+            error: typeof job.error === 'string' ? job.error.slice(0, 2_000) : null,
+            created_at: job.created_at, started_at: job.started_at, completed_at: job.completed_at, expires_at: job.expires_at,
+          },
+          error: null,
+        };
       },
       async retryCloudBuild(userId: string, provider: 'expo-eas' | 'godot-build-service', jobId: string) {
         const { data: job, error } = await db.from('cloud_build_jobs')

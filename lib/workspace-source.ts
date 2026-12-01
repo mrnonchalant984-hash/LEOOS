@@ -1,7 +1,8 @@
 import JSZip from 'jszip';
 import { randomUUID } from 'node:crypto';
-import { adminSupabase } from '@/lib/auth';
+import { adminSupabase, isPlatformOwner } from '@/lib/auth';
 import { normalizeIdePath } from '@/lib/ide-files';
+import { requireWorkspaceAccess, WorkspaceAccessError } from '@/lib/workspace-access';
 
 export const WORKSPACE_SOURCE_BUCKET = 'leo-files';
 export const WORKSPACE_SOURCE_MAX_ARCHIVE_BYTES = 25 * 1024 * 1024;
@@ -9,7 +10,7 @@ export const WORKSPACE_SOURCE_MAX_TOTAL_BYTES = 50 * 1024 * 1024;
 export const WORKSPACE_SOURCE_MAX_FILE_BYTES = 5 * 1024 * 1024;
 export const WORKSPACE_SOURCE_MAX_FILES = 1500;
 const EXCLUDED = new Set(['.git', 'node_modules', '.next', 'dist', 'build', 'coverage', '.turbo', '.vercel']);
-const SENSITIVE = /(^|\/)(\.env(?:\..*)?|id_rsa|id_ed25519|.*\.(pem|key|p12|pfx|keystore))$/i;
+const SENSITIVE = /(^|\/)(\.env(?!\.example$|\.sample$)(?:\..*)?|id_rsa|id_ed25519|.*\.(pem|key|p12|pfx|keystore))$/i;
 const TEXT_EXT = /(^|\/)(Dockerfile|Makefile|Procfile|\.gitignore|\.gitattributes|\.editorconfig)$|\.(txt|md|mdx|json|jsonc|jsonl|ya?ml|toml|ini|conf|config|js|jsx|ts|tsx|mjs|cjs|css|scss|sass|less|html?|svg|xml|sh|bash|zsh|py|ipynb|go|rs|java|kt|kts|swift|c|h|cc|cpp|hpp|cs|fs|php|rb|sql|graphql|gql|prisma|dockerfile|gitignore|gitattributes|editorconfig|lock)$/i;
 
 export type SourceEntry = { path: string; size: number; kind: 'text' | 'binary'; updatedAt?: string };
@@ -25,22 +26,22 @@ export function safeSourcePath(value: unknown): string {
   return path;
 }
 
-async function loadProject(userId: string, projectId: string) {
-  const db = adminSupabase();
-  const { data, error } = await db.from('projects').select('id,project_name,user_id').eq('id', projectId).eq('user_id', userId).maybeSingle();
-  if (error) throw new WorkspaceSourceError('Project access could not be verified.', 503);
-  if (!data) throw new WorkspaceSourceError('Project not found.', 404);
-  return data;
+async function loadProject(userId: string, projectId: string, requireWrite = false) {
+  try { return await requireWorkspaceAccess(userId, projectId, requireWrite); }
+  catch (error) {
+    if (error instanceof WorkspaceAccessError) throw new WorkspaceSourceError(error.message, error.status);
+    throw new WorkspaceSourceError('Project access could not be verified.', 503);
+  }
 }
 
 async function ensureRecord(userId: string, projectId: string) {
   const db = adminSupabase();
-  const { data, error } = await db.from('project_workspace_sources').select('*').eq('project_id', projectId).eq('user_id', userId).maybeSingle();
+  const { data, error } = await db.from('project_workspace_sources').select('*').eq('project_id', projectId).maybeSingle();
   if (error) throw new WorkspaceSourceError('Workspace storage metadata is unavailable. Apply the project workspace migration.', 503);
   if (data) return data;
   const { data: created, error: insertError } = await db.from('project_workspace_sources').insert({ project_id: projectId, user_id: userId, revision: 0, storage_path: null, file_count: 0, total_bytes: 0 }).select('*').single();
   if (insertError) {
-    const { data: raced, error: readError } = await db.from('project_workspace_sources').select('*').eq('project_id', projectId).eq('user_id', userId).maybeSingle();
+    const { data: raced, error: readError } = await db.from('project_workspace_sources').select('*').eq('project_id', projectId).maybeSingle();
     if (readError || !raced) throw new WorkspaceSourceError('Workspace metadata could not be initialized.', 503);
     return raced;
   }
@@ -70,22 +71,46 @@ async function persistArchive(userId: string, projectId: string, current: any, z
   }
   const archive = await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE', compressionOptions: { level: 5 }, platform: 'UNIX' });
   if (archive.length > WORKSPACE_SOURCE_MAX_ARCHIVE_BYTES) throw new WorkspaceSourceError('The compressed workspace exceeds the 25 MB storage limit.', 413);
+  const storageOwnerId = String(current.user_id || userId);
   const nextRevision = Number(current.revision || 0) + 1;
-  const path = `project-workspaces/${userId}/${projectId}/${nextRevision}-${randomUUID()}.zip`;
+  const path = `project-workspaces/${storageOwnerId}/${projectId}/${nextRevision}-${randomUUID()}.zip`;
   const upload = await adminSupabase().storage.from(WORKSPACE_SOURCE_BUCKET).upload(path, archive, { contentType: 'application/zip', upsert: false, cacheControl: 'private, no-store' });
   if (upload.error) throw new WorkspaceSourceError('The project archive could not be saved to private storage.', 502);
-  const { data, error } = await adminSupabase().from('project_workspace_sources').update({ storage_path: path, revision: nextRevision, file_count: files.length, total_bytes: total, updated_at: new Date().toISOString() }).eq('project_id', projectId).eq('user_id', userId).eq('revision', Number(current.revision || 0)).select('revision').maybeSingle();
+  const db = adminSupabase();
+  if (current.storage_path) {
+    const { error: historyError } = await db.from('project_workspace_revisions').upsert({
+      project_id: projectId,
+      user_id: storageOwnerId,
+      revision: Number(current.revision || 0),
+      storage_path: current.storage_path,
+      file_count: Number(current.file_count || 0),
+      total_bytes: Number(current.total_bytes || 0),
+      created_at: current.updated_at || new Date().toISOString(),
+    }, { onConflict: 'project_id,revision', ignoreDuplicates: true });
+    if (historyError) {
+      await db.storage.from(WORKSPACE_SOURCE_BUCKET).remove([path]);
+      throw new WorkspaceSourceError('Workspace version history could not be preserved. The edit was not saved.', 503);
+    }
+  }
+  const { data, error } = await db.from('project_workspace_sources').update({ storage_path: path, revision: nextRevision, file_count: files.length, total_bytes: total, updated_at: new Date().toISOString() }).eq('project_id', projectId).eq('user_id', storageOwnerId).eq('revision', Number(current.revision || 0)).select('revision').maybeSingle();
   if (error || !data) {
-    await adminSupabase().storage.from(WORKSPACE_SOURCE_BUCKET).remove([path]);
+    await db.storage.from(WORKSPACE_SOURCE_BUCKET).remove([path]);
     throw new WorkspaceSourceError('Another workspace change was saved first. Reload the workspace and retry your edit.', 409);
   }
-  if (current.storage_path) await adminSupabase().storage.from(WORKSPACE_SOURCE_BUCKET).remove([current.storage_path]);
+  const { data: staleRevisions } = await db.from('project_workspace_revisions')
+    .select('id,storage_path').eq('project_id', projectId).order('revision', { ascending: false }).range(30, 1000);
+  if (staleRevisions?.length) {
+    await db.from('project_workspace_revisions').delete().in('id', staleRevisions.map((row: any) => row.id));
+    await db.storage.from(WORKSPACE_SOURCE_BUCKET).remove(staleRevisions.map((row: any) => row.storage_path));
+  }
   return { revision: nextRevision, totalBytes: total, fileCount: files.length };
 }
 
+export async function assertWorkspaceAccess(userId: string, projectId: string, requireWrite = false) { return loadProject(userId, projectId, requireWrite); }
+
 export async function getWorkspaceManifest(userId: string, projectId: string): Promise<SourceManifest> {
-  await loadProject(userId, projectId);
-  const record = await ensureRecord(userId, projectId);
+  const project = await loadProject(userId, projectId);
+  const record = await ensureRecord(project.user_id, projectId);
   const zip = await readArchive(record.storage_path);
   const files: SourceEntry[] = [];
   for (const f of Object.values(zip.files) as any[]) {
@@ -98,11 +123,12 @@ export async function getWorkspaceManifest(userId: string, projectId: string): P
   return { projectId, revision: Number(record.revision || 0), files, totalBytes: Number(record.total_bytes || 0), updatedAt: record.updated_at || null };
 }
 
-export async function importWorkspaceZip(userId: string, projectId: string, bytes: Buffer) {
+export async function importWorkspaceZip(userId: string, projectId: string, bytes: Buffer, expectedRevision?: unknown) {
   if (bytes.length < 4 || bytes.length > WORKSPACE_SOURCE_MAX_ARCHIVE_BYTES) throw new WorkspaceSourceError('ZIP uploads must be between 4 bytes and 25 MB.', 413);
   if (bytes[0] !== 0x50 || bytes[1] !== 0x4b) throw new WorkspaceSourceError('Upload a valid ZIP archive.', 415);
-  await loadProject(userId, projectId);
-  const current = await ensureRecord(userId, projectId);
+  const project = await loadProject(userId, projectId, true);
+  const current = await ensureRecord(project.user_id, projectId);
+  if (expectedRevision !== undefined && Number(expectedRevision) !== Number(current.revision || 0)) throw new WorkspaceSourceError('The workspace changed while the GitHub pull was being prepared. Nothing was overwritten; reload and retry.', 409);
   let zip: JSZip;
   try { zip = await JSZip.loadAsync(bytes, { checkCRC32: true, createFolders: false }); }
   catch { throw new WorkspaceSourceError('The ZIP archive is invalid, encrypted, or corrupted.', 422); }
@@ -114,14 +140,14 @@ export async function importWorkspaceZip(userId: string, projectId: string, byte
     if (entry.unixPermissions && ((Number(entry.unixPermissions) & 0o170000) === 0o120000)) throw new WorkspaceSourceError('Symbolic links are not permitted in uploaded projects.', 422);
     clean.file(path, await entry.async('nodebuffer'));
   }
-  const result = await persistArchive(userId, projectId, current, clean);
+  const result = await persistArchive(project.user_id, projectId, current, clean);
   return result;
 }
 
 export async function readWorkspaceTextFile(userId: string, projectId: string, rawPath: unknown) {
   const path = safeSourcePath(rawPath);
-  await loadProject(userId, projectId);
-  const record = await ensureRecord(userId, projectId);
+  const project = await loadProject(userId, projectId);
+  const record = await ensureRecord(project.user_id, projectId);
   const zip = await readArchive(record.storage_path);
   const entry = zip.file(path);
   if (!entry) throw new WorkspaceSourceError('File not found.', 404);
@@ -137,32 +163,94 @@ export async function writeWorkspaceTextFile(userId: string, projectId: string, 
   if (typeof content !== 'string') throw new WorkspaceSourceError('File content must be text.', 400);
   const bytes = Buffer.from(content, 'utf8');
   if (bytes.length > WORKSPACE_SOURCE_MAX_FILE_BYTES || bytes.includes(0)) throw new WorkspaceSourceError('File content exceeds the 5 MB text limit or contains binary data.', 413);
-  await loadProject(userId, projectId);
-  const current = await ensureRecord(userId, projectId);
+  const project = await loadProject(userId, projectId, true);
+  const current = await ensureRecord(project.user_id, projectId);
   if (Number(expectedRevision) !== Number(current.revision || 0)) throw new WorkspaceSourceError('The workspace changed since it was opened. Reload before saving.', 409);
   const zip = await readArchive(current.storage_path);
   zip.file(path, bytes);
-  const result = await persistArchive(userId, projectId, current, zip);
+  const result = await persistArchive(project.user_id, projectId, current, zip);
   return { path, ...result };
 }
 
 export async function deleteWorkspaceFile(userId: string, projectId: string, rawPath: unknown, expectedRevision: unknown) {
   const path = safeSourcePath(rawPath);
-  await loadProject(userId, projectId);
-  const current = await ensureRecord(userId, projectId);
+  const project = await loadProject(userId, projectId, true);
+  const current = await ensureRecord(project.user_id, projectId);
   if (Number(expectedRevision) !== Number(current.revision || 0)) throw new WorkspaceSourceError('The workspace changed since it was opened. Reload before deleting.', 409);
   const zip = await readArchive(current.storage_path);
   if (!zip.file(path)) throw new WorkspaceSourceError('File not found.', 404);
   zip.remove(path);
-  return { path, ...(await persistArchive(userId, projectId, current, zip)) };
+  return { path, ...(await persistArchive(project.user_id, projectId, current, zip)) };
 }
 
 
 export async function downloadWorkspaceArchive(userId: string, projectId: string) {
-  await loadProject(userId, projectId);
-  const record = await ensureRecord(userId, projectId);
+  const project = await loadProject(userId, projectId);
+  const record = await ensureRecord(project.user_id, projectId);
   if (!record.storage_path) throw new WorkspaceSourceError('This workspace does not contain uploaded source files yet.', 404);
   const { data, error } = await adminSupabase().storage.from(WORKSPACE_SOURCE_BUCKET).download(record.storage_path);
   if (error || !data) throw new WorkspaceSourceError('The saved project archive could not be downloaded.', 503);
-  return Buffer.from(await data.arrayBuffer());
+  const bytes = Buffer.from(await data.arrayBuffer());
+  const zip = await JSZip.loadAsync(bytes, { checkCRC32: true, createFolders: false });
+  if (!zip.file('README.md')) zip.file('README.md', `# Project workspace\n\nExported from Braverton.\n\n## Setup\n\n1. Review package.json and install dependencies.\n2. Copy .env.example to .env.local and fill in your own credentials.\n3. Run the development command documented by the project.\n\nSecrets and .env files are intentionally excluded from exports.\n`);
+  if (!zip.file('.env.example')) zip.file('.env.example', '# Add required environment variable names here. Do not commit secrets.\n');
+  return Buffer.from(await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE', compressionOptions: { level: 5 } }));
+}
+
+export async function listWorkspaceRevisions(userId: string, projectId: string) {
+  const project = await loadProject(userId, projectId);
+  const { data, error } = await adminSupabase().from('project_workspace_revisions')
+    .select('revision,file_count,total_bytes,created_at')
+    .eq('project_id', projectId).eq('user_id', project.user_id)
+    .order('revision', { ascending: false }).limit(30);
+  if (error) throw new WorkspaceSourceError('Workspace version history is unavailable. Apply the workspace revisions migration.', 503);
+  const current = await ensureRecord(project.user_id, projectId);
+  return {
+    currentRevision: Number(current.revision || 0),
+    revisions: [
+      ...(current.storage_path ? [{ revision: Number(current.revision || 0), file_count: Number(current.file_count || 0), total_bytes: Number(current.total_bytes || 0), created_at: current.updated_at || null, current: true }] : []),
+      ...((data || []).map(row => ({ ...row, current: false }))),
+    ].slice(0, 30),
+  };
+}
+
+export async function restoreWorkspaceRevision(userId: string, projectId: string, targetRevision: unknown, expectedRevision: unknown) {
+  const revision = Number(targetRevision);
+  if (!Number.isSafeInteger(revision) || revision < 1) throw new WorkspaceSourceError('Choose a valid saved revision.', 400);
+  const project = await loadProject(userId, projectId, true);
+  const current = await ensureRecord(project.user_id, projectId);
+  if (Number(expectedRevision) !== Number(current.revision || 0)) throw new WorkspaceSourceError('The workspace changed since history was loaded. Refresh before restoring.', 409);
+  const { data: snapshot, error } = await adminSupabase().from('project_workspace_revisions')
+    .select('storage_path').eq('project_id', projectId).eq('user_id', project.user_id).eq('revision', revision).maybeSingle();
+  if (error) throw new WorkspaceSourceError('The selected revision could not be loaded.', 503);
+  if (!snapshot?.storage_path) throw new WorkspaceSourceError('That revision is no longer available.', 404);
+  const { data: blob, error: downloadError } = await adminSupabase().storage.from(WORKSPACE_SOURCE_BUCKET).download(snapshot.storage_path);
+  if (downloadError || !blob) throw new WorkspaceSourceError('The selected revision archive could not be restored.', 503);
+  let zip: JSZip;
+  try { zip = await JSZip.loadAsync(Buffer.from(await blob.arrayBuffer()), { checkCRC32: true, createFolders: false }); }
+  catch { throw new WorkspaceSourceError('The selected revision archive is corrupted.', 422); }
+  return { restoredFrom: revision, ...(await persistArchive(project.user_id, projectId, current, zip)) };
+}
+
+
+
+const PREVIEW_SOURCE_EXTENSIONS = new Set(['.css','.scss','.sass','.html','.js','.jsx','.ts','.tsx','.mjs','.cjs','.json','.md','.mdx','.svg','.txt','.xml','.webmanifest','.yaml','.yml','.toml']);
+
+export async function getWorkspacePreviewFiles(userId: string, projectId: string): Promise<Record<string, string> | null> {
+  const project = await loadProject(userId, projectId);
+  const record = await ensureRecord(project.user_id, projectId);
+  if (!record.storage_path) return null;
+  const zip = await readArchive(record.storage_path);
+  const files: Record<string, string> = {};
+  for (const entry of Object.values(zip.files) as any[]) {
+    if (entry.dir) continue;
+    const path = safeSourcePath(entry.name);
+    const fileName = path.slice(path.lastIndexOf('/') + 1);
+    const extension = fileName.slice(fileName.lastIndexOf('.')).toLowerCase();
+    if (!PREVIEW_SOURCE_EXTENSIONS.has(extension)) continue;
+    const bytes = await entry.async('nodebuffer');
+    if (bytes.includes(0)) continue;
+    files[path] = bytes.toString('utf8');
+  }
+  return Object.keys(files).length ? files : null;
 }

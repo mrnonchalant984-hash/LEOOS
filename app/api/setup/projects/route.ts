@@ -71,16 +71,22 @@ export async function POST(req: NextRequest) {
       if (!requirements || typeof requirements !== 'object' || Array.isArray(requirements) || JSON.stringify(requirements).length > 12_000) {
         return NextResponse.json({ error: 'Project requirements must be a JSON object smaller than 12 KB.' }, { status: 400 });
       }
-      const { count, error: countError } = await db.from('projects').select('id', { count: 'exact', head: true }).eq('user_id', ctx.user.id);
-      if (countError) return NextResponse.json({ error: 'Project capacity could not be checked.' }, { status: 503 });
-      if (!owner && (count || 0) >= plan.limits.maxProjects) return NextResponse.json({ error: 'Project limit reached.', upgrade_url: '/pricing' }, { status: 409 });
       const provider = getBuilderAvailability(projectType);
       const starter = projectType === 'game'
         ? createBrowserGameStarter(name, requirements)
         : createExpoMobileStarter(name, requirements);
-      const { data, error } = await db.from('projects').insert({ user_id: ctx.user.id, project_name: name, type: projectType, status: 'draft', progress: 0, files: starter })
-        .select('id,project_name,type,status,progress,created_at').single();
-      if (error) return NextResponse.json({ error: 'Project workspace could not be created.' }, { status: 500 });
+      const { data: rows, error } = await db.rpc('create_project_with_limit_v2', {
+        p_actor_user_id: ctx.user.id, p_organization_id: null, p_project_name: name,
+        p_project_type: projectType, p_files: starter,
+        p_project_limit: owner ? 2_147_483_647 : plan.limits.maxProjects,
+      });
+      if (error) {
+        if (String(error.message || '').includes('project_limit_reached')) return NextResponse.json({ error: 'Project limit reached.', upgrade_url: '/pricing' }, { status: 409 });
+        return NextResponse.json({ error: 'Project workspace could not be created safely.' }, { status: 503 });
+      }
+      const created = Array.isArray(rows) ? rows[0] : rows;
+      if (!created) return NextResponse.json({ error: 'Project workspace could not be created.' }, { status: 503 });
+      const data = { id: created.id, project_name: created.project_name, type: created.type, status: created.status, progress: created.progress, created_at: created.created_at };
       return NextResponse.json({ project: data, buildSetupRequired: provider.status !== 'ready', provider: provider.id }, { status: 201 });
     }
 

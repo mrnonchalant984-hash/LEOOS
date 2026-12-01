@@ -1,15 +1,21 @@
 import { adminSupabase } from '@/lib/auth';
-import { getPlan, type PlanKey } from '@/lib/pricing';
+import { getPlan, type PlanKey, type PlanDefinition } from '@/lib/pricing';
 
-export async function getEffectiveUserPlan(userId: string, isOwner = false) {
+type EffectiveUserPlan = PlanDefinition & { owner: boolean; subscription: any | null; teamSeat?: boolean; entitlementOverride?: any };
+
+export async function getEffectiveUserPlan(userId: string, isOwner = false, includeTeamSeat = true): Promise<EffectiveUserPlan> {
   if (isOwner) {
     return {
       ...getPlan('unlimited'),
       owner: true,
+      subscription: null,
       limits: {
         maxProjects: 2_147_483_647,
         monthlyBuilds: 2_147_483_647,
         monthlyImageCredits: Number.MAX_SAFE_INTEGER,
+        monthlyMessages: Number.MAX_SAFE_INTEGER,
+        dailyMessages: Number.MAX_SAFE_INTEGER,
+        seats: Number.MAX_SAFE_INTEGER,
       },
     };
   }
@@ -29,11 +35,11 @@ export async function getEffectiveUserPlan(userId: string, isOwner = false) {
     .maybeSingle();
   if (override) {
     const key = String(override.plan_key || 'free').toLowerCase();
-    const planKey = (key in { free:1, standard:1, pro:1, unlimited:1, business:1 } ? key : 'free') as PlanKey;
+    const planKey = (key in { free:1, standard:1, pro:1, unlimited:1, business:1, team:1 } ? key : 'free') as PlanKey;
     return { ...getPlan(planKey), owner: false, subscription: null, entitlementOverride: override };
   }
   const { data } = await db.from('subscriptions')
-    .select('plan,status,current_period_end,ends_at')
+    .select('plan,billing_period,status,current_period_end,ends_at')
     .eq('user_id', userId)
     .eq('status', 'active')
     .order('created_at', { ascending: false })
@@ -41,9 +47,30 @@ export async function getEffectiveUserPlan(userId: string, isOwner = false) {
     .maybeSingle();
   const periodEnd = data?.current_period_end || data?.ends_at;
   const active = Boolean(data && (!periodEnd || new Date(periodEnd) > new Date()));
-  const key = active ? String(data?.plan || 'free').toLowerCase() : 'free';
-  const planKey = (key in { free:1, standard:1, pro:1, unlimited:1, business:1 } ? key : 'free') as PlanKey | 'free';
-  return { ...getPlan(planKey), owner: false, subscription: active ? data : null };
+  if (active) {
+    const key = String(data?.plan || 'free').toLowerCase();
+    const planKey = (key in { free:1, standard:1, pro:1, unlimited:1, business:1, team:1 } ? key : 'free') as PlanKey;
+    return { ...getPlan(planKey), owner: false, subscription: data };
+  }
+
+  if (!includeTeamSeat) return { ...getPlan('free'), owner: false, subscription: null };
+
+  // Team seats inherit the organization owner's active Team subscription.
+  // The membership row is the authorization boundary; no email-domain matching
+  // or unverified invitation data can grant paid entitlements.
+  const { data: memberships } = await db.from('organization_members')
+    .select('organization_id,organizations!inner(owner_user_id)')
+    .eq('user_id', userId);
+  const ownerIds = [...new Set((memberships || [])
+    .map((row: any) => row.organizations?.owner_user_id)
+    .filter((id: unknown): id is string => typeof id === 'string' && id.length > 0))];
+  if (ownerIds.length) {
+    const ownerPlans = await Promise.all(ownerIds.map(id => getEffectiveUserPlan(id, false, false)));
+    const teamOwnerPlan = ownerPlans.find(plan => plan.key === 'team');
+    if (teamOwnerPlan) return { ...getPlan('team'), owner: false, subscription: teamOwnerPlan.subscription, teamSeat: true };
+  }
+
+  return { ...getPlan('free'), owner: false, subscription: null };
 }
 
 export function planAllows(plan: ReturnType<typeof getPlan>, feature: string) {

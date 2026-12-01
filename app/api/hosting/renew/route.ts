@@ -1,6 +1,7 @@
 import { randomUUID, timingSafeEqual, createHmac } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { adminSupabase } from '@/lib/auth';
+import { HOSTING_RENEWAL_PRICE_KOBO } from '@/lib/pricing';
 
 export const runtime = 'nodejs';
 
@@ -31,7 +32,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Hosting payments are not configured.' }, { status: 503 });
   }
 
-  const amount = Number(process.env.HOSTING_RENEWAL_AMOUNT_KOBO);
+  const amount = HOSTING_RENEWAL_PRICE_KOBO;
   if (!Number.isSafeInteger(amount) || amount <= 0) {
     return NextResponse.json({ error: 'Hosting renewal pricing is not configured.' }, { status: 503 });
   }

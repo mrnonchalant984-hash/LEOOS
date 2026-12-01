@@ -17,7 +17,15 @@ export async function GET() {
     workflowWorkerEnabled: process.env.WORKFLOW_WORKER_ENABLED === 'true',
     cronSecretStrong: Boolean(process.env.CRON_SECRET && process.env.CRON_SECRET.length >= 32),
   };
-  const checks: Record<string, boolean> = { configuration: Object.values(env).every(Boolean) };
+  const requiredConfiguration = {
+    supabaseUrl: env.supabaseUrl,
+    supabaseAnonKey: env.supabaseAnonKey,
+    serviceRoleKey: env.serviceRoleKey,
+    ownerIdentity: env.ownerIdentity,
+    modelProvider: env.modelProvider,
+    cronSecretStrong: env.cronSecretStrong,
+  };
+  const checks: Record<string, boolean> = { configuration: Object.values(requiredConfiguration).every(Boolean) };
   checks.geminiProviderConfigured = Boolean(process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim());
   try {
     const db = adminSupabase();
@@ -44,7 +52,16 @@ export async function GET() {
     checks.conversationSchema = false;
   }
   const ready = Object.values(checks).every(Boolean);
-  return NextResponse.json({ status: ready ? 'ready' : 'not_ready', checks, timestamp: new Date().toISOString() }, {
+  return NextResponse.json({
+    status: ready ? 'ready' : 'not_ready',
+    checks,
+    capabilities: {
+      agentWorker: env.agentWorkerEnabled,
+      workforceWorker: env.workforceWorkerEnabled,
+      workflowWorker: env.workflowWorkerEnabled,
+    },
+    timestamp: new Date().toISOString(),
+  }, {
     status: ready ? 200 : 503,
     headers: { 'Cache-Control': 'no-store, max-age=0', 'X-Content-Type-Options': 'nosniff' },
   });

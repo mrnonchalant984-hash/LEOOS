@@ -32,6 +32,31 @@ test('chat deployment reuses existing build-deploy checks with the saved generat
   assert.match(route, /resolveVerifiedVercelMainUrl/);
 });
 
+test('Bram build tools are registered with project creation, source writes, research and explicit deployment gates', async () => {
+  const registry = await source('lib/agents/registry.ts');
+  const manager = await source('lib/agents/manager.ts');
+  assert.match(registry, /\['bram','Bram'.*'file_write'.*'website_builder'.*'deployment'.*'web_search'/);
+  assert.match(manager, /permissions\.has\('website_builder'\)/);
+  assert.match(manager, /permissions\.has\('file_write'\)/);
+  assert.match(manager, /permissions\.has\('deployment'\) && EXPLICIT_DEPLOYMENT_REQUEST/);
+});
+
+test('Bram project IDs distinguish source projects from linked website build records', async () => {
+  const tools = await source('lib/ai/tool-orchestrator.ts');
+  assert.match(tools, /resolveSourceProjectId/);
+  assert.match(tools, /source_project_id: project\.id/);
+  assert.match(tools, /website_project_id: websiteId/);
+  assert.match(tools, /importWorkspaceZip\(userId, sourceId, bytes, manifest\.revision\)/);
+  assert.match(tools, /restorable_revision_created: true/);
+  assert.match(tools, /reference\.kind === 'get_project_status'/);
+});
+
+test('Bram chat authorizes shared Team workspaces through role-aware workspace access', async () => {
+  const chat = await source('app/api/chat/route.ts');
+  assert.match(chat, /requireWorkspaceAccess\(ctx\.user\.id, project_id, false\)/);
+  assert.doesNotMatch(chat, /\.eq\("id", project_id\)\.eq\("user_id", ctx\.user\.id\)/);
+});
+
 test('browser game publication uses its separately authorized static-game adapter', async () => {
   const tools = await source('lib/ai/tool-orchestrator.ts');
   assert.match(tools, /name: 'publish_browser_game'/);

@@ -4,6 +4,7 @@ import { adminSupabase } from '@/lib/auth';
 import { verifyAndApplyPaystack, verifyPaystackTransaction } from '@/lib/payments';
 import { notifyMarketplaceUser } from '@/lib/store-notifications';
 import { matchesHostingRenewal } from '@/lib/payments-core';
+import { HOSTING_RENEWAL_PRICE_KOBO } from '@/lib/pricing';
 import { getVercelTokenForUser, promoteVercelDeployment } from '@/lib/vercel-hosting';
 import { withOperationalMonitoring } from '@/lib/monitoring';
 import { verifyAndConfirmDonation } from '@/lib/donations';
@@ -100,7 +101,7 @@ export async function POST(req: NextRequest) {
           return NextResponse.json({ error: 'Registered hosting renewal not found.' }, { status: 409 });
         }
 
-        const expectedAmount = Number(process.env.HOSTING_RENEWAL_AMOUNT_KOBO);
+        const expectedAmount = HOSTING_RENEWAL_PRICE_KOBO;
         const verified = await verifyPaystackTransaction(reference);
         if (!Number.isSafeInteger(expectedAmount) || expectedAmount <= 0
           || !matchesHostingRenewal(verified, {

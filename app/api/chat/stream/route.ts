@@ -3,7 +3,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { randomUUID } from 'node:crypto';
 import { getLeoSystemPrompt } from '@/lib/leo-system-prompt';
 import { generateTextStream, getDefaultTextModel, ModelProviderError, type ModelMessage } from '@/lib/ai/provider-registry';
-import { getProfile, adminSupabase } from '@/lib/auth';
+import { getProfile, adminSupabase, isPlatformOwner } from '@/lib/auth';
+import { getEffectiveUserPlan } from '@/lib/plan-access';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
 import { enforceLeoCodeDailyQuota } from '@/lib/leocode-entitlement';
 
@@ -33,6 +34,16 @@ export async function POST(req: NextRequest) {
   const message = typeof body.message === 'string' ? body.message.trim() : '';
   if (!/^[0-9a-f-]{36}$/i.test(sessionId) || !message || message.length > 20_000) {
     return NextResponse.json({ error: 'A valid chat session and message are required.' }, { status: 400 });
+  }
+  const owner = isPlatformOwner(ctx.profile);
+  const plan = await getEffectiveUserPlan(ctx.user.id, owner);
+  if (!owner) {
+    if (plan.key === 'free' && !ctx.user.email_confirmed_at) return NextResponse.json({ error: 'Verify your email address before using the Free plan.' }, { status: 403 });
+    const bucketPrefix = plan.key === 'free' ? 'braverton-free-chat' : `braverton-${plan.key}-chat`;
+    const monthlyLimit = await enforceUserRateLimit(ctx.user.id, `${bucketPrefix}-monthly`, plan.limits.monthlyMessages, 30 * 24 * 60 * 60);
+    if (monthlyLimit) return monthlyLimit;
+    const dailyLimit = await enforceUserRateLimit(ctx.user.id, `${bucketPrefix}-daily`, plan.limits.dailyMessages, 24 * 60 * 60);
+    if (dailyLimit) return dailyLimit;
   }
   const model = typeof body.model === 'string' && body.model.length <= 160 ? body.model : getDefaultTextModel();
   const db = adminSupabase();

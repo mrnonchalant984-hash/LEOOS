@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import JSZip from 'jszip';
 import { getProfile } from '@/lib/auth';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
-import { deleteWorkspaceFile, downloadWorkspaceArchive, getWorkspaceManifest, importWorkspaceZip, readWorkspaceTextFile, WorkspaceSourceError, writeWorkspaceTextFile, WORKSPACE_SOURCE_MAX_ARCHIVE_BYTES } from '@/lib/workspace-source';
+import { deleteWorkspaceFile, downloadWorkspaceArchive, getWorkspaceManifest, importWorkspaceZip, listWorkspaceRevisions, readWorkspaceTextFile, restoreWorkspaceRevision, WorkspaceSourceError, writeWorkspaceTextFile, WORKSPACE_SOURCE_MAX_ARCHIVE_BYTES } from '@/lib/workspace-source';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -16,6 +16,10 @@ export async function GET(req: NextRequest, { params }: Context) {
   if (!auth) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
   const { id } = await params;
   try {
+    if (req.nextUrl.searchParams.get('history') === '1') {
+      const data = await listWorkspaceRevisions(auth.user.id, id);
+      return NextResponse.json({ data }, { headers: { 'Cache-Control': 'private, no-store' } });
+    }
     if (req.nextUrl.searchParams.get('download') === '1') {
       const archive = await downloadWorkspaceArchive(auth.user.id, id);
       return new NextResponse(archive, { headers: { 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="leonardx-workspace.zip"', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' } });
@@ -55,8 +59,12 @@ export async function PUT(req: NextRequest, { params }: Context) {
   if (!auth) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
   const { id } = await params;
   const body = await req.json().catch(() => null);
-  if (!body || typeof body !== 'object') return NextResponse.json({ error: 'A valid file update is required.' }, { status: 400 });
+  if (!body || typeof body !== 'object') return NextResponse.json({ error: 'A valid workspace update is required.' }, { status: 400 });
   try {
+    if (body.action === 'restore') {
+      const data = await restoreWorkspaceRevision(auth.user.id, id, body.restore_revision, body.revision);
+      return NextResponse.json({ data }, { headers: { 'Cache-Control': 'private, no-store' } });
+    }
     const data = await writeWorkspaceTextFile(auth.user.id, id, body.path, body.content, body.revision);
     return NextResponse.json({ data }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) { return jsonError(error); }

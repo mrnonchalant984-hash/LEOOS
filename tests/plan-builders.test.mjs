@@ -2,13 +2,21 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFile } from "node:fs/promises";
 import { getBuilderAvailability } from "../lib/builders/providers.ts";
-import { PLAN_CURRENCY, formatNairaKobo, freePlan, getPlan, getPlanDisplayName, getPlanPrice, getPlanPriceNgn, planConfig, resolvePaidPlan } from "../lib/pricing.ts";
+import { FREE_HOSTING_TRIAL_DAYS, HOSTING_RENEWAL_PRICE_NGN, PLAN_CURRENCY, formatNairaKobo, freePlan, getPlan, getPlanDisplayName, getPlanPrice, getPlanPriceNgn, planConfig, resolvePaidPlan } from "../lib/pricing.ts";
 
 test("free and paid plans expose bounded builder and image resources", () => {
   assert.deepEqual(freePlan.projectTypes, ["website"]);
   assert.equal(freePlan.limits.maxProjects, 1);
   assert.equal(freePlan.limits.monthlyBuilds, 1);
   assert.equal(freePlan.limits.monthlyImageCredits, 1);
+  assert.equal(freePlan.limits.monthlyMessages, 30);
+  assert.equal(freePlan.limits.dailyMessages, 5);
+  assert.equal(freePlan.limits.seats, 1);
+  assert.equal(planConfig.team.limits.seats, 5);
+  assert.equal(planConfig.team.limits.monthlyMessages, 300);
+  assert.equal(getPlan("team").key, "team");
+  assert.equal(FREE_HOSTING_TRIAL_DAYS, 90);
+  assert.equal(HOSTING_RENEWAL_PRICE_NGN, 10_000);
   assert.equal(getPlan("free").limits.monthlyBuilds, 1);
   assert.equal(planConfig.standard.limits.maxProjects, 3);
   assert.equal(planConfig.standard.limits.monthlyImageCredits, 30);
@@ -77,12 +85,16 @@ test("central NGN pricing uses exact undiscounted interval totals and kobo integ
   assert.equal(getPlanPriceNgn("business", "monthly"), 63_000);
   assert.equal(getPlanPriceNgn("business", "quarterly"), 189_000);
   assert.equal(getPlanPriceNgn("business", "yearly"), 756_000);
+  assert.equal(getPlanPriceNgn("team", "monthly"), 15_000);
+  assert.equal(getPlanPriceNgn("team", "quarterly"), 45_000);
+  assert.equal(getPlanPriceNgn("team", "yearly"), 180_000);
   assert.equal(getPlanPrice("unlimited", "yearly"), 75_600_000);
   assert.equal(getPlan("business").key, "unlimited");
   assert.equal(getPlanDisplayName("unlimited"), "BUSINESS");
   assert.equal(resolvePaidPlan("business"), "unlimited");
+  assert.equal(resolvePaidPlan("team"), "team");
   assert.equal(formatNairaKobo(1_250_000), "₦12,500");
-  for (const plan of ["standard", "pro", "business"]) {
+  for (const plan of ["standard", "pro", "business", "team"]) {
     for (const period of ["monthly", "quarterly", "yearly"]) {
       assert.equal(Number.isSafeInteger(getPlanPrice(plan, period)), true);
     }

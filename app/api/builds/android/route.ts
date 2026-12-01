@@ -63,17 +63,24 @@ export async function POST(request: NextRequest) {
   const job = { id: jobId };
 
   const files = createCalculatorAndroidProject();
-  const { data: project, error: projectError } = await db.from('projects').insert({
-    user_id: actor.user.id,
-    project_name: 'LeonardX Calculator',
-    type: 'mobile_app',
-    status: 'building',
-    progress: 5,
-    files,
-  }).select('id').single();
+  const { data: projectRows, error: projectError } = await db.rpc('create_project_with_limit_v2', {
+    p_actor_user_id: actor.user.id,
+    p_organization_id: null,
+    p_project_name: 'LeonardX Calculator',
+    p_project_type: 'mobile_app',
+    p_files: files,
+    p_project_limit: owner ? 2_147_483_647 : plan.limits.maxProjects,
+  });
+  const project = Array.isArray(projectRows) ? projectRows[0] : projectRows;
   if (projectError || !project) {
-    await db.from('android_build_jobs').update({ status: 'failed', error: 'Calculator project could not be created.', updated_at: new Date().toISOString() }).eq('id', job.id);
-    return reply(503, { job_id: job.id, status: 'failed', error: 'Calculator project could not be created.' });
+    await db.from('android_build_jobs').update({ status: 'failed', error: 'Calculator project could not be created within the account quota.', updated_at: new Date().toISOString() }).eq('id', job.id);
+    return reply(503, { job_id: job.id, status: 'failed', error: 'Calculator project could not be created within the account quota.' });
+  }
+  const { error: projectStatusError } = await db.from('projects').update({ status: 'building', progress: 5 })
+    .eq('id', project.id).eq('user_id', actor.user.id);
+  if (projectStatusError) {
+    await db.from('android_build_jobs').update({ status: 'failed', error: 'Calculator project status could not be initialized.', updated_at: new Date().toISOString() }).eq('id', job.id);
+    return reply(503, { job_id: job.id, project_id: project.id, status: 'failed', error: 'Calculator project status could not be initialized.' });
   }
   const { error: attachError } = await db.from('android_build_jobs').update({ project_id: project.id, updated_at: new Date().toISOString() })
     .eq('id', job.id).eq('owner_user_id', actor.user.id).eq('status', 'queued');

@@ -28,10 +28,20 @@ export async function POST(req: NextRequest) {
     ? planAllowsCloudProject(plan, type, owner)
     : plan.projectTypes.includes(type as ProjectType);
   if (!projectAllowed) return apiResponse({ error: { code: 'PLAN_NOT_ENTITLED', message: 'This project type is not included in the current plan.' }, request_id: a.requestId }, 403, a.requestId);
-  const { count, error: countError } = await adminSupabase().from('projects').select('id', { count: 'exact', head: true }).eq('user_id', a.userId);
-  if (countError) return apiResponse({ error: { code: 'DATABASE_ERROR', message: 'Project capacity could not be checked.' }, request_id: a.requestId }, 503, a.requestId);
-  if (!owner && (count || 0) >= plan.limits.maxProjects) return apiResponse({ error: { code: 'PROJECT_LIMIT_REACHED', message: 'Your plan project limit has been reached.' }, request_id: a.requestId }, 409, a.requestId);
-  const { data, error } = await adminSupabase().from('projects').insert({ user_id: a.userId, project_name: name, type, status: 'draft', progress: 0, files: {} }).select('id,project_name,type,status,progress,file_url,created_at').single();
-  if (error) return apiResponse({ error: { code: 'DATABASE_ERROR', message: 'Project could not be created.' }, request_id: a.requestId }, 500, a.requestId);
+  const { data: rows, error } = await adminSupabase().rpc('create_project_with_limit_v2', {
+    p_actor_user_id: a.userId,
+    p_organization_id: null,
+    p_project_name: name,
+    p_project_type: type,
+    p_files: {},
+    p_project_limit: owner ? 2_147_483_647 : plan.limits.maxProjects,
+  });
+  if (error) {
+    if (String(error.message || '').includes('project_limit_reached')) return apiResponse({ error: { code: 'PROJECT_LIMIT_REACHED', message: 'Your plan project limit has been reached.' }, request_id: a.requestId }, 409, a.requestId);
+    return apiResponse({ error: { code: 'DATABASE_ERROR', message: 'Project could not be created safely.' }, request_id: a.requestId }, 503, a.requestId);
+  }
+  const created = Array.isArray(rows) ? rows[0] : rows;
+  if (!created) return apiResponse({ error: { code: 'DATABASE_ERROR', message: 'Project could not be created.' }, request_id: a.requestId }, 503, a.requestId);
+  const data = { id: created.id, project_name: created.project_name, type: created.type, status: created.status, progress: created.progress, created_at: created.created_at };
   return apiResponse({ data, request_id: a.requestId }, 201, a.requestId);
 }

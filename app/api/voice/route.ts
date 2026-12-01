@@ -18,11 +18,28 @@ const googleKey = () => process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY
 const MAX_VOICE_AUDIO_BYTES = 15 * 1024 * 1024;
 const SUPPORTED_AUDIO_TYPES = new Set(['audio/webm', 'audio/ogg', 'audio/wav', 'audio/x-wav', 'audio/mpeg', 'audio/mp4', 'audio/aac', 'audio/flac']);
 
-function extractTranscript(response: { text?: string | null; candidates?: Array<{ content?: { parts?: Array<{ text?: string | null }> }; finishReason?: string | null }> }) {
+function extractTranscript(response: {
+  text?: string | null;
+  candidates?: Array<{
+    content?: {
+      parts?: Array<{
+        text?: string | null;
+        audioTranscription?: { text?: string | null } | null;
+        audio_transcription?: { text?: string | null } | null;
+      }>;
+    };
+    finishReason?: string | null;
+  }>;
+}) {
   const direct = response.text?.trim();
   if (direct) return direct;
   return (response.candidates || []).flatMap(candidate => candidate.content?.parts || [])
-    .map(part => typeof part.text === 'string' ? part.text.trim() : '')
+    .map(part => [
+      part.text,
+      part.audioTranscription?.text,
+      part.audio_transcription?.text,
+    ].filter((value): value is string => typeof value === 'string' && Boolean(value.trim()))
+      .map(value => value.trim()).join('\n'))
     .filter(Boolean).join('\n').trim();
 }
 function pcmToWav(pcm: Buffer, sampleRate = 24000) {
@@ -42,8 +59,12 @@ async function geminiTranscribe(audio: File) {
   const bytes = Buffer.from(await audio.arrayBuffer());
   const client = new GoogleGenAI({ apiKey: key, httpOptions: { timeout: 30_000 } });
   const configuredAudioModel = process.env.LEO_GEMINI_AUDIO_MODEL?.trim();
-  const audioModel = 'gemini-3.5-transcribe';
-  if (configuredAudioModel && configuredAudioModel !== audioModel) console.warn('Unsupported voice transcription model configured; using the free-tier Gemini model.');
+  // Keep voice transcription on the same Gemini Developer API free-tier model family
+  // as Bram's primary text routing; the specialized Transcribe model is Vertex/Agent Platform.
+  const audioModel = 'gemini-3.1-flash-lite';
+  if (configuredAudioModel && configuredAudioModel !== audioModel) {
+    console.warn('Ignoring a non-default voice model setting; using the configured free-tier Gemini Developer API model.');
+  }
   const response = await client.models.generateContent({
     model: normalizeGeminiModelId(audioModel),
     contents: [{ role: 'user', parts: [
@@ -54,7 +75,7 @@ async function geminiTranscribe(audio: File) {
   const text = extractTranscript(response);
   if (!text) {
     const finishReason = response.candidates?.[0]?.finishReason;
-    throw new Error(`Gemini returned no transcript${finishReason ? ` (finish reason: ${finishReason})` : ''}. Check the configured audio model and supported recording format.`);
+    throw new Error(`Gemini model ${audioModel} returned no transcript${finishReason ? ` (finish reason: ${finishReason})` : ''}. Check the recording and try again.`);
   }
   if (text.length > 12_000) throw new Error('The voice transcript is too long. Please send a shorter recording.');
   return text;

@@ -42,3 +42,22 @@ test('chat workspace has visible keyboard focus and mobile safe-area treatment',
   assert.match(styles, /env\(safe-area-inset-bottom/);
   assert.match(styles, /prefers-reduced-motion/);
 });
+
+test('project preview stays inside the Bram chat workspace beside the conversation', () => {
+  assert.match(widget, /className=\{workProject \? "flex min-h-0 flex-1 flex-col lg:flex-row"/);
+  assert.match(widget, /\{workProject && <BramWorkspacePreview projectId=\{workProject\.id\}/);
+});
+
+test('Bram visual selection is routed into the real project-edit request', () => {
+  const preview = readFileSync(new URL('../components/BramWorkspacePreview.tsx', import.meta.url), 'utf8');
+  assert.match(preview, /onRequestEdit/);
+  assert.match(preview, /Edit the selected element in the real project source files/);
+  assert.match(widget, /selected_element: previewElementForRequest/);
+  assert.match(widget, /setSelectedPreviewElement\(element\)/);
+});
+
+test('Team project source permissions distinguish editors from viewers', async () => {
+  const access = readFileSync(new URL('../lib/workspace-access.ts', import.meta.url), 'utf8');
+  assert.match(access, /role === 'ADMIN' \|\| role === 'DEVELOPER'/);
+  assert.match(access, /read-only for this project/);
+});

@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createBrowserClient } from '@supabase/ssr';
-import { ExternalLink, Monitor, RefreshCw, Smartphone } from 'lucide-react';
+import { ExternalLink, History, Monitor, RefreshCw, Smartphone } from 'lucide-react';
 
+type SelectedElement = { selector: string; tag: string; id: string; classes: string; text: string; color: string; backgroundColor: string; fontSize: string; fontFamily: string; margin: string; padding: string };
 type PreviewJob = {
   id: string;
   status: 'queued' | 'running' | 'deployed' | 'failed';
@@ -23,15 +24,183 @@ async function getAccessToken() {
   return data.session?.access_token || '';
 }
 
-export function BramWorkspacePreview({ projectId, projectName }: { projectId: string; projectName: string }) {
+export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, onSelectElement }: { projectId: string; projectName: string; onRequestEdit?: (prompt: string, element: SelectedElement) => void; onSelectElement?: (element: SelectedElement | null) => void }) {
   const [preview, setPreview] = useState<PreviewJob | null>(null);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const [selectedElement, setSelectedElement] = useState<SelectedElement | null>(null);
+  const [editText, setEditText] = useState('');
+  const [editColor, setEditColor] = useState('#111827');
+  const [editPadding, setEditPadding] = useState('');
+  const [editFont, setEditFont] = useState('');
+  const [editImageUrl, setEditImageUrl] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [viewport, setViewport] = useState<'desktop' | 'mobile'>('desktop');
   const [shareUrl, setShareUrl] = useState('');
   const [shareBusy, setShareBusy] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyBusy, setHistoryBusy] = useState(false);
+  const [historyRows, setHistoryRows] = useState<Array<{ revision: number; created_at: string | null; current: boolean }>>([]);
+  const [redoStack, setRedoStack] = useState<number[]>([]);
+  const [githubBusy, setGithubBusy] = useState(false);
+  const [githubResult, setGithubResult] = useState<{ repository: string; url: string; branch: string; commit: string } | null>(null);
+  const [githubConnection, setGithubConnection] = useState<{ repository_full_name: string; repository_url: string; default_branch: string; sync_branch?: string | null; last_synced_revision: number | null } | null>(null);
   const autoCreateAfterRef = useRef('');
   const [autoCreateVersion, setAutoCreateVersion] = useState(0);
+
+  useEffect(() => {
+    const handleSelection = (event: MessageEvent) => {
+      if (event.source !== iframeRef.current?.contentWindow) return;
+      if (!event.data || event.data.type !== 'braverton:preview-select' || !event.data.payload || typeof event.data.payload !== 'object') return;
+      const raw = event.data.payload as Record<string, unknown>;
+      const text = (value: unknown, max: number) => typeof value === 'string' ? value.slice(0, max) : '';
+      const selected: SelectedElement = {
+        selector: text(raw.selector, 300), tag: text(raw.tag, 40), id: text(raw.id, 100),
+        classes: text(raw.classes, 240), text: text(raw.text, 500), color: text(raw.color, 80),
+        backgroundColor: text(raw.backgroundColor, 80), fontSize: text(raw.fontSize, 40),
+        fontFamily: text(raw.fontFamily, 120), margin: text(raw.margin, 80), padding: text(raw.padding, 80),
+      };
+      if (!selected.selector || /[\u0000-\u001f]/.test(selected.selector)) return;
+      setSelectedElement(selected);
+      onSelectElement?.(selected);
+      setEditText(selected.text);
+      const rgb = selected.color.match(/^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/i);
+      if (rgb) setEditColor('#' + rgb.slice(1).map(v => Number(v).toString(16).padStart(2, '0')).join(''));
+      setEditPadding(selected.padding);
+      setEditFont(selected.fontFamily);
+    };
+    window.addEventListener('message', handleSelection);
+    return () => window.removeEventListener('message', handleSelection);
+  }, [onSelectElement]);
+
+  function askBram(prompt: string) {
+    if (!selectedElement || !onRequestEdit) return;
+    onRequestEdit(`Edit the selected element in the real project source files. Target: ${selectedElement.selector} (<${selectedElement.tag}>). Current text: ${selectedElement.text || '(none)'}. Current styles: color ${selectedElement.color}; background ${selectedElement.backgroundColor}; font ${selectedElement.fontFamily} / ${selectedElement.fontSize}; margin ${selectedElement.margin}; padding ${selectedElement.padding}. Requested change: ${prompt}. Inspect the actual source, modify the correct project file(s), save the change, and refresh the preview. Do not merely alter the preview DOM.`, selectedElement);
+  }
+
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const accessToken = await getAccessToken();
+        const response = await fetch(`/api/workspaces/${encodeURIComponent(projectId)}/github`, {
+          headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {}, cache: 'no-store',
+        });
+        const data = await response.json().catch(() => ({}));
+        if (active && response.ok) setGithubConnection(data.connection || null);
+      } catch { /* GitHub is optional until connected. */ }
+    })();
+    return () => { active = false; };
+  }, [projectId]);
+
+  async function syncGithub() {
+    if (githubBusy) return;
+    if (!window.confirm(githubConnection
+      ? 'Push the latest workspace files to the linked GitHub feature branch? Remote changes since the last sync will be reported as a conflict.'
+      : 'Connect this workspace to GitHub and create a protected feature branch? The default branch will not be overwritten.')) return;
+    setGithubBusy(true);
+    setError('');
+    try {
+      const accessToken = await getAccessToken();
+      const headers = { 'Content-Type': 'application/json', ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) };
+      const response = githubConnection
+        ? await fetch(`/api/workspaces/${encodeURIComponent(projectId)}/github-sync`, {
+            method: 'POST', headers, body: JSON.stringify({ action: 'push', confirm: true }),
+          })
+        : await fetch(`/api/workspaces/${encodeURIComponent(projectId)}/github`, {
+            method: 'POST', headers, body: JSON.stringify({ confirm: true }),
+          });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'GitHub synchronization failed.');
+      const statusResponse = await fetch(`/api/workspaces/${encodeURIComponent(projectId)}/github`, {
+        headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {}, cache: 'no-store',
+      });
+      const statusData = await statusResponse.json().catch(() => ({}));
+      if (statusResponse.ok && statusData.connection) setGithubConnection(statusData.connection);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'GitHub synchronization failed.'); }
+    finally { setGithubBusy(false); }
+  }
+
+  async function pullGithub() {
+    if (githubBusy || !githubConnection) return;
+    if (!window.confirm('Pull the linked GitHub feature branch into this workspace? Braverton will first verify that there are no unpushed local edits.')) return;
+    setGithubBusy(true);
+    setError('');
+    try {
+      const accessToken = await getAccessToken();
+      const response = await fetch(`/api/workspaces/${encodeURIComponent(projectId)}/github-sync`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) },
+        body: JSON.stringify({ action: 'pull', confirm: true }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'GitHub changes could not be pulled.');
+      const statusResponse = await fetch(`/api/workspaces/${encodeURIComponent(projectId)}/github`, {
+        headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {}, cache: 'no-store',
+      });
+      const statusData = await statusResponse.json().catch(() => ({}));
+      if (statusResponse.ok && statusData.connection) setGithubConnection(statusData.connection);
+      window.dispatchEvent(new CustomEvent('bram:workspace-saved', { detail: { projectId, savedAt: new Date().toISOString() } }));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'GitHub changes could not be pulled.');
+    } finally {
+      setGithubBusy(false);
+    }
+  }
+
+  async function loadHistory() {
+    setHistoryBusy(true);
+    setError('');
+    try {
+      const accessToken = await getAccessToken();
+      const response = await fetch(`/api/workspaces/${encodeURIComponent(projectId)}/source?history=1`, {
+        headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {}, cache: 'no-store',
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Version history could not be loaded.');
+      setHistoryRows(Array.isArray(data.data?.revisions) ? data.data.revisions : []);
+      setHistoryOpen(true);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Version history could not be loaded.'); }
+    finally { setHistoryBusy(false); }
+  }
+
+  function undoHistoryRevision() {
+    const currentRevision = historyRows.find(row => row.current)?.revision;
+    const previous = historyRows.filter(row => !row.current && (currentRevision === undefined || row.revision < currentRevision))
+      .sort((a, b) => b.revision - a.revision)[0];
+    if (previous) void restoreHistoryRevision(previous.revision, 'undo');
+  }
+
+  function redoHistoryRevision() {
+    const target = redoStack[redoStack.length - 1];
+    if (target) void restoreHistoryRevision(target, 'redo');
+  }
+
+  async function restoreHistoryRevision(revision: number, operation: 'undo' | 'redo' | 'restore' = 'restore') {
+    if (!window.confirm(`${operation === 'undo' ? 'Undo to' : operation === 'redo' ? 'Redo to' : 'Restore'} workspace revision ${revision}? Your current source will be saved as a new revision first.`)) return;
+    setHistoryBusy(true);
+    setError('');
+    try {
+      const accessToken = await getAccessToken();
+      const headers = { 'Content-Type': 'application/json', ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) };
+      const manifestResponse = await fetch(`/api/workspaces/${encodeURIComponent(projectId)}/source`, { headers, cache: 'no-store' });
+      const manifest = await manifestResponse.json().catch(() => ({}));
+      if (!manifestResponse.ok) throw new Error(manifest.error || 'Current workspace revision could not be loaded.');
+      const response = await fetch(`/api/workspaces/${encodeURIComponent(projectId)}/source`, {
+        method: 'PUT', headers,
+        body: JSON.stringify({ action: 'restore', restore_revision: revision, revision: manifest.data.revision }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Workspace revision could not be restored.');
+      if (operation === 'undo') setRedoStack(stack => [...stack, Number(manifest.data.revision)]);
+      else if (operation === 'redo') setRedoStack(stack => stack.slice(0, -1));
+      else setRedoStack([]);
+      await loadHistory();
+      window.dispatchEvent(new CustomEvent('bram:workspace-saved', { detail: { projectId, savedAt: new Date().toISOString(), historyOperation: operation } }));
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Workspace revision could not be restored.'); }
+    finally { setHistoryBusy(false); }
+  }
 
   const refresh = useCallback(async () => {
     const accessToken = await getAccessToken();
@@ -76,6 +245,15 @@ export function BramWorkspacePreview({ projectId, projectName }: { projectId: st
     };
     window.addEventListener('bram:workspace-saved', handleWorkspaceSaved);
     return () => window.removeEventListener('bram:workspace-saved', handleWorkspaceSaved);
+  }, [projectId]);
+
+  useEffect(() => {
+    const clearRedoAfterEdit = (event: Event) => {
+      const detail = (event as CustomEvent<{ projectId?: string; historyOperation?: string }>).detail;
+      if (detail?.projectId === projectId && !detail.historyOperation) setRedoStack([]);
+    };
+    window.addEventListener('bram:workspace-saved', clearRedoAfterEdit);
+    return () => window.removeEventListener('bram:workspace-saved', clearRedoAfterEdit);
   }, [projectId]);
 
   useEffect(() => {
@@ -145,21 +323,57 @@ export function BramWorkspacePreview({ projectId, projectName }: { projectId: st
         <div className="min-w-0">
           <p className="text-[10px] font-semibold uppercase tracking-[.14em] text-indigo-500">Live workspace</p>
           <h2 className="truncate text-sm font-semibold">{projectName} · Preview</h2>
+
         </div>
         <div className="flex items-center gap-1">
           <button type="button" onClick={() => setViewport('desktop')} aria-pressed={viewport === 'desktop'} aria-label="Desktop preview" className={'rounded-lg p-2 ' + (viewport === 'desktop' ? 'bg-slate-100' : 'text-slate-400')}><Monitor size={15}/></button>
           <button type="button" onClick={() => setViewport('mobile')} aria-pressed={viewport === 'mobile'} aria-label="Mobile preview" className={'rounded-lg p-2 ' + (viewport === 'mobile' ? 'bg-slate-100' : 'text-slate-400')}><Smartphone size={15}/></button>
+          <button type="button" onClick={() => void loadHistory()} disabled={historyBusy} aria-label="Workspace version history" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 disabled:opacity-50"><History size={15}/></button>
           <button type="button" onClick={() => void refresh().catch(cause => setError(cause instanceof Error ? cause.message : 'Preview status could not be loaded.'))} aria-label="Refresh preview status" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><RefreshCw size={15}/></button>
           {url && <a href={url} target="_blank" rel="noopener noreferrer" aria-label="Open preview in a new tab" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><ExternalLink size={15}/></a>}
           {url && <button type="button" onClick={() => void createShare()} disabled={shareBusy} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50">{shareBusy ? 'Sharing…' : 'Share preview'}</button>}
+          {githubConnection && <button type="button" onClick={() => void pullGithub()} disabled={githubBusy} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50">{githubBusy ? 'Syncing…' : 'Pull GitHub'}</button>}
+          <button type="button" onClick={() => void syncGithub()} disabled={githubBusy} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50">{githubBusy ? 'Syncing…' : 'Push GitHub'}</button>
+
         </div>
       </header>
+      {historyOpen && <section className="border-b border-slate-200 bg-white px-3 py-3 text-slate-900"><div className="mb-2 flex items-center justify-between"><p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Workspace versions</p><button type="button" onClick={() => setHistoryOpen(false)} className="text-xs text-slate-500">Close</button></div><div className="mb-2 flex gap-2"><button type="button" onClick={undoHistoryRevision} disabled={historyBusy || historyRows.filter(row => !row.current).length === 0} className="rounded-md border border-slate-200 px-3 py-1.5 text-[10px] font-semibold disabled:opacity-40">Undo</button><button type="button" onClick={redoHistoryRevision} disabled={historyBusy || redoStack.length === 0} className="rounded-md border border-slate-200 px-3 py-1.5 text-[10px] font-semibold disabled:opacity-40">Redo</button></div>{historyRows.length ? <div className="max-h-32 space-y-1 overflow-auto">{historyRows.map(row => <div key={row.revision} className="flex items-center justify-between gap-2 rounded-md bg-slate-50 px-2 py-1.5 text-[11px]"><span className="text-slate-600">Revision {row.revision}{row.current ? ' · Current' : ''}</span>{!row.current && <button type="button" disabled={historyBusy} onClick={() => void restoreHistoryRevision(row.revision)} className="font-semibold text-indigo-600 disabled:opacity-50">Restore</button>}</div>)}</div> : <p className="text-xs text-slate-500">No saved revisions yet.</p>}</section>}
+      {githubResult && <div className="border-b border-emerald-200 bg-emerald-50 px-3 py-2 text-[10px] text-emerald-900"><p className="font-semibold">GitHub sync verified</p><a href={githubResult.url} target="_blank" rel="noreferrer" className="underline">{githubResult.repository}</a><p>Branch: {githubResult.branch} · Commit: {githubResult.commit}</p></div>}
+      {selectedElement && <section className="border-b border-violet-200 bg-violet-50 px-3 py-3 text-slate-900">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-wider text-violet-700">Selected element</p><p className="truncate text-xs font-semibold">{selectedElement.selector}</p><p className="mt-1 line-clamp-2 text-[11px] text-slate-600">{selectedElement.text || `<${selectedElement.tag}> · no visible text`}</p></div>
+          <button type="button" onClick={() => { setSelectedElement(null); onSelectElement?.(null); }} className="rounded-md px-2 py-1 text-xs text-slate-500 hover:bg-violet-100">Clear</button>
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <label className="text-[10px] font-semibold text-slate-600">Text
+            <input value={editText} onChange={e => setEditText(e.target.value)} className="mt-1 w-full rounded-md border border-slate-200 bg-white px-2 py-2 text-xs font-normal"/>
+            <button type="button" onClick={() => askBram(`Change the selected element's visible text to: ${editText}`)} className="mt-1 rounded-md bg-violet-700 px-2 py-1.5 text-[10px] font-semibold text-white">Apply text via Bram</button>
+          </label>
+          <label className="text-[10px] font-semibold text-slate-600">Text colour
+            <input type="color" value={editColor} onChange={e => setEditColor(e.target.value)} className="mt-1 h-9 w-full rounded-md border border-slate-200 bg-white p-1"/>
+            <button type="button" onClick={() => askBram(`Set the selected element's text color to ${editColor}`)} className="mt-1 rounded-md bg-violet-700 px-2 py-1.5 text-[10px] font-semibold text-white">Apply colour via Bram</button>
+          </label>
+          <label className="text-[10px] font-semibold text-slate-600">Padding / spacing
+            <input value={editPadding} onChange={e => setEditPadding(e.target.value)} placeholder="e.g. 16px 24px" className="mt-1 w-full rounded-md border border-slate-200 bg-white px-2 py-2 text-xs font-normal"/>
+            <button type="button" onClick={() => askBram(`Set the selected element's CSS padding to ${editPadding}`)} className="mt-1 rounded-md bg-violet-700 px-2 py-1.5 text-[10px] font-semibold text-white">Apply spacing via Bram</button>
+          </label>
+          <label className="text-[10px] font-semibold text-slate-600">Font family
+            <input value={editFont} onChange={e => setEditFont(e.target.value)} placeholder="e.g. Inter, sans-serif" className="mt-1 w-full rounded-md border border-slate-200 bg-white px-2 py-2 text-xs font-normal"/>
+            <button type="button" onClick={() => askBram(`Set the selected element's font family to ${editFont}`)} className="mt-1 rounded-md bg-violet-700 px-2 py-1.5 text-[10px] font-semibold text-white">Apply font via Bram</button>
+          </label>
+          <label className="col-span-2 text-[10px] font-semibold text-slate-600">Image replacement URL or description
+            <input value={editImageUrl} onChange={e => setEditImageUrl(e.target.value)} placeholder="Paste an image URL or describe the image" className="mt-1 w-full rounded-md border border-slate-200 bg-white px-2 py-2 text-xs font-normal"/>
+            <button type="button" onClick={() => askBram(`Update the selected image or image-bearing element using this source or description: ${editImageUrl}`)} className="mt-1 rounded-md bg-violet-700 px-2 py-1.5 text-[10px] font-semibold text-white">Apply image change via Bram</button>
+          </label>
+        </div>
+        <p className="mt-2 text-[10px] text-slate-500">Changes are sent to Bram to edit the project source; they are not applied to the preview until the source is saved and a new preview is built.</p>
+      </section>}
       {error && <div role="alert" className="border-b border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">{error}</div>}
       {shareUrl && <div className="border-b border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-950"><span className="font-semibold">Share link created:</span> <a className="break-all underline" href={shareUrl} target="_blank" rel="noreferrer">{shareUrl}</a></div>}
       <div className="flex min-h-[320px] flex-1 items-center justify-center overflow-auto p-3 sm:p-4">
         {url ? (
           <div className={'h-full min-h-[320px] overflow-hidden rounded-xl border border-slate-300 bg-white shadow-lg ' + (viewport === 'mobile' ? 'w-[390px] max-w-full' : 'w-full')}>
-            <iframe title={projectName + ' live preview'} src={url} loading="lazy" sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" className="h-full min-h-[320px] w-full bg-white"/>
+            <iframe ref={iframeRef} title={projectName + ' live preview'} src={url} loading="lazy" sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" className="h-full min-h-[320px] w-full bg-white"/>
           </div>
         ) : (
           <div className="max-w-sm text-center">

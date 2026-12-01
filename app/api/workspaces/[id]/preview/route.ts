@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
+import JSZip from 'jszip';
 import { adminSupabase, getProfile, isPlatformOwner } from '@/lib/auth';
 import { getEffectiveUserPlan, planAllows } from '@/lib/plan-access';
+import { getProjectAccess } from '@/lib/project-access';
+import { downloadWorkspaceArchive, WorkspaceSourceError } from '@/lib/workspace-source';
 import { getCloudflarePreviewConfig } from '@/lib/cloudflare-preview/config';
 import {
   MAX_CLOUDFLARE_PREVIEW_FILE_BYTES,
@@ -11,6 +14,40 @@ import {
 
 type RouteContext = { params: Promise<{ id: string }> };
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+async function resolvePreviewSource(userId: string, projectId: string, fallback: unknown) {
+  try {
+    const archive = await downloadWorkspaceArchive(userId, projectId);
+    const zip = await JSZip.loadAsync(archive, { checkCRC32: true, createFolders: false });
+    const entries = (Object.values(zip.files) as any[]).filter(entry => !entry.dir);
+    const projectEntries = entries.filter(entry => !['README.md', '.env.example'].includes(String(entry.name || '')));
+    const rootNames = [...new Set(projectEntries.map(entry => String(entry.name || '').split('/')[0]).filter(Boolean))];
+    const candidateRoot = rootNames.length === 1 ? rootNames[0] : '';
+    const hasProjectRoot = candidateRoot && projectEntries.some(entry => {
+      const name = String(entry.name || '');
+      return name === `${candidateRoot}/package.json` || name === `${candidateRoot}/index.html`
+        || name === `${candidateRoot}/app/page.tsx` || name === `${candidateRoot}/src/app/page.tsx`
+        || name === `${candidateRoot}/pages/index.tsx` || name === `${candidateRoot}/src/pages/index.tsx`;
+    });
+    const wrapper = hasProjectRoot && projectEntries.every(entry => String(entry.name || '').startsWith(candidateRoot + '/')) ? candidateRoot : '';
+    const files: Record<string, string> = {};
+    for (const entry of entries) {
+      const rawPath = String(entry.name || '');
+      const path = wrapper ? rawPath.slice(wrapper.length + 1) : rawPath;
+      if (!path || path.split('/').some(part => !part || part.startsWith('.') || part === '..')) continue;
+      const fileName = path.slice(path.lastIndexOf('/') + 1);
+      const extension = fileName.slice(fileName.lastIndexOf('.')).toLowerCase();
+      if (!new Set(['.css','.scss','.sass','.html','.js','.jsx','.ts','.tsx','.mjs','.cjs','.json','.md','.mdx','.svg','.txt','.xml','.webmanifest','.yaml','.yml','.toml']).has(extension)) continue;
+      const bytes = await entry.async('nodebuffer');
+      if (bytes.includes(0)) continue;
+      files[path] = bytes.toString('utf8');
+    }
+    return Object.keys(files).length ? files : fallback;
+  } catch (error) {
+    if (error instanceof WorkspaceSourceError && error.status === 404) return fallback;
+    throw error;
+  }
+}
 
 function unavailableResponse() {
   return NextResponse.json({
@@ -45,6 +82,8 @@ export async function GET(req: NextRequest, { params }: RouteContext) {
   if (!context) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
   const { id } = await params;
   if (!UUID_PATTERN.test(id)) return NextResponse.json({ error: 'Workspace ID is invalid.' }, { status: 400 });
+  const access = await getProjectAccess(context.user.id, context.profile, id, 'read');
+  if (!access) return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
   const { data: preview, error } = await adminSupabase().from('cloudflare_preview_jobs')
     .select('id,status,branch_name,deployment_url,error_code,created_at,completed_at')
     .eq('project_id', id)
@@ -64,11 +103,12 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
 
   const { id } = await params;
   if (!UUID_PATTERN.test(id)) return NextResponse.json({ error: 'Workspace ID is invalid.' }, { status: 400 });
+  const access = await getProjectAccess(context.user.id, context.profile, id, 'write');
+  if (!access) return NextResponse.json({ error: 'Workspace edit access required to create a preview.' }, { status: 403 });
   const db = adminSupabase();
   const { data: project, error: projectError } = await db.from('projects')
     .select('id,type,files')
     .eq('id', id)
-    .eq('user_id', context.user.id)
     .maybeSingle();
   if (projectError) return NextResponse.json({ error: 'Workspace could not be loaded.' }, { status: 503 });
   if (!project) return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
@@ -81,7 +121,10 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
     return NextResponse.json({ error: 'Previews are not included for this project type or plan.' }, { status: 403 });
   }
 
-  const validation = validateCloudflareWorkerPreviewFiles(project.files);
+  let previewSource: unknown;
+  try { previewSource = await resolvePreviewSource(context.user.id, id, project.files); }
+  catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : 'Workspace source could not be loaded for preview.' }, { status: error instanceof WorkspaceSourceError ? error.status : 503 }); }
+  const validation = validateCloudflareWorkerPreviewFiles(previewSource);
   if (!validation.ok) {
     const error = validation.code === 'missing_index'
       ? 'A root index.html or supported Next.js app entry is required for a preview.'

@@ -58,7 +58,8 @@ test('workspace export route and IDE keep downloads authenticated, owner-scoped,
   const route = await readFile(new URL('../app/api/workspaces/[id]/export/route.ts', import.meta.url), 'utf8');
   const editor = await readFile(new URL('../components/ide/WebIde.tsx', import.meta.url), 'utf8');
   assert.match(route, /getProfile/);
-  assert.match(route, /\.eq\('id', id\)[\s\S]*?\.eq\('user_id', auth\.user\.id\)/);
+  assert.match(route, /getProjectAccess\(auth\.user\.id, auth\.profile, id, 'read'\)/);
+  assert.match(route, /\.eq\('id', id\)/);
   assert.match(route, /validateIdeFiles/);
   assert.match(route, /createWorkspaceZipStream/);
   assert.match(route, /Readable\.toWeb/);

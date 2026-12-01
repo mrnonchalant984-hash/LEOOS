@@ -6,6 +6,7 @@ export type ProjectRunnerOperation = (typeof PROJECT_RUNNER_OPERATIONS)[number];
 /** Queue MCP project operations on the private GitHub Actions runtime. */
 export async function runProjectRunnerOperation(input: {
   ownerId: string;
+  projectId: string;
   files: Record<string, unknown>;
   operation: ProjectRunnerOperation;
 }) {
@@ -24,9 +25,10 @@ export async function runProjectRunnerOperation(input: {
     if (!count) throw new Error('Project has no text source files to execute.');
     const archive = Buffer.from(await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE', compressionOptions: { level: 5 } }));
     const { queueGitHubRuntimeJob } = await import('./runtime/github-actions.ts');
-    const job = await queueGitHubRuntimeJob({ userId: input.ownerId, kind: 'workspace', operation: input.operation, archive, metadata: { source: 'mcp_project_runner' } });
+    const job = await queueGitHubRuntimeJob({ userId: input.ownerId, kind: 'workspace', operation: input.operation, archive, projectId: input.projectId, metadata: { source: 'mcp_project_runner' } });
     return { data: { ...job, status: 'queued', message: 'Project operation queued on an ephemeral GitHub-hosted runner. Poll the runtime job status endpoint for the result.' }, error: null };
   } catch (error) {
     return { data: null, error: error instanceof Error ? error.message : 'Project operation could not be queued.' };
   }
 }
+

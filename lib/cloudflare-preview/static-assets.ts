@@ -94,6 +94,71 @@ const WORKER_SOURCE_EXTENSIONS = new Set([
   '.json', '.md', '.mdx', '.svg', '.txt', '.xml', '.webmanifest', '.yaml', '.yml', '.toml',
 ]);
 
+
+const PREVIEW_BRIDGE_SCRIPT = String.raw`(() => {
+  let selected = null;
+  const describe = (element) => {
+    const parts = [];
+    let node = element;
+    while (node && node.nodeType === 1 && parts.length < 6) {
+      let part = node.tagName.toLowerCase();
+      if (node.id) { part += '#' + CSS.escape(node.id); parts.unshift(part); break; }
+      const siblings = node.parentElement ? Array.from(node.parentElement.children).filter(x => x.tagName === node.tagName) : [];
+      if (siblings.length > 1) part += ':nth-of-type(' + (siblings.indexOf(node) + 1) + ')';
+      parts.unshift(part); node = node.parentElement;
+    }
+    return parts.join(' > ');
+  };
+  document.addEventListener('click', (event) => {
+    const element = event.target && event.target.closest ? event.target.closest('body *') : null;
+    if (!element || element.closest('[data-braverton-preview-bridge]')) return;
+    if (selected) selected.style.outline = selected.dataset.bravertonPreviousOutline || '';
+    selected = element;
+    selected.dataset.bravertonPreviousOutline = selected.style.outline || '';
+    selected.style.outline = '2px solid #8b5cf6';
+    const style = getComputedStyle(element);
+    window.parent.postMessage({ type: 'braverton:preview-select', payload: {
+      selector: describe(element), tag: element.tagName.toLowerCase(),
+      id: String(element.id || '').slice(0, 100),
+      classes: String(typeof element.className === 'string' ? element.className : '').slice(0, 240),
+      text: String(element.innerText || element.textContent || '').trim().slice(0, 500),
+      color: style.color, backgroundColor: style.backgroundColor, fontSize: style.fontSize,
+      fontFamily: style.fontFamily, margin: style.margin, padding: style.padding
+    } }, '*');
+  }, true);
+})();`;
+
+function injectNextPreviewBridge(files: Record<string, string>) {
+  const scriptPath = 'public/braverton-preview-bridge.js';
+  const scriptTag = '<script src="/braverton-preview-bridge.js" defer></script>';
+  files[scriptPath] = PREVIEW_BRIDGE_SCRIPT;
+  const appLayout = ['app/layout.tsx', 'app/layout.jsx', 'app/layout.js', 'src/app/layout.tsx', 'src/app/layout.jsx', 'src/app/layout.js']
+    .find(path => Object.hasOwn(files, path));
+  if (appLayout) {
+    if (!files[appLayout].includes(scriptTag)) {
+      const source = files[appLayout];
+      const bodyIndex = source.toLowerCase().lastIndexOf('</body');
+      if (bodyIndex < 0) return false;
+      files[appLayout] = source.slice(0, bodyIndex) + scriptTag + source.slice(bodyIndex);
+    }
+  } else {
+    const documentPath = ['pages/_document.tsx', 'pages/_document.jsx', 'pages/_document.js', 'src/pages/_document.tsx', 'src/pages/_document.jsx', 'src/pages/_document.js']
+      .find(path => Object.hasOwn(files, path));
+    if (documentPath) {
+      if (!files[documentPath].includes(scriptTag)) {
+        const source = files[documentPath];
+        const bodyIndex = source.toLowerCase().lastIndexOf('</body');
+        if (bodyIndex < 0) return false;
+        files[documentPath] = source.slice(0, bodyIndex) + scriptTag + source.slice(bodyIndex);
+      }
+    } else {
+      const root = Object.hasOwn(files, 'src/pages/index.tsx') || Object.hasOwn(files, 'src/pages/index.jsx') || Object.hasOwn(files, 'src/pages/index.js') ? 'src/pages' : 'pages';
+      files[`${root}/_document.js`] = "import { Html, Head, Main, NextScript } from 'next/document';\nexport default function Document() { return <Html><Head /><body><Main /><NextScript /><script src='/braverton-preview-bridge.js' defer /></body></Html>; }\n";
+    }
+  }
+  return true;
+}
+
 export function validateCloudflareWorkerPreviewFiles(value: unknown): CloudflareWorkerPreviewValidation {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return { ok: false, code: 'invalid_files' };
   const prototype = Object.getPrototypeOf(value);
@@ -128,7 +193,21 @@ export function validateCloudflareWorkerPreviewFiles(value: unknown): Cloudflare
   }
 
   if (Object.hasOwn(files, 'index.html')) {
-    return { ok: true, files, totalBytes, framework: 'static' };
+    const scriptPath = 'braverton-preview-bridge.js';
+    const scriptTag = '<script src="/braverton-preview-bridge.js" defer></script>';
+    files[scriptPath] = PREVIEW_BRIDGE_SCRIPT;
+    let html = files['index.html'];
+    if (!html.includes(scriptTag)) {
+      const bodyIndex = html.toLowerCase().lastIndexOf('</body');
+      html = bodyIndex >= 0 ? html.slice(0, bodyIndex) + scriptTag + html.slice(bodyIndex) : html + scriptTag;
+    }
+    files['index.html'] = html;
+    const injectedTotal = Object.values(files).reduce((sum, content) => sum + new TextEncoder().encode(content).byteLength, 0);
+    if (Object.keys(files).length > MAX_CLOUDFLARE_PREVIEW_FILES || injectedTotal > MAX_CLOUDFLARE_PREVIEW_TOTAL_BYTES
+      || new TextEncoder().encode(html).byteLength > MAX_CLOUDFLARE_PREVIEW_FILE_BYTES) {
+      return { ok: false, code: 'file_too_large' };
+    }
+    return { ok: true, files, totalBytes: injectedTotal, framework: 'static' };
   }
 
   let packageJson: Record<string, unknown> | null = null;
@@ -147,7 +226,12 @@ export function validateCloudflareWorkerPreviewFiles(value: unknown): Cloudflare
   const hasAppLayout = ['app/layout.tsx', 'app/layout.jsx', 'app/layout.js', 'src/app/layout.tsx', 'src/app/layout.jsx', 'src/app/layout.js'].some(path => Object.hasOwn(files, path));
   const hasPagesIndex = ['pages/index.tsx', 'pages/index.jsx', 'pages/index.js', 'src/pages/index.tsx', 'src/pages/index.jsx', 'src/pages/index.js'].some(path => Object.hasOwn(files, path));
   if (hasNext && ((hasAppPage && hasAppLayout) || hasPagesIndex)) {
-    return { ok: true, files, totalBytes, framework: 'nextjs' };
+    if (!injectNextPreviewBridge(files)) return { ok: false, code: 'invalid_files' };
+    const injectedTotal = Object.values(files).reduce((sum, content) => sum + new TextEncoder().encode(content).byteLength, 0);
+    if (Object.keys(files).length > MAX_CLOUDFLARE_PREVIEW_FILES || injectedTotal > MAX_CLOUDFLARE_PREVIEW_TOTAL_BYTES) {
+      return { ok: false, code: 'file_too_large' };
+    }
+    return { ok: true, files, totalBytes: injectedTotal, framework: 'nextjs' };
   }
   return { ok: false, code: 'missing_index' };
 }

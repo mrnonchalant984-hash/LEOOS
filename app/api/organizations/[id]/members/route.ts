@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { adminSupabase, getProfile } from '@/lib/auth';
+import { adminSupabase, getProfile, isPlatformOwner } from '@/lib/auth';
+import { getEffectiveUserPlan } from '@/lib/plan-access';
 
 async function owner(req: NextRequest, id: string) {
   const ctx = await getProfile(req); if (!ctx) return null;
@@ -13,10 +14,27 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const body = await req.json().catch(() => ({})); const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : ''; const role = ['ADMIN', 'DEVELOPER', 'VIEWER'].includes(body.role) ? body.role : 'VIEWER';
   if (!email) return NextResponse.json({ error: 'Member email is required.' }, { status: 400 });
   const db = adminSupabase(); const { data: profile } = await db.from('profiles').select('id').eq('email', email).maybeSingle();
-  if (!profile) return NextResponse.json({ error: 'No LeonardX account exists for that email yet.' }, { status: 404 });
-  const { data, error } = await db.from('organization_members').upsert({ organization_id: id, user_id: profile.id, role }, { onConflict: 'organization_id,user_id' }).select('organization_id,user_id,role,created_at').single();
-  if (error) return NextResponse.json({ error: 'Member could not be added.' }, { status: 500 });
-  return NextResponse.json({ member: data }, { status: 201 });
+  if (!profile) return NextResponse.json({ error: 'No Braverton account exists for that email yet.' }, { status: 404 });
+  const entitlement = await getEffectiveUserPlan(ctx.user.id, isPlatformOwner(ctx.profile));
+  if (!isPlatformOwner(ctx.profile) && entitlement.key !== 'team') {
+    return NextResponse.json({ error: 'Team member invitations require an active Team plan.' }, { status: 403 });
+  }
+  const { data: rows, error } = await db.rpc('add_team_organization_member', {
+    p_organization_id: id,
+    p_actor_user_id: ctx.user.id,
+    p_member_user_id: profile.id,
+    p_role: role,
+    p_seat_limit: Math.min(entitlement.limits.seats, 5),
+  });
+  if (error) {
+    const message = String(error.message || '');
+    if (message.includes('team_seat_limit_reached')) return NextResponse.json({ error: `Your ${entitlement.name} plan includes ${entitlement.limits.seats} seat(s), including the owner. Upgrade to add more teammates.` }, { status: 409 });
+    if (message.includes('organization_owner_required')) return NextResponse.json({ error: 'Organization owner access required.' }, { status: 403 });
+    if (message.includes('organization_owner_is_already_a_seat')) return NextResponse.json({ error: 'The organization owner already occupies a seat.' }, { status: 409 });
+    return NextResponse.json({ error: 'Member could not be added safely. Confirm the Team limits migration is applied.' }, { status: 503 });
+  }
+  const member = Array.isArray(rows) ? rows[0] : rows;
+  return NextResponse.json({ member }, { status: 201 });
 }
 
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {

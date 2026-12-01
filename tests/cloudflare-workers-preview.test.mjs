@@ -19,6 +19,7 @@ const workerRoute = await readFile(new URL('../app/api/internal/previews/worker/
 const resultRoute = await readFile(new URL('../app/api/internal/previews/result/route.ts', import.meta.url), 'utf8');
 const migration = await readFile(new URL('../supabase/migrations/20261122172741_allow_cloudflare_worker_preview_error_codes.sql', import.meta.url), 'utf8');
 const previewRoute = await readFile(new URL('../app/api/workspaces/[id]/preview/route.ts', import.meta.url), 'utf8');
+const previewQuotaMigration = await readFile(new URL('../supabase/migrations/20261201090000_fix_preview_build_quota_separation.sql', import.meta.url), 'utf8');
 
 test('Cloudflare Worker preview validator accepts static bundles and full Next.js source trees', () => {
   const staticResult = validateCloudflareWorkerPreviewFiles({
@@ -26,7 +27,11 @@ test('Cloudflare Worker preview validator accepts static bundles and full Next.j
     'assets/site.css': 'body { font-family: sans-serif; }',
   });
   assert.equal(staticResult.ok, true);
-  if (staticResult.ok) assert.equal(staticResult.framework, 'static');
+  if (staticResult.ok) {
+    assert.equal(staticResult.framework, 'static');
+    assert.match(staticResult.files['index.html'], /<script src="\/braverton-preview-bridge\.js" defer><\/script>/);
+    assert.match(staticResult.files['braverton-preview-bridge.js'], /braverton:preview-select/);
+  }
 
   const nextResult = validateCloudflareWorkerPreviewFiles({
     'package.json': JSON.stringify({ dependencies: { next: '14.1.0', react: '18.2.0', 'react-dom': '18.2.0' } }),
@@ -35,7 +40,11 @@ test('Cloudflare Worker preview validator accepts static bundles and full Next.j
     'tsconfig.json': '{}',
   });
   assert.equal(nextResult.ok, true);
-  if (nextResult.ok) assert.equal(nextResult.framework, 'nextjs');
+  if (nextResult.ok) {
+    assert.equal(nextResult.framework, 'nextjs');
+    assert.match(nextResult.files['public/braverton-preview-bridge.js'], /braverton:preview-select/);
+    assert.match(nextResult.files['app/layout.tsx'], /braverton-preview-bridge\.js/);
+  }
 });
 
 test('Cloudflare Worker preview validator rejects traversal, hidden files, secrets, and unsupported frameworks', () => {
@@ -83,6 +92,15 @@ test('Cloudflare preview runner is valid JavaScript and the API passes/verifies 
   assert.ok(workerScript.indexOf("await writeWranglerConfig(directory, workerName, 'nextjs')") < workerScript.indexOf("['opennextjs-cloudflare', 'build']"));
   assert.match(migration, /preview_build_failed/);
   assert.match(migration, /preview_worker_configuration_failed/);
+});
+
+test('Cloudflare previews use independent preview caps and never consume production build quota', () => {
+  assert.match(previewQuotaMigration, /create or replace function public\.create_cloudflare_preview_job/);
+  assert.match(previewQuotaMigration, /preview_user_daily_limit/);
+  assert.match(previewQuotaMigration, /preview_account_monthly_limit/);
+  assert.doesNotMatch(previewQuotaMigration, /from public\.project_builds/);
+  assert.match(previewQuotaMigration, /Preview jobs are not production builds/);
+  assert.match(previewQuotaMigration, /grant execute .* to service_role/);
 });
 
 test('selects the current secure OpenNext adapter and upgrades legacy Next.js preview versions', () => {

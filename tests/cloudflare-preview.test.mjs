@@ -18,6 +18,14 @@ import {
 
 const source = async (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
+test('Cloudflare preview attempts use preview caps and never consume production monthly build quota', async () => {
+  const migration = await readFile(new URL('../supabase/migrations/20261130171000_team_preview_access.sql', import.meta.url), 'utf8');
+  assert.match(migration, /preview_user_daily_limit/);
+  assert.match(migration, /preview_account_monthly_limit/);
+  assert.match(migration, /Preview jobs are not production builds/);
+  assert.doesNotMatch(migration, /user_build_count|preview_user_monthly_limit|from public\.project_builds/);
+});
+
 test('static preview accepts bounded prebuilt HTML assets only', () => {
   const result = validateStaticPreviewFiles({
     'index.html': '<main>Ready</main>',

@@ -4,6 +4,7 @@ import { authenticateApiKey } from '@/lib/api-auth';
 import { getDefaultTextModel } from '@/lib/ai/model-catalog';
 import { generateText } from '@/lib/ai/provider-registry';
 import { generateWithExplicitFallback, getSafeFallbackModel } from '@/lib/ai/provider-fallback';
+import { FREE_HOSTING_TRIAL_DAYS } from '@/lib/pricing';
 import { getEffectiveUserPlan, planAllows } from '@/lib/plan-access';
 import type { ProjectType } from '@/lib/pricing';
 import { getBuilderAvailability, getExternalModelBuilderAvailability } from '@/lib/builders/providers';
@@ -204,8 +205,8 @@ export async function POST(req: NextRequest) {
     const workerLeaseId = req.headers.get('x-leonardx-build-worker-id');
     const internalBuildWorker = Boolean(workerSecret && workerHeader === workerSecret && workerJobId && /^[0-9a-f-]{36}$/i.test(workerJobId) && workerLeaseId && /^[0-9a-f-]{36}$/i.test(workerLeaseId));
     const browserContext = internalBuildWorker ? null : await getProfile(req);
-    let ctx: { user: { id: string; email?: string | null }; profile: { role?: string | null; email?: string | null } } | null = browserContext
-      ? { user: { id: browserContext.user.id, email: browserContext.user.email }, profile: browserContext.profile }
+    let ctx: { user: { id: string; email?: string | null; email_confirmed_at?: string | null }; profile: { role?: string | null; email?: string | null } } | null = browserContext
+      ? { user: { id: browserContext.user.id, email: browserContext.user.email, email_confirmed_at: browserContext.user.email_confirmed_at }, profile: browserContext.profile }
       : null;
     if (internalBuildWorker) {
       const { data: queuedJob, error: queuedJobError } = await adminSupabase().from('leo_build_jobs')
@@ -213,7 +214,9 @@ export async function POST(req: NextRequest) {
       if (queuedJobError || !queuedJob || !queuedJob.lease_owner) return NextResponse.json({ error: 'The claimed build job could not be verified.' }, { status: 403 });
       const { data: workerProfile, error: workerProfileError } = await adminSupabase().from('profiles').select('id,email,role').eq('id', queuedJob.user_id).maybeSingle();
       if (workerProfileError || !workerProfile) return NextResponse.json({ error: 'Build owner profile could not be loaded.' }, { status: 503 });
-      ctx = { user: { id: queuedJob.user_id, email: workerProfile.email }, profile: workerProfile };
+      const { data: workerAuth, error: workerAuthError } = await adminSupabase().auth.admin.getUserById(queuedJob.user_id);
+      if (workerAuthError || !workerAuth.user) return NextResponse.json({ error: 'Build owner authentication status could not be verified.' }, { status: 503 });
+      ctx = { user: { id: queuedJob.user_id, email: workerProfile.email, email_confirmed_at: workerAuth.user.email_confirmed_at }, profile: workerProfile };
     }
     if (!ctx) {
       const authorization = req.headers.get('authorization') || '';
@@ -290,6 +293,7 @@ export async function POST(req: NextRequest) {
 
     const owner = isPlatformOwner(ctx.profile);
     const plan = await getEffectiveUserPlan(ctx.user.id, owner);
+    if (plan.key === 'free' && !owner && !ctx.user.email_confirmed_at) return NextResponse.json({ error: 'Verify your email address before using the Free build allowance.' }, { status: 403 });
     const projectType = String(ownedProject.project_type || 'website') as ProjectType;
     const requiredFeature = projectType === 'saas' ? 'saas-builder' : projectType === 'web_app' ? 'web-app-builder' : 'website-builder';
     if (!plan.projectTypes.includes(projectType) || !planAllows(plan, requiredFeature)) {
@@ -617,7 +621,7 @@ export async function POST(req: NextRequest) {
         p_project_id: customerProjectId,
         p_owner_user_id: ctx.user.id,
         p_client_email: String(body.client_email || ctx.profile.email || ''),
-        p_trial_days: Number(process.env.HOSTING_TRIAL_DAYS || 90),
+        p_trial_days: FREE_HOSTING_TRIAL_DAYS,
       });
       if (trialError) {
         hostingTrialError = trialError.message;
