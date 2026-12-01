@@ -17,6 +17,17 @@ test('repository write intent requires a direct instruction, not advice or expla
   assert.equal(hasExplicitRepositoryWriteIntent('Explain why you should update the repo'), false);
 });
 
+test('chat routes Git explanations to read-only repository tools and direct file edits to write-gated tools', async () => {
+  const fs = await import('node:fs/promises');
+  const chat = await fs.readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
+  assert.match(chat, /hasExplicitRepositoryWriteIntent\(message\)/);
+  assert.match(chat, /return hasExplicitRepositoryWriteIntent\(message\) \|\|/);
+  assert.match(chat, /Do not treat a verb mentioned in an explanation question/);
+  assert.match(chat, /github\|git\\s\?hub\|git\|repository\|repo/);
+  assert.equal(hasExplicitRepositoryWriteIntent('Explain git push'), false);
+  assert.equal(hasExplicitRepositoryWriteIntent('fix this file'), true);
+});
+
 test('commit intent is narrower than general file-change intent', () => {
   assert.equal(hasExplicitRepositoryCommitIntent('Please commit these changes to the feature branch'), true);
   assert.equal(hasExplicitRepositoryCommitIntent('Could you push the changes?'), true);
