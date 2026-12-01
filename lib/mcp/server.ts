@@ -109,7 +109,7 @@ export function createUserMcpServer(userId: string, scopes: string[], projects: 
   if (scopes.includes('mcp:read') && projects.getProjectOperationStatus) {
     server.registerTool('get_project_operation_status', {
       title: 'Read project operation result',
-      description: 'Read the actual status, exit code, stdout and stderr for a project install, test, typecheck, lint or build job. Results are restricted to the authenticated owner and project. This is read-only and does not start or retry an operation.',
+      description: 'Read the actual status, exit code, stdout and stderr for a project install, test, typecheck, lint or build job. Results are restricted to the authenticated owner; a stored project association must match the supplied project. Legacy jobs without a stored project ID are marked unlinked. This is read-only and does not start or retry an operation.',
       inputSchema: {
         project_id: z.string().uuid(),
         job_id: z.string().uuid(),
