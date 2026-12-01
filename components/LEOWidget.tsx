@@ -2193,7 +2193,8 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           <button type="button" onClick={() => void requestBrowserLocation()} disabled={locationPermissionStatus === "requesting"} className="rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-300 hover:border-[var(--gold)]/50 disabled:opacity-50">{locationPermissionStatus === "requesting" ? "Requesting permission…" : locationPermissionStatus === "granted" ? "Refresh GPS permission" : "Allow location"}</button>
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-3 text-[10px] text-zinc-500">
-          <span>{Intl.DateTimeFormat().resolvedOptions().timeZone || "Local timezone"} · {new Date().toLocaleString()}</span>
+          <span>Device time zone: {Intl.DateTimeFormat().resolvedOptions().timeZone || "Local timezone"} · {new Date().toLocaleString()}</span>
+          <p className="text-xs text-slate-500">Device time and time zone do not require GPS. Braverton sends precise coordinates only after you grant browser location permission and enable location sharing.</p>
           <label className="inline-flex items-center gap-1.5"><input type="checkbox" checked={localContextEnabled} onChange={event => setLocalContextEnabled(event.target.checked)} /> Include location when browser permission is granted</label>
           {locationPermissionStatus === "granted" && <span className="text-emerald-400">GPS permission granted</span>}
           {locationPermissionStatus === "denied" && <span className="text-amber-400">Location permission denied by browser</span>}
