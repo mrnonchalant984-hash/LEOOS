@@ -1079,8 +1079,9 @@ export async function POST(request: NextRequest) {
         const exitCode = Number.isInteger(result.exit_code) ? Number(result.exit_code) : null;
         return {
           data: {
-            job_id: job.id, project_id: job.project_id || projectId, operation: job.operation,
+            job_id: job.id, project_id: job.project_id || null, operation: job.operation,
             status: job.status, succeeded: job.status === 'completed' && exitCode === 0,
+            legacy_unlinked: !job.project_id,
             result: {
               stdout: typeof result.stdout === 'string' ? result.stdout.slice(0, 50_000) : '',
               stderr: typeof result.stderr === 'string' ? result.stderr.slice(0, 20_000) : '',
