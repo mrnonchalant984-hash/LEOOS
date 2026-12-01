@@ -15,13 +15,12 @@ test('Core readiness does not fail solely because optional background workers ar
 test('Project runtime jobs retain their project association and expose owner-scoped status', async () => {
   const runner = await read('lib/project-runner.ts');
   assert.match(runner, /projectId: input\.projectId/);
-  assert.match(runner, /getProjectRunnerOperationStatus/);
-  assert.match(runner, /\.eq\('owner_id', input\.ownerId\)/);
-  assert.match(runner, /\.eq\('kind', 'workspace'\)/);
-  assert.match(runner, /mcp_project_runner/);
   const route = await read('app/mcp/route.ts');
   assert.match(route, /runProjectRunnerOperation\(\{ ownerId: userId, projectId, files: project\.files, operation \}\)/);
-  assert.match(route, /getProjectRunnerOperationStatus\(\{ ownerId: userId, projectId, jobId \}\)/);
+  assert.match(route, /\.eq\('owner_id', userId\)/);
+  assert.match(route, /\.eq\('kind', 'workspace'\)/);
+  assert.match(route, /mcp_project_runner/);
+  assert.match(route, /getProjectOperationStatus/);
   const server = await read('lib/mcp/server.ts');
   assert.match(server, /registerTool\('get_project_operation_status'/);
   assert.match(server, /readOnlyHint: true/);
