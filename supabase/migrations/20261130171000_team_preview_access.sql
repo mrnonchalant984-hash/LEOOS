@@ -13,7 +13,6 @@ declare
   project_row public.projects%rowtype;
   organization_owner uuid;
   user_preview_count integer;
-  user_build_count integer;
   account_preview_count integer;
   created_job public.cloudflare_preview_jobs%rowtype;
 begin
@@ -71,19 +70,9 @@ begin
     raise exception 'preview_user_daily_limit' using errcode = 'P0001';
   end if;
 
-  select count(*) into user_build_count from (
-    select id from public.project_builds
-      where owner_user_id = p_user_id
-        and created_at >= date_trunc('month', now())
-        and status in ('building','testing','deploying','live')
-    union all
-    select id from public.cloudflare_preview_jobs
-      where user_id = p_user_id and created_at >= date_trunc('month', now())
-  ) monthly_builds;
-  if user_build_count >= p_monthly_limit then
-    raise exception 'preview_user_monthly_limit' using errcode = 'P0001';
-  end if;
-
+  -- Preview jobs are not production builds and must never consume the
+  -- monthly successful-build allowance. The daily and platform-wide preview
+  -- caps below protect the preview service independently.
   select count(*) into account_preview_count from public.cloudflare_preview_jobs
     where created_at >= now() - interval '30 days';
   if account_preview_count >= 400 then
