@@ -2,9 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { containsGithubSecret, isSafeGithubPath, isSafeGithubRef, isSensitiveGithubPath } from '../lib/integrations/github-repository-security.ts';
+import { hasExplicitRepositoryWriteIntent } from '../lib/agents/repository-policy.ts';
 const route = readFileSync(new URL('../app/api/integrations/[provider]/[action]/route.ts', import.meta.url), 'utf8');
 const tools = readFileSync(new URL('../lib/ai/tool-orchestrator.ts', import.meta.url), 'utf8');
 const chat = readFileSync(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
+const repositoryPolicy = readFileSync(new URL('../lib/agents/repository-policy.ts', import.meta.url), 'utf8');
 const security = readFileSync(new URL('../lib/integrations/github-repository-security.ts', import.meta.url), 'utf8');
 
 test('GitHub OAuth/App credentials are loaded only from the authenticated user integration', () => {
@@ -88,23 +90,20 @@ test('Bram activity UI maps GitHub tools to truthful operation-specific executio
 });
 
 test('repository write intent remains enabled when merge and deployment are explicitly prohibited', () => {
-  const start = chat.indexOf('function isRepositoryWriteIntent(message: string)');
-  const end = chat.indexOf('\n}', start) + 2;
-  const intent = chat.slice(start, end);
-  assert.ok(intent.includes('implement'));
-  assert.ok(!intent.includes('deploy|redeploy|publish'));
-  assert.ok(!intent.includes('merge'));
-  assert.ok(intent.includes('asksToWrite && !negatesAction'));
+  assert.match(chat, /hasExplicitRepositoryWriteIntent/);
+  assert.match(repositoryPolicy, /implement/);
+  assert.doesNotMatch(repositoryPolicy, /deploy\\|redeploy\\|publish/);
+  assert.doesNotMatch(repositoryPolicy, /merge/);
+  assert.equal(hasExplicitRepositoryWriteIntent('Implement the requested repository changes, but do not merge or deploy.'), true);
 });
 
-test('repository write intent uses real word-boundary matching and ignores merge/deploy prohibitions', () => {
-  const start = chat.indexOf('function isRepositoryWriteIntent(message: string)');
-  const end = chat.indexOf('\n}', start) + 2;
-  const intent = chat.slice(start, end);
-  assert.ok(intent.includes('const asksToWrite = /'));
-  assert.ok(intent.includes('const negatesAction = /'));
-  assert.ok(!intent.includes('deploy|redeploy|publish'));
-  assert.ok(!intent.includes('merge'));
+test('repository write intent uses explicit word-boundary matching and ignores merge/deploy prohibitions', async () => {
+  const { hasExplicitRepositoryWriteIntent } = await import('../lib/agents/repository-policy.ts');
+  assert.equal(hasExplicitRepositoryWriteIntent('Create a new branch and add the requested file.'), true);
+  assert.equal(hasExplicitRepositoryWriteIntent('Please implement the fix, but do not merge or deploy.'), true);
+  assert.equal(hasExplicitRepositoryWriteIntent('Could you explain how to implement this?'), false);
+  assert.equal(hasExplicitRepositoryWriteIntent('The implementation is broken.'), false);
+  assert.equal(hasExplicitRepositoryWriteIntent('I want you to update the repository.'), true);
 });
 
 test('GitHub tool audit records safe repository metadata without source contents', () => {
