@@ -504,7 +504,7 @@ export async function createUserAssistantTools(
           selected[entry.path] = file.content;
           if (Buffer.byteLength(JSON.stringify(selected)) > 1_500_000) return { text: 'The selected source files exceed the chat retrieval limit. Request fewer exact paths.', isError: true };
         }
-        return { text: JSON.stringify({ project_id: project.id, project_name: project.project_name, type: project.type, revision: manifest.revision, files: selected, file_count: Object.keys(selected).length, persisted: true }) };
+        return { text: JSON.stringify({ project_id: project.id, project_name: project.project_name, revision: manifest.revision, files: selected, file_count: Object.keys(selected).length, persisted: true }) };
       } catch (error) {
         return { text: error instanceof Error ? error.message : 'Project files could not be loaded for this account.', isError: true };
       }
