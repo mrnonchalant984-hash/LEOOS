@@ -11,6 +11,7 @@ import { formatKnowledgeContext, retrieveLeoKnowledge } from "@/lib/leo-knowledg
 import { adminSupabase, getProfile, isPlatformOwner } from "@/lib/auth";
 import { getPlanPriceNgn } from "@/lib/pricing";
 import { classifyAgents, executeBramSpecialistTeam } from "@/lib/agents/manager";
+import { hasExplicitRepositoryWriteIntent } from "@/lib/agents/repository-policy";
 import { getAllowedAgentIds } from "@/lib/agents/entitlements";
 import type { ProjectType } from "@/lib/pricing";
 import { getBuilderAvailability } from "@/lib/builders/providers";
@@ -52,7 +53,7 @@ function isExplicitBuildIntent(message: string) {
   return asksToBuild && namesProject && !negatesAction;
 }
 function isRepositoryTask(message: string) {
-  return /\b(github|git\s?hub|repository|repo)\b/i.test(message);
+  return /\b(github|git\s?hub|git|repository|repo)\b/i.test(message) || (/\b(file|readme|source code)\b/i.test(message) && hasExplicitRepositoryWriteIntent(message));
 }
 
 
@@ -79,11 +80,9 @@ function isWebsiteWriteIntent(message: string) {
 }
 
 function isRepositoryWriteIntent(message: string) {
-  const asksToWrite = /\b(?:create|make|add|edit|write|commit|push|fix|change|update|modify|repair|implement|delete|remove|rename)\b/i.test(message)
-    || /\bopen\s+(?:a\s+)?(?:pull request|pr)\b/i.test(message);
-  // Deployment restrictions must not disable authorized repository edits.
-  const negatesAction = /\b(?:do not|don't|never|not)\b.{0,32}\b(?:create|make|add|edit|write|commit|push|fix|change|update|modify|repair|implement|delete|remove|rename)\b/i.test(message);
-  return asksToWrite && !negatesAction;
+  // Do not treat a verb mentioned in an explanation question ("Explain git push")
+  // as permission to mutate a repository. Require a direct imperative request.
+  return hasExplicitRepositoryWriteIntent(message) || /^\s*(?:please\s+)?open\s+(?:a\s+)?(?:pull request|pr)\b/i.test(message);
 }
 
 function isPlatformWriteIntent(message: string) {
