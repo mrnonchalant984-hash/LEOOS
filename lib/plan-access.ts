@@ -1,7 +1,9 @@
 import { adminSupabase } from '@/lib/auth';
-import { getPlan, type PlanKey } from '@/lib/pricing';
+import { getPlan, type PlanKey, type PlanDefinition } from '@/lib/pricing';
 
-export async function getEffectiveUserPlan(userId: string, isOwner = false, includeTeamSeat = true) {
+type EffectiveUserPlan = PlanDefinition & { owner: boolean; subscription: any | null; teamSeat?: boolean; entitlementOverride?: any };
+
+export async function getEffectiveUserPlan(userId: string, isOwner = false, includeTeamSeat = true): Promise<EffectiveUserPlan> {
   if (isOwner) {
     return {
       ...getPlan('unlimited'),
