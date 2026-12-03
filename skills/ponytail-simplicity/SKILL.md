@@ -1,6 +1,7 @@
 ---
 name: ponytail-simplicity
 description: Apply YAGNI and senior-engineer simplicity: implement the smallest complete solution and avoid unnecessary abstractions.
+version: 1.0.0
 ---
 
 # Ponytail Simplicity
