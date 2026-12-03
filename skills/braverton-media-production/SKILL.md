@@ -1,6 +1,7 @@
 ---
 name: braverton-media-production
 description: Plan and orchestrate consent-aware image, video, narration and audio generation through separately deployed media providers.
+version: 1.0.0
 ---
 
 # Braverton Media Production
