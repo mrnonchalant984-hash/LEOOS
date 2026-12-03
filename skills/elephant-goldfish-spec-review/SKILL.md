@@ -1,6 +1,7 @@
 ---
 name: elephant-goldfish-spec-review
 description: Use a context-rich design author and fresh-context independent reviewers to expose assumptions before implementation.
+version: 1.0.0
 ---
 
 # Elephant–Goldfish Spec Review
