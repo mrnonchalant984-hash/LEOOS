@@ -1,0 +1,79 @@
+[submodule "third_party/upstream/formbricks"]
+	path = third_party/upstream/formbricks
+	url = https://github.com/formbricks/formbricks.git
+	branch = main
+
+[submodule "third_party/upstream/analytics"]
+	path = third_party/upstream/analytics
+	url = https://github.com/plausible/analytics.git
+	branch = master
+
+[submodule "third_party/upstream/open-seo"]
+	path = third_party/upstream/open-seo
+	url = https://github.com/plori-ai/open-seo.git
+	branch = main
+
+[submodule "third_party/upstream/Agent-Reach"]
+	path = third_party/upstream/Agent-Reach
+	url = https://github.com/Panniantong/Agent-Reach.git
+	branch = main
+
+[submodule "third_party/upstream/OmniRoute"]
+	path = third_party/upstream/OmniRoute
+	url = https://github.com/cheaper-inference/OmniRoute.git
+	branch = release/v3.8.55
+
+[submodule "third_party/upstream/elephant-goldfish-model"]
+	path = third_party/upstream/elephant-goldfish-model
+	url = https://github.com/google/elephant-goldfish-model.git
+	branch = main
+
+[submodule "third_party/upstream/ponytail"]
+	path = third_party/upstream/ponytail
+	url = https://github.com/DietrichGebert/ponytail.git
+	branch = main
+
+[submodule "third_party/upstream/headroom"]
+	path = third_party/upstream/headroom
+	url = https://github.com/headroomlabs-ai/headroom.git
+	branch = main
+
+[submodule "third_party/upstream/impeccable"]
+	path = third_party/upstream/impeccable
+	url = https://github.com/pbakaus/impeccable.git
+	branch = main
+
+[submodule "third_party/upstream/humanizer"]
+	path = third_party/upstream/humanizer
+	url = https://github.com/blader/humanizer.git
+	branch = main
+
+[submodule "third_party/upstream/claude-mem"]
+	path = third_party/upstream/claude-mem
+	url = https://github.com/thedotmack/claude-mem.git
+	branch = main
+
+[submodule "third_party/upstream/chatwoot"]
+	path = third_party/upstream/chatwoot
+	url = https://github.com/chatwoot/chatwoot.git
+	branch = develop
+
+[submodule "third_party/upstream/ComfyUI"]
+	path = third_party/upstream/ComfyUI
+	url = https://github.com/Comfy-Org/ComfyUI.git
+	branch = master
+
+[submodule "third_party/upstream/Open-Generative-AI"]
+	path = third_party/upstream/Open-Generative-AI
+	url = https://github.com/Anil-matcha/Open-Generative-AI.git
+	branch = main
+
+[submodule "third_party/upstream/VoiceStudio"]
+	path = third_party/upstream/VoiceStudio
+	url = https://github.com/debpalash/VoiceStudio.git
+	branch = main
+
+[submodule "third_party/upstream/AppFlowy"]
+	path = third_party/upstream/AppFlowy
+	url = https://github.com/AppFlowy-IO/AppFlowy.git
+	branch = main

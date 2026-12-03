@@ -87,7 +87,7 @@ test('Android hosted worker does not modify or depend on Vercel Hobby cron sched
   const vercel = JSON.parse(await read('vercel.json'));
   assert.match(workflow, /cron: '\*\/5 \* \* \* \*'/);
   assert.ok(vercel.crons.every((cron) => !cron.path.includes('android-build')));
-  assert.deepEqual(vercel.crons.map((cron) => cron.schedule), ['0 9 * * *', '0 10 * * *', '0 11 * * *', '0 12 * * *', '0 13 * * *', '0 14 * * *']);
+  assert.deepEqual(vercel.crons.map((cron) => cron.schedule), ['0 9 * * *', '0 10 * * *', '0 11 * * *', '0 12 * * *', '0 13 * * *', '0 14 * * *', '0 15 * * *']);
 });
 
 test('application capabilities can represent a hosted worker without pretending Vercel has Android tools', async () => {

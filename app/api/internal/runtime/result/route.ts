@@ -24,19 +24,23 @@ export async function POST(req: NextRequest) {
   const result = body.result && typeof body.result === 'object' ? body.result : {};
   const stdout = typeof result.stdout === 'string' ? result.stdout.slice(0, 50000) : '';
   const stderr = typeof result.stderr === 'string' ? result.stderr.slice(0, 20000) : '';
+  const exitCode = Number.isInteger(result.exit_code) ? result.exit_code : 1;
+  // The process exit code is authoritative: never persist a false green result
+  // merely because a runner callback labels a non-zero execution as completed.
+  const finalStatus = exitCode === 0 && body.status === 'completed' ? 'completed' : 'failed';
   const safeResult = {
     stdout,
     stderr,
-    exit_code: Number.isInteger(result.exit_code) ? result.exit_code : 1,
+    exit_code: exitCode,
     duration_ms: Number.isFinite(result.duration_ms) ? Math.max(0, result.duration_ms) : 0,
     provider: 'github_actions',
   };
   const db = adminSupabase();
   const { data, error } = await db.from('private_runtime_jobs')
     .update({
-      status: body.status,
+      status: finalStatus,
       result: safeResult,
-      error: body.status === 'failed' ? (stderr.slice(0, 1000) || 'Runtime job failed.') : null,
+      error: finalStatus === 'failed' ? (stderr.slice(0, 1000) || (exitCode !== 0 ? `Runtime process exited with code ${exitCode}.` : 'Runtime job failed.')) : null,
       completed_at: new Date().toISOString(),
     })
     .eq('id', body.job_id)
