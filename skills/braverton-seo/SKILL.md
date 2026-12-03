@@ -1,6 +1,7 @@
 ---
 name: braverton-seo
 description: Improve technical SEO, content structure and search visibility for Braverton projects without promising rankings.
+version: 1.0.0
 ---
 
 # Braverton SEO
