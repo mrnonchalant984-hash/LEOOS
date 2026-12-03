@@ -1,6 +1,7 @@
 ---
 name: headroom-context-efficiency
 description: Reduce unnecessary context and tool-output tokens without losing evidence, code fidelity, errors, or user requirements.
+version: 1.0.0
 ---
 
 # Headroom Context Efficiency
