@@ -1,6 +1,7 @@
 ---
 name: impeccable-design-review
 description: Critique and improve Braverton interfaces for clear hierarchy, distinctive art direction, accessibility, responsiveness and interaction quality.
+version: 1.0.0
 ---
 
 # Impeccable Design Review
