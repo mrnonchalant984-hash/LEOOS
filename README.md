@@ -196,3 +196,8 @@ The connected GitHub integration exposes repository creation, branch creation, f
 The native skill library now includes Humanizer, Headroom-aware context efficiency, Ponytail simplicity, Impeccable design review, Elephant–Goldfish specification review, provider-neutral coding-agent setup audits, SEO and media-production orchestration. These are task guidance for Bram, not automatic permissions or external service installations.
 
 The upstream adoption register and licensing/security gates for AppFlowy, Formbricks, Plausible, OpenSEO, Chatwoot, Agent Reach, OmniRoute, ComfyUI, Open Generative AI, VoiceStudio and Claude-Mem are documented in [docs/third-party-integrations.md](docs/third-party-integrations.md). Full applications and GPU workloads are not copied into the web app; external services require separate deployment, credentials, tenant isolation and end-to-end verification. Non-Gemini model routing remains disabled unless explicitly enabled with provider disclosure and workspace-level consent. Voice features require speaker consent and revocation controls.
+
+
+## Pinned upstream repositories
+
+Sixteen requested upstream projects are registered as pinned Git submodules under `third_party/upstream/` (see [the integration register](docs/third-party-integrations.md)). Initialize them with `git submodule update --init --recursive`. Their source is kept separate from the Braverton app build; adding a submodule does not mean the service is deployed or connected. Observe each upstream license and keep AGPL/GPL projects isolated unless legal review approves another integration model.
