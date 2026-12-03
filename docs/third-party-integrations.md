@@ -43,9 +43,15 @@ Status: proposed integration architecture, not production installation. Source r
 6. **Workspace layer:** AppFlowy informs the project wiki/board experience; Braverton retains its own Next.js UI, Supabase data model, project lifecycle and auth.
 7. **Memory layer:** Native project-scoped memory records with tenant RLS, citations to originating project events/files, retention, export and deletion. No silent ingestion of unrelated personal conversations.
 
-## Repository cloning policy
+## Repository cloning policy and pinned submodules
 
-Do not clone every upstream repository into the Braverton monorepo. Several are full products or large runtimes, and some carry AGPL/GPL obligations. Prefer API/SDK integration or a separately deployed service. A clone/vendor operation is approved only after:
+The branch now registers 16 identified upstream projects as Git submodules under `third_party/upstream/`, with each gitlink pinned to an immutable upstream commit and `.gitmodules` recording the upstream URL and tracking branch. This makes the source repositories available for deliberate review without copying their source trees into Braverton's Next.js application or merging their dependency graphs into the main build.
+
+To initialize the pinned sources in a checkout, use `git submodule update --init --recursive`. Do not run their install/build scripts as part of the Braverton app build. Review and operate each project independently. The submodule pointer is source acquisition, not proof of a running integration.
+
+The following identified projects are pinned: Formbricks, Plausible Analytics, OpenSEO, Agent Reach, OmniRoute, Elephant–Goldfish, Ponytail, Headroom, Impeccable, Humanizer, Claude-Mem, Chatwoot, ComfyUI, Open Generative AI, VoiceStudio, and AppFlowy.
+
+Some are full applications or runtimes, and some carry AGPL/GPL obligations. Keep them as separately operated services or reviewed component integrations; do not combine licensed source into Braverton's distributed app without legal review and required source/notice obligations. Prefer API/SDK integration or a separately deployed service. A clone/vendor operation is approved only after:
 - canonical upstream and immutable commit/tag are recorded;
 - license and NOTICE files are reviewed;
 - dependencies, install scripts, build process and container permissions are audited;
