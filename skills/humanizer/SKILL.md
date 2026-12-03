@@ -1,6 +1,7 @@
 ---
 name: humanizer
 description: Rewrite Braverton-generated prose to sound natural and specific while preserving meaning, facts, uncertainty, and the author's voice.
+version: 1.0.0
 ---
 
 # Humanizer
