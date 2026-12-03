@@ -1,6 +1,7 @@
 ---
 name: claude-code-setup-compat
 description: Audit MCP servers, skills, hooks, subagents and permissions using provider-neutral configuration patterns compatible with Claude Code-style developer tooling.
+version: 1.0.0
 ---
 
 # Coding Agent Setup Audit
