@@ -23,7 +23,7 @@ test('Workers Builds production build creates the OpenNext Worker before Wrangle
   assert.equal(packageJson.scripts['cloudflare:deploy'], 'opennextjs-cloudflare deploy');
   assert.equal(packageJson.scripts['cloudflare:preview'], 'npm run cloudflare:build && opennextjs-cloudflare preview');
   assert.equal(packageJson.devDependencies['@opennextjs/cloudflare'], '1.19.11');
-  assert.match(productionBuild, /\['exec', '--', 'next', 'build'\]/);
+  assert.match(productionBuild, /\['exec', '--', 'next', 'build', '--webpack'\]/);
   assert.match(productionBuild, /\['exec', '--', 'opennextjs-cloudflare', 'build', '--skipNextBuild'\]/);
   assert.match(cloudflareBuild, /\['run', 'build'\]/);
 });

@@ -47,9 +47,17 @@ function createReportOnlyCsp() {
 const nextConfig = {
   // OpenNext Cloudflare reads the standalone Next.js server output.
   output: 'standalone',
-  // npm run build checks types first. Avoid Next's duplicate TypeScript pass
-  // so constrained production builders do not run out of memory.
+  // TypeScript is checked as a required, separate CI step. Avoid repeating it
+  // inside constrained platform builds.
   typescript: { ignoreBuildErrors: true },
+  // Next 16 defaults production builds to Turbopack. The Vercel build container
+  // was OOM-killed during its optimized compile, so use the lower-memory
+  // Webpack path with Next's memory optimizations and isolated build worker.
+  experimental: {
+    webpackMemoryOptimizations: true,
+    webpackBuildWorker: true,
+  },
+  productionBrowserSourceMaps: false,
   async headers() {
     const headers = [
       { key: 'X-Content-Type-Options', value: 'nosniff' },
