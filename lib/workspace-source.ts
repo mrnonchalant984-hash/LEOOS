@@ -1,7 +1,7 @@
 import JSZip from 'jszip';
 import { randomUUID } from 'node:crypto';
 import { adminSupabase, isPlatformOwner } from '@/lib/auth';
-import { normalizeIdePath } from '@/lib/ide-files';
+import { isSafeZipEntryPath, normalizeIdePath } from '@/lib/ide-files';
 import { requireWorkspaceAccess, WorkspaceAccessError } from '@/lib/workspace-access';
 
 export const WORKSPACE_SOURCE_BUCKET = 'leo-files';
@@ -135,8 +135,10 @@ export async function importWorkspaceZip(userId: string, projectId: string, byte
   const clean = new JSZip();
   for (const entry of Object.values(zip.files) as any[]) {
     if (entry.dir) continue;
-    const path = safeSourcePath(entry.name.replace(/\/$/, ''));
-    if (entry.unsafeOriginalName) throw new WorkspaceSourceError('The ZIP contains an unsafe file path.', 422);
+    const entryPath = entry.name.replace(/\/$/, '');
+    const originalName = typeof entry.unsafeOriginalName === 'string' ? entry.unsafeOriginalName.replace(/\/$/, '') : entryPath;
+    if (!isSafeZipEntryPath(originalName, entryPath)) throw new WorkspaceSourceError('The ZIP contains an unsafe file path.', 422);
+    const path = safeSourcePath(entryPath);
     if (entry.unixPermissions && ((Number(entry.unixPermissions) & 0o170000) === 0o120000)) throw new WorkspaceSourceError('Symbolic links are not permitted in uploaded projects.', 422);
     clean.file(path, await entry.async('nodebuffer'));
   }
