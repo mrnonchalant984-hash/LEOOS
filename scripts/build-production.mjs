@@ -19,7 +19,7 @@ const npmCli = process.env.npm_execpath;
 const commands = [
   ...(!skipBuildTypecheck ? [['run', 'typecheck']] : []),
   ['run', 'clean'],
-  ['exec', '--', 'next', 'build'],
+  ['exec', '--', 'next', 'build', '--webpack'],
   // Workers Builds runs `npm run build` followed by `wrangler preview`.
   // Generate the OpenNext Worker bundle here so Wrangler's configured entrypoint exists.
   ['exec', '--', 'opennextjs-cloudflare', 'build', '--skipNextBuild'],
