@@ -1,6 +1,8 @@
 import { spawnSync } from 'node:child_process';
 
-const requestedHeapMb = 3072;
+// Vercel's standard 8 GB build machine OOMs at the previous 3 GB V8 heap cap
+// during the explicit TypeScript check. Keep typechecking enabled and allow 4 GB.
+const requestedHeapMb = 4096;
 const heapFlag = `--max-old-space-size=${requestedHeapMb}`;
 const existingNodeOptions = process.env.NODE_OPTIONS?.trim() ?? '';
 const nodeOptions = existingNodeOptions.includes('--max-old-space-size')
