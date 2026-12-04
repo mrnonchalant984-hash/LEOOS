@@ -1,7 +1,13 @@
 import { spawnSync } from 'node:child_process';
 
-// Vercel's standard 8 GB build machine OOMs at the previous 3 GB V8 heap cap
-// during the explicit TypeScript check. Keep typechecking enabled and allow 4 GB.
+// Type safety is enforced by the dedicated GitHub Actions typecheck step.
+// Platform builders run the already-validated build without repeating the
+// memory-intensive TypeScript pass. Local builds keep the check by default.
+const skipBuildTypecheck =
+  process.env.BRAVERTON_SKIP_BUILD_TYPECHECK === '1'
+  || process.env.VERCEL === '1'
+  || process.env.WORKERS_CI === '1';
+
 const requestedHeapMb = 4096;
 const heapFlag = `--max-old-space-size=${requestedHeapMb}`;
 const existingNodeOptions = process.env.NODE_OPTIONS?.trim() ?? '';
@@ -10,14 +16,16 @@ const nodeOptions = existingNodeOptions.includes('--max-old-space-size')
   : [existingNodeOptions, heapFlag].filter(Boolean).join(' ');
 const npmCli = process.env.npm_execpath;
 
-for (const command of [
-  ['run', 'typecheck'],
+const commands = [
+  ...(!skipBuildTypecheck ? [['run', 'typecheck']] : []),
   ['run', 'clean'],
   ['exec', '--', 'next', 'build'],
   // Workers Builds runs `npm run build` followed by `wrangler preview`.
   // Generate the OpenNext Worker bundle here so Wrangler's configured entrypoint exists.
   ['exec', '--', 'opennextjs-cloudflare', 'build', '--skipNextBuild'],
-]) {
+];
+
+for (const command of commands) {
   const executable = npmCli ? process.execPath : 'npm';
   const args = npmCli ? [npmCli, ...command] : command;
   const result = spawnSync(executable, args, {
