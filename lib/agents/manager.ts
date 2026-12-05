@@ -17,7 +17,7 @@ export { getAgent };
 
 const TOOL_CAPABILITIES = new Set([
   ...MCP_AGENT_CAPABILITIES, 'database_write', 'deployment', 'devops', 'file_read',
-  'file_write', 'github_write', 'image_generation', 'project_read', 'email_send',
+  'file_write', 'github_write', 'test_execute', 'image_generation', 'project_read', 'email_send',
   'website_builder', 'web_search', 'gemini_computer_use', 'account_read', 'price_read', 'platform_status_read',
 ]);
 
@@ -37,6 +37,8 @@ function allowedTool(agent: AgentDefinition, toolName: string, task: string) {
   if (toolName === 'list_projects' || toolName === 'get_project_status') return permissions.has('project_read');
   if (toolName === 'get_project_files') return permissions.has('project_read') || permissions.has('file_read');
   if (toolName === 'get_build_status') return permissions.has('deployment') || permissions.has('devops');
+  if (toolName === 'run_project_operation') return permissions.has('test_execute') || (agent.id === 'bram' && (permissions.has('file_write') || permissions.has('website_builder')));
+  if (toolName === 'get_project_operation_status') return permissions.has('test_execute') || agent.id === 'bram';
   if (toolName === 'web_research') return permissions.has('web_search');
   if (toolName === 'bram_computer_use') return agent.id === 'bram' && permissions.has('gemini_computer_use') && /\b(browser|browse|website|webpage|navigate|click|interact|computer use)\b/i.test(task);
   if (toolName === 'bram_computer_use_approve') return agent.id === 'bram' && permissions.has('gemini_computer_use') && /\b(approve|approved|confirm|confirmed|yes,? proceed)\b/i.test(task);
@@ -320,6 +322,7 @@ export async function runAgent(
       request: meta.request,
       userMessage: task,
       allowBuildActions,
+      allowProjectExecution: agent.id === 'bram' || agent.allowedTools.includes('test_execute'),
       allowDeployment,
       allowRepositoryAccess: repositoryAccess,
       allowRepositoryWrites: repositoryWrites,
