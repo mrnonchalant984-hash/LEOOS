@@ -46,3 +46,11 @@ test('workspace saves merge existing archive and legacy project files instead of
   assert.ok(workspace.includes('zip.file(path, content)'));
   assert.ok(workspace.includes('legacy_mirror_synced'));
 });
+
+test('Bram and QA can queue bounded project operations and poll actual runner results', () => {
+  assert.ok(tools.includes("name: 'run_project_operation'"));
+  assert.ok(tools.includes("name: 'get_project_operation_status'"));
+  assert.ok(tools.includes('Poll get_project_operation_status before reporting a result'));
+  assert.ok(manager.includes("'test_execute'"));
+  assert.ok(manager.includes("toolName === 'run_project_operation'"));
+});
