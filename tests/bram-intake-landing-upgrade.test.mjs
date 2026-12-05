@@ -93,3 +93,10 @@ test('website project setup creates and links the canonical projects row before 
   assert.match(setup, /linked\\.source_project_id !== verifiedSource\\.id/);
   assert.match(setup, /projectContext: \\{ projectId: verifiedSource\\.id/);
 });
+
+test('authenticated internal dispatcher actually invokes the Bram website-intake route', () => {
+  const tools = read('../lib/ai/tool-orchestrator.ts');
+  assert.match(tools, /url\.pathname === '\/api\/bram\/website-intake'/);
+  assert.match(tools, /import\('@\/app\/api\/bram\/website-intake\/route'\)/);
+  assert.match(tools, /response = await POST\(internalRequest\)/);
+});
