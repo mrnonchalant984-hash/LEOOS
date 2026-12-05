@@ -583,9 +583,12 @@ export async function createUserAssistantTools(
       return { text: JSON.stringify({ project, websiteProject: { status: websiteProject.status, build_status: websiteProject.build_status, build_step: websiteProject.build_step, liveUrl }, latestBuild: latest ? { id: latest.id, provider: latest.provider, status: latest.status, step: latest.step, deployment_id: latest.deployment_id, deployment_url: latest.status === 'deployed' ? latest.deployment_url : null, error: latest.error, created_at: latest.created_at, started_at: latest.started_at, completed_at: latest.completed_at } : null, events: events.data || [] }) };
     }
     if (reference.kind === 'save_website_intake') {
-      if (!options?.allowBuildActions || !options.request) return { text: 'Website intake requires an authenticated, explicitly requested build workflow.', isError: true };
+      const failure = (reason: string) => ({ text: JSON.stringify({ success: false, error: reason }), isError: true });
+      if (!userId || !/^[0-9a-f-]{36}$/i.test(userId)) return failure('You must be signed in to save a project. Sign in and retry.');
+      if (!options?.allowBuildActions || !options.request) return failure('Project saving requires an authenticated, explicitly requested build workflow.');
       const businessName = typeof args.business_name === 'string' ? args.business_name.trim().slice(0,160) : '';
       const projectType = ['website','web_app','saas'].includes(String(args.project_type)) ? String(args.project_type) : 'website';
+      if (!businessName) return failure('A business or project name is required before saving.');
       const pages = Array.isArray(args.pages) ? args.pages.filter((x): x is string => typeof x === 'string').slice(0,30) : [];
       const requirements = {
         description: typeof args.description === 'string' ? args.description.slice(0,4000) : '',
@@ -596,15 +599,21 @@ export async function createUserAssistantTools(
       try {
         const result = await postAsUser(options.request, '/api/bram/website-intake', {
           ...(typeof args.intake_id === 'string' ? { id: args.intake_id } : {}),
+          expected_user_id: userId,
           business_name: businessName, project_type: projectType,
           website_type: typeof args.website_type === 'string' ? args.website_type : 'landing',
           chatbot_enabled: args.chatbot_enabled === true,
           payment_mode: args.payment_mode === 'automatic_paystack' ? 'automatic_paystack' : 'manual_email',
-          requirements, session_id: options.sessionId,
+          requirements, session_id: options.sessionId, create_project: true,
         });
-        return { text: JSON.stringify(result) };
+        const projectId = typeof result.projectId === 'string' ? result.projectId : '';
+        const projectName = typeof result.projectName === 'string' ? result.projectName : '';
+        if (result.success !== true || !/^[0-9a-f-]{36}$/i.test(projectId) || !projectName) {
+          return failure(typeof result.error === 'string' ? result.error : 'Supabase did not confirm a saved project. Nothing will be reported as created.');
+        }
+        return { text: JSON.stringify({ success: true, projectId, projectName, intakeId: result.intake?.id || null, projectContext: result.projectContext }) };
       } catch (error) {
-        return { text: error instanceof Error ? error.message : 'Website intake could not be saved.', isError: true };
+        return failure(error instanceof Error ? error.message : 'The project could not be saved. Check your sign-in and retry.');
       }
     }
     if (reference.kind === 'create_website_from_intake') {
