@@ -83,3 +83,13 @@ test('tool output requires signed-in user and verified projectId before returnin
   assert.match(read('../lib/ai/tool-orchestrator.ts'), /result\.success !== true/);
   assert.match(read('../lib/ai/tool-orchestrator.ts'), /success: true, projectId, projectName/);
 });
+
+test('website project setup creates and links the canonical projects row before returning success', () => {
+  const setup = read('../app/api/setup/projects/route.ts');
+  assert.match(setup, /rpc\('create_project_with_limit_v2'/);
+  assert.match(setup, /from\('projects'\)[\s\S]*select\('id,project_name,type'\)/);
+  assert.match(setup, /\\.eq\('id',sourceProject\\.id\\)\\.eq\('user_id',ctx\\.user\\.id\\)/);
+  assert.match(setup, /source_project_id: verifiedSource\\.id/);
+  assert.match(setup, /linked\\.source_project_id !== verifiedSource\\.id/);
+  assert.match(setup, /projectContext: \\{ projectId: verifiedSource\\.id/);
+});
