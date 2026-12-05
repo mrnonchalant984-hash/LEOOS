@@ -621,7 +621,7 @@ export async function createUserAssistantTools(
       const intakeId = typeof args.intake_id === 'string' ? args.intake_id : '';
       if (!/^[0-9a-f-]{36}$/i.test(intakeId)) return { text: 'A valid saved intake ID is required.', isError: true };
       try {
-        const result = await postAsUser(options.request, '/api/bram/website-intake', { id: intakeId, create_project: true });
+        const result = await postAsUser(options.request, '/api/bram/website-intake', { id: intakeId, expected_user_id: userId, create_project: true });
         return { text: JSON.stringify(result) };
       } catch (error) {
         return { text: error instanceof Error ? error.message : 'Website project creation failed.', isError: true };
