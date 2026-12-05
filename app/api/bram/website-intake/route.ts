@@ -58,9 +58,13 @@ export async function POST(req:NextRequest){
  const project=result.project as Record<string,unknown>|undefined;
  const projectId=typeof project?.id==='string'?project.id:'';
  if(!uuid.test(projectId))return json({error:'Project creation returned no valid project identifier.',intake:{id:saved.id,status:'ready'}},502);
+ const {data:linked,error:linkedError}=await db.from('website_projects').select('id,source_project_id,business_name').eq('id',projectId).eq('owner_user_id',auth.user.id).maybeSingle();
+ if(linkedError||!linked||typeof linked.source_project_id!=='string'||!uuid.test(linked.source_project_id))return json({error:'Project was created but its source workspace could not be resolved safely.',project},503);
+ const {data:sourceProject,error:sourceError}=await db.from('projects').select('id,project_name').eq('id',linked.source_project_id).eq('user_id',auth.user.id).maybeSingle();
+ if(sourceError||!sourceProject)return json({error:'Project was created but its source workspace could not be verified.',project},503);
  const {error:updateError}=await db.from('bram_website_intakes').update({
-  website_project_id:projectId,status:'created',missing_requirements:[],updated_at:new Date().toISOString()
+  project_id:sourceProject.id,website_project_id:projectId,status:'created',missing_requirements:[],updated_at:new Date().toISOString()
  }).eq('id',saved.id).eq('user_id',auth.user.id);
  if(updateError)return json({error:'Project was created but intake status could not be updated.',project},503);
- return json({intake:{id:saved.id,status:'created',website_project_id:projectId},project,created:true},201);
+ return json({intake:{id:saved.id,status:'created',project_id:sourceProject.id,website_project_id:projectId},project,projectContext:{projectId:sourceProject.id,projectName:sourceProject.project_name||linked.business_name||name,websiteProjectId:projectId},created:true},201);
 }
