@@ -92,7 +92,7 @@ export async function POST(req: NextRequest) {
       event(controller, { type: 'start', requestId: randomUUID() });
       void (async () => {
         try {
-          const result = await generateTextStream({ model, messages, signal: generationSignal, temperature: 0.7, maxOutputTokens: 1200 });
+          const result = await generateTextStream({ model, messages, signal: generationSignal, temperature: 0.7, maxOutputTokens: 1200 }, () => undefined);
           if (abortController.signal.aborted) return;
           const safeText = sanitizeBramOutput(result.text);
           if (safeText && !abortController.signal.aborted) event(controller, { type: 'delta', text: safeText });
