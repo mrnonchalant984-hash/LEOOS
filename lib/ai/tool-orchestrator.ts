@@ -17,7 +17,7 @@ import { validateIdeFiles } from '@/lib/ide-files';
 import { POST as buildDeployPost } from '@/app/api/build-deploy/route';
 import { mcpToolGrantedToAgent } from '@/lib/agents/mcp-capabilities';
 import { recordBramExecutionEvent } from '@/lib/bram/execution-events';
-import { assertWorkspaceAccess, getWorkspaceManifest, readWorkspaceTextFile, writeWorkspaceTextFile, importWorkspaceZip, WorkspaceSourceError } from '@/lib/workspace-source';
+import { assertWorkspaceAccess, getWorkspaceManifest, readWorkspaceTextFile, writeWorkspaceTextFile, importWorkspaceZip, mergeWorkspaceFiles, WorkspaceSourceError } from '@/lib/workspace-source';
 
 type RemoteToolReference = {
   kind: 'remote';
@@ -704,20 +704,8 @@ export async function createUserAssistantTools(
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId) || !fileEntries.length || Object.keys(files).length !== fileEntries.length || !validateIdeFiles(files)) return { text: 'Files were not saved: provide an owned project ID and valid relative file paths within the workspace limits.', isError: true };
       try {
         const sourceId = await resolveSourceProjectId(projectId);
-        const project = await assertWorkspaceAccess(userId, sourceId, true);
-        const manifest = await getWorkspaceManifest(userId, sourceId);
-        const archive = new JSZip();
-        for (const [filePath, content] of Object.entries(files)) archive.file(filePath, content);
-        const bytes = await archive.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE', compressionOptions: { level: 5 } });
-        const saved = await importWorkspaceZip(userId, sourceId, bytes, manifest.revision);
-        // Verify the durable archive, not merely the upload response, before reporting success.
-        for (const [filePath, expectedContent] of Object.entries(files)) {
-          const readBack = await readWorkspaceTextFile(userId, sourceId, filePath);
-          if (readBack.content !== expectedContent || readBack.revision !== saved.revision) {
-            throw new Error(`Saved file verification failed for ${filePath}.`);
-          }
-        }
-        return { text: JSON.stringify({ project_id: sourceId, source_project_id: sourceId, project_name: project.project_name, revision: saved.revision, files_saved: Object.keys(files).length, verified_files: Object.keys(files), persisted: true, readback_verified: true, restorable_revision_created: true, deployed: false }) };
+        const saved = await mergeWorkspaceFiles(userId, sourceId, files);
+        return { text: JSON.stringify({ ...saved, source_project_id: sourceId, restorable_revision_created: true, deployed: false }) };
       } catch (error) {
         return { text: error instanceof Error ? error.message : 'Files could not be saved to the persistent workspace.', isError: true };
       }
