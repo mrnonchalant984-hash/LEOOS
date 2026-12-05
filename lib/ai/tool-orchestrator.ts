@@ -94,6 +94,11 @@ async function postAsUser(request: Request, path: string, body: Record<string, u
   } else if (url.pathname === '/api/agents/run') {
     const { POST } = await import('@/app/api/agents/run/route');
     response = await POST(internalRequest);
+  } else if (/^\\/api\\/workspaces\\/[0-9a-f-]+\\/runtime$/i.test(url.pathname)) {
+    const match = url.pathname.match(/^\\/api\\/workspaces\\/([0-9a-f-]+)\\/runtime$/i);
+    if (!match) throw new Error('Invalid workspace runtime path.');
+    const { POST } = await import('@/app/api/workspaces/[id]/runtime/route');
+    response = await POST(internalRequest, { params: Promise.resolve({ id: match[1] }) });
   } else if (url.pathname.startsWith('/api/integrations/')) {
     const { POST } = await import('@/app/api/integrations/[provider]/[action]/route');
     const [, , , provider, action] = url.pathname.split('/');
@@ -196,6 +201,16 @@ const localTools: Array<{ name: string; description: string; inputSchema: Record
     description: 'Read recent persisted build/deployment status for a project owned by this account. Returns status, safe error summary, job identifier, and a live URL only when the database records a verified deployment.',
     inputSchema: { type: 'object', properties: { project_id: { type: 'string', description: 'UUID of the source project.' } }, required: ['project_id'], additionalProperties: false },
   },
+  {
+    name: 'run_project_operation',
+    description: 'Queue one bounded, no-network install, test, typecheck, lint, or build operation against the current saved workspace archive on an ephemeral GitHub Actions runner. Returns a job ID and queued status only; poll get_project_operation_status before reporting a result.',
+    inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, operation: { type: 'string', enum: ['install', 'test', 'typecheck', 'lint', 'build'] } }, required: ['project_id', 'operation'], additionalProperties: false },
+  },
+  {
+    name: 'get_project_operation_status',
+    description: 'Poll an owned project operation by job ID. Returns the actual status, exit code, stdout, stderr, and safe error summary when the runner finishes.',
+    inputSchema: { type: 'object', properties: { job_id: { type: 'string' } }, required: ['job_id'], additionalProperties: false },
+  },
 ];
 
 type LeoBuildToolOptions = {
@@ -204,6 +219,7 @@ type LeoBuildToolOptions = {
   allowBuildActions: boolean;
   allowWorkspaceReads?: boolean;
   allowWorkspaceWrites?: boolean;
+  allowProjectExecution?: boolean;
   allowDeployment: boolean;
   allowRepositoryAccess?: boolean;
   allowRepositoryWrites?: boolean;
@@ -523,6 +539,30 @@ export async function createUserAssistantTools(
         return { text: JSON.stringify({ project_id: project.id, source_project_id: project.id, website_project_id: projectId !== sourceId ? projectId : null, project_name: project.project_name, revision: manifest.revision, files: selected, file_count: Object.keys(selected).length, persisted: true }) };
       } catch (error) {
         return { text: error instanceof Error ? error.message : 'Project files could not be loaded for this account.', isError: true };
+      }
+    }
+    if (reference.kind === 'run_project_operation') {
+      if (!options?.allowProjectExecution || !options.request) return { text: 'Project execution is not enabled for this agent run.', isError: true };
+      const projectId = typeof args.project_id === 'string' ? args.project_id : '';
+      const operation = typeof args.operation === 'string' ? args.operation : '';
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId) || !['install','test','typecheck','lint','build'].includes(operation)) {
+        return { text: 'Provide an owned project ID and a supported bounded operation.', isError: true };
+      }
+      try {
+        const queued = await postAsUser(options.request, `/api/workspaces/${encodeURIComponent(projectId)}/runtime`, { operation });
+        return { text: JSON.stringify({ ...queued, completed: false, message: 'Operation queued. Poll get_project_operation_status before reporting a result.' }) };
+      } catch (error) {
+        return { text: error instanceof Error ? error.message : 'Project operation could not be queued.', isError: true };
+      }
+    }
+    if (reference.kind === 'get_project_operation_status') {
+      if (!options?.allowProjectExecution || !options.request) return { text: 'Project execution status is not enabled for this agent run.', isError: true };
+      const jobId = typeof args.job_id === 'string' ? args.job_id : '';
+      if (!/^[0-9a-f-]{36}$/i.test(jobId)) return { text: 'Provide a valid project operation job ID.', isError: true };
+      try {
+        return { text: JSON.stringify(await getAsUser(options.request, `/api/runtime/jobs/${encodeURIComponent(jobId)}`)) };
+      } catch (error) {
+        return { text: error instanceof Error ? error.message : 'Project operation status could not be loaded.', isError: true };
       }
     }
     if (reference.kind === 'get_build_status') {
