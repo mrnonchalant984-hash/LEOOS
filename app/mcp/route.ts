@@ -7,7 +7,7 @@ import { handleUserMcpRequest } from '@/lib/mcp/server';
 import { getEffectiveUserPlan, planAllows } from '@/lib/plan-access';
 import { isPlatformOwner } from '@/lib/auth';
 import type { ProjectType } from '@/lib/pricing';
-import { normalizeIdePath, validateIdeFiles } from '@/lib/ide-files';
+import { validateIdeFiles } from '@/lib/ide-files';
 import { getWorkspaceManifest, readWorkspaceTextFile, mergeWorkspaceFiles } from '@/lib/workspace-source';
 import { POST as buildDeploy } from '@/app/api/build-deploy/route';
 import type { ProjectRunnerOperation } from '@/lib/project-runner';
