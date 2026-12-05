@@ -123,6 +123,55 @@ export async function getWorkspaceManifest(userId: string, projectId: string): P
   return { projectId, revision: Number(record.revision || 0), files, totalBytes: Number(record.total_bytes || 0), updatedAt: record.updated_at || null };
 }
 
+export async function mergeWorkspaceFiles(userId: string, projectId: string, incoming: Record<string, string>) {
+  if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) throw new WorkspaceSourceError('Provide a path-to-text file map.', 400);
+  const entries = Object.entries(incoming);
+  if (!entries.length || entries.length > WORKSPACE_SOURCE_MAX_FILES) throw new WorkspaceSourceError('The file update is empty or exceeds the workspace file limit.', 413);
+  const project = await loadProject(userId, projectId, true);
+  const current = await ensureRecord(project.user_id, projectId);
+  const zip = await readArchive(current.storage_path);
+  const { data: legacyProject, error: legacyReadError } = await adminSupabase()
+    .from('projects').select('files').eq('id', projectId).eq('user_id', project.user_id).maybeSingle();
+  if (legacyReadError || !legacyProject) throw new WorkspaceSourceError('The project source index could not be loaded.', 503);
+  const legacyFiles = legacyProject.files && typeof legacyProject.files === 'object' && !Array.isArray(legacyProject.files)
+    ? legacyProject.files as Record<string, unknown> : {};
+  for (const [rawPath, content] of Object.entries(legacyFiles)) {
+    if (typeof content !== 'string') continue;
+    const path = safeSourcePath(rawPath);
+    if (!zip.file(path)) zip.file(path, content);
+  }
+  for (const [rawPath, content] of entries) {
+    const path = safeSourcePath(rawPath);
+    if (typeof content !== 'string') throw new WorkspaceSourceError(`File content for ${path} must be text.`, 400);
+    zip.file(path, content);
+  }
+  const saved = await persistArchive(project.user_id, projectId, current, zip);
+  for (const [rawPath, expectedContent] of entries) {
+    const path = safeSourcePath(rawPath);
+    const readBack = await readWorkspaceTextFile(userId, projectId, path);
+    if (readBack.content !== expectedContent || readBack.revision !== saved.revision) {
+      throw new WorkspaceSourceError(`Saved file verification failed for ${path}.`, 503);
+    }
+  }
+  const mirror = { ...legacyFiles };
+  for (const [rawPath, content] of entries) mirror[safeSourcePath(rawPath)] = content;
+  let legacyMirrorSynced = false;
+  if (Object.values(mirror).every(value => typeof value === 'string')) {
+    const { validateIdeFiles } = await import('@/lib/ide-files');
+    if (validateIdeFiles(mirror as Record<string, string>)) {
+      const { data: updated, error: mirrorError } = await adminSupabase().from('projects')
+        .update({ files: mirror }).eq('id', projectId).eq('user_id', project.user_id)
+        .select('files').maybeSingle();
+      if (!mirrorError && updated?.files && entries.every(([rawPath, content]) => (updated.files as Record<string, unknown>)[safeSourcePath(rawPath)] === content)) {
+        legacyMirrorSynced = true;
+      }
+    }
+  }
+  return { project_id: projectId, revision: saved.revision, files_saved: entries.length,
+    verified_files: entries.map(([path]) => safeSourcePath(path)), persisted: true,
+    readback_verified: true, legacy_mirror_synced: legacyMirrorSynced };
+}
+
 export async function importWorkspaceZip(userId: string, projectId: string, bytes: Buffer, expectedRevision?: unknown) {
   if (bytes.length < 4 || bytes.length > WORKSPACE_SOURCE_MAX_ARCHIVE_BYTES) throw new WorkspaceSourceError('ZIP uploads must be between 4 bytes and 25 MB.', 413);
   if (bytes[0] !== 0x50 || bytes[1] !== 0x4b) throw new WorkspaceSourceError('Upload a valid ZIP archive.', 415);
