@@ -611,10 +611,11 @@ export async function createUserAssistantTools(
         });
         const projectId = typeof result.projectId === 'string' ? result.projectId : '';
         const projectName = typeof result.projectName === 'string' ? result.projectName : '';
+        const intake = result.intake && typeof result.intake === 'object' ? result.intake as Record<string, unknown> : null;
         if (result.success !== true || !/^[0-9a-f-]{36}$/i.test(projectId) || !projectName) {
           return failure(typeof result.error === 'string' ? result.error : 'Supabase did not confirm a saved project. Nothing will be reported as created.');
         }
-        return { text: JSON.stringify({ success: true, projectId, projectName, intakeId: result.intake?.id || null, projectContext: result.projectContext }) };
+        return { text: JSON.stringify({ success: true, projectId, projectName, intakeId: typeof intake?.id === 'string' ? intake.id : null, projectContext: result.projectContext }) };
       } catch (error) {
         return failure(error instanceof Error ? error.message : 'The project could not be saved. Check your sign-in and retry.');
       }
