@@ -52,7 +52,7 @@ export async function POST(req:NextRequest){
  else {const r=await db.from('bram_website_intakes').insert(payload).select('id').single();saved=r.data;error=r.error;}
  if(error||!saved)return json({success:false,error:'Website intake could not be saved to Supabase.'},503);
  if(body.create_project!==true)return json({success:false,error:'The brief was recorded as intake only; no project workspace was created.',intake:{id:saved.id,status:payload.status,missing_requirements:missing,requirements:payload.requirements},created:false},200);
- if(missing.length)return json({success:false,error:`Complete the required website details before creating a project: ${missing.join(', ')}.`,intake:{id:saved.id,status:'collecting',missing_requirements:missing}},422);
+ if(missing.length)return json({success:false,error:`Complete the required website details before creating a project: ${missing.join(', ')}.`,intake:{id:saved.id,status:'collecting',missing_requirements:missing}},200);
  const setupUrl=new URL('/api/setup/projects',req.url);
  const response=await fetch(setupUrl,{method:'POST',headers:{'Content-Type':'application/json',
   ...(req.headers.get('authorization')?{Authorization:req.headers.get('authorization')!}:{}),
