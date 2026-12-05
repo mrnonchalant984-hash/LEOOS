@@ -900,7 +900,9 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
                   }
                   Object.values(record).forEach(collectVerified);
                 };
-                collectVerified(payload);
+                if (['get_build_status', 'vercel_deployment_status', 'build_and_deploy_project'].includes(toolName)) {
+                  collectVerified(payload);
+                }
               } catch { /* Ordinary text tool results carry no structured project/deployment metadata. */ }
             }
             return toolResult;
