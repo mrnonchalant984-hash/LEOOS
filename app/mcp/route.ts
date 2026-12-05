@@ -233,10 +233,13 @@ export async function POST(request: NextRequest) {
             }
             return { data: selected, error: null };
           }
-          for (const entry of manifest.files) {
+          for (const entry of manifest.files.slice(0, 250)) {
             if (entry.kind !== 'text' || (wanted && !wanted.has(entry.path))) continue;
             const file = await readWorkspaceTextFile(userId, projectId, entry.path);
             selected[entry.path] = file.content;
+            if (Buffer.byteLength(JSON.stringify(selected)) > 1_500_000) {
+              return { data: null, error: new Error('Selected source files exceed the MCP retrieval limit. Request fewer exact paths.') };
+            }
           }
           return { data: selected, error: null };
         } catch (error) {
