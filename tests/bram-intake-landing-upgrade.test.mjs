@@ -91,7 +91,7 @@ test('website project setup creates and links the canonical projects row before 
   assert.match(setup, /\\.eq\('id',sourceProject\\.id\\)\\.eq\('user_id',ctx\\.user\\.id\\)/);
   assert.match(setup, /source_project_id: verifiedSource\\.id/);
   assert.match(setup, /linked\\.source_project_id !== verifiedSource\\.id/);
-  assert.match(setup, /projectContext: \\{ projectId: verifiedSource\\.id/);
+  assert.match(setup, /projectContext: \{ projectId: verifiedSource\.id/);
 });
 
 test('authenticated internal dispatcher actually invokes the Bram website-intake route', () => {
