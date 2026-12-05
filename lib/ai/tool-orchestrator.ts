@@ -586,7 +586,7 @@ export async function createUserAssistantTools(
       return { text: JSON.stringify({ project, websiteProject: { status: websiteProject.status, build_status: websiteProject.build_status, build_step: websiteProject.build_step, liveUrl }, latestBuild: latest ? { id: latest.id, provider: latest.provider, status: latest.status, step: latest.step, deployment_id: latest.deployment_id, deployment_url: latest.status === 'deployed' ? latest.deployment_url : null, error: latest.error, created_at: latest.created_at, started_at: latest.started_at, completed_at: latest.completed_at } : null, events: events.data || [] }) };
     }
     if (reference.kind === 'save_website_intake') {
-      const failure = (reason: string) => ({ text: JSON.stringify({ success: false, error: reason }), isError: true });
+      const failure = (reason: string, details: Record<string, unknown> = {}) => ({ text: JSON.stringify({ success: false, error: reason, ...details }), isError: true });
       if (!userId || !/^[0-9a-f-]{36}$/i.test(userId)) return failure('You must be signed in to save a project. Sign in and retry.');
       if (!options?.allowBuildActions || !options.request) return failure('Project saving requires an authenticated, explicitly requested build workflow.');
       const businessName = typeof args.business_name === 'string' ? args.business_name.trim().slice(0,160) : '';
@@ -613,7 +613,10 @@ export async function createUserAssistantTools(
         const projectName = typeof result.projectName === 'string' ? result.projectName : '';
         const intake = result.intake && typeof result.intake === 'object' ? result.intake as Record<string, unknown> : null;
         if (result.success !== true || !/^[0-9a-f-]{36}$/i.test(projectId) || !projectName) {
-          return failure(typeof result.error === 'string' ? result.error : 'Supabase did not confirm a saved project. Nothing will be reported as created.');
+          return failure(typeof result.error === 'string' ? result.error : 'Supabase did not confirm a saved project. Nothing will be reported as created.', {
+            ...(typeof intake?.id === 'string' ? { intakeId: intake.id } : {}),
+            ...(Array.isArray(intake?.missing_requirements) ? { missingRequirements: intake.missing_requirements } : {}),
+          });
         }
         return { text: JSON.stringify({ success: true, projectId, projectName, intakeId: typeof intake?.id === 'string' ? intake.id : null, projectContext: result.projectContext }) };
       } catch (error) {
