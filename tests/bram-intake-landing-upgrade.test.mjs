@@ -1,0 +1,60 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+
+const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
+const prompt = read('../lib/leo-system-prompt.ts');
+const manager = read('../lib/agents/manager.ts');
+const intake = read('../app/api/bram/website-intake/route.ts');
+const chat = read('../app/api/chat/route.ts');
+const widget = read('../components/LEOWidget.tsx');
+const entry = read('../components/AppWorkspaceEntry.tsx');
+const landing = read('../app/page.tsx');
+const hero = read('../components/BravertonLandingHero.tsx');
+
+test('Bram prompt supports inferred intake defaults and bypasses intake for direct engineering help', () => {
+  assert.match(prompt, /two-line draft summary/i);
+  assert.match(prompt, /Use defaults/i);
+  assert.match(prompt, /bypass project intake/i);
+  assert.match(prompt, /Never expose internal tool\/function names/i);
+  assert.match(prompt, /CREATE TABLE/i);
+  assert.match(manager, /Never reveal internal tool\/function identifiers/i);
+});
+
+test('intake creation returns an ownership-verified canonical source project context', () => {
+  assert.match(intake, /from\('website_projects'\)\.select\('id,source_project_id,business_name'\)/);
+  assert.match(intake, /from\('projects'\)\.select\('id,project_name'\)/);
+  assert.match(intake, /projectContext:\{projectId:sourceProject\.id/);
+  assert.match(intake, /project_id:sourceProject\.id,website_project_id:projectId/);
+});
+
+test('chat response forwards created project context and removes unverified Braverton/Vercel app links', () => {
+  assert.match(chat, /createdProjectContext/);
+  assert.match(chat, /verifiedToolUrls/);
+  assert.match(chat, /sanitizeBramOutput/);
+  assert.match(chat, /projectContext: createdProjectContext/);
+  assert.match(chat, /Unverified link removed/);
+});
+
+test('workspace client binds created project into state and URL, and persists the initial checklist', () => {
+  assert.match(widget, /setWorkProject\(boundProject\)/);
+  assert.match(widget, /setWorkspaceMode\("work"\)/);
+  assert.match(widget, /searchParams\.set\("project_id"/);
+  assert.match(widget, /fetch\("\/api\/bram\/workspace"/);
+  assert.match(widget, /Saved to \{workProject\.name\}/);
+  assert.match(widget, /Open Workspace/);
+  assert.match(entry, /initialProjectId=\{params\.get\("project_id"\)/);
+});
+
+test('landing page has clear product positioning, interactive starter prompts and six consolidated sections', () => {
+  assert.match(landing, /Braverton — AI Software Creation & Developer Workspace/);
+  assert.match(landing, /From a clear brief to software you can keep improving/);
+  assert.match(landing, /Interactive preview/);
+  assert.match(landing, /Hands-on services/);
+  assert.match(landing, /Founder note/);
+  assert.match(hero, /Describe what you want to build/);
+  assert.match(hero, /SaaS booking app with Paystack/);
+  assert.match(hero, /Client portal with Supabase Auth/);
+  assert.match(hero, /Next\.js marketing site/);
+  assert.doesNotMatch(landing + hero, /BUILD WITH BRAM|Build with Bram/i);
+});
