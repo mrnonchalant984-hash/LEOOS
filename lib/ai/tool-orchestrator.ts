@@ -93,8 +93,8 @@ async function postAsUser(request: Request, path: string, body: Record<string, u
   } else if (url.pathname === '/api/agents/run') {
     const { POST } = await import('@/app/api/agents/run/route');
     response = await POST(internalRequest);
-  } else if (/^\\/api\\/workspaces\\/[0-9a-f-]+\\/runtime$/i.test(url.pathname)) {
-    const match = url.pathname.match(/^\\/api\\/workspaces\\/([0-9a-f-]+)\\/runtime$/i);
+  } else if (/^\/api\/workspaces\/[0-9a-f-]+\/runtime$/i.test(url.pathname)) {
+    const match = url.pathname.match(/^\/api\/workspaces\/([0-9a-f-]+)\/runtime$/i);
     if (!match) throw new Error('Invalid workspace runtime path.');
     const { POST } = await import('@/app/api/workspaces/[id]/runtime/route');
     response = await POST(internalRequest, { params: Promise.resolve({ id: match[1] }) });
