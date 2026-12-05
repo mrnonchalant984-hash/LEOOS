@@ -883,9 +883,13 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
                 const payload = JSON.parse(toolResult.text) as Record<string, unknown>;
                 const context = payload.projectContext && typeof payload.projectContext === 'object' ? payload.projectContext as Record<string, unknown> : null;
                 const project = payload.project && typeof payload.project === 'object' ? payload.project as Record<string, unknown> : null;
-                const sourceId = typeof context?.projectId === 'string' ? context.projectId : typeof project?.source_project_id === 'string' ? project.source_project_id : '';
-                const projectName = typeof context?.projectName === 'string' ? context.projectName : typeof project?.project_name === 'string' ? project.project_name : typeof project?.business_name === 'string' ? project.business_name : '';
-                if (sourceId && PROJECT_ID_RE.test(sourceId) && projectName && (payload.created === true || context)) {
+                const sourceId = payload.success === true && typeof payload.projectId === 'string'
+                  ? payload.projectId
+                  : typeof context?.projectId === 'string' ? context.projectId : typeof project?.source_project_id === 'string' ? project.source_project_id : '';
+                const projectName = payload.success === true && typeof payload.projectName === 'string'
+                  ? payload.projectName
+                  : typeof context?.projectName === 'string' ? context.projectName : typeof project?.project_name === 'string' ? project.project_name : typeof project?.business_name === 'string' ? project.business_name : '';
+                if (sourceId && PROJECT_ID_RE.test(sourceId) && projectName && (payload.success === true || payload.created === true || context)) {
                   createdProjectContext = { projectId: sourceId, projectName, ...(typeof context?.websiteProjectId === 'string' ? { websiteProjectId: context.websiteProjectId } : {}) };
                 }
                 const collectVerified = (value: unknown): void => {
