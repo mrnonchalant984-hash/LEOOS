@@ -41,6 +41,14 @@ test('Bram build tools are registered with project creation, source writes, rese
   assert.match(manager, /permissions\.has\('deployment'\) && EXPLICIT_DEPLOYMENT_REQUEST/);
 });
 
+test('Bram never fabricates build progress, identifiers, or deployment state', async () => {
+  const prompt = await source('lib/leo-system-prompt.ts');
+  assert.match(prompt, /Never simulate, roleplay, fabricate, or imply build\/deployment logs/);
+  assert.match(prompt, /Never invent Build IDs, job IDs, deployment IDs/);
+  assert.match(prompt, /Deployment is not triggered yet—connect a hosting provider or run the deploy action in your workspace\./);
+  assert.match(prompt, /Only share deployment URLs, build IDs, or job IDs verbatim from the current verified backend tool result/);
+});
+
 test('Bram project IDs distinguish source projects from linked website build records', async () => {
   const tools = await source('lib/ai/tool-orchestrator.ts');
   assert.match(tools, /resolveSourceProjectId/);
