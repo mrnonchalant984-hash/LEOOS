@@ -221,6 +221,18 @@ export async function POST(request: NextRequest) {
           const manifest = await getWorkspaceManifest(userId, projectId);
           const wanted = requestedPaths ? new Set(requestedPaths) : null;
           const selected: Record<string, string> = {};
+          if (manifest.files.length === 0) {
+            // Preserve compatibility for older projects that have not yet been
+            // migrated into the durable archive.
+            const { data: legacy, error: legacyError } = await db.from('projects').select('files')
+              .eq('id', projectId).eq('user_id', userId).maybeSingle();
+            if (legacyError || !legacy) return { data: null, error: legacyError || new Error('Project not found.') };
+            if (!validateIdeFiles(legacy.files)) return { data: null, error: new Error('Project workspace files are invalid.') };
+            for (const [path, content] of Object.entries(legacy.files)) {
+              if (!wanted || wanted.has(path)) selected[path] = content;
+            }
+            return { data: selected, error: null };
+          }
           for (const entry of manifest.files) {
             if (entry.kind !== 'text' || (wanted && !wanted.has(entry.path))) continue;
             const file = await readWorkspaceTextFile(userId, projectId, entry.path);
