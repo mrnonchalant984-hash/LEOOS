@@ -685,7 +685,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
     let createdProjectContext: { projectId: string; projectName: string; websiteProjectId?: string } | null = null;
     const verifiedToolUrls: string[] = [];
     const sanitizeBramOutput = (text: string, verifiedUrls: string[] = []) =>
-      text.replace(/https?:\\/\\/[a-zA-Z0-9-]+\\.(?:braverton|vercel)\\.app[^\\s)]*/gi, url =>
+      text.replace(/https?:\/\/[a-zA-Z0-9-]+\.(?:braverton|vercel)\.app[^\s)]*/gi, url =>
         verifiedUrls.includes(url) ? url : "[Unverified link removed — project not deployed yet]"
       );
     let citations: Array<{ title?: string; url: string }> = [];
@@ -895,7 +895,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
                   if (record.status === 'deployed' || record.status === 'live' || record.deployed === true) {
                     for (const key of ['liveUrl','deployment_url','deploymentUrl']) {
                       const candidate = record[key];
-                      if (typeof candidate === 'string' && /^https:\\/\\//i.test(candidate)) verifiedToolUrls.push(candidate);
+                      if (typeof candidate === 'string' && /^https:\/\//i.test(candidate)) verifiedToolUrls.push(candidate);
                     }
                   }
                   Object.values(record).forEach(collectVerified);
