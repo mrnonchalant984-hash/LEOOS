@@ -57,7 +57,7 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const projectType = typeof body.project_type === 'string' ? body.project_type as ProjectType : 'website';
-    const name = typeof body.business_name === 'string' ? body.business_name.trim().slice(0, 160) : '';
+    const name = typeof body.business_name === 'string' ? body.business_name.trim().slice(0, 120) : '';
     if (!projectTypes.has(projectType)) return NextResponse.json({ error: 'Choose a valid project type.' }, { status: 400 });
     if (!name) return NextResponse.json({ error: projectType === 'mobile_app' || projectType === 'game' ? 'Project name is required.' : 'Business or project name is required.' }, { status: 400 });
     const owner = isPlatformOwner(ctx.profile);
