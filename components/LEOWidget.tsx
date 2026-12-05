@@ -1012,7 +1012,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           const boundProject = { id: d.projectContext.projectId, name: typeof d.projectContext.projectName === "string" ? d.projectContext.projectName : "New project" };
           setWorkProject(boundProject);
           setWorkspaceMode("work");
-          setProjectChecklist(null);
+          setProjectChecklist({ projectId: boundProject.id, checklist: null });
           setProjectResources({ projectId: boundProject.id, items: [] });
           const nextUrl = new URL(window.location.pathname + window.location.search, window.location.origin);
           nextUrl.searchParams.set("project_id", boundProject.id);
