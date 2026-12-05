@@ -999,7 +999,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           setWorkspaceMode("work");
           setProjectChecklist(null);
           setProjectResources({ projectId: boundProject.id, items: [] });
-          const nextUrl = new URL(window.location.href);
+          const nextUrl = new URL(window.location.pathname + window.location.search, window.location.origin);
           nextUrl.searchParams.set("project_id", boundProject.id);
           nextUrl.searchParams.set("project_name", boundProject.name);
           window.history.replaceState({}, "", nextUrl.toString());
