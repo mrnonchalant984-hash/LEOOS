@@ -180,6 +180,21 @@ function getRemoteDeviceId() {
   } catch { return "web-device"; }
 }
 
+function friendlyToolActivityLabel(name: string) {
+  const value = name.toLowerCase();
+  if (/save_website_intake|create_website_from_intake/.test(value)) return 'Saving project brief';
+  if (/save_project_files|write_workspace_source_file|github_commit_files/.test(value)) return 'Saving project files';
+  if (/get_project_files|read_workspace_source_file|github_read_file/.test(value)) return 'Reading project files';
+  if (/run_project_operation|project_operation_status/.test(value)) return 'Running project checks';
+  if (/build|deploy|publish/.test(value)) return 'Build or deployment';
+  if (/test|typecheck|lint|install/.test(value)) return 'Project validation';
+  if (/web_research|search/.test(value)) return 'Research';
+  if (/supabase/.test(value)) return 'Database operation';
+  if (/github|repository/.test(value)) return 'Repository operation';
+  if (/project|workspace/.test(value)) return 'Project workspace';
+  return 'Connected operation';
+}
+
 export function LEOWidget({ full = false, initialSessionId = "", embedded = false, initialProjectId = "", initialProjectName = "" }: { full?: boolean; initialSessionId?: string; embedded?: boolean; initialProjectId?: string; initialProjectName?: string }) {
   const [open, setOpen] = useState(full),
     [workspaceMode, setWorkspaceMode] = useState<"chat" | "work">(initialProjectId ? "work" : "chat"),
@@ -2348,7 +2363,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       )}
       {toolActivityEvents.length > 0 && <section className="max-w-[92%] rounded-xl border border-white/10 bg-black/25 p-3" aria-label="Confirmed tool activity">
         <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">Tool activity · confirmed events</p>
-        <ol className="space-y-1.5">{toolActivityEvents.slice(-8).map(event => <li key={event.id} className="flex items-center justify-between gap-3 text-[11px]"><span className="min-w-0 truncate text-zinc-300">{event.tool_name}</span><span className={event.status === "succeeded" ? "shrink-0 text-emerald-400" : event.status === "failed" ? "shrink-0 text-rose-400" : "shrink-0 text-amber-300"}>{event.event_type === "started" ? "Started" : event.event_type === "completed" ? "Completed" : "Failed"}</span></li>)}</ol>
+        <ol className="space-y-1.5">{toolActivityEvents.slice(-8).map(event => <li key={event.id} className="flex items-center justify-between gap-3 text-[11px]"><span className="min-w-0 truncate text-zinc-300">{friendlyToolActivityLabel(event.tool_name)}</span><span className={event.status === "succeeded" ? "shrink-0 text-emerald-400" : event.status === "failed" ? "shrink-0 text-rose-400" : "shrink-0 text-amber-300"}>{event.event_type === "started" ? "Started" : event.event_type === "completed" ? "Completed" : "Failed"}</span></li>)}</ol>
       </section>}
       {loading && (
         <div className="flex max-w-fit items-center gap-3 rounded-3xl bg-black/40 p-3 text-sm text-zinc-400" role="status" aria-live="polite">
