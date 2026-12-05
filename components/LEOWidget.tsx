@@ -992,6 +992,40 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           }
         }) : [];
         setMessages((m) => [...m, { role: "assistant", content: d.reply, projectBuilder: d.projectBuilder, ...(typeof d.image === "string" ? { image: d.image } : {}), ...(typeof d.assetId === "string" ? { assetId: d.assetId } : {}), ...(citations.length ? { citations } : {}) }]);
+        if (d.projectContext && typeof d.projectContext.projectId === "string" && /^[0-9a-f-]{36}$/i.test(d.projectContext.projectId)) {
+          const boundProject = { id: d.projectContext.projectId, name: typeof d.projectContext.projectName === "string" ? d.projectContext.projectName : "New project" };
+          setWorkProject(boundProject);
+          setWorkspaceMode("work");
+          setProjectChecklist(null);
+          setProjectResources({ projectId: boundProject.id, items: [] });
+          const nextUrl = new URL(window.location.href);
+          nextUrl.searchParams.set("project_id", boundProject.id);
+          nextUrl.searchParams.set("project_name", boundProject.name);
+          window.history.replaceState({}, "", nextUrl.toString());
+          try {
+            const accessToken = await token();
+            const sourceResponse = await fetch(`/api/workspaces/${encodeURIComponent(boundProject.id)}/source`, {
+              headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {}, cache: "no-store",
+            });
+            const sourceData = await sourceResponse.json().catch(() => ({}));
+            if (sourceResponse.ok) setWorkManifest(sourceData.data || null);
+          } catch { /* The project binding remains active; source context can be refreshed later. */ }
+          const checklistItems = extractBramChecklist(String(d.reply || ""));
+          if (checklistItems.length) {
+            try {
+              const accessToken = await token();
+              const checklistResponse = await fetch("/api/bram/workspace", {
+                method: "PUT",
+                headers: { "Content-Type": "application/json", ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) },
+                body: JSON.stringify({ project_id: boundProject.id, title: "Architecture checklist", items: checklistItems }),
+              });
+              if (checklistResponse.ok) {
+                const savedChecklist = await checklistResponse.json();
+                setProjectChecklist({ projectId: boundProject.id, checklist: { title: savedChecklist.checklist.title, items: savedChecklist.checklist.items } });
+              }
+            } catch { /* Checklist remains visible; the workspace panel reports storage errors on the next update. */ }
+          }
+        }
         if (previewElementForRequest && workProject) {
           try {
             const sourceResponse = await fetch(`/api/workspaces/${encodeURIComponent(workProject.id)}/source`, { cache: "no-store" });
@@ -2249,8 +2283,8 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
                 void saveProjectChecklist("Architecture checklist", parsed);
               }}/><span>{item.text}</span></label>;
             })}
-            {!workProject && <p className="mt-2 text-[10px] text-zinc-500">Open a project workspace to save checklist progress.</p>}
-            {workProject && <p className="mt-2 text-[10px] text-zinc-600">Changes save to this project workspace.</p>}
+            {!workProject && <p className="mt-2 text-[10px] text-zinc-500">Create or connect a project to persist checklist progress.</p>}
+            {workProject && <div className="mt-3 flex flex-wrap items-center justify-between gap-2"><span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/20 bg-emerald-400/[.06] px-2.5 py-1 text-[10px] font-medium text-emerald-200"><CheckCircle2 size={12}/> Saved to {workProject.name}</span><a href={`/projects/${encodeURIComponent(workProject.id)}`} className="inline-flex items-center gap-1 text-[10px] font-semibold text-[var(--gold)] hover:text-white">Open Workspace <ArrowRight size={12}/></a></div>}
           </section>}
           {m.role === "assistant" && m.content.trim() && /\b(?:create|make|generate|export|download|save|provide|give me)\b.{0,60}\b(?:pdf|docx|word document|document file)\b|\b(?:pdf|docx)\b.{0,40}\b(?:file|download|export)\b/i.test(messages.slice(0, i).reverse().find(item => item.role === "user")?.content || "") && <div className="mt-3 flex flex-wrap gap-2" aria-label="Requested document exports">
             {(["pdf", "docx", "txt"] as const).map(format => {
