@@ -108,9 +108,43 @@ export async function POST(req: NextRequest) {
       const status = error.message?.includes('Project limit reached') ? 409 : 500;
       return NextResponse.json({ error: error.message, upgrade_url: status === 409 ? '/pricing' : undefined }, { status });
     }
+    const { data: sourceRows, error: sourceCreateError } = await db.rpc('create_project_with_limit_v2', {
+      p_actor_user_id: ctx.user.id,
+      p_organization_id: null,
+      p_project_name: name,
+      p_project_type: projectType,
+      p_files: {},
+      p_project_limit: owner ? 2_147_483_647 : plan.limits.maxProjects,
+    });
+    const sourceProject = Array.isArray(sourceRows) ? sourceRows[0] : sourceRows;
+    if (sourceCreateError || !sourceProject?.id) {
+      await db.from('website_projects').delete().eq('id', projectId).eq('owner_user_id', ctx.user.id);
+      return NextResponse.json({ error: sourceCreateError?.message || 'The source project workspace could not be created. No project was saved.' }, { status: 503 });
+    }
+    const { data: verifiedSource, error: verifySourceError } = await db.from('projects')
+      .select('id,project_name,type').eq('id', sourceProject.id).eq('user_id', ctx.user.id).maybeSingle();
+    if (verifySourceError || !verifiedSource?.id) {
+      await db.from('projects').delete().eq('id', sourceProject.id).eq('user_id', ctx.user.id);
+      await db.from('website_projects').delete().eq('id', projectId).eq('owner_user_id', ctx.user.id);
+      return NextResponse.json({ error: 'The source project row could not be verified in Supabase. No project save was confirmed.' }, { status: 503 });
+    }
+    const { data: linked, error: linkError } = await db.from('website_projects')
+      .update({ source_project_id: verifiedSource.id }).eq('id', projectId).eq('owner_user_id', ctx.user.id)
+      .select('id,source_project_id').maybeSingle();
+    if (linkError || !linked || linked.source_project_id !== verifiedSource.id) {
+      await db.from('projects').delete().eq('id', verifiedSource.id).eq('user_id', ctx.user.id);
+      await db.from('website_projects').delete().eq('id', projectId).eq('owner_user_id', ctx.user.id);
+      return NextResponse.json({ error: 'The source project could not be linked to its website record. No project save was confirmed.' }, { status: 503 });
+    }
     const { data, error: readError } = await db.from('website_projects').select('*').eq('id', projectId).eq('owner_user_id', ctx.user.id).single();
-    if (readError) return NextResponse.json({ error: 'Project was created but could not be loaded.' }, { status: 500 });
-    return NextResponse.json({ project: data }, { status: 201 });
+    if (readError || !data || data.source_project_id !== verifiedSource.id) {
+      return NextResponse.json({ error: 'The website project and source workspace could not be verified after creation.' }, { status: 503 });
+    }
+    return NextResponse.json({
+      project: data,
+      sourceProject: verifiedSource,
+      projectContext: { projectId: verifiedSource.id, projectName: verifiedSource.project_name || name, websiteProjectId: projectId },
+    }, { status: 201 });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : 'Invalid project submission.' }, { status: 400 });
   }
