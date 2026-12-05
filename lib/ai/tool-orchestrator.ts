@@ -81,7 +81,10 @@ async function postAsUser(request: Request, path: string, body: Record<string, u
   const url = new URL(path, request.url);
   const internalRequest = new NextRequest(url, { method: 'POST', headers, body: JSON.stringify(body) });
   let response: Response;
-  if (url.pathname === '/api/setup/projects') {
+  if (url.pathname === '/api/bram/website-intake') {
+    const { POST } = await import('@/app/api/bram/website-intake/route');
+    response = await POST(internalRequest);
+  } else if (url.pathname === '/api/setup/projects') {
     const { POST } = await import('@/app/api/setup/projects/route');
     response = await POST(internalRequest);
   } else if (url.pathname === '/api/research') {
