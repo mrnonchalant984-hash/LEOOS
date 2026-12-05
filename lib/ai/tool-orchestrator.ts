@@ -497,7 +497,9 @@ export async function createUserAssistantTools(
       try {
         const sourceId = await resolveSourceProjectId(projectId);
         const result = await writeWorkspaceTextFile(userId, sourceId, args.path, args.content, args.expected_revision);
-        return { text: JSON.stringify({ ...result, persisted: true, restorable_revision_created: true, deployed: false }) };
+        const readBack = await readWorkspaceTextFile(userId, sourceId, args.path);
+        if (readBack.content !== args.content || readBack.revision !== result.revision) throw new Error('Saved source did not match the requested content on read-back.');
+        return { text: JSON.stringify({ ...result, persisted: true, readback_verified: true, verified_path: args.path, restorable_revision_created: true, deployed: false }) };
       } catch (error) {
         const status = error instanceof WorkspaceSourceError ? error.status : 500;
         return { text: error instanceof Error ? error.message : `Workspace source save failed (HTTP ${status}).`, isError: true };
@@ -708,7 +710,14 @@ export async function createUserAssistantTools(
         for (const [filePath, content] of Object.entries(files)) archive.file(filePath, content);
         const bytes = await archive.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE', compressionOptions: { level: 5 } });
         const saved = await importWorkspaceZip(userId, sourceId, bytes, manifest.revision);
-        return { text: JSON.stringify({ project_id: sourceId, source_project_id: sourceId, project_name: project.project_name, revision: saved.revision, files_saved: Object.keys(files).length, persisted: true, restorable_revision_created: true, deployed: false }) };
+        // Verify the durable archive, not merely the upload response, before reporting success.
+        for (const [filePath, expectedContent] of Object.entries(files)) {
+          const readBack = await readWorkspaceTextFile(userId, sourceId, filePath);
+          if (readBack.content !== expectedContent || readBack.revision !== saved.revision) {
+            throw new Error(`Saved file verification failed for ${filePath}.`);
+          }
+        }
+        return { text: JSON.stringify({ project_id: sourceId, source_project_id: sourceId, project_name: project.project_name, revision: saved.revision, files_saved: Object.keys(files).length, verified_files: Object.keys(files), persisted: true, readback_verified: true, restorable_revision_created: true, deployed: false }) };
       } catch (error) {
         return { text: error instanceof Error ? error.message : 'Files could not be saved to the persistent workspace.', isError: true };
       }
