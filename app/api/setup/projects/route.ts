@@ -138,7 +138,9 @@ export async function POST(req: NextRequest) {
     }
     const { data, error: readError } = await db.from('website_projects').select('*').eq('id', projectId).eq('owner_user_id', ctx.user.id).single();
     if (readError || !data || data.source_project_id !== verifiedSource.id) {
-      return NextResponse.json({ error: 'The website project and source workspace could not be verified after creation.' }, { status: 503 });
+      await db.from('projects').delete().eq('id', verifiedSource.id).eq('user_id', ctx.user.id);
+      await db.from('website_projects').delete().eq('id', projectId).eq('owner_user_id', ctx.user.id);
+      return NextResponse.json({ error: readError?.message || 'The website project and source workspace could not be verified after creation; cleanup was attempted.' }, { status: 503 });
     }
     return NextResponse.json({
       project: data,
