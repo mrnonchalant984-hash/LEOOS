@@ -60,3 +60,26 @@ test('landing page has clear product positioning, interactive starter prompts an
   assert.match(hero, /Next\.js marketing site/);
   assert.doesNotMatch(landing + hero, /BUILD WITH BRAM|Build with Bram/i);
 });
+
+test('website intake only reports project success after an owner-scoped projects row is read back', () => {
+  assert.match(intake, /expected_user_id!==auth\.user\.id/);
+  assert.match(intake, /create_project!==true/);
+  assert.match(intake, /from\('projects'\)\.select\('id,project_name'\)/);
+  assert.match(intake, /\.eq\('id',linked\.source_project_id\)\.eq\('user_id',auth\.user\.id\)/);
+  assert.match(intake, /success:true,projectId:sourceProject\.id,projectName/);
+  assert.match(intake, /updatedIntake\.project_id!==sourceProject\.id/);
+  assert.match(intake, /success:false,error:/);
+});
+
+test('intake project creation is idempotent for an already-linked verified project', () => {
+  assert.match(intake, /data\.project_id/);
+  assert.match(intake, /alreadyCreated:true/);
+  assert.match(intake, /verified\?\.id/);
+});
+
+test('tool output requires signed-in user and verified projectId before returning success', () => {
+  assert.match(read('../lib/ai/tool-orchestrator.ts'), /You must be signed in to save a project/);
+  assert.match(read('../lib/ai/tool-orchestrator.ts'), /create_project: true/);
+  assert.match(read('../lib/ai/tool-orchestrator.ts'), /result\.success !== true/);
+  assert.match(read('../lib/ai/tool-orchestrator.ts'), /success: true, projectId, projectName/);
+});
