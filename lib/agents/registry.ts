@@ -45,7 +45,7 @@ const rawDefs = ([
 ['data-analyst','Data Analyst Agent','Data analysis','knowledge','Analyze supplied data and report calculations accurately.',true,['database_read','file_read'],['read'],false],
 ['personal-assistant','Personal Assistant Agent','General productivity','productivity','Help with permitted personal productivity tasks.',true,[],['read','write'],false],
 ['email','Email Agent','Email drafting and sending','productivity','Draft email freely; sending requires authorized integration and approval.',true,['email_read','email_send'],['read','sensitive'],true],
-['calendar','Calendar Agent','Calendar operations','productivity','Manage authorized calendar data only when an integration is connected.',true,['calendar_read','calendar_write'],['read','write'],true],
+['calendar','Calendar Agent','Calendar operations','productivity','Manage authorized calendar data only when an integration is connected.',true,['calendar_read','calendar_write','reminder_read','reminder_write'],['read','write'],true],
 ['notes','Notes Agent','Notes','productivity','Manage authorized notes.',true,['notes_read','notes_write'],['read','write'],false],
 ['file-manager','File Manager Agent','Files','productivity','Manage authorized files only.',true,['file_read','file_write'],['read','write'],true],
 ['memory','Memory Agent','Persistent Leo memory','productivity','Manage user-approved persistent memory and privacy.',true,['memory_read','memory_write'],['read','write'],false],
