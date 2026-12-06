@@ -88,11 +88,14 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
       if (!capability?.token || !capability.previewOrigin) return;
       const deploymentOrigin = new URL(preview.deployment_url).origin;
       if (deploymentOrigin !== capability.previewOrigin) return;
+      // The preview iframe is sandboxed without allow-same-origin, so its
+      // browsing context has an opaque origin. Target only this exact iframe
+      // window; the token endpoint has already verified the provider origin.
       iframeRef.current?.contentWindow?.postMessage({
         type: 'braverton:preview-data-capability',
         token: capability.token,
         projectId,
-      }, capability.previewOrigin);
+      }, '*');
     } catch {
       // Preview data access is optional; never block preview rendering.
     }
