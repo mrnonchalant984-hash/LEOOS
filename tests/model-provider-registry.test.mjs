@@ -9,10 +9,11 @@ import {
 import { getExternalModelBuilderAvailability } from '../lib/builders/providers.ts';
 
 test('provider registry accepts Gemini models and rejects alternative model providers', () => {
-  assert.deepEqual(resolveModel('google/gemini-3.5-flash-lite'), { provider: 'google', model: 'gemini-3.5-flash-lite' });
+  assert.deepEqual(resolveModel('google/gemini-3.8-flash'), { provider: 'google', model: 'gemini-3.8-flash' });
+  assert.deepEqual(resolveModel('gemini-3.8-flash'), { provider: 'google', model: 'gemini-3.8-flash' });
   assert.deepEqual(resolveModel('gemini-3.5-flash-lite'), { provider: 'google', model: 'gemini-3.5-flash-lite' });
-  assert.deepEqual(resolveModel('gemini-3.8-flash'), { provider: 'google', model: 'gemini-3.8-flash' });
-  assert.deepEqual(resolveModel('gemini-3.8-flash'), { provider: 'google', model: 'gemini-3.8-flash' });
+  assert.deepEqual(resolveModel('gemini-3.1-flash-lite'), { provider: 'google', model: 'gemini-3.1-flash-lite' });
+  assert.throws(() => resolveModel('gemini-2.5-flash'), /free-tier/i);
   assert.throws(() => resolveModel('openai/gpt-4o-mini'), /only Gemini/i);
   assert.throws(() => resolveModel('anthropic/claude-3-5-haiku-latest'), /only Gemini/i);
   assert.throws(() => resolveModel('local/qwen-local'), /only Gemini/i);
@@ -27,10 +28,11 @@ test('LEO model options resolve to distinct catalogued Google models', () => {
     'gemini-3.1-flash-lite',
   ]);
   assert.deepEqual(models.map(({ name }) => name), [
-    'Gemini 3.1 Flash-Lite (Free tier)',
-    'Gemini 2.5 Flash (Free tier fallback)',
+    'Gemini 3.8 Flash (Free tier)',
+    'Gemini 3.5 Flash-Lite (Free tier fallback)',
+    'Gemini 3.1 Flash-Lite (legacy compatibility)',
   ]);
-  assert.equal(new Set(models.map(({ model }) => model)).size, 2);
+  assert.equal(new Set(models.map(({ model }) => model)).size, 3);
   assert.ok(models.every(({ tier }) => tier === 'free'));
   for (const model of models) {
     assert.deepEqual(resolveModel(model.id), { provider: 'google', model: model.model });
