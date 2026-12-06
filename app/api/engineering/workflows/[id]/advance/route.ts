@@ -51,6 +51,12 @@ export async function POST(request: NextRequest, { params }: Params) {
   if (JSON.stringify(artifacts).length > 12_000) {
     return NextResponse.json({ error: 'Workflow stage artifacts exceed the allowed size.' }, { status: 413 });
   }
+  if (status === 'COMPLETED' && Object.keys(artifacts).length === 0) {
+    return NextResponse.json(
+      { error: 'A stage cannot be marked complete without evidence artifacts from the actual backend action.' },
+      { status: 400 },
+    );
+  }
   const error = body.error && typeof body.error === 'object' && !Array.isArray(body.error)
     ? {
       code: String((body.error as { code?: unknown }).code || 'stage_error').slice(0, 80),
