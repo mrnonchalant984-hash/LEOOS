@@ -100,6 +100,18 @@ test('explicit user declines are evaluated using word boundaries rather than esc
   assert.doesNotMatch(helper, /\\\\b/);
 });
 
+test('marketplace checkout split includes seller delivery and payout uncertainty is preserved', async () => {
+  const [checkout, orders] = await Promise.all([
+    read('app/api/store/checkout/route.ts'),
+    read('app/api/store/orders/route.ts'),
+  ]);
+  assert.match(checkout, /deliveryBySeller/);
+  assert.match(checkout, /sellerDeliveryFee/);
+  assert.match(orders, /payoutStatus = error instanceof Error/);
+  assert.match(orders, /Transfer started/);
+  assert.match(orders, /'unknown'/);
+});
+
 test('refund 5xx and inconclusive responses are not marked as definite failures', async () => {
   const route = await read('app/api/admin/store/orders/[id]/refund/route.ts');
   assert.match(route, /response\.status >= 500/);
