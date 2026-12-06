@@ -697,7 +697,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
     let integrationCard: Record<string, unknown> | null = null;
     const verifiedToolUrls: string[] = [];
     const sanitizeBramOutput = (text: string, verifiedUrls: string[] = []) =>
-      text.replace(/https?:\/\/[a-zA-Z0-9-]+\.(?:braverton|vercel)\.app[^\s)]*/gi, url =>
+      text.replace(/https?:\/\/(?:[a-zA-Z0-9-]+\.)*(?:braverton|vercel)\.app[^\s)]*/gi, url =>
         verifiedUrls.includes(url) ? url : "[Unverified link removed — project not deployed yet]"
       );
     let citations: Array<{ title?: string; url: string }> = [];
