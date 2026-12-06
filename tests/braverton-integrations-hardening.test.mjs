@@ -17,6 +17,9 @@ test('Bram reminders and calendar APIs are authenticated, rate-limited and accou
   assert.match(calendar, /getProfile\(req\)/);
   assert.match(calendar, /eq\('user_id', ctx\.user\.id\)/);
   assert.match(calendar, /end\.getTime\(\) - start\.getTime\(\) > 366/);
+  assert.match(calendar, /Array\.isArray\(body\)/);
+  assert.match(calendar, /Request origin is invalid/);
+  assert.match(reminders, /Request origin is invalid/);
   assert.match(migration, /enable row level security/i);
   assert.match(migration, /claim_due_bram_reminders/);
   assert.doesNotMatch(migration, /create extension if not exists pg_cron/i);
