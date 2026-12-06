@@ -152,6 +152,9 @@ export async function updateWorkflowStage(
   const current = await getEngineeringWorkflow(ownerUserId, workflowId);
   if (current.error || !current.data) return { data: null, error: current.error || 'Workflow not found.' };
   if (current.data.status === 'CANCELLED') return { data: null, error: 'Cancelled workflows cannot be updated.' };
+  if (status === 'COMPLETED' && (!details.artifacts || Object.keys(details.artifacts).length === 0)) {
+    return { data: null, error: 'A stage cannot be marked complete without evidence artifacts from the actual backend action.' };
+  }
 
   const stages = transitionStage(current.data.stages, stageId, status, details);
   const derived = deriveWorkflowStatus(stages);
@@ -209,6 +212,18 @@ export async function advanceEngineeringWorkflowStage(
   if (!stage || !stage.applicable) return { data: null, error: 'The requested stage is not applicable to this workflow.' };
   if (workflow.currentStage !== stageId) {
     return { data: null, error: `Stages must run in order. The current stage is ${workflow.currentStage || 'none'}.` };
+  }
+  const allowedTransitions: Record<WorkflowStatus, WorkflowStatus[]> = {
+    PENDING: ['RUNNING', 'WAITING_FOR_USER', 'FAILED', 'BLOCKED'],
+    RUNNING: ['COMPLETED', 'WAITING_FOR_USER', 'FAILED', 'BLOCKED'],
+    WAITING_FOR_USER: ['RUNNING', 'FAILED', 'BLOCKED'],
+    FAILED: ['RUNNING'],
+    BLOCKED: ['RUNNING'],
+    COMPLETED: [],
+    CANCELLED: [],
+  };
+  if (!allowedTransitions[stage.status].includes(status)) {
+    return { data: null, error: `Invalid workflow stage transition: ${stage.status} → ${status}.` };
   }
   if ((stage.status === 'FAILED' || stage.status === 'BLOCKED') && !canRetryStage(stage)) {
     return { data: null, error: `Stage ${stageId} is not eligible for retry.` };

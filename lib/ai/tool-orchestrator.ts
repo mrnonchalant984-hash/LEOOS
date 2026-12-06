@@ -1,5 +1,4 @@
 import { createHash, randomUUID } from 'node:crypto';
-import JSZip from 'jszip';
 import { issuePlatformApprovalToken } from '@/lib/integrations/platform-approval';
 import { NextRequest } from 'next/server';
 import { adminSupabase, isPlatformOwner } from '@/lib/auth';
@@ -17,7 +16,7 @@ import { validateIdeFiles } from '@/lib/ide-files';
 import { POST as buildDeployPost } from '@/app/api/build-deploy/route';
 import { mcpToolGrantedToAgent } from '@/lib/agents/mcp-capabilities';
 import { recordBramExecutionEvent } from '@/lib/bram/execution-events';
-import { assertWorkspaceAccess, getWorkspaceManifest, readWorkspaceTextFile, writeWorkspaceTextFile, importWorkspaceZip, WorkspaceSourceError } from '@/lib/workspace-source';
+import { assertWorkspaceAccess, getWorkspaceManifest, readWorkspaceTextFile, writeWorkspaceTextFile, mergeWorkspaceFiles, WorkspaceSourceError } from '@/lib/workspace-source';
 
 type RemoteToolReference = {
   kind: 'remote';
@@ -27,7 +26,7 @@ type RemoteToolReference = {
   accessLevel: 'read' | 'write';
 };
 
-type LocalToolReference = { kind: 'run_agent' } | { kind: 'run_specialist_team' } | { kind: 'gmail_list_messages' } | { kind: 'gmail_get_message' } | { kind: 'gmail_send_message' } | { kind: 'list_projects' } | { kind: 'get_project_status' } | { kind: 'get_project_files' } | { kind: 'get_workspace_source_manifest' } | { kind: 'read_workspace_source_file' } | { kind: 'write_workspace_source_file' } | { kind: 'load_skill' } | { kind: 'read_skill_file' } | { kind: 'get_observability_events' } | { kind: 'get_provider_readiness' } | { kind: 'get_model_router_status' } | { kind: 'get_knowledge_cache_status' } | { kind: 'get_build_status' } | { kind: 'create_project' } | { kind: 'save_website_intake' } | { kind: 'create_website_from_intake' } | { kind: 'save_project_files' } | { kind: 'build_and_deploy_project' } | { kind: 'github_repository_tree' } | { kind: 'github_read_file' } | { kind: 'github_commit_status' } | { kind: 'github_commit_files' } | { kind: 'github_create_repository' } | { kind: 'github_create_branch' } | { kind: 'github_create_file' } | { kind: 'github_compare_refs' } | { kind: 'github_pull_request_details' } | { kind: 'github_pull_request_files' } | { kind: 'github_actions_runs' } | { kind: 'web_research' } | { kind: 'publish_browser_game' } | { kind: 'bram_computer_use' } | { kind: 'bram_computer_use_status' } | { kind: 'get_my_account_billing' } | { kind: 'list_braverton_prices' } | { kind: 'get_platform_status' } | { kind: 'vercel_deployment_status' } | { kind: 'vercel_deployment_logs' } | { kind: 'vercel_project_settings' } | { kind: 'vercel_update_project_settings' } | { kind: 'vercel_promote_deployment' } | { kind: 'vercel_rollback_deployment' } | { kind: 'vercel_create_project' } | { kind: 'vercel_deploy_git_repo' } | { kind: 'vercel_delete_deployment' } | { kind: 'supabase_inspect_schema' } | { kind: 'supabase_list_migrations' } | { kind: 'supabase_apply_migration' };
+type LocalToolReference = { kind: 'run_agent' } | { kind: 'run_specialist_team' } | { kind: 'gmail_list_messages' } | { kind: 'gmail_get_message' } | { kind: 'gmail_send_message' } | { kind: 'list_projects' } | { kind: 'get_project_status' } | { kind: 'get_project_files' } | { kind: 'get_workspace_source_manifest' } | { kind: 'read_workspace_source_file' } | { kind: 'write_workspace_source_file' } | { kind: 'load_skill' } | { kind: 'read_skill_file' } | { kind: 'get_observability_events' } | { kind: 'get_provider_readiness' } | { kind: 'get_model_router_status' } | { kind: 'get_knowledge_cache_status' } | { kind: 'get_build_status' } | { kind: 'run_project_operation' } | { kind: 'get_project_operation_status' } | { kind: 'list_engineering_workflows' } | { kind: 'create_engineering_workflow' } | { kind: 'get_engineering_workflow' } | { kind: 'advance_engineering_workflow' } | { kind: 'cancel_engineering_workflow' } | { kind: 'create_project' } | { kind: 'save_website_intake' } | { kind: 'create_website_from_intake' } | { kind: 'save_project_files' } | { kind: 'build_and_deploy_project' } | { kind: 'github_repository_tree' } | { kind: 'github_read_file' } | { kind: 'github_commit_status' } | { kind: 'github_commit_files' } | { kind: 'github_create_repository' } | { kind: 'github_create_branch' } | { kind: 'github_create_file' } | { kind: 'github_compare_refs' } | { kind: 'github_pull_request_details' } | { kind: 'github_pull_request_files' } | { kind: 'github_actions_runs' } | { kind: 'web_research' } | { kind: 'publish_browser_game' } | { kind: 'bram_computer_use' } | { kind: 'bram_computer_use_status' } | { kind: 'get_my_account_billing' } | { kind: 'list_braverton_prices' } | { kind: 'get_platform_status' } | { kind: 'vercel_deployment_status' } | { kind: 'vercel_deployment_logs' } | { kind: 'vercel_project_settings' } | { kind: 'vercel_update_project_settings' } | { kind: 'vercel_promote_deployment' } | { kind: 'vercel_rollback_deployment' } | { kind: 'vercel_create_project' } | { kind: 'vercel_deploy_git_repo' } | { kind: 'vercel_delete_deployment' } | { kind: 'supabase_inspect_schema' } | { kind: 'supabase_list_migrations' } | { kind: 'supabase_apply_migration' };
 type ToolReference = RemoteToolReference | LocalToolReference;
 
 function schemaObject(input: unknown, depth = 0): Record<string, unknown> | null {
@@ -82,7 +81,10 @@ async function postAsUser(request: Request, path: string, body: Record<string, u
   const url = new URL(path, request.url);
   const internalRequest = new NextRequest(url, { method: 'POST', headers, body: JSON.stringify(body) });
   let response: Response;
-  if (url.pathname === '/api/setup/projects') {
+  if (url.pathname === '/api/bram/website-intake') {
+    const { POST } = await import('@/app/api/bram/website-intake/route');
+    response = await POST(internalRequest);
+  } else if (url.pathname === '/api/setup/projects') {
     const { POST } = await import('@/app/api/setup/projects/route');
     response = await POST(internalRequest);
   } else if (url.pathname === '/api/research') {
@@ -94,6 +96,19 @@ async function postAsUser(request: Request, path: string, body: Record<string, u
   } else if (url.pathname === '/api/agents/run') {
     const { POST } = await import('@/app/api/agents/run/route');
     response = await POST(internalRequest);
+  } else if (/^\/api\/workspaces\/[0-9a-f-]+\/runtime$/i.test(url.pathname)) {
+    const match = url.pathname.match(/^\/api\/workspaces\/([0-9a-f-]+)\/runtime$/i);
+    if (!match) throw new Error('Invalid workspace runtime path.');
+    const { POST } = await import('@/app/api/workspaces/[id]/runtime/route');
+    response = await POST(internalRequest, { params: Promise.resolve({ id: match[1] }) });
+  } else if (url.pathname === '/api/engineering/workflows') {
+    const { POST } = await import('@/app/api/engineering/workflows/route');
+    response = await POST(internalRequest);
+  } else if (/^\/api\/engineering\/workflows\/[0-9a-f-]+\/advance$/i.test(url.pathname)) {
+    const match = url.pathname.match(/^\/api\/engineering\/workflows\/([0-9a-f-]+)\/advance$/i);
+    if (!match) throw new Error('Invalid engineering workflow path.');
+    const { POST } = await import('@/app/api/engineering/workflows/[id]/advance/route');
+    response = await POST(internalRequest, { params: Promise.resolve({ id: match[1] }) });
   } else if (url.pathname.startsWith('/api/integrations/')) {
     const { POST } = await import('@/app/api/integrations/[provider]/[action]/route');
     const [, , , provider, action] = url.pathname.split('/');
@@ -113,13 +128,25 @@ async function getAsUser(request: Request, path: string) {
   const headers = new Headers(request.headers);
   headers.delete('content-length');
   const url = new URL(path, request.url);
-  const prefix = '/api/runtime/jobs/';
-  if (!url.pathname.startsWith(prefix)) throw new Error('Unsupported authenticated runtime status operation.');
-  const jobId = url.pathname.slice(prefix.length);
-  if (!/^[0-9a-f-]+$/i.test(jobId)) throw new Error('Invalid runtime job ID.');
   const internalRequest = new NextRequest(url, { method: 'GET', headers });
-  const { GET } = await import('@/app/api/runtime/jobs/[id]/route');
-  const response = await GET(internalRequest, { params: Promise.resolve({ id: jobId }) });
+  let response: Response;
+  if (url.pathname === '/api/engineering/workflows') {
+    const { GET } = await import('@/app/api/engineering/workflows/route');
+    response = await GET(internalRequest);
+  } else {
+    const workflowMatch = url.pathname.match(/^\/api\/engineering\/workflows\/([0-9a-f-]+)$/i);
+    if (workflowMatch) {
+      const { GET } = await import('@/app/api/engineering/workflows/[id]/route');
+      response = await GET(internalRequest, { params: Promise.resolve({ id: workflowMatch[1] }) });
+    } else {
+      const prefix = '/api/runtime/jobs/';
+      if (!url.pathname.startsWith(prefix)) throw new Error('Unsupported authenticated status operation.');
+      const jobId = url.pathname.slice(prefix.length);
+      if (!/^[0-9a-f-]+$/i.test(jobId)) throw new Error('Invalid runtime job ID.');
+      const { GET } = await import('@/app/api/runtime/jobs/[id]/route');
+      response = await GET(internalRequest, { params: Promise.resolve({ id: jobId }) });
+    }
+  }
   const data = await response.json().catch(() => ({})) as Record<string, unknown>;
   if (!response.ok) throw new Error(typeof data.error === 'string' ? data.error : 'Runtime job status could not be loaded.');
   return data;
@@ -196,6 +223,16 @@ const localTools: Array<{ name: string; description: string; inputSchema: Record
     description: 'Read recent persisted build/deployment status for a project owned by this account. Returns status, safe error summary, job identifier, and a live URL only when the database records a verified deployment.',
     inputSchema: { type: 'object', properties: { project_id: { type: 'string', description: 'UUID of the source project.' } }, required: ['project_id'], additionalProperties: false },
   },
+  {
+    name: 'run_project_operation',
+    description: 'Queue one bounded, no-network install, test, typecheck, lint, or build operation against the current saved workspace archive on an ephemeral GitHub Actions runner. Returns a job ID and queued status only; poll get_project_operation_status before reporting a result.',
+    inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, operation: { type: 'string', enum: ['install', 'test', 'typecheck', 'lint', 'build'] } }, required: ['project_id', 'operation'], additionalProperties: false },
+  },
+  {
+    name: 'get_project_operation_status',
+    description: 'Poll an owned project operation by job ID. Returns the actual status, exit code, stdout, stderr, and safe error summary when the runner finishes.',
+    inputSchema: { type: 'object', properties: { job_id: { type: 'string' } }, required: ['job_id'], additionalProperties: false },
+  },
 ];
 
 type LeoBuildToolOptions = {
@@ -204,6 +241,7 @@ type LeoBuildToolOptions = {
   allowBuildActions: boolean;
   allowWorkspaceReads?: boolean;
   allowWorkspaceWrites?: boolean;
+  allowProjectExecution?: boolean;
   allowDeployment: boolean;
   allowRepositoryAccess?: boolean;
   allowRepositoryWrites?: boolean;
@@ -342,9 +380,15 @@ export async function createUserAssistantTools(
   if (options?.allowBuildActions) {
     const buildTools: Array<{ name: string; description: string; inputSchema: Record<string, unknown> }> = [
       { name: 'create_project', description: 'Create a real, plan-authorized LeonardX website, web-app, SaaS, or browser-game project workspace. Only use this when the user explicitly asked to build or create a project. Returns the persisted source project ID.', inputSchema: { type: 'object', properties: { name: { type: 'string' }, project_type: { type: 'string', enum: ['website', 'web_app', 'saas', 'game'] }, brief: { type: 'string' } }, required: ['name', 'project_type'], additionalProperties: false } },
-      { name: 'save_website_intake', description: 'Persist the conversational website requirements as they are collected. Call this during website, web-app, or SaaS intake; if required details are missing, ask the user only for those details. Returns the saved intake ID and missing fields.', inputSchema: { type: 'object', properties: { business_name: { type: 'string' }, project_type: { type: 'string', enum: ['website','web_app','saas'] }, website_type: { type: 'string' }, description: { type: 'string' }, pages: { type: 'array', items: { type: 'string' } }, features: { type: 'array', items: { type: 'string' } }, design_preferences: { type: 'string' }, chatbot_enabled: { type: 'boolean' }, payment_mode: { type: 'string', enum: ['manual_email','automatic_paystack'] }, intake_id: { type: 'string' } }, required: ['business_name','project_type'], additionalProperties: false } },
+      { name: 'save_website_intake', description: 'Create and persist the user’s actual project workspace in Supabase while saving its website requirements. Requires business name, description and pages. Returns success=true only after the canonical projects row is read back and verified; otherwise returns success=false with the reason.', inputSchema: { type: 'object', properties: { business_name: { type: 'string' }, project_type: { type: 'string', enum: ['website','web_app','saas'] }, website_type: { type: 'string' }, description: { type: 'string' }, pages: { type: 'array', items: { type: 'string' } }, features: { type: 'array', items: { type: 'string' } }, design_preferences: { type: 'string' }, chatbot_enabled: { type: 'boolean' }, payment_mode: { type: 'string', enum: ['manual_email','automatic_paystack'] }, intake_id: { type: 'string' } }, required: ['business_name','project_type'], additionalProperties: false } },
       { name: 'create_website_from_intake', description: 'Create the actual plan-authorized website project from a saved Bram intake after the required business name, description, and pages have been collected. This calls the existing project-creation workflow and returns the real created project record.', inputSchema: { type: 'object', properties: { intake_id: { type: 'string' } }, required: ['intake_id'], additionalProperties: false } },
       { name: 'save_project_files', description: 'Persist generated source files into an owned LeonardX project. Supply complete file contents as an array of {path, content}; paths and total size are validated. This does not deploy the project.', inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, files: { type: 'array', items: { type: 'object', properties: { path: { type: 'string' }, content: { type: 'string' } }, required: ['path', 'content'], additionalProperties: false } } }, required: ['project_id', 'files'], additionalProperties: false } },
+      { name: 'list_engineering_workflows', description: 'List this account’s persisted engineering workflows and their real stored stage states. Use this from the main Bram chat instead of sending users to a separate workflow screen.', inputSchema: { type: 'object', properties: {}, additionalProperties: false } },
+      { name: 'create_engineering_workflow', description: 'Create a persisted engineering workflow for the current project. Set project_id to the canonical source project UUID when known; the backend resolves its linked website workspace. Set applicability from the actual project and requested work. This creates the workflow record, not a claim that any engineering stage has run.', inputSchema: { type: 'object', properties: { title: { type: 'string', minLength: 3, maxLength: 160 }, project_id: { type: 'string' }, mode: { type: 'string', enum: ['discovery','autonomous'] }, summary: { type: 'string' }, applicability: { type: 'object', properties: { hasRepository: { type: 'boolean' }, needsDatabase: { type: 'boolean' }, needsMigrations: { type: 'boolean' }, needsDeployment: { type: 'boolean' }, needsEnvironmentConfig: { type: 'boolean' }, needsIntegrations: { type: 'boolean' }, requiresUserApproval: { type: 'boolean' } }, additionalProperties: false }, strategy: { type: 'object' } }, required: ['title','mode','applicability'], additionalProperties: false } },
+      { name: 'get_engineering_workflow', description: 'Read one account-owned engineering workflow and its persisted events/stages. Report only the returned statuses and artifacts.', inputSchema: { type: 'object', properties: { workflow_id: { type: 'string' } }, required: ['workflow_id'], additionalProperties: false } },
+      { name: 'advance_engineering_workflow', description: 'Persist a stage transition for an account-owned workflow after the corresponding action was actually performed and its backend result was returned. Never set COMPLETED based on a plan, intention, generated explanation, or unverified claim. Include concise evidence artifacts from the actual tool result.', inputSchema: { type: 'object', properties: { workflow_id: { type: 'string' }, stage_id: { type: 'string', enum: ['REQUEST_RECEIVED','REQUIREMENTS_DISCOVERY','REPOSITORY_INSPECTION','PROJECT_STRATEGY','USER_APPROVAL_WHEN_REQUIRED','IMPLEMENTATION_PLANNING','CHECKPOINT_CREATED','CODE_IMPLEMENTATION','STATIC_VALIDATION','ENVIRONMENT_CONFIGURATION','INTEGRATION_VALIDATION','DATABASE_VALIDATION','MIGRATION_EXECUTION','AUTOMATED_TESTING','PRODUCTION_BUILD','DEPLOYMENT','POST_DEPLOYMENT_VERIFICATION','COMPLETION_REPORT'] }, status: { type: 'string', enum: ['RUNNING','WAITING_FOR_USER','COMPLETED','FAILED','BLOCKED'] }, progress_message: { type: 'string' }, artifacts: { type: 'object' }, error: { type: 'object', properties: { code: { type: 'string' }, message: { type: 'string' } }, required: ['code','message'], additionalProperties: false } }, required: ['workflow_id','stage_id','status'], additionalProperties: false } },
+      { name: 'cancel_engineering_workflow', description: 'Cancel an active persisted engineering workflow for the signed-in user. This does not delete project files or deployments.', inputSchema: { type: 'object', properties: { workflow_id: { type: 'string' } }, required: ['workflow_id'], additionalProperties: false } },
+
     ];
     if (options.allowDeployment && !options.allowBrowserGame) buildTools.push({ name: 'build_and_deploy_project', description: 'Deploy the supplied generated website files through the existing GitHub/Vercel integration. Available only for an explicit deployment request in the current user message. Requires confirm=true in addition to the request-intent gate, and enforces plan, ownership, provider, idempotency, and verified deployment checks. Never claim success unless confirmed deployed status and a verified liveUrl are returned.', inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, brief: { type: 'string' }, files: { type: 'array', items: { type: 'object', properties: { path: { type: 'string' }, content: { type: 'string' } }, required: ['path', 'content'], additionalProperties: false } }, confirm: { type: 'boolean', const: true, description: 'Set true only after the user explicitly approved this deployment.' } }, required: ['project_id', 'brief', 'files', 'confirm'], additionalProperties: false } });
     if (options.allowDeployment && options.allowBrowserGame) buildTools.push({ name: 'publish_browser_game', description: 'Publish an owned browser-game project through the connected GitHub and Vercel accounts. Available only for an explicit publish/deploy request in the user message; the server rechecks ownership, game type, connected credentials, file safety, and verified deployment state.', inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, confirm: { type: 'boolean', const: true } }, required: ['project_id', 'confirm'], additionalProperties: false } });
@@ -525,6 +569,96 @@ export async function createUserAssistantTools(
         return { text: error instanceof Error ? error.message : 'Project files could not be loaded for this account.', isError: true };
       }
     }
+    if (reference.kind === 'run_project_operation') {
+      if (!options?.allowProjectExecution || !options.request) return { text: 'Project execution is not enabled for this agent run.', isError: true };
+      const projectId = typeof args.project_id === 'string' ? args.project_id : '';
+      const operation = typeof args.operation === 'string' ? args.operation : '';
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId) || !['install','test','typecheck','lint','build'].includes(operation)) {
+        return { text: 'Provide an owned project ID and a supported bounded operation.', isError: true };
+      }
+      try {
+        const queued = await postAsUser(options.request, `/api/workspaces/${encodeURIComponent(projectId)}/runtime`, { operation });
+        return { text: JSON.stringify({ ...queued, completed: false, message: 'Operation queued. Poll get_project_operation_status before reporting a result.' }) };
+      } catch (error) {
+        return { text: error instanceof Error ? error.message : 'Project operation could not be queued.', isError: true };
+      }
+    }
+    if (reference.kind === 'get_project_operation_status') {
+      if (!options?.allowProjectExecution || !options.request) return { text: 'Project execution status is not enabled for this agent run.', isError: true };
+      const jobId = typeof args.job_id === 'string' ? args.job_id : '';
+      if (!/^[0-9a-f-]{36}$/i.test(jobId)) return { text: 'Provide a valid project operation job ID.', isError: true };
+      try {
+        return { text: JSON.stringify(await getAsUser(options.request, `/api/runtime/jobs/${encodeURIComponent(jobId)}`)) };
+      } catch (error) {
+        return { text: error instanceof Error ? error.message : 'Project operation status could not be loaded.', isError: true };
+      }
+    }
+
+    if (reference.kind === 'list_engineering_workflows') {
+      if (!options?.request) return { text: 'Engineering workflow access requires an authenticated Bram request.', isError: true };
+      try { return { text: JSON.stringify(await getAsUser(options.request, '/api/engineering/workflows?limit=20')) }; }
+      catch (error) { return { text: error instanceof Error ? error.message : 'Engineering workflows could not be listed.', isError: true }; }
+    }
+    if (reference.kind === 'create_engineering_workflow') {
+      if (!options?.request || !options.allowBuildActions) return { text: 'Engineering workflow creation is not enabled for this request.', isError: true };
+      const title = typeof args.title === 'string' ? args.title.trim().slice(0,160) : '';
+      const mode = args.mode === 'autonomous' ? 'autonomous' : 'discovery';
+      if (title.length < 3) return { text: 'Provide a workflow title with at least three characters.', isError: true };
+      const applicability = args.applicability && typeof args.applicability === 'object' && !Array.isArray(args.applicability) ? args.applicability as Record<string, unknown> : {};
+      try {
+        const result = await postAsUser(options.request, '/api/engineering/workflows', {
+          title, mode, projectId: typeof args.project_id === 'string' ? args.project_id : null,
+          summary: typeof args.summary === 'string' ? args.summary.slice(0,4000) : null,
+          strategy: args.strategy && typeof args.strategy === 'object' && !Array.isArray(args.strategy) ? args.strategy : null,
+          applicability: {
+            hasRepository: applicability.hasRepository === true,
+            needsDatabase: applicability.needsDatabase !== false,
+            needsMigrations: applicability.needsMigrations === true,
+            needsDeployment: applicability.needsDeployment !== false,
+            needsEnvironmentConfig: applicability.needsEnvironmentConfig !== false,
+            needsIntegrations: applicability.needsIntegrations !== false,
+            requiresUserApproval: mode === 'discovery' || applicability.requiresUserApproval === true,
+          },
+        });
+        return { text: JSON.stringify(result) };
+      } catch (error) { return { text: error instanceof Error ? error.message : 'Engineering workflow could not be created.', isError: true }; }
+    }
+    if (reference.kind === 'get_engineering_workflow') {
+      if (!options?.request) return { text: 'Engineering workflow access requires an authenticated Bram request.', isError: true };
+      const id = typeof args.workflow_id === 'string' ? args.workflow_id : '';
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return { text: 'Provide a valid engineering workflow ID.', isError: true };
+      try { return { text: JSON.stringify(await getAsUser(options.request, `/api/engineering/workflows/${encodeURIComponent(id)}`)) }; }
+      catch (error) { return { text: error instanceof Error ? error.message : 'Engineering workflow could not be loaded.', isError: true }; }
+    }
+    if (reference.kind === 'advance_engineering_workflow') {
+      if (!options?.request || !options.allowBuildActions) return { text: 'Engineering workflow updates are not enabled for this request.', isError: true };
+      const id = typeof args.workflow_id === 'string' ? args.workflow_id : '';
+      const stageId = typeof args.stage_id === 'string' ? args.stage_id : '';
+      const status = typeof args.status === 'string' ? args.status : '';
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return { text: 'Provide a valid engineering workflow ID.', isError: true };
+      const stages = ['REQUEST_RECEIVED','REQUIREMENTS_DISCOVERY','REPOSITORY_INSPECTION','PROJECT_STRATEGY','USER_APPROVAL_WHEN_REQUIRED','IMPLEMENTATION_PLANNING','CHECKPOINT_CREATED','CODE_IMPLEMENTATION','STATIC_VALIDATION','ENVIRONMENT_CONFIGURATION','INTEGRATION_VALIDATION','DATABASE_VALIDATION','MIGRATION_EXECUTION','AUTOMATED_TESTING','PRODUCTION_BUILD','DEPLOYMENT','POST_DEPLOYMENT_VERIFICATION','COMPLETION_REPORT'];
+      const statuses = ['RUNNING','WAITING_FOR_USER','COMPLETED','FAILED','BLOCKED'];
+      if (!stages.includes(stageId) || !statuses.includes(status)) return { text: 'Provide a supported workflow stage and status.', isError: true };
+      const artifacts = args.artifacts && typeof args.artifacts === 'object' && !Array.isArray(args.artifacts) ? args.artifacts as Record<string, unknown> : {};
+      if (JSON.stringify(artifacts).length > 12000) return { text: 'Workflow evidence is too large.', isError: true };
+      if (status === 'COMPLETED' && Object.keys(artifacts).length === 0) return { text: 'A stage cannot be marked complete without evidence artifacts from the actual backend action.', isError: true };
+      try {
+        const result = await postAsUser(options.request, `/api/engineering/workflows/${encodeURIComponent(id)}/advance`, {
+          stageId, status,
+          progressMessage: typeof args.progress_message === 'string' ? args.progress_message.slice(0,500) : null,
+          artifacts,
+          error: args.error && typeof args.error === 'object' && !Array.isArray(args.error) ? args.error : null,
+        });
+        return { text: JSON.stringify(result) };
+      } catch (error) { return { text: error instanceof Error ? error.message : 'Engineering workflow stage could not be updated.', isError: true }; }
+    }
+    if (reference.kind === 'cancel_engineering_workflow') {
+      if (!options?.request || !options.allowBuildActions) return { text: 'Engineering workflow cancellation is not enabled for this request.', isError: true };
+      const id = typeof args.workflow_id === 'string' ? args.workflow_id : '';
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return { text: 'Provide a valid engineering workflow ID.', isError: true };
+      try { return { text: JSON.stringify(await postAsUser(options.request, `/api/engineering/workflows/${encodeURIComponent(id)}/advance`, { action: 'cancel' })) }; }
+      catch (error) { return { text: error instanceof Error ? error.message : 'Engineering workflow could not be cancelled.', isError: true }; }
+    }
     if (reference.kind === 'get_build_status') {
       const projectId = typeof args.project_id === 'string' ? args.project_id : '';
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId)) return { text: 'Provide a valid project UUID.', isError: true };
@@ -544,9 +678,12 @@ export async function createUserAssistantTools(
       return { text: JSON.stringify({ project, websiteProject: { status: websiteProject.status, build_status: websiteProject.build_status, build_step: websiteProject.build_step, liveUrl }, latestBuild: latest ? { id: latest.id, provider: latest.provider, status: latest.status, step: latest.step, deployment_id: latest.deployment_id, deployment_url: latest.status === 'deployed' ? latest.deployment_url : null, error: latest.error, created_at: latest.created_at, started_at: latest.started_at, completed_at: latest.completed_at } : null, events: events.data || [] }) };
     }
     if (reference.kind === 'save_website_intake') {
-      if (!options?.allowBuildActions || !options.request) return { text: 'Website intake requires an authenticated, explicitly requested build workflow.', isError: true };
+      const failure = (reason: string, details: Record<string, unknown> = {}) => ({ text: JSON.stringify({ success: false, error: reason, ...details }), isError: true });
+      if (!userId || !/^[0-9a-f-]{36}$/i.test(userId)) return failure('You must be signed in to save a project. Sign in and retry.');
+      if (!options?.allowBuildActions || !options.request) return failure('Project saving requires an authenticated, explicitly requested build workflow.');
       const businessName = typeof args.business_name === 'string' ? args.business_name.trim().slice(0,160) : '';
       const projectType = ['website','web_app','saas'].includes(String(args.project_type)) ? String(args.project_type) : 'website';
+      if (!businessName) return failure('A business or project name is required before saving.');
       const pages = Array.isArray(args.pages) ? args.pages.filter((x): x is string => typeof x === 'string').slice(0,30) : [];
       const requirements = {
         description: typeof args.description === 'string' ? args.description.slice(0,4000) : '',
@@ -557,15 +694,25 @@ export async function createUserAssistantTools(
       try {
         const result = await postAsUser(options.request, '/api/bram/website-intake', {
           ...(typeof args.intake_id === 'string' ? { id: args.intake_id } : {}),
+          expected_user_id: userId,
           business_name: businessName, project_type: projectType,
           website_type: typeof args.website_type === 'string' ? args.website_type : 'landing',
           chatbot_enabled: args.chatbot_enabled === true,
           payment_mode: args.payment_mode === 'automatic_paystack' ? 'automatic_paystack' : 'manual_email',
-          requirements, session_id: options.sessionId,
+          requirements, session_id: options.sessionId, create_project: true,
         });
-        return { text: JSON.stringify(result) };
+        const projectId = typeof result.projectId === 'string' ? result.projectId : '';
+        const projectName = typeof result.projectName === 'string' ? result.projectName : '';
+        const intake = result.intake && typeof result.intake === 'object' ? result.intake as Record<string, unknown> : null;
+        if (result.success !== true || !/^[0-9a-f-]{36}$/i.test(projectId) || !projectName) {
+          return failure(typeof result.error === 'string' ? result.error : 'Supabase did not confirm a saved project. Nothing will be reported as created.', {
+            ...(typeof intake?.id === 'string' ? { intakeId: intake.id } : {}),
+            ...(Array.isArray(intake?.missing_requirements) ? { missingRequirements: intake.missing_requirements } : {}),
+          });
+        }
+        return { text: JSON.stringify({ success: true, projectId, projectName, intakeId: typeof intake?.id === 'string' ? intake.id : null, projectContext: result.projectContext }) };
       } catch (error) {
-        return { text: error instanceof Error ? error.message : 'Website intake could not be saved.', isError: true };
+        return failure(error instanceof Error ? error.message : 'The project could not be saved. Check your sign-in and retry.');
       }
     }
     if (reference.kind === 'create_website_from_intake') {
@@ -573,7 +720,7 @@ export async function createUserAssistantTools(
       const intakeId = typeof args.intake_id === 'string' ? args.intake_id : '';
       if (!/^[0-9a-f-]{36}$/i.test(intakeId)) return { text: 'A valid saved intake ID is required.', isError: true };
       try {
-        const result = await postAsUser(options.request, '/api/bram/website-intake', { id: intakeId, create_project: true });
+        const result = await postAsUser(options.request, '/api/bram/website-intake', { id: intakeId, expected_user_id: userId, create_project: true });
         return { text: JSON.stringify(result) };
       } catch (error) {
         return { text: error instanceof Error ? error.message : 'Website project creation failed.', isError: true };
@@ -704,20 +851,8 @@ export async function createUserAssistantTools(
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId) || !fileEntries.length || Object.keys(files).length !== fileEntries.length || !validateIdeFiles(files)) return { text: 'Files were not saved: provide an owned project ID and valid relative file paths within the workspace limits.', isError: true };
       try {
         const sourceId = await resolveSourceProjectId(projectId);
-        const project = await assertWorkspaceAccess(userId, sourceId, true);
-        const manifest = await getWorkspaceManifest(userId, sourceId);
-        const archive = new JSZip();
-        for (const [filePath, content] of Object.entries(files)) archive.file(filePath, content);
-        const bytes = await archive.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE', compressionOptions: { level: 5 } });
-        const saved = await importWorkspaceZip(userId, sourceId, bytes, manifest.revision);
-        // Verify the durable archive, not merely the upload response, before reporting success.
-        for (const [filePath, expectedContent] of Object.entries(files)) {
-          const readBack = await readWorkspaceTextFile(userId, sourceId, filePath);
-          if (readBack.content !== expectedContent || readBack.revision !== saved.revision) {
-            throw new Error(`Saved file verification failed for ${filePath}.`);
-          }
-        }
-        return { text: JSON.stringify({ project_id: sourceId, source_project_id: sourceId, project_name: project.project_name, revision: saved.revision, files_saved: Object.keys(files).length, verified_files: Object.keys(files), persisted: true, readback_verified: true, restorable_revision_created: true, deployed: false }) };
+        const saved = await mergeWorkspaceFiles(userId, sourceId, files);
+        return { text: JSON.stringify({ ...saved, source_project_id: sourceId, restorable_revision_created: true, deployed: false }) };
       } catch (error) {
         return { text: error instanceof Error ? error.message : 'Files could not be saved to the persistent workspace.', isError: true };
       }

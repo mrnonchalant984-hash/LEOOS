@@ -44,6 +44,7 @@ import {
   Users,
   Video as VideoIcon,
   ChevronRight,
+  CheckCircle2,
   Github,
   Plug,
   Palette,
@@ -54,6 +55,7 @@ import { GoogleGenAI, Modality } from "@google/genai";
 import type { LucideIcon } from "lucide-react";
 import { CodaAvatar } from "@/components/CodaAvatar";
 import { BramWorkspacePreview } from "@/components/BramWorkspacePreview";
+import { ProjectImportCard } from "@/components/bram/ProjectImportCard";
 
 type BuildProgressState = { status: string; step: string; message: string; liveUrl?: string | null; events?: Array<{ id: string; message: string; status: string; created_at: string }> };
 type ProjectBuilderAction = {
@@ -179,7 +181,29 @@ function getRemoteDeviceId() {
   } catch { return "web-device"; }
 }
 
-export function LEOWidget({ full = false, initialSessionId = "", embedded = false, initialProjectId = "", initialProjectName = "" }: { full?: boolean; initialSessionId?: string; embedded?: boolean; initialProjectId?: string; initialProjectName?: string }) {
+function friendlyToolActivityLabel(name: string) {
+  const value = name.toLowerCase();
+  if (/save_website_intake|create_website_from_intake/.test(value)) return 'Saving project brief';
+  if (/save_project_files|write_workspace_source_file|github_commit_files/.test(value)) return 'Saving project files';
+  if (/get_project_files|read_workspace_source_file|github_read_file/.test(value)) return 'Reading project files';
+  if (/run_project_operation|project_operation_status/.test(value)) return 'Running project checks';
+  if (/build|deploy|publish/.test(value)) return 'Build or deployment';
+  if (/test|typecheck|lint|install/.test(value)) return 'Project validation';
+  if (/web_research|search/.test(value)) return 'Research';
+  if (/supabase/.test(value)) return 'Database operation';
+  if (/github|repository/.test(value)) return 'Repository operation';
+  if (/project|workspace/.test(value)) return 'Project workspace';
+  return 'Connected operation';
+}
+
+export function LEOWidget({ full = false, initialSessionId = "", embedded = false, initialProjectId = "", initialProjectName = "", initialPrompt = "" }: { full?: boolean; initialSessionId?: string; embedded?: boolean; initialProjectId?: string; initialProjectName?: string; initialPrompt?: string }) {
+  const initialPromptApplied = useRef(false);
+  useEffect(() => {
+    if (initialPrompt && !initialPromptApplied.current) {
+      setInput(initialPrompt);
+      initialPromptApplied.current = true;
+    }
+  }, [initialPrompt]);
   const [open, setOpen] = useState(full),
     [workspaceMode, setWorkspaceMode] = useState<"chat" | "work">(initialProjectId ? "work" : "chat"),
     [workProject, setWorkProject] = useState<{ id: string; name: string } | null>(initialProjectId ? { id: initialProjectId, name: initialProjectName || "Current project" } : null),
@@ -992,6 +1016,40 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           }
         }) : [];
         setMessages((m) => [...m, { role: "assistant", content: d.reply, projectBuilder: d.projectBuilder, ...(typeof d.image === "string" ? { image: d.image } : {}), ...(typeof d.assetId === "string" ? { assetId: d.assetId } : {}), ...(citations.length ? { citations } : {}) }]);
+        if (d.projectContext && typeof d.projectContext.projectId === "string" && /^[0-9a-f-]{36}$/i.test(d.projectContext.projectId)) {
+          const boundProject = { id: d.projectContext.projectId, name: typeof d.projectContext.projectName === "string" ? d.projectContext.projectName : "New project" };
+          setWorkProject(boundProject);
+          setWorkspaceMode("work");
+          setProjectChecklist({ projectId: boundProject.id, checklist: null });
+          setProjectResources({ projectId: boundProject.id, items: [] });
+          const nextUrl = new URL(window.location.pathname + window.location.search, window.location.origin);
+          nextUrl.searchParams.set("project_id", boundProject.id);
+          nextUrl.searchParams.set("project_name", boundProject.name);
+          window.history.replaceState({}, "", nextUrl.toString());
+          try {
+            const accessToken = await token();
+            const sourceResponse = await fetch(`/api/workspaces/${encodeURIComponent(boundProject.id)}/source`, {
+              headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {}, cache: "no-store",
+            });
+            const sourceData = await sourceResponse.json().catch(() => ({}));
+            if (sourceResponse.ok) setWorkManifest(sourceData.data || null);
+          } catch { /* The project binding remains active; source context can be refreshed later. */ }
+          const checklistItems = extractBramChecklist(String(d.reply || ""));
+          if (checklistItems.length) {
+            try {
+              const accessToken = await token();
+              const checklistResponse = await fetch("/api/bram/workspace", {
+                method: "PUT",
+                headers: { "Content-Type": "application/json", ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) },
+                body: JSON.stringify({ project_id: boundProject.id, title: "Architecture checklist", items: checklistItems }),
+              });
+              if (checklistResponse.ok) {
+                const savedChecklist = await checklistResponse.json();
+                setProjectChecklist({ projectId: boundProject.id, checklist: { title: savedChecklist.checklist.title, items: savedChecklist.checklist.items } });
+              }
+            } catch { /* Checklist remains visible; the workspace panel reports storage errors on the next update. */ }
+          }
+        }
         if (previewElementForRequest && workProject) {
           try {
             const sourceResponse = await fetch(`/api/workspaces/${encodeURIComponent(workProject.id)}/source`, { cache: "no-store" });
@@ -1896,6 +1954,20 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         </div>)}
       </div>}
       {uploadingDocument && <p className="mb-2 text-xs text-zinc-500" role="status">Uploading attachment…</p>}
+      {/\b(import|bring in|existing repo|existing project)\b/i.test(input) && !/\b(don't|do not|never)\s+(want to\s+)?import\b/i.test(input) && <ProjectImportCard onImported={(project) => {
+        setWorkProject(project);
+        setWorkspaceMode("work");
+        setInput("");
+        const nextUrl = new URL(window.location.pathname + window.location.search, window.location.origin);
+        nextUrl.searchParams.set("project_id", project.id);
+        nextUrl.searchParams.set("project_name", project.name);
+        nextUrl.searchParams.delete("intent");
+        window.history.replaceState({}, "", nextUrl.toString());
+        void fetch(`/api/workspaces/${encodeURIComponent(project.id)}/source`, { cache: "no-store" }).then(async response => {
+          const result = await response.json();
+          if (response.ok) setWorkManifest(result.data);
+        });
+      }} />}
       <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-white/[.13] bg-[#151515] p-2 shadow-[0_12px_35px_rgba(0,0,0,.22)]">
         <button
           type="button"
@@ -2249,8 +2321,8 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
                 void saveProjectChecklist("Architecture checklist", parsed);
               }}/><span>{item.text}</span></label>;
             })}
-            {!workProject && <p className="mt-2 text-[10px] text-zinc-500">Open a project workspace to save checklist progress.</p>}
-            {workProject && <p className="mt-2 text-[10px] text-zinc-600">Changes save to this project workspace.</p>}
+            {!workProject && <p className="mt-2 text-[10px] text-zinc-500">Create or connect a project to persist checklist progress.</p>}
+            {workProject && <div className="mt-3 flex flex-wrap items-center justify-between gap-2"><span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/20 bg-emerald-400/[.06] px-2.5 py-1 text-[10px] font-medium text-emerald-200"><CheckCircle2 size={12}/> Saved to {workProject.name}</span><a href={`/projects/${encodeURIComponent(workProject.id)}`} className="inline-flex items-center gap-1 text-[10px] font-semibold text-[var(--gold)] hover:text-white">Open Workspace <ChevronRight size={12}/></a></div>}
           </section>}
           {m.role === "assistant" && m.content.trim() && /\b(?:create|make|generate|export|download|save|provide|give me)\b.{0,60}\b(?:pdf|docx|word document|document file)\b|\b(?:pdf|docx)\b.{0,40}\b(?:file|download|export)\b/i.test(messages.slice(0, i).reverse().find(item => item.role === "user")?.content || "") && <div className="mt-3 flex flex-wrap gap-2" aria-label="Requested document exports">
             {(["pdf", "docx", "txt"] as const).map(format => {
@@ -2313,7 +2385,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       )}
       {toolActivityEvents.length > 0 && <section className="max-w-[92%] rounded-xl border border-white/10 bg-black/25 p-3" aria-label="Confirmed tool activity">
         <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">Tool activity · confirmed events</p>
-        <ol className="space-y-1.5">{toolActivityEvents.slice(-8).map(event => <li key={event.id} className="flex items-center justify-between gap-3 text-[11px]"><span className="min-w-0 truncate text-zinc-300">{event.tool_name}</span><span className={event.status === "succeeded" ? "shrink-0 text-emerald-400" : event.status === "failed" ? "shrink-0 text-rose-400" : "shrink-0 text-amber-300"}>{event.event_type === "started" ? "Started" : event.event_type === "completed" ? "Completed" : "Failed"}</span></li>)}</ol>
+        <ol className="space-y-1.5">{toolActivityEvents.slice(-8).map(event => <li key={event.id} className="flex items-center justify-between gap-3 text-[11px]"><span className="min-w-0 truncate text-zinc-300">{friendlyToolActivityLabel(event.tool_name)}</span><span className={event.status === "succeeded" ? "shrink-0 text-emerald-400" : event.status === "failed" ? "shrink-0 text-rose-400" : "shrink-0 text-amber-300"}>{event.event_type === "started" ? "Started" : event.event_type === "completed" ? "Completed" : "Failed"}</span></li>)}</ol>
       </section>}
       {loading && (
         <div className="flex max-w-fit items-center gap-3 rounded-3xl bg-black/40 p-3 text-sm text-zinc-400" role="status" aria-live="polite">

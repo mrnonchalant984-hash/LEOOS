@@ -6,7 +6,7 @@ import {
   getEngineeringWorkflow,
   listWorkflowEvents,
   serializeWorkflow,
-  updateWorkflowStage,
+  advanceEngineeringWorkflowStage,
 } from '@/lib/engineering-workflow-store';
 import { WORKFLOW_STAGE_IDS, WORKFLOW_STATUSES, type WorkflowStageId, type WorkflowStatus } from '@/lib/engineering-workflow';
 
@@ -59,12 +59,19 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   if (!WORKFLOW_STATUSES.includes(status)) {
     return NextResponse.json({ error: 'Unknown workflow status.' }, { status: 400 });
   }
+  const artifacts = body.artifacts && typeof body.artifacts === 'object' && !Array.isArray(body.artifacts)
+    ? (body.artifacts as Record<string, unknown>)
+    : {};
+  if (status === 'COMPLETED' && Object.keys(artifacts).length === 0) {
+    return NextResponse.json(
+      { error: 'A stage cannot be marked complete without evidence artifacts from the actual backend action.' },
+      { status: 400 },
+    );
+  }
 
-  const { data, error } = await updateWorkflowStage(auth.user.id, id, stageId, status, {
+  const { data, error } = await advanceEngineeringWorkflowStage(auth.user.id, id, stageId, status, {
     progressMessage: typeof body.progressMessage === 'string' ? body.progressMessage : null,
-    artifacts: body.artifacts && typeof body.artifacts === 'object'
-      ? (body.artifacts as Record<string, unknown>)
-      : undefined,
+    artifacts,
     error: body.error && typeof body.error === 'object'
       ? {
         code: String((body.error as { code?: unknown }).code || 'stage_error'),

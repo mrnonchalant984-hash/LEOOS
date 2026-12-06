@@ -16,6 +16,11 @@ function event(controller: ReadableStreamDefaultController<Uint8Array>, value: R
   controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(value)}\n\n`));
 }
 
+const sanitizeBramOutput = (text: string, verifiedToolUrls: string[] = []) =>
+  text.replace(/https?:\/\/[a-zA-Z0-9-]+\.(?:braverton|vercel)\.app[^\s)]*/gi, url =>
+    verifiedToolUrls.includes(url) ? url : "[Unverified link removed — project not deployed yet]"
+  );
+
 export async function POST(req: NextRequest) {
   const ctx = await getProfile(req);
   if (!ctx) return NextResponse.json({ error: 'Sign in to use streamed Leo chat.' }, { status: 401 });
@@ -87,11 +92,11 @@ export async function POST(req: NextRequest) {
       event(controller, { type: 'start', requestId: randomUUID() });
       void (async () => {
         try {
-          const result = await generateTextStream({ model, messages, signal: generationSignal, temperature: 0.7, maxOutputTokens: 1200 }, chunk => {
-            if (!abortController.signal.aborted) event(controller, { type: 'delta', text: chunk });
-          });
+          const result = await generateTextStream({ model, messages, signal: generationSignal, temperature: 0.7, maxOutputTokens: 1200 }, () => undefined);
           if (abortController.signal.aborted) return;
-          const updated = [...history, { role: 'user' as const, content: message }, { role: 'assistant' as const, content: result.text }];
+          const safeText = sanitizeBramOutput(result.text);
+          if (safeText && !abortController.signal.aborted) event(controller, { type: 'delta', text: safeText });
+          const updated = [...history, { role: 'user' as const, content: message }, { role: 'assistant' as const, content: safeText }];
           const write = chat
             ? await db.from('chats_v2').update({ messages: updated, updated_at: new Date().toISOString() }).eq('id', sessionId).eq('user_id', ctx.user.id)
             : await db.from('chats_v2').insert({ id: sessionId, user_id: ctx.user.id, title: message.slice(0, 60), messages: updated, updated_at: new Date().toISOString() });

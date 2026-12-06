@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getProfile } from '@/lib/auth';
+import { adminSupabase, getProfile } from '@/lib/auth';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
 import {
   insertEngineeringWorkflow,
@@ -46,9 +46,29 @@ export async function POST(request: NextRequest) {
     ? body.applicability
     : {}) as Partial<WorkflowApplicabilityInput>;
 
+  const db = adminSupabase();
+  let websiteProjectId = typeof body.websiteProjectId === 'string' ? body.websiteProjectId : null;
+  const sourceProjectId = typeof body.projectId === 'string' ? body.projectId : null;
+  if (sourceProjectId) {
+    const { data: sourceProject, error: sourceError } = await db.from('projects')
+      .select('id').eq('id', sourceProjectId).eq('user_id', auth.user.id).maybeSingle();
+    if (sourceError) return NextResponse.json({ error: 'Project ownership could not be verified.' }, { status: 503 });
+    if (!sourceProject) return NextResponse.json({ error: 'Project not found.' }, { status: 404 });
+    const { data: linkedWebsite, error: linkError } = await db.from('website_projects')
+      .select('id').eq('source_project_id', sourceProject.id).eq('owner_user_id', auth.user.id)
+      .limit(1).maybeSingle();
+    if (linkError) return NextResponse.json({ error: 'Linked project workspace could not be checked.' }, { status: 503 });
+    websiteProjectId = linkedWebsite?.id || null;
+  } else if (websiteProjectId) {
+    const { data: ownedProject, error: projectError } = await db.from('website_projects').select('id')
+      .eq('id', websiteProjectId).eq('owner_user_id', auth.user.id).maybeSingle();
+    if (projectError) return NextResponse.json({ error: 'Project ownership could not be verified.' }, { status: 503 });
+    if (!ownedProject) return NextResponse.json({ error: 'Project not found.' }, { status: 404 });
+  }
+
   const { data, error } = await insertEngineeringWorkflow({
     ownerUserId: auth.user.id,
-    websiteProjectId: typeof body.websiteProjectId === 'string' ? body.websiteProjectId : null,
+    websiteProjectId,
     mode,
     title,
     applicability: {

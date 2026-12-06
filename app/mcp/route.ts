@@ -7,7 +7,8 @@ import { handleUserMcpRequest } from '@/lib/mcp/server';
 import { getEffectiveUserPlan, planAllows } from '@/lib/plan-access';
 import { isPlatformOwner } from '@/lib/auth';
 import type { ProjectType } from '@/lib/pricing';
-import { normalizeIdePath, validateIdeFiles } from '@/lib/ide-files';
+import { validateIdeFiles } from '@/lib/ide-files';
+import { getWorkspaceManifest, readWorkspaceTextFile, mergeWorkspaceFiles } from '@/lib/workspace-source';
 import { POST as buildDeploy } from '@/app/api/build-deploy/route';
 import type { ProjectRunnerOperation } from '@/lib/project-runner';
 import { generateText, generateTextWithTools, getDefaultTextModel, ModelProviderError } from '@/lib/ai/provider-registry';
@@ -216,21 +217,34 @@ export async function POST(request: NextRequest) {
         return { data: { ...data, build: builds?.[0] || null }, error: null };
       },
       async getProjectFiles(userId: string, projectId: string, requestedPaths?: string[]) {
-        const { data: project, error } = await db.from('projects').select('files')
-          .eq('id', projectId).eq('user_id', userId).maybeSingle();
-        if (error || !project) return { data: null, error: error || new Error('Project not found.') };
-        const files = project.files;
-        if (!validateIdeFiles(files)) return { data: null, error: new Error('Project workspace files are invalid.') };
-        const wanted = requestedPaths ? new Set(requestedPaths) : null;
-        const safeFiles = Object.fromEntries(Object.entries(files).filter(([file]) => {
-          const lower = file.toLowerCase();
-          return (!wanted || wanted.has(file)) && normalizeIdePath(file) === file &&
-            !/(^|\/)\.env(?:\.|$)/i.test(file) &&
-            !/(^|\/)(?:\.git|node_modules|\.next|\.godot)(\/|$)/i.test(file) &&
-            !/\.(?:pem|key|p12|pfx|keystore)$/i.test(lower) &&
-            !/(^|\/)(?:credentials|secrets?)\.(?:json|ya?ml)$/i.test(file);
-        }));
-        return { data: safeFiles, error: null };
+        try {
+          const manifest = await getWorkspaceManifest(userId, projectId);
+          const wanted = requestedPaths ? new Set(requestedPaths) : null;
+          const selected: Record<string, string> = {};
+          if (manifest.files.length === 0) {
+            // Preserve compatibility for older projects that have not yet been
+            // migrated into the durable archive.
+            const { data: legacy, error: legacyError } = await db.from('projects').select('files')
+              .eq('id', projectId).eq('user_id', userId).maybeSingle();
+            if (legacyError || !legacy) return { data: null, error: legacyError || new Error('Project not found.') };
+            if (!validateIdeFiles(legacy.files)) return { data: null, error: new Error('Project workspace files are invalid.') };
+            for (const [path, content] of Object.entries(legacy.files)) {
+              if (!wanted || wanted.has(path)) selected[path] = content;
+            }
+            return { data: selected, error: null };
+          }
+          for (const entry of manifest.files.slice(0, 250)) {
+            if (entry.kind !== 'text' || (wanted && !wanted.has(entry.path))) continue;
+            const file = await readWorkspaceTextFile(userId, projectId, entry.path);
+            selected[entry.path] = file.content;
+            if (Buffer.byteLength(JSON.stringify(selected)) > 1_500_000) {
+              return { data: null, error: new Error('Selected source files exceed the MCP retrieval limit. Request fewer exact paths.') };
+            }
+          }
+          return { data: selected, error: null };
+        } catch (error) {
+          return { data: null, error };
+        }
       },
       async submitCloudBuild(_userId: string, input: {
         project_id: string;
@@ -889,13 +903,15 @@ export async function POST(request: NextRequest) {
         return { data: safeProject, error: null };
       },
       async saveProjectFiles(userId: string, projectId: string, files: Record<string, string>) {
-        if (!validateIdeFiles(files)) return { data: null, error: 'Files must have safe workspace paths, be fewer than 250 files, and stay within the 2 MB workspace limit.' };
-        const { data, error } = await db.from('projects').update({ files })
-          .eq('id', projectId).eq('user_id', userId)
-          .select('id,project_name,type,status,progress')
-          .maybeSingle();
-        if (error || !data) return { data: null, error: error || 'Project not found in this account.' };
-        return { data: { ...data, files_saved: Object.keys(files).length }, error: null };
+        try {
+          const saved = await mergeWorkspaceFiles(userId, projectId, files);
+          const { data, error } = await db.from('projects').select('id,project_name,type,status,progress')
+            .eq('id', projectId).eq('user_id', userId).maybeSingle();
+          if (error || !data) return { data: null, error: error || 'Project not found in this account.' };
+          return { data: { ...data, ...saved }, error: null };
+        } catch (error) {
+          return { data: null, error: error instanceof Error ? error.message : 'Project files could not be saved and verified.' };
+        }
       },
       async renameProject(userId: string, projectId: string, name: string) {
         const { data, error } = await db.from('projects').update({ project_name: name })

@@ -41,12 +41,20 @@ test('Bram build tools are registered with project creation, source writes, rese
   assert.match(manager, /permissions\.has\('deployment'\) && EXPLICIT_DEPLOYMENT_REQUEST/);
 });
 
+test('Bram never fabricates build progress, identifiers, or deployment state', async () => {
+  const prompt = await source('lib/leo-system-prompt.ts');
+  assert.match(prompt, /Never simulate, roleplay, fabricate, or imply build\/deployment logs/);
+  assert.match(prompt, /Never invent Build IDs, job IDs, deployment IDs/);
+  assert.match(prompt, /Deployment is not triggered yet—connect a hosting provider or run the deploy action in your workspace\./);
+  assert.match(prompt, /Only share deployment URLs, build IDs, or job IDs verbatim from the current verified backend tool result/);
+});
+
 test('Bram project IDs distinguish source projects from linked website build records', async () => {
   const tools = await source('lib/ai/tool-orchestrator.ts');
   assert.match(tools, /resolveSourceProjectId/);
   assert.match(tools, /source_project_id: project\.id/);
   assert.match(tools, /website_project_id: websiteId/);
-  assert.match(tools, /importWorkspaceZip\(userId, sourceId, bytes, manifest\.revision\)/);
+  assert.match(tools, /mergeWorkspaceFiles\(userId, sourceId, files\)/);
   assert.match(tools, /restorable_revision_created: true/);
   assert.match(tools, /reference\.kind === 'get_project_status'/);
 });
@@ -62,4 +70,16 @@ test('browser game publication uses its separately authorized static-game adapte
   assert.match(tools, /name: 'publish_browser_game'/);
   assert.match(tools, /options\.allowDeployment && options\.allowBrowserGame/);
   assert.match(tools, /reference\.kind === 'publish_browser_game'/);
+});
+
+test('Bram cannot claim a project save without a successful save_website_intake result', async () => {
+  const prompt = await source('lib/leo-system-prompt.ts');
+  const chat = await source('app/api/chat/route.ts');
+  const widget = await source('components/LEOWidget.tsx');
+  assert.match(prompt, /NEVER tell the user a project, brief, or workspace has been saved or created unless you actually invoked save_website_intake in this turn/);
+  assert.match(prompt, /An intake\/brief row alone is not a project workspace/);
+  assert.match(chat, /payload\.success === true && typeof payload\.projectId === 'string'/);
+  assert.match(chat, /createdProjectContext/);
+  assert.match(widget, /setWorkProject\(boundProject\)/);
+  assert.match(widget, /Open Workspace/);
 });

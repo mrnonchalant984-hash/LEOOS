@@ -13,18 +13,24 @@ export async function GET(req:NextRequest){
  return json({intakes:data||[]});
 }
 export async function POST(req:NextRequest){
- const auth=await getProfile(req);if(!auth)return json({error:'Authentication required.'},401);
+ const auth=await getProfile(req);if(!auth)return json({success:false,error:'You must be signed in to save a project.'},401);
  const body=await req.json().catch(()=>null) as Record<string,unknown>|null;
- if(!body)return json({error:'Invalid JSON body.'},400);
+ if(!body)return json({success:false,error:'Invalid JSON body.'},400);
+ if(typeof body.expected_user_id!=='string'||body.expected_user_id!==auth.user.id)return json({success:false,error:'The authenticated account could not be verified for this project save.'},403);
  const intakeId=typeof body.id==='string'?body.id:'';
  if(intakeId&&!uuid.test(intakeId))return json({error:'Invalid intake ID.'},400);
  const db=adminSupabase();
  let previous:Record<string,unknown>={};
  if(intakeId&&body.create_project===true){
-  const {data,error}=await db.from('bram_website_intakes').select('requirements,session_id,request_id').eq('id',intakeId).eq('user_id',auth.user.id).maybeSingle();
-  if(error)return json({error:'Saved website intake could not be loaded.'},503);
-  if(!data)return json({error:'Website intake not found.'},404);
+  const {data,error}=await db.from('bram_website_intakes').select('requirements,session_id,request_id,project_id,website_project_id,status').eq('id',intakeId).eq('user_id',auth.user.id).maybeSingle();
+  if(error)return json({success:false,error:'Saved website intake could not be loaded.'},503);
+  if(!data)return json({success:false,error:'Website intake not found.'},404);
   previous=data.requirements&&typeof data.requirements==='object'&&!Array.isArray(data.requirements)?data.requirements as Record<string,unknown>:{};
+  if(typeof data.project_id==='string'&&uuid.test(data.project_id)){
+   const {data:verified,error:verifyError}=await db.from('projects').select('id,project_name').eq('id',data.project_id).eq('user_id',auth.user.id).maybeSingle();
+   if(verifyError)return json({success:false,error:'The existing project could not be verified in Supabase.'},503);
+   if(verified?.id){const projectName=verified.project_name||String(previous.business_name||'New project');return json({success:true,projectId:verified.id,projectName,intake:{id:intakeId,status:'created',project_id:verified.id,website_project_id:data.website_project_id||null},projectContext:{projectId:verified.id,projectName,websiteProjectId:data.website_project_id||undefined},created:true,alreadyCreated:true},200);}
+  }
  }
  const name=(typeof body.business_name==='string'?body.business_name:previous.business_name||'').toString().trim().slice(0,160);
  const projectType=['website','web_app','saas'].includes(String(body.project_type||previous.project_type))?String(body.project_type||previous.project_type):'website';
@@ -44,9 +50,9 @@ export async function POST(req:NextRequest){
  let saved:any,error:any;
  if(intakeId){const r=await db.from('bram_website_intakes').update(payload).eq('id',intakeId).eq('user_id',auth.user.id).select('id').maybeSingle();saved=r.data;error=r.error;}
  else {const r=await db.from('bram_website_intakes').insert(payload).select('id').single();saved=r.data;error=r.error;}
- if(error||!saved)return json({error:'Website intake could not be saved.'},503);
- if(body.create_project!==true)return json({intake:{id:saved.id,status:payload.status,missing_requirements:missing,requirements:payload.requirements},created:false},200);
- if(missing.length)return json({error:'Complete the required website details before creating the project.',intake:{id:saved.id,status:'collecting',missing_requirements:missing}},422);
+ if(error||!saved)return json({success:false,error:'Website intake could not be saved to Supabase.'},503);
+ if(body.create_project!==true)return json({success:false,error:'The brief was recorded as intake only; no project workspace was created.',intake:{id:saved.id,status:payload.status,missing_requirements:missing,requirements:payload.requirements},created:false},200);
+ if(missing.length)return json({success:false,error:`Complete the required website details before creating a project: ${missing.join(', ')}.`,intake:{id:saved.id,status:'collecting',missing_requirements:missing}},200);
  const setupUrl=new URL('/api/setup/projects',req.url);
  const response=await fetch(setupUrl,{method:'POST',headers:{'Content-Type':'application/json',
   ...(req.headers.get('authorization')?{Authorization:req.headers.get('authorization')!}:{}),
@@ -54,13 +60,18 @@ export async function POST(req:NextRequest){
   body:JSON.stringify({project_type:projectType,business_name:name,website_type:websiteType,chatbot_enabled:chatbot,payment_mode:paymentMode,requirements}),
   cache:'no-store',signal:AbortSignal.timeout(30000)});
  const result=await response.json().catch(()=>({}));
- if(!response.ok)return json({error:typeof result.error==='string'?result.error:'Project creation failed.',intake:{id:saved.id,status:'ready'}},response.status);
+ if(!response.ok)return json({success:false,error:typeof result.error==='string'?result.error:'Project creation failed.',intake:{id:saved.id,status:'ready'}},response.status);
  const project=result.project as Record<string,unknown>|undefined;
  const projectId=typeof project?.id==='string'?project.id:'';
- if(!uuid.test(projectId))return json({error:'Project creation returned no valid project identifier.',intake:{id:saved.id,status:'ready'}},502);
- const {error:updateError}=await db.from('bram_website_intakes').update({
-  website_project_id:projectId,status:'created',missing_requirements:[],updated_at:new Date().toISOString()
- }).eq('id',saved.id).eq('user_id',auth.user.id);
- if(updateError)return json({error:'Project was created but intake status could not be updated.',project},503);
- return json({intake:{id:saved.id,status:'created',website_project_id:projectId},project,created:true},201);
+ if(!uuid.test(projectId))return json({success:false,error:'Project creation returned no valid project identifier.',intake:{id:saved.id,status:'ready'}},502);
+ const {data:linked,error:linkedError}=await db.from('website_projects').select('id,source_project_id,business_name').eq('id',projectId).eq('owner_user_id',auth.user.id).maybeSingle();
+ if(linkedError||!linked||typeof linked.source_project_id!=='string'||!uuid.test(linked.source_project_id))return json({success:false,error:'The website record exists, but its source project could not be verified in Supabase.',project},503);
+ const {data:sourceProject,error:sourceError}=await db.from('projects').select('id,project_name').eq('id',linked.source_project_id).eq('user_id',auth.user.id).maybeSingle();
+ if(sourceError||!sourceProject?.id)return json({success:false,error:'The project row could not be verified in Supabase.',project},503);
+ const projectName=sourceProject.project_name||linked.business_name||name;
+ const {data:updatedIntake,error:updateError}=await db.from('bram_website_intakes').update({
+  project_id:sourceProject.id,website_project_id:projectId,status:'created',missing_requirements:[],updated_at:new Date().toISOString()
+ }).eq('id',saved.id).eq('user_id',auth.user.id).select('id,project_id').maybeSingle();
+ if(updateError||!updatedIntake||updatedIntake.project_id!==sourceProject.id)return json({success:false,error:'The project exists, but its intake-to-project link could not be verified.',projectId:sourceProject.id,projectName},503);
+ return json({success:true,projectId:sourceProject.id,projectName,intake:{id:saved.id,status:'created',project_id:sourceProject.id,website_project_id:projectId},project,projectContext:{projectId:sourceProject.id,projectName,websiteProjectId:projectId},created:true},201);
 }
