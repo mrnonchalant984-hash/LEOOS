@@ -50,6 +50,6 @@ test('stale runtime reconciliation is CRON_SECRET protected and never overwrites
 test('Gemini-only provider registry rejects non-Google model providers', async () => {
   const catalog = await readFile(new URL('../lib/ai/model-catalog.ts', import.meta.url), 'utf8');
   assert.match(catalog, /export type ModelProvider = 'google'/);
-  assert.match(catalog, /Only Gemini models in the approved free tier are enabled/);
+  assert.match(catalog, /Only approved Gemini free-tier models are enabled/);
   assert.doesNotMatch(catalog, /provider: 'openai'|provider: 'anthropic'/);
 });
