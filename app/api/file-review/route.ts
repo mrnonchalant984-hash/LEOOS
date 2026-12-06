@@ -12,6 +12,8 @@ const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 const MAX_AUDIO_BYTES = 15 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 20 * 1024 * 1024;
 const MAX_TEXT_BYTES = 10 * 1024 * 1024;
+const MAX_ZIP_EXPANDED_BYTES = 1024 * 1024;
+const MAX_ZIP_ENTRY_BYTES = 200 * 1024;
 const IMAGE_TYPES = new Set(['image/png','image/jpeg','image/webp','image/gif']);
 const IMAGE_TYPES = new Set(['image/png','image/jpeg','image/webp','image/gif']);
 const AUDIO_TYPES = new Set(['audio/webm','audio/ogg','audio/wav','audio/x-wav','audio/mpeg','audio/mp4','audio/aac','audio/flac','audio/m4a','audio/opus']);
@@ -72,8 +74,16 @@ export async function POST(req: NextRequest) {
       if (isPdf) content = (await pdf(bytes)).text.slice(0, 15000);
       else if (isZip) {
         const zip = await JSZip.loadAsync(bytes, { checkCRC32: true });
-        for (const name of Object.keys(zip.files).filter(name => /\.(tsx?|jsx?|css|json|md|html|txt)$/i.test(name)).slice(0, 30)) {
-          content += `\n--- ${name.slice(0, 180)} ---\n${(await zip.file(name)?.async('string') || '').slice(0, 3000)}`;
+        let expandedBytes = 0;
+        const candidates = Object.keys(zip.files).filter(name => !zip.files[name].dir && /\.(tsx?|jsx?|css|json|md|html|txt)$/i.test(name)).slice(0, 30);
+        for (const name of candidates) {
+          const entry = zip.file(name);
+          const uncompressedSize = (entry as unknown as { _data?: { uncompressedSize?: number } } | null)?._data?.uncompressedSize;
+          if (!entry || !Number.isSafeInteger(uncompressedSize) || !uncompressedSize || uncompressedSize > MAX_ZIP_ENTRY_BYTES) continue;
+          if (expandedBytes + uncompressedSize > MAX_ZIP_EXPANDED_BYTES) break;
+          expandedBytes += uncompressedSize;
+          const extracted = await entry.async('string');
+          content += `\n--- ${name.slice(0, 180)} ---\n${extracted.slice(0, 3000)}`;
         }
       } else content = bytes.toString('utf8').slice(0, 15000);
       parts.push({ text: `Review uploaded file ${file.name.slice(0,120)}. ${prompt}\n\nUntrusted file contents:\n${content}` });
