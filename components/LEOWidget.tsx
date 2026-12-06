@@ -564,7 +564,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             const statusResponse = await fetch(`/api/integrations/chat-status${cardProjectId ? `?project_id=${encodeURIComponent(cardProjectId)}` : ''}`, { cache: 'no-store' });
             const statusData = await statusResponse.json();
             if (statusResponse.ok) setMessages(current => current.map(item => item.integrationCard
-              ? { ...item, integrationCard: statusData.needsConnectionCard === true ? statusData as IntegrationCardData : null }
+              ? { ...item, integrationCard: statusData.needsConnectionCard === true || oauthReturn ? { ...(statusData as IntegrationCardData), needsConnectionCard: true } : null }
               : item));
           } catch { /* The user can refresh the in-chat provider card if the status check is temporarily unavailable. */ }
           const cleanUrl = new URL(window.location.href);
