@@ -12,7 +12,7 @@ test('provider registry accepts Gemini models and rejects alternative model prov
   assert.deepEqual(resolveModel('google/gemini-3.8-flash'), { provider: 'google', model: 'gemini-3.8-flash' });
   assert.deepEqual(resolveModel('gemini-3.8-flash'), { provider: 'google', model: 'gemini-3.8-flash' });
   assert.deepEqual(resolveModel('gemini-3.5-flash-lite'), { provider: 'google', model: 'gemini-3.5-flash-lite' });
-  assert.deepEqual(resolveModel('gemini-3.1-flash-lite'), { provider: 'google', model: 'gemini-3.1-flash-lite' });
+  assert.throws(() => resolveModel('gemini-3.1-flash-lite'), /free-tier/i);
   assert.throws(() => resolveModel('gemini-2.5-flash'), /free-tier/i);
   assert.throws(() => resolveModel('openai/gpt-4o-mini'), /only Gemini/i);
   assert.throws(() => resolveModel('anthropic/claude-3-5-haiku-latest'), /only Gemini/i);
@@ -25,14 +25,12 @@ test('LEO model options resolve to distinct catalogued Google models', () => {
   assert.deepEqual(models.map(({ model }) => model), [
     'gemini-3.8-flash',
     'gemini-3.5-flash-lite',
-    'gemini-3.1-flash-lite',
   ]);
   assert.deepEqual(models.map(({ name }) => name), [
     'Gemini 3.8 Flash (Free tier)',
     'Gemini 3.5 Flash-Lite (Free tier fallback)',
-    'Gemini 3.1 Flash-Lite (legacy compatibility)',
   ]);
-  assert.equal(new Set(models.map(({ model }) => model)).size, 3);
+  assert.equal(new Set(models.map(({ model }) => model)).size, 2);
   assert.ok(models.every(({ tier }) => tier === 'free'));
   for (const model of models) {
     assert.deepEqual(resolveModel(model.id), { provider: 'google', model: model.model });
@@ -63,7 +61,7 @@ test('unsupported configured default falls back to the single Gemini default whe
 
 test('provider status advertises only Gemini and never returns configured secrets', () => {
   const status = getModelProviderStatus();
-  assert.equal(status.length, 3);
+  assert.equal(status.length, 2);
   assert.ok(status.every(({ provider }) => provider === 'google'));
   assert.ok(status.every(({ configured }) => typeof configured === 'boolean'));
   assert.doesNotMatch(JSON.stringify(status), /sk-[A-Za-z0-9_-]{12,}|api.?key/i);
