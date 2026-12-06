@@ -67,3 +67,24 @@ test('Bram performs install, preview, and deployment operations inside Braverton
   assert.match(tools, /name: 'create_project_preview'/);
   assert.match(tools, /name: 'build_and_deploy_project'/);
 });
+
+
+test('new website project saves require the real authenticated Supabase intake tool', () => {
+  const systemPrompt = fs.readFileSync(new URL('../lib/leo-system-prompt.ts', import.meta.url), 'utf8');
+  const chatRoute = fs.readFileSync(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
+  const intakeRoute = fs.readFileSync(new URL('../app/api/bram/website-intake/route.ts', import.meta.url), 'utf8');
+  assert.match(systemPrompt, /NEVER write "\*Attempting to save\.\.\.\*"/);
+  assert.match(systemPrompt, /raw success JSON/);
+  assert.match(systemPrompt, /fabricated IDs/);
+  assert.match(chatRoute, /requireWebsiteIntakeTool/);
+  assert.match(chatRoute, /requiredToolName: selectedTool\?\.name \|\| 'save_website_intake'/);
+  assert.match(tools, /name: 'save_website_intake'/);
+  assert.match(tools, /projectName: \{ type: 'string'/);
+  assert.match(tools, /architectureSummary: \{ type: 'string'/);
+  assert.match(tools, /required: \['projectName','description','pages','architectureSummary'\]/);
+  assert.match(tools, /if \(!userId \|\| !\/\^\[0-9a-f-\]\{36\}\$\/i\.test\(userId\)\) return failure\('Not authenticated'\)/);
+  assert.match(intakeRoute, /const auth=await getProfile\(req\);if\(!auth\)return json\(\{success:false,error:'You must be signed in to save a project\.'\},401\)/);
+  assert.match(intakeRoute, /from\('projects'\)\.select\('id,project_name'\)/);
+  assert.match(chatRoute, /session_metadata: \{ projectContext: createdProjectContext \}/);
+  assert.match(chatRoute, /projectContext: createdProjectContext/);
+});
