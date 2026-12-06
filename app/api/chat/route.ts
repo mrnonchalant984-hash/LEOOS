@@ -495,7 +495,7 @@ export async function POST(req: NextRequest) {
         const setup = `/setup?project_type=${encodeURIComponent(requestedProjectType)}`;
         projectBuilder = { projectType: requestedProjectType, status: "sign_in_required", message: "Sign in and connect verified GitHub and Vercel accounts to build and deploy from your workspace.", href: `/auth?next=${encodeURIComponent(setup)}`, provider: provider.id };
       } else if (missingRequirements.length) {
-        const accountConnectionHint = missingRequirements.some((name) => name === "GITHUB_TOKEN" || name === "VERCEL_TOKEN")
+        const accountConnectionHint = missingRequirements.some((name) => name === "GITHUB_TOKEN" || name === "VERCEL_TOKEN" || name === "GITHUB_APP_INSTALLATION")
           ? " Connect and verify both GitHub and Vercel in Integrations, or configure the platform-managed fallback credentials."
           : "";
         projectBuilder = { projectType: requestedProjectType, status: "provider_unavailable", message: `The web builder is missing required server configuration: ${missingRequirements.join(", ")}.${accountConnectionHint}`, provider: provider.id };
