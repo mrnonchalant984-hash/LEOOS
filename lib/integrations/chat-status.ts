@@ -15,7 +15,10 @@ export type ChatIntegrationProvider = {
 
 async function verifyVercelToken(token: string) {
   try {
-    const response = await fetch('https://api.vercel.com/v2/user', { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' }, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(12000) });
+    const response = await fetch('https://api.vercel.com/v2/user', {
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+      cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(12000),
+    });
     if (!response.ok) return { connected: false, accountName: null as string | null };
     const body = await response.json() as Record<string, unknown>;
     const user = body.user && typeof body.user === 'object' ? body.user as Record<string, unknown> : body;
@@ -37,10 +40,30 @@ export async function getChatIntegrationStatus(userId: string, requestedProjectI
   if (error || projectResult.error) throw new Error('Your provider connections or project ownership could not be verified.');
   const latest = new Map<string, Record<string, unknown>>();
   for (const row of rows || []) if (!latest.has(row.provider)) latest.set(row.provider, row as unknown as Record<string, unknown>);
+
+  let project = projectResult.data ? { id: projectResult.data.id, name: projectResult.data.project_name } : null;
+  let websiteProject: Record<string, unknown> | null = null;
+  if (project) {
+    const { data } = await db.from('website_projects').select('requirements,business_name')
+      .eq('source_project_id', project.id).eq('owner_user_id', userId).maybeSingle();
+    websiteProject = data as Record<string, unknown> | null;
+  } else if (requestedProjectId) {
+    const { data } = await db.from('website_projects').select('source_project_id,business_name,requirements')
+      .eq('id', requestedProjectId).eq('owner_user_id', userId).maybeSingle();
+    websiteProject = data as Record<string, unknown> | null;
+    if (typeof websiteProject?.source_project_id === 'string') {
+      const { data: sourceProject } = await db.from('projects').select('id,project_name')
+        .eq('id', websiteProject.source_project_id).eq('user_id', userId).maybeSingle();
+      if (sourceProject) project = { id: sourceProject.id, name: sourceProject.project_name || String(websiteProject.business_name || '') };
+    }
+  }
+  const requirementsText = JSON.stringify(websiteProject?.requirements || {}).toLowerCase();
+  const supabaseRequired = /\bsupabase\b/.test(requirementsText);
+
   const github = latest.get('github');
   const githubMeta = github?.metadata && typeof github.metadata === 'object' ? github.metadata as Record<string, unknown> : {};
   let githubConnected = false;
-  if (github?.status === 'verified' && githubMeta.auth_method === 'github_app' && github?.credential_ciphertext) {
+  if (github?.status === 'verified' && githubMeta.auth_method === 'github_app' && github.credential_ciphertext) {
     try {
       const config = openConnectionConfig(String(github.credential_ciphertext));
       const installationId = typeof config.installation_id === 'string' ? config.installation_id : '';
@@ -50,6 +73,7 @@ export async function getChatIntegrationStatus(userId: string, requestedProjectI
       }
     } catch { githubConnected = false; }
   }
+
   const vercel = latest.get('vercel');
   let vercelConnected = false;
   let vercelSource: 'customer_account' | 'braverton_managed' | null = null;
@@ -63,36 +87,26 @@ export async function getChatIntegrationStatus(userId: string, requestedProjectI
     } catch { vercelConnected = false; }
   }
   if (!vercelConnected && process.env.VERCEL_TOKEN?.trim()) {
-    try {
-      const verification = await verifyVercelToken(process.env.VERCEL_TOKEN.trim());
-      vercelConnected = verification.connected;
-      if (vercelConnected) { vercelSource = 'braverton_managed'; vercelName = verification.accountName || 'Braverton managed Vercel'; }
-    } catch { vercelConnected = false; }
+    const verification = await verifyVercelToken(process.env.VERCEL_TOKEN.trim());
+    vercelConnected = verification.connected;
+    if (vercelConnected) { vercelSource = 'braverton_managed'; vercelName = verification.accountName || 'Braverton managed Vercel'; }
   }
+
   const supabase = latest.get('supabase');
   let supabaseConnected = false;
   if (supabase?.status === 'verified' && supabase.credential_ciphertext) {
     try { supabaseConnected = (await verifyProviderCredential('supabase', openConnectionConfig(String(supabase.credential_ciphertext)))).status === 'verified'; }
     catch { supabaseConnected = false; }
   }
+
   const providers: ChatIntegrationProvider[] = [
     { provider: 'github', status: githubConnected ? 'connected' : github ? 'needs_attention' : 'missing', connected: githubConnected, accountName: githubConnected && typeof githubMeta.account_login === 'string' ? githubMeta.account_login : null, source: githubConnected ? 'customer_account' : null, required: true, connectAction: 'github_app' },
     { provider: 'vercel', status: vercelConnected ? 'connected' : vercel ? 'needs_attention' : 'missing', connected: vercelConnected, accountName: vercelName, source: vercelSource, required: true, connectAction: 'vercel_oauth' },
-    { provider: 'supabase', status: supabaseConnected ? 'connected' : supabase ? 'needs_attention' : 'missing', connected: supabaseConnected, accountName: supabaseConnected && supabase?.credential_ciphertext ? (() => { try { const config = openConnectionConfig(String(supabase.credential_ciphertext)); return new URL(config.project_url).hostname.split('.')[0] || (typeof supabase.label === 'string' ? supabase.label : null); } catch { return typeof supabase?.label === 'string' ? supabase.label : null; } })() : null, source: supabaseConnected ? 'customer_account' : null, required: false, connectAction: 'supabase_credentials' },
+    { provider: 'supabase', status: supabaseConnected ? 'connected' : supabase ? 'needs_attention' : 'missing', connected: supabaseConnected, accountName: supabaseConnected && supabase?.credential_ciphertext ? (() => { try { const config = openConnectionConfig(String(supabase.credential_ciphertext)); return new URL(config.project_url).hostname.split('.')[0] || (typeof supabase.label === 'string' ? supabase.label : null); } catch { return typeof supabase?.label === 'string' ? supabase.label : null; } })() : null, source: supabaseConnected ? 'customer_account' : null, required: supabaseRequired, connectAction: 'supabase_credentials' },
   ];
-  let project = projectResult.data ? { id: projectResult.data.id, name: projectResult.data.project_name } : null;
-  if (!project && requestedProjectId) {
-    const { data: websiteProject } = await db.from('website_projects').select('source_project_id,business_name')
-      .eq('id', requestedProjectId).eq('owner_user_id', userId).maybeSingle();
-    if (websiteProject?.source_project_id) {
-      const { data: sourceProject } = await db.from('projects').select('id,project_name')
-        .eq('id', websiteProject.source_project_id).eq('user_id', userId).maybeSingle();
-      if (sourceProject) project = { id: sourceProject.id, name: sourceProject.project_name || websiteProject.business_name };
-    }
-  }
   return {
     checkedAt: new Date().toISOString(), project, providers,
     needsConnectionCard: providers.some(provider => !provider.connected),
-    canDeploy: githubConnected && vercelConnected && Boolean(project),
+    canDeploy: githubConnected && vercelConnected && (!supabaseRequired || supabaseConnected) && Boolean(project),
   };
 }
