@@ -14,9 +14,9 @@ test('provider registry accepts Gemini models and rejects alternative model prov
   assert.deepEqual(resolveModel('gemini-3.5-flash-lite'), { provider: 'google', model: 'gemini-3.5-flash-lite' });
   assert.throws(() => resolveModel('gemini-3.1-flash-lite'), /free-tier/i);
   assert.throws(() => resolveModel('gemini-2.5-flash'), /free-tier/i);
-  assert.throws(() => resolveModel('openai/gpt-4o-mini'), /only Gemini/i);
-  assert.throws(() => resolveModel('anthropic/claude-3-5-haiku-latest'), /only Gemini/i);
-  assert.throws(() => resolveModel('local/qwen-local'), /only Gemini/i);
+  assert.throws(() => resolveModel('openai/gpt-4o-mini'), /approved Gemini|only Gemini/i);
+  assert.throws(() => resolveModel('anthropic/claude-3-5-haiku-latest'), /approved Gemini|only Gemini/i);
+  assert.throws(() => resolveModel('local/qwen-local'), /approved Gemini|only Gemini/i);
   assert.throws(() => resolveModel('gemini-2.0-flash'), /supported model/i);
 });
 
@@ -40,8 +40,8 @@ test('LEO model options resolve to distinct catalogued Google models', () => {
 
 test('model registry rejects unknown and malformed caller-selected models', () => {
   assert.throws(() => resolveModel('not-a-model'), /supported model/i);
-  assert.throws(() => resolveModel('openai/'), /supported model|only Gemini/i);
-  assert.throws(() => resolveModel('anthropic/model with spaces'), /supported model|only Gemini/i);
+  assert.throws(() => resolveModel('openai/'), /supported model|approved Gemini|only Gemini/i);
+  assert.throws(() => resolveModel('anthropic/model with spaces'), /supported model|approved Gemini|only Gemini/i);
 });
 
 test('unsupported configured default falls back to the single Gemini default when configured', () => {
