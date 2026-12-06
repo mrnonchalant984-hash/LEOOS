@@ -8,7 +8,7 @@
 - Timezone-aware interval/daily/weekly workflow schedule calculation and enqueueing.
 
 ## Required deployment configuration
-- Set `BRAM_SCHEDULER_SECRET` or `CRON_SECRET` to a random secret of at least 32 characters in the Braverton deployment.
+- Set `BRAM_SCHEDULER_SECRET` or `CRON_SECRET` to a random secret of at least 32 characters in the Braverton deployment. Set `WORKFLOW_WORKER_ENABLED=true` to permit the durable workflow worker.
 - If `RESEND_API_KEY` and `CONTACT_FROM_EMAIL` are not configured, reminders still create in-app delivery records; email is reported as not configured.
 - For the GitHub Actions scheduler, configure repository variables `BRAM_PRODUCTIVITY_SCHEDULER_ENABLED=true`, `BRAM_PRODUCTIVITY_SITE_URL=https://leoos-omega.vercel.app`, and (for durable workflows) `BRAM_WORKFLOW_SCHEDULER_ENABLED=true`. Configure repository secret `BRAM_SCHEDULER_SECRET` to match the deployment scheduler secret. Never commit or print this value.
 
