@@ -13,6 +13,16 @@ export type ChatIntegrationProvider = {
   connectAction: 'github_app' | 'vercel_oauth' | 'supabase_credentials';
 };
 
+async function getVercelAccountName(token: string) {
+  try {
+    const response = await fetch('https://api.vercel.com/v2/user', { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' }, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(8000) });
+    if (!response.ok) return null;
+    const body = await response.json() as Record<string, unknown>;
+    const user = body.user && typeof body.user === 'object' ? body.user as Record<string, unknown> : body;
+    return typeof user.username === 'string' ? user.username : typeof user.name === 'string' ? user.name : null;
+  } catch { return null; }
+}
+
 export async function getChatIntegrationStatus(userId: string, requestedProjectId?: string | null) {
   const db = adminSupabase();
   const [{ data: rows, error }, projectResult] = await Promise.all([
@@ -47,13 +57,13 @@ export async function getChatIntegrationStatus(userId: string, requestedProjectI
     try {
       const config = openConnectionConfig(String(vercel.credential_ciphertext));
       vercelConnected = (await verifyProviderCredential('vercel', config)).status === 'verified';
-      if (vercelConnected) { vercelSource = 'customer_account'; vercelName = typeof vercel.label === 'string' ? vercel.label : null; }
+      if (vercelConnected) { vercelSource = 'customer_account'; vercelName = await getVercelAccountName(config.token) || (typeof vercel.label === 'string' ? vercel.label : null); }
     } catch { vercelConnected = false; }
   }
   if (!vercelConnected && process.env.VERCEL_TOKEN?.trim()) {
     try {
       vercelConnected = (await verifyProviderCredential('vercel', { token: process.env.VERCEL_TOKEN.trim() })).status === 'verified';
-      if (vercelConnected) { vercelSource = 'braverton_managed'; vercelName = 'Braverton managed Vercel'; }
+      if (vercelConnected) { vercelSource = 'braverton_managed'; vercelName = await getVercelAccountName(process.env.VERCEL_TOKEN.trim()) || 'Braverton managed Vercel'; }
     } catch { vercelConnected = false; }
   }
   const supabase = latest.get('supabase');
@@ -65,7 +75,7 @@ export async function getChatIntegrationStatus(userId: string, requestedProjectI
   const providers: ChatIntegrationProvider[] = [
     { provider: 'github', status: githubConnected ? 'connected' : github ? 'needs_attention' : 'missing', connected: githubConnected, accountName: githubConnected && typeof githubMeta.account_login === 'string' ? githubMeta.account_login : null, source: githubConnected ? 'customer_account' : null, required: true, connectAction: 'github_app' },
     { provider: 'vercel', status: vercelConnected ? 'connected' : vercel ? 'needs_attention' : 'missing', connected: vercelConnected, accountName: vercelName, source: vercelSource, required: true, connectAction: 'vercel_oauth' },
-    { provider: 'supabase', status: supabaseConnected ? 'connected' : supabase ? 'needs_attention' : 'missing', connected: supabaseConnected, accountName: supabaseConnected && typeof supabase?.label === 'string' ? supabase.label : null, source: supabaseConnected ? 'customer_account' : null, required: false, connectAction: 'supabase_credentials' },
+    { provider: 'supabase', status: supabaseConnected ? 'connected' : supabase ? 'needs_attention' : 'missing', connected: supabaseConnected, accountName: supabaseConnected && supabase?.credential_ciphertext ? (() => { try { const config = openConnectionConfig(String(supabase.credential_ciphertext)); return new URL(config.project_url).hostname.split('.')[0] || (typeof supabase.label === 'string' ? supabase.label : null); } catch { return typeof supabase?.label === 'string' ? supabase.label : null; } })() : null, source: supabaseConnected ? 'customer_account' : null, required: false, connectAction: 'supabase_credentials' },
   ];
   const project = projectResult.data ? { id: projectResult.data.id, name: projectResult.data.project_name } : null;
   return {
