@@ -12,6 +12,7 @@ const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 const MAX_AUDIO_BYTES = 15 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 20 * 1024 * 1024;
 const MAX_TEXT_BYTES = 10 * 1024 * 1024;
+const IMAGE_TYPES = new Set(['image/png','image/jpeg','image/webp','image/gif']);
 const AUDIO_TYPES = new Set(['audio/webm','audio/ogg','audio/wav','audio/x-wav','audio/mpeg','audio/mp4','audio/aac','audio/flac','audio/m4a','audio/opus']);
 const VIDEO_TYPES = new Set(['video/mp4','video/webm','video/quicktime','video/mpeg']);
 
@@ -44,7 +45,7 @@ export async function POST(req: NextRequest) {
     if (!(file instanceof File)) return NextResponse.json({ error: 'Choose a file to analyze.' }, { status: 400 });
     if (file.size < 1) return NextResponse.json({ error: 'The uploaded file is empty.' }, { status: 400 });
     const mimeType = inferMimeType(file);
-    const isImage = mimeType.startsWith('image/');
+    const isImage = IMAGE_TYPES.has(mimeType);
     const isAudio = AUDIO_TYPES.has(mimeType);
     const isVideo = VIDEO_TYPES.has(mimeType);
     const isPdf = mimeType === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
