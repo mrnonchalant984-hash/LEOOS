@@ -46,9 +46,18 @@ export async function POST(request: NextRequest) {
     ? body.applicability
     : {}) as Partial<WorkflowApplicabilityInput>;
 
+  const websiteProjectId = typeof body.websiteProjectId === 'string' ? body.websiteProjectId : null;
+  if (websiteProjectId) {
+    const { data: ownedProject, error: projectError } = await adminSupabase()
+      .from('website_projects').select('id').eq('id', websiteProjectId)
+      .eq('owner_user_id', auth.user.id).maybeSingle();
+    if (projectError) return NextResponse.json({ error: 'Project ownership could not be verified.' }, { status: 503 });
+    if (!ownedProject) return NextResponse.json({ error: 'Project not found.' }, { status: 404 });
+  }
+
   const { data, error } = await insertEngineeringWorkflow({
     ownerUserId: auth.user.id,
-    websiteProjectId: typeof body.websiteProjectId === 'string' ? body.websiteProjectId : null,
+    websiteProjectId,
     mode,
     title,
     applicability: {
