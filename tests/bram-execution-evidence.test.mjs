@@ -107,7 +107,7 @@ test('Bram renders the integration card only after a real provider verification 
   assert.match(tools, /reference\.kind === 'get_project_integrations'/);
   assert.match(tools, /getChatIntegrationStatus\(userId, projectId\)/);
   assert.match(status, /getGitHubAppInstallationTokenForId/);
-  assert.match(status, /verifyProviderCredential\('vercel'/);
+  assert.match(status, /verifyVercelToken\(/);
   assert.match(status, /verifyProviderCredential\('supabase'/);
   assert.match(status, /needsConnectionCard: providers\.some\(provider => !provider\.connected\)/);
   assert.match(status, /canDeploy: githubConnected && vercelConnected/);
