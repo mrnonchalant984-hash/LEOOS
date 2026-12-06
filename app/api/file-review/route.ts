@@ -79,9 +79,10 @@ export async function POST(req: NextRequest) {
         for (const name of candidates) {
           const entry = zip.file(name);
           const uncompressedSize = (entry as unknown as { _data?: { uncompressedSize?: number } } | null)?._data?.uncompressedSize;
-          if (!entry || !Number.isSafeInteger(uncompressedSize) || !uncompressedSize || uncompressedSize > MAX_ZIP_ENTRY_BYTES) continue;
-          if (expandedBytes + uncompressedSize > MAX_ZIP_EXPANDED_BYTES) break;
-          expandedBytes += uncompressedSize;
+          const safeExpandedSize = typeof uncompressedSize === 'number' && Number.isSafeInteger(uncompressedSize) ? uncompressedSize : 0;
+          if (!entry || safeExpandedSize <= 0 || safeExpandedSize > MAX_ZIP_ENTRY_BYTES) continue;
+          if (expandedBytes + safeExpandedSize > MAX_ZIP_EXPANDED_BYTES) break;
+          expandedBytes += safeExpandedSize;
           const extracted = await entry.async('string');
           content += `\n--- ${name.slice(0, 180)} ---\n${extracted.slice(0, 3000)}`;
         }
