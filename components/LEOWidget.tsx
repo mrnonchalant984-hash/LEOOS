@@ -554,6 +554,19 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             setMessages(Array.isArray(parsed) ? parsed : []);
           } catch { setMessages([]); }
         }
+        const oauthReturn = new URLSearchParams(window.location.search).get('oauth') === 'connected';
+        if (oauthReturn) {
+          try {
+            const statusResponse = await fetch('/api/integrations/chat-status', { cache: 'no-store' });
+            const statusData = await statusResponse.json();
+            if (statusResponse.ok) setMessages(current => current.map(item => item.integrationCard
+              ? { ...item, integrationCard: statusData.needsConnectionCard === true ? statusData as IntegrationCardData : null }
+              : item));
+          } catch { /* The user can refresh the in-chat provider card if the status check is temporarily unavailable. */ }
+          const cleanUrl = new URL(window.location.href);
+          cleanUrl.searchParams.delete('oauth'); cleanUrl.searchParams.delete('provider');
+          window.history.replaceState({}, '', cleanUrl.toString());
+        }
         setPlan(d.plan || null);
         if (d.profile?.full_name)
           setWelcomeName(d.profile.full_name.split(/\s+/)[0]);
