@@ -82,7 +82,8 @@ test('new website project saves require the real authenticated Supabase intake t
   assert.match(tools, /projectName: \{ type: 'string'/);
   assert.match(tools, /architectureSummary: \{ type: 'string'/);
   assert.match(tools, /required: \['projectName','description','pages','architectureSummary'\]/);
-  assert.match(tools, /if \(!userId \|\| !\/\^\[0-9a-f-\]\{36\}\$\/i\.test\(userId\)\) return failure\('Not authenticated'\)/);
+  assert.match(tools, /getProfile\(authRequest\)/);
+  assert.match(tools, /User is not signed in\. Please sign in to save your project\./);
   assert.match(intakeRoute, /const auth=await getProfile\(req\);if\(!auth\)return json\(\{success:false,error:'You must be signed in to save a project\.'\},401\)/);
   assert.match(intakeRoute, /from\('projects'\)\.select\('id,project_name'\)/);
   assert.match(chatRoute, /session_metadata: \{ projectContext: createdProjectContext \}/);
