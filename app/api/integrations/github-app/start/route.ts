@@ -27,6 +27,7 @@ export async function POST(request: NextRequest) {
   const label = typeof body.label === 'string' && body.label.trim()
     ? body.label.trim().slice(0, 100)
     : 'Braverton GitHub App';
+  const returnTo = body.return_to === '/app' ? '/app' : '/integrations';
   const continuation = body.continuation && typeof body.continuation === 'object' && !Array.isArray(body.continuation)
     ? body.continuation as Record<string, unknown> : {};
   const sessionId = typeof continuation.session_id === 'string' && /^[0-9a-f-]{36}$/i.test(continuation.session_id) ? continuation.session_id : null;
@@ -45,7 +46,7 @@ export async function POST(request: NextRequest) {
   const db = adminSupabase();
   const { error } = await db.from('integration_oauth_states').insert({
     state_hash: stateHash, user_id: ctx.user.id, provider: 'github', label,
-    expires_at: expiresAt, metadata: { auth_method: 'github_app_installation' },
+    expires_at: expiresAt, metadata: { auth_method: 'github_app_installation', return_to: returnTo },
   });
   if (error) return NextResponse.json({ error: 'Could not create a secure GitHub installation state. Apply the integration OAuth migrations and retry.' }, { status: 503 });
   if (Object.keys(safeContinuation).length) {
