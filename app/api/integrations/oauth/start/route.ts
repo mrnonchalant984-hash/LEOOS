@@ -33,6 +33,7 @@ export async function POST(request: NextRequest) {
   const provider = body.provider as OAuthProvider;
   const label = typeof body.label === 'string' && body.label.trim() ? body.label.trim().slice(0, 100) : `My ${provider}`;
   const projectId = provider === 'firebase' && typeof body.project_id === 'string' ? body.project_id.trim() : '';
+  const returnTo = body.return_to === '/app' ? '/app' : '/integrations';
   if (provider === 'firebase' && !/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(projectId)) {
     return NextResponse.json({ error: 'Enter a valid Firebase project ID before connecting.' }, { status: 400 });
   }
@@ -53,7 +54,7 @@ export async function POST(request: NextRequest) {
   const state = randomBytes(32).toString('base64url');
   const { error } = await adminSupabase().from('integration_oauth_states').insert({
     state_hash: createHash('sha256').update(state).digest('hex'), user_id: ctx.user.id,
-    provider, label, expires_at: new Date(Date.now() + 10 * 60_000).toISOString(),
+    provider, label, expires_at: new Date(Date.now() + 10 * 60_000).toISOString(), metadata: { return_to: returnTo },
     ...((resourceId || projectId) ? { metadata: { ...(resourceId ? { resource_id: resourceId } : {}), ...(projectId ? { project_id: projectId } : {}) } } : {}),
   });
   if (error) return NextResponse.json({ error: 'OAuth state storage is unavailable. Apply the integration OAuth migration and retry.' }, { status: 503 });
