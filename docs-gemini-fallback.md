@@ -1,6 +1,6 @@
 # Braverton AI: Gemini free-tier model routing
 
-Braverton's built-in text agents use the Gemini Developer API. The default model is **Gemini 3.8 Flash** (`gemini-3.8-flash`), with **Gemini 3.5 Flash-Lite** (`gemini-3.5-flash-lite`) as the automatic alternate. Both models support function calling and are listed in Google's free-tier pricing table. Legacy Gemini 3.1 Flash-Lite remains accepted only for compatibility with existing model configuration; it is not the default.
+Braverton's built-in text agents use the Gemini Developer API. The default model is **Gemini 3.8 Flash** (`gemini-3.8-flash`), with **Gemini 3.5 Flash-Lite** (`gemini-3.5-flash-lite`) as the automatic alternate. Both models support function calling and are listed in Google's free-tier pricing table. Older Gemini 3.1 and 2.5 model settings are not accepted for text-agent routing; stale environment overrides fall back to the current catalog.
 
 ## Model routing
 
