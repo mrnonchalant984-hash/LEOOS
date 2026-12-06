@@ -843,7 +843,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           allowProjectSave: projectSaveFollowUp,
           allowWorkspaceReads: requestedWorkMode === true && typeof project_id === 'string' && PROJECT_ID_RE.test(project_id),
           allowWorkspaceWrites: requestedWorkMode === true && typeof project_id === 'string' && PROJECT_ID_RE.test(project_id) && (workspaceEditIntent || Boolean(selectedElement) || buildMode),
-          allowDeployment: explicitDeploymentIntent,
+          allowDeployment: explicitDeploymentIntent && Boolean(project_id),
           allowRepositoryAccess: repositoryWorkflow,
           allowRepositoryWrites: repositoryWriteWorkflow,
           allowWebResearch: webResearchWorkflow,
