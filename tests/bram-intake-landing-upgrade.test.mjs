@@ -142,3 +142,13 @@ test('Bram chat exposes persisted engineering workflow management tied to canoni
   assert.ok(systemPrompt.includes('SINGLE BRAM WORKSPACE AND TEMPLATE-FIRST PROJECT RULES'));
   assert.ok(systemPrompt.includes('Never mark a stage COMPLETED based on a proposed plan'));
 });
+
+
+test('engineering workflow API blocks completed stages without evidence through both update endpoints', () => {
+  const advance = read('../app/api/engineering/workflows/[id]/advance/route.ts');
+  const legacyPatch = read('../app/api/engineering/workflows/[id]/route.ts');
+  assert.match(advance, /status === 'COMPLETED' && Object\.keys\(artifacts\)\.length === 0/);
+  assert.match(legacyPatch, /status === 'COMPLETED' && Object\.keys\(artifacts\)\.length === 0/);
+  assert.match(advance, /evidence artifacts from the actual backend action/);
+  assert.match(legacyPatch, /evidence artifacts from the actual backend action/);
+});
