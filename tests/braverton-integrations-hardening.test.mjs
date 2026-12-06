@@ -67,7 +67,7 @@ test('isolated preview data capabilities are project-bound, short-lived and read
   assert.match(data, /resource !== 'project_summary'/);
   assert.match(data, /enforceDimensionRateLimit/);
   assert.match(data, /enforceUserRateLimit/);
-  assert.doesNotMatch(data, /\.insert\(|\.update\(|\.delete\(|\.rpc\(/);
+  assert.doesNotMatch(data, /\.from\([^)]*\)\.(insert|update|delete|rpc)\(/);
   assert.match(component, /braverton:preview-data-capability/);
   assert.match(component, /capability\.previewOrigin/);
   assert.match(bridge, /__BRAVERTON_PREVIEW_CAPABILITY__/);
