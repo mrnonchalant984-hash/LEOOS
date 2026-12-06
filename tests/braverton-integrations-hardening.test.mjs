@@ -94,7 +94,7 @@ test('isolated preview data capabilities are project-bound, short-lived and read
   assert.match(token, /eq\('user_id', context\.user\.id\)/);
   assert.match(data, /timingSafeEqual/);
   assert.match(data, /claims\.projectId !== id/);
-  assert.match(data, /resource !== 'project_summary'/);
+  assert.match(data, /searchParams\.get\('resource'\) !== 'project_summary'/);
   assert.match(data, /enforceDimensionRateLimit/);
   assert.match(data, /enforceUserRateLimit/);
   assert.doesNotMatch(data, /\.from\([^)]*\)\.(insert|update|delete|rpc)\(/);
