@@ -6,6 +6,7 @@ const manager = fs.readFileSync(new URL('../lib/agents/manager.ts', import.meta.
 const tools = fs.readFileSync(new URL('../lib/ai/tool-orchestrator.ts', import.meta.url), 'utf8');
 const workspace = fs.readFileSync(new URL('../lib/workspace-source.ts', import.meta.url), 'utf8');
 const mcp = fs.readFileSync(new URL('../app/mcp/route.ts', import.meta.url), 'utf8');
+const read = path => fs.promises.readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
 test('Bram records only actual server-executed tool outcomes', () => {
   assert.ok(manager.includes('const executedToolCalls: Array'));
