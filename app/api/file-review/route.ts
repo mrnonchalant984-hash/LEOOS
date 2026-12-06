@@ -9,9 +9,10 @@ import { getDefaultTextModel } from '@/lib/ai/model-catalog';
 export const runtime = 'nodejs';
 export const maxDuration = 90;
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
-const MAX_AUDIO_BYTES = 15 * 1024 * 1024;
-const MAX_VIDEO_BYTES = 20 * 1024 * 1024;
-const MAX_TEXT_BYTES = 10 * 1024 * 1024;
+// Keep multipart requests below the serverless ingress body ceiling until direct-to-storage uploads are added.
+const MAX_AUDIO_BYTES = 3 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 3 * 1024 * 1024;
+const MAX_TEXT_BYTES = 3 * 1024 * 1024;
 const MAX_ZIP_EXPANDED_BYTES = 1024 * 1024;
 const MAX_ZIP_ENTRY_BYTES = 200 * 1024;
 const IMAGE_TYPES = new Set(['image/png','image/jpeg','image/webp','image/gif']);
