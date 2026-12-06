@@ -109,7 +109,7 @@ const PREVIEW_BRIDGE_SCRIPT = String.raw`(() => {
     try { apiUrl = new URL(event.data.apiBase); } catch { return; }
     if (apiUrl.protocol !== 'https:' || apiUrl.pathname !== '/api/workspaces/' + encodeURIComponent(event.data.projectId) + '/preview/data'
       || apiUrl.search || apiUrl.hash || apiUrl.username || apiUrl.password
-      || (apiUrl.hostname !== 'leoos-omega.vercel.app' && !/^leoos-[a-z0-9-]+\\.vercel\\.app$/.test(apiUrl.hostname.toLowerCase()))) return;
+      || (apiUrl.hostname !== 'leoos-omega.vercel.app' && !/^leoos-[a-z0-9-]+\.vercel\.app$/.test(apiUrl.hostname.toLowerCase()))) return;
     Object.defineProperty(window, '__BRAVERTON_PREVIEW_CAPABILITY__', {
       configurable: true, writable: false, enumerable: false,
       value: Object.freeze({ token: event.data.token, projectId: event.data.projectId, apiBase: apiUrl.toString(), receivedAt: Date.now() }),
