@@ -560,7 +560,8 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         const oauthReturn = new URLSearchParams(window.location.search).get('oauth') === 'connected';
         if (oauthReturn || serverMessages.some((item: Msg) => Boolean(item.integrationCard))) {
           try {
-            const statusResponse = await fetch('/api/integrations/chat-status', { cache: 'no-store' });
+            const cardProjectId = [...serverMessages].reverse().find((item: Msg) => item.integrationCard?.project?.id)?.integrationCard?.project?.id;
+            const statusResponse = await fetch(`/api/integrations/chat-status${cardProjectId ? `?project_id=${encodeURIComponent(cardProjectId)}` : ''}`, { cache: 'no-store' });
             const statusData = await statusResponse.json();
             if (statusResponse.ok) setMessages(current => current.map(item => item.integrationCard
               ? { ...item, integrationCard: statusData.needsConnectionCard === true ? statusData as IntegrationCardData : null }
