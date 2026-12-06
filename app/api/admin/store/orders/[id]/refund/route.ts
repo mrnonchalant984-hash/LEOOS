@@ -27,6 +27,16 @@ export async function POST(request: NextRequest, { params }: RouteContext<'/api/
     const response = await fetch('https://api.paystack.co/refund', { method: 'POST', headers: { Authorization: `Bearer ${secret}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ transaction: order.payment_reference, amount: Number(order.total_kobo) }), cache: 'no-store', signal: AbortSignal.timeout(12_000) });
     const result = await response.json().catch(() => null);
     if (!response.ok || result?.status !== true) {
+      // Provider 5xx or an inconclusive payload may follow an accepted refund.
+      // Preserve a pending state and require dashboard/webhook reconciliation.
+      if (response.status >= 500 || !result || typeof result.status !== 'boolean') {
+        const [{ error: refundStateError }, { error: orderStateError }] = await Promise.all([
+          db.from('marketplace_refunds').update({ status: 'pending', updated_at: new Date().toISOString() }).eq('id', refund.id),
+          db.from('marketplace_orders').update({ status: 'refund_pending', updated_at: new Date().toISOString() }).eq('id', order.id).eq('status', 'cancellation_requested'),
+        ]);
+        if (refundStateError || orderStateError) console.error('Ambiguous refund provider outcome requires reconciliation:', { refund: refundStateError?.message, order: orderStateError?.message });
+        return NextResponse.json({ accepted: false, status: 'pending', reconciliation_required: true, message: 'Refund outcome is inconclusive. Check Paystack and do not submit another refund.' }, { status: 202 });
+      }
       const [{ error: refundStateError }, { error: eventError }] = await Promise.all([
         db.from('marketplace_refunds').update({ status: 'failed', updated_at: new Date().toISOString() }).eq('id', refund.id),
         db.from('marketplace_order_events').insert({ order_id: order.id, actor_id: moderator.user.id, event_type: 'refund_failed', details: { reason: 'provider_rejected' } }),
