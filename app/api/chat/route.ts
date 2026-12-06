@@ -792,8 +792,8 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         messages,
         signal: AbortSignal.timeout(100_000),
         temperature: mode === "deep" ? 0.3 : 0.7,
-        maxOutputTokens: buildMode ? 8192 : mode === "deep" ? 1200 : 900,
-        maxToolTurns: buildMode ? 4 : 5,
+        maxOutputTokens: buildMode ? 16000 : mode === "deep" ? 1200 : 900,
+        maxToolTurns: buildMode ? 8 : 5,
         ...(chatImages.length ? { images: chatImages.map(({ mimeType, data }) => ({ mimeType, data })) } : {}),
         ...(mode === "deep" ? { reasoning: { effort: "high" as const } } : {}),
       };
