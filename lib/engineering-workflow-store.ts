@@ -210,6 +210,18 @@ export async function advanceEngineeringWorkflowStage(
   if (workflow.currentStage !== stageId) {
     return { data: null, error: `Stages must run in order. The current stage is ${workflow.currentStage || 'none'}.` };
   }
+  const allowedTransitions: Record<WorkflowStatus, WorkflowStatus[]> = {
+    PENDING: ['RUNNING', 'WAITING_FOR_USER', 'FAILED', 'BLOCKED'],
+    RUNNING: ['COMPLETED', 'WAITING_FOR_USER', 'FAILED', 'BLOCKED'],
+    WAITING_FOR_USER: ['RUNNING', 'FAILED', 'BLOCKED'],
+    FAILED: ['RUNNING'],
+    BLOCKED: ['RUNNING'],
+    COMPLETED: [],
+    CANCELLED: [],
+  };
+  if (!allowedTransitions[stage.status].includes(status)) {
+    return { data: null, error: `Invalid workflow stage transition: ${stage.status} → ${status}.` };
+  }
   if ((stage.status === 'FAILED' || stage.status === 'BLOCKED') && !canRetryStage(stage)) {
     return { data: null, error: `Stage ${stageId} is not eligible for retry.` };
   }
