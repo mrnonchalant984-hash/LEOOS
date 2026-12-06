@@ -30,7 +30,7 @@ test('API checkout is enabled and all non-free tiers use monthly subscriptions w
 test('Developer API exposes only free-tier Gemini models and charges the platform minimum credit', () => {
   assert.equal(API_MODEL_PRICING_REVIEWED_ON, '2026-11-24');
   assert.deepEqual(API_MODEL_PRICING['gemini-3.8-flash'], { inputUsdPerMillionTokens: 0, outputUsdPerMillionTokens: 0 });
-  assert.deepEqual(API_MODEL_PRICING['gemini-3.8-flash'], { inputUsdPerMillionTokens: 0, outputUsdPerMillionTokens: 0 });
+  assert.deepEqual(API_MODEL_PRICING['gemini-3.5-flash-lite'], { inputUsdPerMillionTokens: 0, outputUsdPerMillionTokens: 0 });
   assert.deepEqual(API_MODEL_PRICING['gemini-3.5-flash-lite'], { inputUsdPerMillionTokens: 0, outputUsdPerMillionTokens: 0 });
   assert.equal(API_CREDIT_PROVIDER_COST_USD, 0.0006);
   assert.equal(calculateApiCredits('gemini-3.8-flash', 1_000_000, 0, new Date('2026-10-29T00:00:00Z')), 1);
