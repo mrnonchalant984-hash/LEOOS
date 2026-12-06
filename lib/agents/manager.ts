@@ -19,7 +19,7 @@ export { getAgent };
 const TOOL_CAPABILITIES = new Set([
   ...MCP_AGENT_CAPABILITIES, 'database_write', 'deployment', 'devops', 'file_read',
   'file_write', 'github_write', 'test_execute', 'image_generation', 'project_read', 'email_send',
-  'website_builder', 'web_search', 'gemini_computer_use', 'account_read', 'price_read', 'platform_status_read',
+  'website_builder', 'web_search', 'gemini_computer_use', 'account_read', 'price_read', 'platform_status_read', 'calendar_read', 'calendar_write', 'reminder_read', 'reminder_write',
 ]);
 
 const EXPLICIT_IMAGE_REQUEST = /\b(generate|create|make|render)\b.{0,48}\b(image|picture|photo|visual|mockup|logo)\b/i;
