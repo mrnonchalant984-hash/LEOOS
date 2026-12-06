@@ -28,7 +28,7 @@ drop policy if exists bram_reminders_owner_select on public.bram_reminders;
 create policy bram_reminders_owner_select on public.bram_reminders for select to authenticated using (user_id = (select auth.uid()));
 drop policy if exists bram_reminders_owner_insert on public.bram_reminders;
 drop policy if exists bram_reminders_owner_update on public.bram_reminders;
-revoke insert,update,delete on public.bram_reminders from authenticated;
+revoke all on public.bram_reminders from authenticated;
 grant select on public.bram_reminders to authenticated;
 revoke all on public.bram_reminders from anon;
 grant all on public.bram_reminders to service_role;
@@ -51,6 +51,7 @@ create index if not exists bram_reminder_deliveries_user_idx on public.bram_remi
 alter table public.bram_reminder_deliveries enable row level security;
 drop policy if exists bram_reminder_deliveries_owner_select on public.bram_reminder_deliveries;
 create policy bram_reminder_deliveries_owner_select on public.bram_reminder_deliveries for select to authenticated using (user_id = (select auth.uid()));
+revoke all on public.bram_reminder_deliveries from authenticated;
 grant select on public.bram_reminder_deliveries to authenticated;
 revoke all on public.bram_reminder_deliveries from anon;
 grant all on public.bram_reminder_deliveries to service_role;
