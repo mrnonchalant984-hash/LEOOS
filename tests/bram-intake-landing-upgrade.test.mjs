@@ -100,3 +100,28 @@ test('authenticated internal dispatcher actually invokes the Bram website-intake
   assert.match(tools, /import\('@\/app\/api\/bram\/website-intake\/route'\)/);
   assert.match(tools, /response = await POST\(internalRequest\)/);
 });
+
+
+test('every template opens Bram with a production-ready prompt prefilled for review', () => {
+  const templates = read('../data/website-templates.ts');
+  const listing = read('../app/templates/page.tsx');
+  const detail = read('../app/templates/[id]/page.tsx');
+  assert.ok(templates.includes('export function buildTemplateBuildPrompt'));
+  assert.ok(templates.includes('ENGINEERING AND QUALITY BAR'));
+  assert.ok(templates.includes('EXECUTION INSTRUCTIONS'));
+  assert.ok(templates.includes('Do not deploy unless explicitly requested'));
+  assert.ok(entry.includes('buildTemplateBuildPrompt(template)'));
+  assert.ok(entry.includes('params.get("template")'));
+  assert.ok(listing.includes('/app?template='));
+  assert.ok(detail.includes('/app?template='));
+  assert.ok(!listing.includes('Create from setup'));
+  assert.ok(read('../app/setup/page.tsx').includes("redirect('/templates')"));
+  assert.ok(!entry.includes('create-project'));
+});
+
+test('template prompts include category-specific production requirements', () => {
+  const templates = read('../data/website-templates.ts');
+  for (const category of ['portfolio','company','agency','restaurant','real_estate','ecommerce','digital_products','booking','membership','saas','blog','magazine','forum','event','school','course','church_ngo','government','landing','cv']) {
+    assert.ok(templates.includes(category + ':'), 'missing prompt guidance for ' + category);
+  }
+});
