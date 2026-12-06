@@ -44,16 +44,19 @@ export async function getChatIntegrationStatus(userId: string, requestedProjectI
   let project = projectResult.data ? { id: projectResult.data.id, name: projectResult.data.project_name } : null;
   let websiteProject: Record<string, unknown> | null = null;
   if (project) {
-    const { data } = await db.from('website_projects').select('requirements,business_name')
+    const { data, error: websiteError } = await db.from('website_projects').select('requirements,business_name')
       .eq('source_project_id', project.id).eq('owner_user_id', userId).maybeSingle();
+    if (websiteError) throw new Error('Project integration requirements could not be verified.');
     websiteProject = data as Record<string, unknown> | null;
   } else if (requestedProjectId) {
-    const { data } = await db.from('website_projects').select('source_project_id,business_name,requirements')
+    const { data, error: websiteError } = await db.from('website_projects').select('source_project_id,business_name,requirements')
       .eq('id', requestedProjectId).eq('owner_user_id', userId).maybeSingle();
+    if (websiteError) throw new Error('Project integration requirements could not be verified.');
     websiteProject = data as Record<string, unknown> | null;
     if (typeof websiteProject?.source_project_id === 'string') {
-      const { data: sourceProject } = await db.from('projects').select('id,project_name')
+      const { data: sourceProject, error: sourceError } = await db.from('projects').select('id,project_name')
         .eq('id', websiteProject.source_project_id).eq('user_id', userId).maybeSingle();
+      if (sourceError) throw new Error('Project ownership could not be verified.');
       if (sourceProject) project = { id: sourceProject.id, name: sourceProject.project_name || String(websiteProject.business_name || '') };
     }
   }
