@@ -89,7 +89,7 @@ test('seller commission is 5 percent and payout waits for buyer-confirmed delive
   assert.match(transferHelper, /api\.paystack\.co\/transfer/);
   assert.match(buyerOrders, /prepare_marketplace_seller_payout/);
   const webhook = source('app/api/payment/webhook/route.ts');
-  assert.match(webhook, /transfer\\.reversed/);
+  assert.match(webhook, /transfer\.reversed/);
   assert.match(webhook, /'initiating', 'pending', 'unknown', 'paid'/);
   assert.match(source('app/store/seller/seller-payout-settings.tsx'), /5% commission/);
 });
