@@ -147,8 +147,11 @@ test('Bram chat exposes persisted engineering workflow management tied to canoni
 test('engineering workflow API blocks completed stages without evidence through both update endpoints', () => {
   const advance = read('../app/api/engineering/workflows/[id]/advance/route.ts');
   const legacyPatch = read('../app/api/engineering/workflows/[id]/route.ts');
+  const store = read('../lib/engineering-workflow-store.ts');
   assert.match(advance, /status === 'COMPLETED' && Object\.keys\(artifacts\)\.length === 0/);
   assert.match(legacyPatch, /status === 'COMPLETED' && Object\.keys\(artifacts\)\.length === 0/);
   assert.match(advance, /evidence artifacts from the actual backend action/);
   assert.match(legacyPatch, /evidence artifacts from the actual backend action/);
+  assert.match(store, /status === 'COMPLETED' && \(!details\.artifacts \|\| Object\.keys\(details\.artifacts\)\.length === 0\)/);
+  assert.match(legacyPatch, /advanceEngineeringWorkflowStage\(auth\.user\.id/);
 });
