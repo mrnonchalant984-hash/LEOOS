@@ -40,6 +40,9 @@ test('voice reuses the Gemini client and overlaps independent memory and knowled
   assert.match(source, /getGeminiClient\(key, 30_000\)/);
   assert.match(source, /knowledgePromise = retrieveLeoKnowledge/);
   assert.match(source, /await knowledgePromise/);
+  assert.match(source, /Server-Timing/);
+  assert.match(source, /speechMs = Date.now\(\) - speechStartedAt/);
+  assert.doesNotMatch(source, /new GoogleGenAI/);
   assert.match(client, /new GoogleGenAI/);
   assert.match(client, /clients\.get/);
 });
