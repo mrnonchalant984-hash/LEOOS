@@ -27,7 +27,7 @@ export function IntegrationDeploymentCard({ data, onUpdate, onDeploy }: {
     try {
       const response = await fetch(`/api/integrations/chat-status${data.project?.id ? `?project_id=${encodeURIComponent(data.project.id)}` : ''}`, { cache: 'no-store' });
       const body = await response.json(); if (!response.ok) throw new Error(body.error || 'Provider status could not be verified.');
-      onUpdate(body.needsConnectionCard === true ? body as IntegrationCardData : null);
+      onUpdate({ ...(body as IntegrationCardData), needsConnectionCard: true });
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Provider status could not be verified.'); }
     finally { setBusy(''); }
   }
