@@ -1,4 +1,7 @@
 import { adminSupabase } from '@/lib/auth';
+import { openConnectionConfig } from '@/lib/integrations/customer-connections';
+import { verifyProviderCredential } from '@/lib/integrations/provider-verification';
+import { getGitHubAppInstallationTokenForId } from '@/lib/mcp/github-app-auth';
 
 export type ChatIntegrationProvider = {
   provider: 'github' | 'vercel' | 'supabase';
@@ -12,32 +15,62 @@ export type ChatIntegrationProvider = {
 
 export async function getChatIntegrationStatus(userId: string, requestedProjectId?: string | null) {
   const db = adminSupabase();
-  const [{ data: rows, error }, { data: projectRows, error: projectError }] = await Promise.all([
-    db.from('user_integrations').select('provider,label,status,metadata,created_at')
+  const [{ data: rows, error }, projectResult] = await Promise.all([
+    db.from('user_integrations').select('provider,label,status,metadata,credential_ciphertext,created_at')
       .eq('user_id', userId).in('provider', ['github', 'vercel', 'supabase'])
       .order('created_at', { ascending: false }).limit(30),
     requestedProjectId
-      ? db.from('projects').select('id,project_name').eq('id', requestedProjectId).eq('user_id', userId).limit(1)
-      : db.from('projects').select('id,project_name').eq('user_id', userId).order('created_at', { ascending: false }).limit(1),
+      ? db.from('projects').select('id,project_name').eq('id', requestedProjectId).eq('user_id', userId).maybeSingle()
+      : db.from('projects').select('id,project_name').eq('user_id', userId).order('created_at', { ascending: false }).limit(1).maybeSingle(),
   ]);
-  if (error || projectError) throw new Error('Your provider connections or project ownership could not be verified.');
+  if (error || projectResult.error) throw new Error('Your provider connections or project ownership could not be verified.');
   const latest = new Map<string, Record<string, unknown>>();
   for (const row of rows || []) if (!latest.has(row.provider)) latest.set(row.provider, row as unknown as Record<string, unknown>);
   const github = latest.get('github');
   const githubMeta = github?.metadata && typeof github.metadata === 'object' ? github.metadata as Record<string, unknown> : {};
-  const githubIsApp = github?.status === 'verified' && githubMeta.auth_method === 'github_app';
+  let githubConnected = false;
+  if (github?.status === 'verified' && githubMeta.auth_method === 'github_app' && github?.credential_ciphertext) {
+    try {
+      const config = openConnectionConfig(String(github.credential_ciphertext));
+      const installationId = typeof config.installation_id === 'string' ? config.installation_id : '';
+      if (/^\d{1,20}$/.test(installationId) && typeof githubMeta.account_login === 'string') {
+        await getGitHubAppInstallationTokenForId(installationId);
+        githubConnected = true;
+      }
+    } catch { githubConnected = false; }
+  }
   const vercel = latest.get('vercel');
+  let vercelConnected = false;
+  let vercelSource: 'customer_account' | 'braverton_managed' | null = null;
+  let vercelName: string | null = null;
+  if (vercel?.status === 'verified' && vercel.credential_ciphertext) {
+    try {
+      const config = openConnectionConfig(String(vercel.credential_ciphertext));
+      vercelConnected = (await verifyProviderCredential('vercel', config)).status === 'verified';
+      if (vercelConnected) { vercelSource = 'customer_account'; vercelName = typeof vercel.label === 'string' ? vercel.label : null; }
+    } catch { vercelConnected = false; }
+  }
+  if (!vercelConnected && process.env.VERCEL_TOKEN?.trim()) {
+    try {
+      vercelConnected = (await verifyProviderCredential('vercel', { token: process.env.VERCEL_TOKEN.trim() })).status === 'verified';
+      if (vercelConnected) { vercelSource = 'braverton_managed'; vercelName = 'Braverton managed Vercel'; }
+    } catch { vercelConnected = false; }
+  }
   const supabase = latest.get('supabase');
-  const vercelPlatform = Boolean(process.env.VERCEL_TOKEN?.trim());
+  let supabaseConnected = false;
+  if (supabase?.status === 'verified' && supabase.credential_ciphertext) {
+    try { supabaseConnected = (await verifyProviderCredential('supabase', openConnectionConfig(String(supabase.credential_ciphertext))).status === 'verified'; }
+    catch { supabaseConnected = false; }
+  }
   const providers: ChatIntegrationProvider[] = [
-    { provider: 'github', status: githubIsApp ? 'connected' : github ? 'needs_attention' : 'missing', connected: Boolean(githubIsApp), accountName: githubIsApp && typeof githubMeta.account_login === 'string' ? githubMeta.account_login : null, source: githubIsApp ? 'customer_account' : null, required: true, connectAction: 'github_app' },
-    { provider: 'vercel', status: vercel?.status === 'verified' || vercelPlatform ? 'connected' : vercel ? 'needs_attention' : 'missing', connected: vercel?.status === 'verified' || vercelPlatform, accountName: vercelPlatform && vercel?.status !== 'verified' ? 'Braverton managed Vercel' : typeof vercel?.label === 'string' ? vercel.label : null, source: vercel?.status === 'verified' ? 'customer_account' : vercelPlatform ? 'braverton_managed' : null, required: true, connectAction: 'vercel_oauth' },
-    { provider: 'supabase', status: supabase?.status === 'verified' ? 'connected' : supabase ? 'needs_attention' : 'missing', connected: supabase?.status === 'verified', accountName: typeof supabase?.label === 'string' && supabase.status === 'verified' ? supabase.label : null, source: supabase?.status === 'verified' ? 'customer_account' : null, required: false, connectAction: 'supabase_credentials' },
+    { provider: 'github', status: githubConnected ? 'connected' : github ? 'needs_attention' : 'missing', connected: githubConnected, accountName: githubConnected && typeof githubMeta.account_login === 'string' ? githubMeta.account_login : null, source: githubConnected ? 'customer_account' : null, required: true, connectAction: 'github_app' },
+    { provider: 'vercel', status: vercelConnected ? 'connected' : vercel ? 'needs_attention' : 'missing', connected: vercelConnected, accountName: vercelName, source: vercelSource, required: true, connectAction: 'vercel_oauth' },
+    { provider: 'supabase', status: supabaseConnected ? 'connected' : supabase ? 'needs_attention' : 'missing', connected: supabaseConnected, accountName: supabaseConnected && typeof supabase?.label === 'string' ? supabase.label : null, source: supabaseConnected ? 'customer_account' : null, required: false, connectAction: 'supabase_credentials' },
   ];
-  const project = projectRows?.[0] ? { id: projectRows[0].id, name: projectRows[0].project_name } : null;
+  const project = projectResult.data ? { id: projectResult.data.id, name: projectResult.data.project_name } : null;
   return {
     checkedAt: new Date().toISOString(), project, providers,
     needsConnectionCard: providers.some(provider => !provider.connected),
-    canDeploy: providers.find(provider => provider.provider === 'github')!.connected && providers.find(provider => provider.provider === 'vercel')!.connected && Boolean(project),
+    canDeploy: githubConnected && vercelConnected && Boolean(project),
   };
 }
