@@ -82,7 +82,7 @@ test('rejects paid or unapproved model identifiers before calling a provider', a
   let calls = 0;
   await assert.rejects(
     generateWithExplicitFallback('openai/gpt-4o-mini', 'google/gemini-3.5-flash-lite', async () => { calls++; }, () => true),
-    /Only Gemini/i,
+    /approved Gemini|Only Gemini/i,
   );
   assert.equal(calls, 0);
   assert.throws(() => resolveModel('gemini-2.5-flash'), /free-tier Gemini registry/i);
