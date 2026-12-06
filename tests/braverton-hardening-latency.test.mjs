@@ -54,7 +54,7 @@ test('Bram build intent respects explicit user declines', async () => {
 test('Bram reminders and calendar are persisted behind owner-scoped APIs and RLS', async () => {
   const reminders = await read('app/api/bram/reminders/route.ts');
   const calendar = await read('app/api/bram/calendar/route.ts');
-  const migration = await read('supabase/migrations/20261206131000_bram_productivity_storage.sql');
+  const migration = await read('supabase/migrations/20261206150000_bram_productivity_core.sql');
   assert.match(reminders, /getProfile/);
   assert.match(reminders, /\.eq\('user_id', ctx\.user\.id\)/);
   assert.match(reminders, /validTimezone/);
@@ -98,4 +98,19 @@ test('Preview data capability is short-lived, project-bound and read-only', asyn
   assert.match(data, /claims\.projectId !== id/);
   assert.match(data, /resource !== 'project_summary'/);
   assert.doesNotMatch(data, /insert\(|update\(|delete\(/);
+});
+
+
+test('Workflow scheduling supports timezone-aware daily and weekly triggers without replacing durable workers', async () => {
+  const createRoute = await read('app/api/workflows/route.ts');
+  const updateRoute = await read('app/api/workflows/[id]/route.ts');
+  const schedule = await read('lib/workflow-schedule.ts');
+  const migration = await read('supabase/migrations/20261206150002_timezone_aware_workflow_scheduler.sql');
+  assert.match(createRoute, /'daily'/);
+  assert.match(createRoute, /'weekly'/);
+  assert.match(updateRoute, /nextWorkflowRunAt/);
+  assert.match(schedule, /Intl\.DateTimeFormat/);
+  assert.match(migration, /trigger_config->>'type' in \('interval','daily','weekly'\)/);
+  assert.match(migration, /for update skip locked/);
+  assert.match(migration, /grant execute on function public\.enqueue_due_workflows/);
 });
