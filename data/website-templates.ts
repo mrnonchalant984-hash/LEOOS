@@ -58,7 +58,6 @@ export function buildTemplateBuildPrompt(template: LeoTemplate): string {
     landing: 'Build a focused conversion landing page with a clear offer, audience/problem fit, benefits, proof only when supplied, objection handling, FAQ and one primary call to action.',
     cv: 'Build a professional CV/resume site with profile summary, experience, education, skills, selected projects and contact links using only supplied career facts.',
   };
-  const pages = template.pages.map((page, index) => `${index + 1}. ${page}`).join('\\n');
   const audience = template.suitableFor.join(', ');
   return [
     `Act as Bram, the lead product architect, senior UX designer and full-stack engineer. Build a production-quality ${template.type.replaceAll('_', ' ')} project using the “${template.name}” template as the starting design direction.`,
@@ -96,5 +95,5 @@ export function buildTemplateBuildPrompt(template: LeoTemplate): string {
     '5. Report exactly what was changed, what was tested, what remains blocked and the next actionable step. Do not deploy unless explicitly requested.',
     '',
     'Start by inspecting the current project and then implement this template as a cohesive, maintainable, production-ready first release. Keep all work attached to this Bram chat and its active project.'
-  ].join('\\n');
+  ].join('\n');
 }
