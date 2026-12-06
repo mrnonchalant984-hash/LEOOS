@@ -557,7 +557,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             setMessages(Array.isArray(parsed) ? parsed : []);
           } catch { setMessages([]); }
         }
-        const oauthReturn = new URLSearchParams(window.location.search).get('oauth') === 'connected';
+        const oauthReturn = Boolean(new URLSearchParams(window.location.search).get('oauth'));
         if (oauthReturn || serverMessages.some((item: Msg) => Boolean(item.integrationCard))) {
           try {
             const cardProjectId = [...serverMessages].reverse().find((item: Msg) => item.integrationCard?.project?.id)?.integrationCard?.project?.id;
