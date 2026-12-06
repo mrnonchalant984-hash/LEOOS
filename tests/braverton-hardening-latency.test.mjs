@@ -85,6 +85,10 @@ test('Calendar and reminder tools require explicit specialist capabilities and u
   const registry = await read('lib/agents/registry.ts');
   assert.match(tools, /bram_calendar_create_event/);
   assert.match(tools, /bram_reminder_create/);
+  const chat = await read('app/api/chat/route.ts');
+  assert.match(chat, /productivityWorkflow/);
+  assert.match(chat, /PRODUCTIVITY: The signed-in user explicitly asked/);
+  assert.match(tools, /agentPolicy\\?\.agentId && !\['calendar', 'bram'\]/);
   assert.match(manager, /permissions\.has\('calendar_write'\)/);
   assert.match(manager, /permissions\.has\('reminder_write'\)/);
   assert.match(registry, /'reminder_read','reminder_write'/);
