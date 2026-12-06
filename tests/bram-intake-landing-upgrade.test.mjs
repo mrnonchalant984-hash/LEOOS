@@ -42,7 +42,8 @@ test('workspace client binds created project into state and URL, and persists th
   assert.match(widget, /searchParams\.set\("project_id"/);
   assert.match(widget, /fetch\("\/api\/bram\/workspace"/);
   assert.match(widget, /Saved to \{workProject\.name\}/);
-  assert.match(widget, /Open Workspace/);
+  assert.doesNotMatch(widget, /Open Workspace/);
+  assert.match(widget, /Project linked/);
   assert.match(widget, /friendlyToolActivityLabel\(event\.tool_name\)/);
   assert.equal(widget.includes('{event.tool_name}</span>'), false);
   assert.match(entry, /initialProjectId=\{params\.get\("project_id"\)/);
@@ -78,7 +79,7 @@ test('intake project creation is idempotent for an already-linked verified proje
 });
 
 test('tool output requires signed-in user and verified projectId before returning success', () => {
-  assert.match(read('../lib/ai/tool-orchestrator.ts'), /You must be signed in to save a project/);
+  assert.match(read('../lib/ai/tool-orchestrator.ts'), /User is not signed in\. Please sign in to save your project\./);
   assert.match(read('../lib/ai/tool-orchestrator.ts'), /create_project: true/);
   assert.match(read('../lib/ai/tool-orchestrator.ts'), /result\.success !== true/);
   assert.match(read('../lib/ai/tool-orchestrator.ts'), /success: true, projectId, projectName/);
