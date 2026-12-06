@@ -1,4 +1,4 @@
-import WebIde from '@/components/ide/WebIde';
+import { redirect } from 'next/navigation';
 
 type WorkspaceIdePageProps = {
   params: Promise<{ workspaceId: string }>;
@@ -7,5 +7,7 @@ type WorkspaceIdePageProps = {
 
 export default async function WorkspaceIdePage({ params, searchParams }: WorkspaceIdePageProps) {
   const [{ workspaceId }, query] = await Promise.all([params, searchParams]);
-  return <WebIde workspaceId={workspaceId} initialSessionId={query.session_id || ''} />;
+  const target = new URLSearchParams({ project_id: workspaceId, intent: 'ide' });
+  if (query.session_id) target.set('session_id', query.session_id);
+  redirect('/app?' + target.toString());
 }
