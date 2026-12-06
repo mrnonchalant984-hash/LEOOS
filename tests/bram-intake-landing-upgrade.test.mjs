@@ -89,8 +89,8 @@ test('website project setup creates and links the canonical projects row before 
   assert.match(setup, /rpc\('create_project_with_limit_v2'/);
   assert.match(setup, /from\('projects'\)[\s\S]*select\('id,project_name,type'\)/);
   assert.ok(setup.includes(".eq('id', sourceProject.id).eq('user_id', ctx.user.id)"));
-  assert.match(setup, /source_project_id: verifiedSource\\.id/);
-  assert.match(setup, /linked\\.source_project_id !== verifiedSource\\.id/);
+  assert.match(setup, /source_project_id: verifiedSource\.id/);
+  assert.match(setup, /linked\.source_project_id !== verifiedSource\.id/);
   assert.match(setup, /projectContext: \{ projectId: verifiedSource\.id/);
 });
 
