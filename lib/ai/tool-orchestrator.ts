@@ -568,7 +568,7 @@ export async function createUserAssistantTools(
       return { text: JSON.stringify({ events: data || [], count: data?.length || 0, timezone_context: 'Timestamps are ISO-8601 instants; render them in each event timezone.' }) };
     }
     if (reference.kind === 'bram_calendar_create_event') {
-      if (agentPolicy?.agentId !== 'calendar' || !/\b(schedule|create|add|book|put)\b/i.test(agentPolicy?.userMessage || options?.userMessage || '')) return { text: 'Calendar event creation requires an explicit scheduling request through Bram or the Calendar Agent.', isError: true };
+      if ((agentPolicy?.agentId && !['calendar', 'bram'].includes(agentPolicy.agentId)) || !/\b(schedule|create|add|book|put)\b/i.test(agentPolicy?.userMessage || options?.userMessage || '')) return { text: 'Calendar event creation requires an explicit scheduling request through Bram or the Calendar Agent.', isError: true };
       const title = typeof args.title === 'string' ? args.title.trim() : '';
       const start = typeof args.starts_at === 'string' ? new Date(args.starts_at) : null;
       const end = typeof args.ends_at === 'string' ? new Date(args.ends_at) : null;
@@ -580,7 +580,7 @@ export async function createUserAssistantTools(
       return { text: JSON.stringify({ event: data, persisted: true }) };
     }
     if (reference.kind === 'bram_calendar_update_event') {
-      if (agentPolicy?.agentId !== 'calendar' || !/\b(update|edit|move|reschedule)\b/i.test(agentPolicy?.userMessage || options?.userMessage || '')) return { text: 'Calendar updates require explicit user intent through the Calendar Agent.', isError: true };
+      if ((agentPolicy?.agentId && !['calendar', 'bram'].includes(agentPolicy.agentId)) || !/\b(update|edit|move|reschedule)\b/i.test(agentPolicy?.userMessage || options?.userMessage || '')) return { text: 'Calendar updates require explicit user intent through the Calendar Agent.', isError: true };
       const id = typeof args.id === 'string' ? args.id : '';
       const title = typeof args.title === 'string' ? args.title.trim() : '';
       const start = typeof args.starts_at === 'string' ? new Date(args.starts_at) : null;
@@ -593,7 +593,7 @@ export async function createUserAssistantTools(
       return { text: JSON.stringify({ event: data, persisted: true }) };
     }
     if (reference.kind === 'bram_calendar_delete_event') {
-      if (agentPolicy?.agentId !== 'calendar' || !/\b(cancel|delete|remove)\b/i.test(agentPolicy?.userMessage || options?.userMessage || '')) return { text: 'Calendar deletion requires explicit cancellation intent through the Calendar Agent.', isError: true };
+      if ((agentPolicy?.agentId && !['calendar', 'bram'].includes(agentPolicy.agentId)) || !/\b(cancel|delete|remove)\b/i.test(agentPolicy?.userMessage || options?.userMessage || '')) return { text: 'Calendar deletion requires explicit cancellation intent through the Calendar Agent.', isError: true };
       const id = typeof args.id === 'string' ? args.id : '';
       if (!/^[0-9a-f-]{36}$/i.test(id)) return { text: 'Provide a valid event ID.', isError: true };
       const { data, error } = await db.from('bram_calendar_events').delete().eq('id', id).eq('user_id', userId).select('id').maybeSingle();
