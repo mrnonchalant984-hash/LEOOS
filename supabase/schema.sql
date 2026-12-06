@@ -130,7 +130,7 @@ grant execute on function public.apply_verified_subscription_payment(text, times
 
 create table if not exists projects (id uuid primary key default gen_random_uuid(), user_id uuid not null references profiles(id) on delete cascade, project_name text not null, type text, file_url text, files jsonb default '{}'::jsonb, status text default 'draft', progress integer default 0, created_at timestamptz default now());
 create table if not exists admin_logs (id uuid primary key default gen_random_uuid(), user_id uuid not null references profiles(id) on delete cascade, action text not null, ip_address text, device text, created_at timestamptz default now());
-create table if not exists chats_v2 (id uuid primary key default gen_random_uuid(), user_id uuid not null references profiles(id) on delete cascade, title text default 'New chat', messages jsonb not null default '[]'::jsonb, created_at timestamptz default now(), updated_at timestamptz default now());
+create table if not exists chats_v2 (id uuid primary key default gen_random_uuid(), user_id uuid not null references profiles(id) on delete cascade, title text default 'New chat', messages jsonb not null default '[]'::jsonb, session_metadata jsonb not null default '{}'::jsonb, created_at timestamptz default now(), updated_at timestamptz default now());
 create table if not exists notifications (id uuid primary key default gen_random_uuid(), user_id uuid not null references profiles(id) on delete cascade, title text not null, body text not null, read boolean default false, created_at timestamptz default now());
 create table if not exists announcements (
   id uuid primary key default gen_random_uuid(),
