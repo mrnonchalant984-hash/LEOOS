@@ -58,13 +58,6 @@ import { BramWorkspacePreview } from "@/components/BramWorkspacePreview";
 import { ProjectImportCard } from "@/components/bram/ProjectImportCard";
 
 type BuildProgressState = { status: string; step: string; message: string; liveUrl?: string | null; events?: Array<{ id: string; message: string; status: string; created_at: string }> };
-type ProjectBuilderAction = {
-  projectType: string;
-  status: string;
-  message: string;
-  href?: string;
-  provider?: string;
-};
 type ChatDocument = {
   assetId: string;
   fileName: string;
@@ -82,7 +75,6 @@ type Msg = {
   image?: string;
   video?: string;
   assetId?: string;
-  projectBuilder?: ProjectBuilderAction;
   documents?: ChatDocument[];
   images?: ChatImage[];
   citations?: ChatCitation[];
@@ -1015,7 +1007,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             return false;
           }
         }) : [];
-        setMessages((m) => [...m, { role: "assistant", content: d.reply, projectBuilder: d.projectBuilder, ...(typeof d.image === "string" ? { image: d.image } : {}), ...(typeof d.assetId === "string" ? { assetId: d.assetId } : {}), ...(citations.length ? { citations } : {}) }]);
+        setMessages((m) => [...m, { role: "assistant", content: d.reply, ...(typeof d.image === "string" ? { image: d.image } : {}), ...(typeof d.assetId === "string" ? { assetId: d.assetId } : {}), ...(citations.length ? { citations } : {}) }]);
         if (d.projectContext && typeof d.projectContext.projectId === "string" && /^[0-9a-f-]{36}$/i.test(d.projectContext.projectId)) {
           const boundProject = { id: d.projectContext.projectId, name: typeof d.projectContext.projectName === "string" ? d.projectContext.projectName : "New project" };
           setWorkProject(boundProject);
@@ -2332,20 +2324,6 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
               </button>;
             })}
           </div>}
-          {m.projectBuilder && (
-            <div className="mt-3 rounded-xl border border-white/10 bg-white/[.04] p-3">
-              <p className="text-xs font-semibold uppercase text-[var(--gold)]">
-                {m.projectBuilder.projectType.replaceAll("_", " ")} · {m.projectBuilder.status.replaceAll("_", " ")}
-              </p>
-              <p className="mt-1 text-xs text-zinc-400">{m.projectBuilder.message}</p>
-              {m.projectBuilder.href && (
-                <a href={m.projectBuilder.href} className="mt-3 inline-flex rounded-lg bg-[var(--gold)] px-3 py-2 text-xs font-bold text-black">
-                  {m.projectBuilder.status === "plan_upgrade" ? "View plans" : m.projectBuilder.status === "sign_in_required" ? "Sign in" : "Start project setup"}
-                </a>
-              )}
-              {m.projectBuilder.provider && <p className="mt-2 text-[10px] text-zinc-600">Provider: {m.projectBuilder.provider}</p>}
-            </div>
-          )}
           {m.image && (
             <a href={m.image} target="_blank" rel="noreferrer" aria-label="Open saved generated image">
               <Image
