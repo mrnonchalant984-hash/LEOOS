@@ -2338,7 +2338,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
               }}/><span>{item.text}</span></label>;
             })}
             {!workProject && <p className="mt-2 text-[10px] text-zinc-500">Create or connect a project to persist checklist progress.</p>}
-            {workProject && <div className="mt-3 flex flex-wrap items-center justify-between gap-2"><span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/20 bg-emerald-400/[.06] px-2.5 py-1 text-[10px] font-medium text-emerald-200"><CheckCircle2 size={12}/> Saved to {workProject.name}</span><a href={`/projects/${encodeURIComponent(workProject.id)}`} className="inline-flex items-center gap-1 text-[10px] font-semibold text-[var(--gold)] hover:text-white">Open Workspace <ChevronRight size={12}/></a></div>}
+            {workProject && <div className="mt-3 flex flex-wrap items-center justify-between gap-2"><span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/20 bg-emerald-400/[.06] px-2.5 py-1 text-[10px] font-medium text-emerald-200"><CheckCircle2 size={12}/> Saved to {workProject.name}</span><span className="text-[10px] text-zinc-500">Project linked</span></div>}
           </section>}
           {m.role === "assistant" && m.content.trim() && /\b(?:create|make|generate|export|download|save|provide|give me)\b.{0,60}\b(?:pdf|docx|word document|document file)\b|\b(?:pdf|docx)\b.{0,40}\b(?:file|download|export)\b/i.test(messages.slice(0, i).reverse().find(item => item.role === "user")?.content || "") && <div className="mt-3 flex flex-wrap gap-2" aria-label="Requested document exports">
             {(["pdf", "docx", "txt"] as const).map(format => {
