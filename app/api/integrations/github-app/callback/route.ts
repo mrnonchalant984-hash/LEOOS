@@ -7,8 +7,8 @@ import { sealConnectionConfig } from '@/lib/integrations/customer-connections';
 
 export const runtime = 'nodejs';
 
-function redirect(request: NextRequest, status: string) {
-  const target = new URL('/integrations', request.nextUrl.origin);
+function redirect(request: NextRequest, status: string, returnTo = '/integrations') {
+  const target = new URL(returnTo === '/app' ? '/app' : '/integrations', request.nextUrl.origin);
   target.searchParams.set('oauth', status);
   target.searchParams.set('provider', 'github');
   return NextResponse.redirect(target, { status: 303 });
@@ -34,17 +34,18 @@ export async function GET(request: NextRequest) {
   if (stateError || !stateRow || stateRow.metadata?.auth_method !== 'github_app_installation') {
     return redirect(request, 'github_app_invalid_or_expired_state');
   }
+  const returnTo = stateRow.metadata?.return_to === '/app' ? '/app' : '/integrations';
   const { data: consumed } = await db.from('integration_oauth_states')
     .update({ used_at: new Date().toISOString() })
     .eq('id', stateRow.id)
     .is('used_at', null)
     .select('id')
     .maybeSingle();
-  if (!consumed) return redirect(request, 'github_app_state_already_used');
+  if (!consumed) return redirect(request, 'github_app_state_already_used', returnTo);
 
   const appId = process.env.GITHUB_APP_ID?.trim() || '';
   const privateKey = process.env.GITHUB_APP_PRIVATE_KEY?.trim() || '';
-  if (!/^\d{1,20}$/.test(appId) || !privateKey) return redirect(request, 'github_app_not_configured');
+  if (!/^\d{1,20}$/.test(appId) || !privateKey) return redirect(request, 'github_app_not_configured', returnTo);
 
   try {
     const jwt = createGitHubAppJwt(appId, privateKey);
@@ -78,7 +79,7 @@ export async function GET(request: NextRequest) {
       || installation.suspended_at
       || permissions.contents !== 'write'
       || !canCreateRepositories) {
-      return redirect(request, 'github_app_permissions_incomplete');
+      return redirect(request, 'github_app_permissions_incomplete', returnTo);
     }
 
     // Prove the installation can mint an installation token before marking it verified.
@@ -97,7 +98,7 @@ export async function GET(request: NextRequest) {
     });
     const tokenPayload = await tokenResponse.json().catch(() => ({})) as { token?: string };
     if (!tokenResponse.ok || typeof tokenPayload.token !== 'string' || !tokenPayload.token) {
-      return redirect(request, 'github_app_token_exchange_failed');
+      return redirect(request, 'github_app_token_exchange_failed', returnTo);
     }
 
     const config = {
@@ -126,7 +127,7 @@ export async function GET(request: NextRequest) {
       last_verified_at: new Date().toISOString(),
       last_error_code: null,
     }, { onConflict: 'user_id,provider,label' });
-    if (saveError) return redirect(request, 'github_app_save_failed');
+    if (saveError) return redirect(request, 'github_app_save_failed', returnTo);
 
     const { data: resumeRow } = await db.from('bram_oauth_resumptions')
       .select('id,user_id,session_id,request_id,continuation')
@@ -155,20 +156,20 @@ export async function GET(request: NextRequest) {
           if (resumed.ok) {
             await db.from('bram_oauth_resumptions').update({ status: 'resumed', resumed_at: new Date().toISOString() })
               .eq('id', resumeRow.id).eq('user_id', stateRow.user_id);
-            return redirect(request, 'connected_request_resumed');
+            return redirect(request, 'connected_request_resumed', returnTo);
           }
           await db.from('bram_oauth_resumptions').update({ status: 'failed' })
             .eq('id', resumeRow.id).eq('user_id', stateRow.user_id);
-          return redirect(request, 'connected_request_resume_failed');
+          return redirect(request, 'connected_request_resume_failed', returnTo);
         } catch {
           await db.from('bram_oauth_resumptions').update({ status: 'failed' })
             .eq('id', resumeRow.id).eq('user_id', stateRow.user_id);
-          return redirect(request, 'connected_request_resume_failed');
+          return redirect(request, 'connected_request_resume_failed', returnTo);
         }
       }
     }
-    return redirect(request, 'connected');
+    return redirect(request, 'connected', returnTo);
   } catch {
-    return redirect(request, 'github_app_verification_failed');
+    return redirect(request, 'github_app_verification_failed', returnTo);
   }
 }
