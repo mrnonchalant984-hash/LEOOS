@@ -49,7 +49,9 @@ test('Leo chat reuses curated knowledge retrieval and account-approved tools wit
 
 test('chat builder readiness recognizes verified account-scoped GitHub and Vercel connections', () => {
   assert.match(readiness, /from\('user_integrations'\)/);
-  assert.match(readiness, /eq\('status', 'verified'\)/);
+  assert.match(readiness, /githubAppConnected/);
+  assert.match(readiness, /auth_method === 'github_app'/);
+  assert.match(readiness, /vercelUserConnected/);
   assert.match(readiness, /GITHUB_TOKEN/);
   assert.match(readiness, /VERCEL_TOKEN/);
 });
