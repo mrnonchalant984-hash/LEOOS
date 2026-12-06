@@ -11,8 +11,9 @@ export class ModelProviderError extends Error {
 }
 
 const MODEL_PRESETS: Record<string, { name: string; provider: ModelProvider; model: string; capabilities: string[] }> = {
-  'google/gemini-3.1-flash-lite': { name: 'Gemini 3.1 Flash-Lite (Free tier)', provider: 'google', model: 'gemini-3.1-flash-lite', capabilities: ['text', 'tools', 'multimodal'] },
-  'google/gemini-2.5-flash': { name: 'Gemini 2.5 Flash (Free tier fallback)', provider: 'google', model: 'gemini-2.5-flash', capabilities: ['text', 'tools', 'multimodal', 'web_search'] },
+  'google/gemini-3.8-flash': { name: 'Gemini 3.8 Flash (Free tier)', provider: 'google', model: 'gemini-3.8-flash', capabilities: ['text', 'tools', 'multimodal'] },
+  'google/gemini-3.5-flash-lite': { name: 'Gemini 3.5 Flash-Lite (Free tier fallback)', provider: 'google', model: 'gemini-3.5-flash-lite', capabilities: ['text', 'tools', 'multimodal'] },
+  'google/gemini-3.1-flash-lite': { name: 'Gemini 3.1 Flash-Lite (legacy compatibility)', provider: 'google', model: 'gemini-3.1-flash-lite', capabilities: ['text', 'tools', 'multimodal'] },
 };
 
 export function normalizeGeminiModelId(modelName: string) { return modelName.trim(); }
@@ -49,7 +50,7 @@ export function getModelProviderStatus() {
   });
 }
 
-const SUPPORTED_GEMINI_TEXT_MODELS = new Set(['gemini-3.1-flash-lite', 'gemini-2.5-flash']);
+const SUPPORTED_GEMINI_TEXT_MODELS = new Set(['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']);
 
 export function resolveModel(modelName: string): { provider: ModelProvider; model: string } {
   const normalized = modelName.trim();
@@ -62,7 +63,7 @@ export function resolveModel(modelName: string): { provider: ModelProvider; mode
     const provider = normalized.slice(0, separator);
     const model = normalized.slice(separator + 1);
     if (provider === 'google' && SUPPORTED_GEMINI_TEXT_MODELS.has(model)) return { provider: 'google', model: normalizeGeminiModelId(model) };
-    throw new ModelProviderError('Only Gemini models in the approved free tier are enabled: Gemini 3.1 Flash-Lite and Gemini 2.5 Flash.', 400);
+    throw new ModelProviderError('Only approved Gemini free-tier models are enabled: Gemini 3.8 Flash, Gemini 3.5 Flash-Lite, and legacy Gemini 3.1 Flash-Lite.', 400);
   }
   if (SUPPORTED_GEMINI_TEXT_MODELS.has(normalized)) return { provider: 'google', model: normalizeGeminiModelId(normalized) };
   throw new ModelProviderError('Choose a supported model from the free-tier Gemini registry.', 400);
@@ -71,7 +72,7 @@ export function resolveModel(modelName: string): { provider: ModelProvider; mode
 export function getDefaultTextModel(mode: 'chat' | 'reasoning' | 'research' = 'chat') {
   if (mode === 'research') {
     if (!configuredProvider('google')) throw new ModelProviderError('Gemini is not configured. Set GEMINI_API_KEY or GOOGLE_API_KEY before using Research.', 503);
-    return 'google/gemini-3.1-flash-lite';
+    return 'google/gemini-3.8-flash';
   }
   const configured = mode === 'reasoning'
     ? process.env.LEO_REASONING_MODEL?.trim() || process.env.LEO_CHAT_MODEL?.trim()
@@ -84,7 +85,7 @@ export function getDefaultTextModel(mode: 'chat' | 'reasoning' | 'research' = 'c
     } catch { /* Ignore paid, retired, or invalid overrides and use the free default. */ }
   }
   if (!configuredProvider('google')) throw new ModelProviderError('Gemini is not configured. Set GEMINI_API_KEY or GOOGLE_API_KEY before using Leo chat.', 503);
-  return 'google/gemini-3.1-flash-lite';
+  return 'google/gemini-3.8-flash';
 }
 
 export function isProviderConfigured(provider: ModelProvider) { return configuredProvider(provider); }
