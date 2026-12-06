@@ -6,8 +6,8 @@ import { getSafeFallbackModel } from '../lib/ai/provider-fallback.ts';
 test('model registry accepts supported Gemini models and rejects other providers', () => {
   assert.deepEqual(resolveModel('google/gemini-3.8-flash'), { provider: 'google', model: 'gemini-3.8-flash' });
   assert.deepEqual(resolveModel('gemini-3.5-flash-lite'), { provider: 'google', model: 'gemini-3.5-flash-lite' });
-  assert.throws(() => resolveModel('openai/gpt-4o-mini'), /only Gemini/i);
-  assert.throws(() => resolveModel('anthropic/claude-3-5-haiku-latest'), /only Gemini/i);
+  assert.throws(() => resolveModel('openai/gpt-4o-mini'), /approved Gemini|only Gemini/i);
+  assert.throws(() => resolveModel('anthropic/claude-3-5-haiku-latest'), /approved Gemini|only Gemini/i);
   assert.throws(() => resolveModel('gemini-2.0-flash'), /supported model/i);
 });
 
