@@ -104,7 +104,7 @@ test('Bram renders the integration card only after a real provider verification 
   assert.match(route, /requiredToolName: selectedTool\?\.name \|\| \(requireWebsiteIntakeTool \? 'save_website_intake' : 'get_project_integrations'\)/);
   assert.match(route, /payload\.needsConnectionCard === true/);
   assert.match(route, /integrationCard \? \{ integrationCard \} : \{\}/);
-  assert.match(route, /\(\?:\[a-zA-Z0-9-\]+\\\.\)\*/);
+  assert.ok(route.includes("(?:[a-zA-Z0-9-]+\\.)*"));
   assert.match(tools, /name: 'get_project_integrations'/);
   assert.match(tools, /reference\.kind === 'get_project_integrations'/);
   assert.match(tools, /getChatIntegrationStatus\(userId, projectId\)/);
