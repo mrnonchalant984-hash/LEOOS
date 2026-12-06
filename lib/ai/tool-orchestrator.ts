@@ -568,7 +568,7 @@ export async function createUserAssistantTools(
       return { text: JSON.stringify({ events: data || [], count: data?.length || 0, timezone_context: 'Timestamps are ISO-8601 instants; render them in each event timezone.' }) };
     }
     if (reference.kind === 'bram_calendar_create_event') {
-      if (agentPolicy?.agentId !== 'calendar' || !/\b(schedule|create|add|book|put)\b/i.test(agentPolicy?.userMessage || options?.userMessage || '')) return { text: 'Calendar event creation requires an explicit scheduling request through the Calendar Agent.', isError: true };
+      if (agentPolicy?.agentId !== 'calendar' || !/\b(schedule|create|add|book|put)\b/i.test(agentPolicy?.userMessage || options?.userMessage || '')) return { text: 'Calendar event creation requires an explicit scheduling request through Bram or the Calendar Agent.', isError: true };
       const title = typeof args.title === 'string' ? args.title.trim() : '';
       const start = typeof args.starts_at === 'string' ? new Date(args.starts_at) : null;
       const end = typeof args.ends_at === 'string' ? new Date(args.ends_at) : null;
