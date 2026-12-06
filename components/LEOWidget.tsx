@@ -1954,7 +1954,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         </div>)}
       </div>}
       {uploadingDocument && <p className="mb-2 text-xs text-zinc-500" role="status">Uploading attachment…</p>}
-      {/\\b(import|bring in|existing repo|existing project)\\b/i.test(input) && !/\\b(don't|do not|never)\\s+(want to\\s+)?import\\b/i.test(input) && <ProjectImportCard onImported={(project) => {
+      {/\b(import|bring in|existing repo|existing project)\b/i.test(input) && !/\b(don't|do not|never)\s+(want to\s+)?import\b/i.test(input) && <ProjectImportCard onImported={(project) => {
         setWorkProject(project);
         setWorkspaceMode("work");
         setInput("");
