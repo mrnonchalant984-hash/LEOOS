@@ -367,7 +367,8 @@ export async function POST(req: NextRequest) {
     // Sensitive platform writes are exposed only on a separate affirmative
     // turn after Bram has proposed the exact operation and asked for approval.
     const platformWriteWorkflow = Boolean(ctx && !customAgent && platformApprovalFollowUp);
-    const platformOperationsWorkflow = Boolean(ctx && !customAgent && (/\b(?:vercel|supabase|deployment logs?|build logs?|project settings?|database schema|schema inspection|migration history|applied migrations?)\b/i.test(message) || platformWriteIntent || platformApprovalFollowUp));
+    const integrationStatusWorkflow = Boolean(ctx && !customAgent && (explicitDeploymentIntent || /\b(?:check|verify|show|connect|review|inspect|status)\b.{0,100}\b(?:github|vercel|supabase|integrations?|services|deployment)\b|\b(?:github|vercel|supabase)\b.{0,80}\b(?:connect|connection|integration|status|deploy)\b/i.test(message)));
+    const platformOperationsWorkflow = Boolean(ctx && !customAgent && (integrationStatusWorkflow || /\b(?:vercel|supabase|deployment logs?|build logs?|project settings?|database schema|schema inspection|migration history|applied migrations?)\b/i.test(message) || platformWriteIntent || platformApprovalFollowUp));
     const accountReadWorkflow = Boolean(ctx && !customAgent && /\b(my account|my subscription|subscription status|billing history|payment history|my payments|my plan|what plan am i on|transaction history|renewal status)\b/i.test(message));
     const productivityWorkflow = Boolean(ctx && !customAgent && (/\b(calendar|meeting|appointment|reminder|remind me)\b/i.test(message) || /\b(schedule|book|reschedule|cancel|move)\b.{0,48}\b(meeting|appointment|event|reminder)\b/i.test(message)));
     const pricingWorkflow = Boolean(ctx && !customAgent && /\b(pric(?:e|ing)|plan|subscription|billing|cost|how much|promo|promotion)\b/i.test(message));
@@ -380,7 +381,7 @@ export async function POST(req: NextRequest) {
     // Explicit web research uses the authenticated Tavily-backed research tool,
     // not Gemini's native Search grounding (which is unavailable on the free tier).
     const webSearchRequested = !webResearchWorkflow && mode !== 'tools' && (requestedWebSearch === true || shouldUseWebSearch(message));
-    if (mode === "tools" || requestedCustomAgentId || buildMode || repositoryWorkflow || webResearchWorkflow || websiteWriteWorkflow || platformWriteWorkflow || platformOperationsWorkflow || pricingWorkflow) {
+    if (mode === "tools" || requestedCustomAgentId || buildMode || repositoryWorkflow || webResearchWorkflow || websiteWriteWorkflow || platformWriteWorkflow || platformOperationsWorkflow || integrationStatusWorkflow || pricingWorkflow) {
       if (!ctx) return NextResponse.json({ error: "Sign in to use account and approved MCP tools." }, { status: 401 });
       const limited = await enforceUserRateLimit(ctx.user.id, requestedCustomAgentId ? 'leo-custom-agent-run' : buildMode ? 'leo-chat-build' : repositoryWorkflow ? 'leo-chat-repository' : 'leo-chat-tools', 10, 60);
       if (limited) return limited;
@@ -693,6 +694,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         : "");
     let reply = "";
     let createdProjectContext: { projectId: string; projectName: string; websiteProjectId?: string } | null = null;
+    let integrationCard: Record<string, unknown> | null = null;
     const verifiedToolUrls: string[] = [];
     const sanitizeBramOutput = (text: string, verifiedUrls: string[] = []) =>
       text.replace(/https?:\/\/[a-zA-Z0-9-]+\.(?:braverton|vercel)\.app[^\s)]*/gi, url =>
@@ -826,7 +828,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           customAgentUsageId = usageId;
         }
       }
-      if (mode === "tools" || buildMode || repositoryWorkflow || webResearchWorkflow || websiteWriteWorkflow || platformWriteWorkflow || platformOperationsWorkflow || accountReadWorkflow || browserWorkflow || agentOrchestrationWorkflow || productivityWorkflow || pricingWorkflow) {
+      if (mode === "tools" || buildMode || repositoryWorkflow || webResearchWorkflow || websiteWriteWorkflow || platformWriteWorkflow || platformOperationsWorkflow || integrationStatusWorkflow || accountReadWorkflow || browserWorkflow || agentOrchestrationWorkflow || productivityWorkflow || pricingWorkflow) {
         if (!ctx) return NextResponse.json({ error: "Sign in to use account and approved MCP tools." }, { status: 401 });
         let specialistDelegationCount = 0;
         const available = await createUserAssistantTools(ctx.user.id, {
@@ -893,6 +895,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
                 const payload = JSON.parse(toolResult.text) as Record<string, unknown>;
                 const context = payload.projectContext && typeof payload.projectContext === 'object' ? payload.projectContext as Record<string, unknown> : null;
                 const project = payload.project && typeof payload.project === 'object' ? payload.project as Record<string, unknown> : null;
+                if (toolName === 'get_project_integrations' && payload.needsConnectionCard === true && Array.isArray(payload.providers)) integrationCard = payload;
                 const sourceId = payload.success === true && typeof payload.projectId === 'string'
                   ? payload.projectId
                   : typeof context?.projectId === 'string' ? context.projectId : typeof project?.source_project_id === 'string' ? project.source_project_id : '';
@@ -922,7 +925,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
             return toolResult;
           },
           maxToolCalls: selectedTool ? 1 : 6,
-          ...((selectedTool?.name || (requireWebsiteIntakeTool ? 'save_website_intake' : undefined)) ? { requiredToolName: selectedTool?.name || 'save_website_intake' } : {}),
+          ...((selectedTool?.name || (requireWebsiteIntakeTool ? 'save_website_intake' : integrationStatusWorkflow ? 'get_project_integrations' : undefined)) ? { requiredToolName: selectedTool?.name || (requireWebsiteIntakeTool ? 'save_website_intake' : 'get_project_integrations') } : {}),
         }), undefined, { shouldFallbackOnError: () => !request.signal?.aborted });
         const response = outcome.result;
         citations = (response.sources || []).flatMap(source => {
@@ -1030,7 +1033,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
       const messages = [
         ...history,
         { role: "user" as const, content: message, ...(documentAssetIds.length ? { document_asset_ids: documentAssetIds, documents: attachedDocumentCards } : {}), ...(imageAssetIds.length ? { image_asset_ids: imageAssetIds, images: attachedImageCards } : {}) },
-        { role: "assistant" as const, content: reply, ...(createdProjectContext ? { projectContext: createdProjectContext } : {}), ...(citations.length ? { citations } : {}), ...(generatedImage ? { image: generatedImage.image, assetId: generatedImage.assetId } : {}) },
+        { role: "assistant" as const, content: reply, ...(createdProjectContext ? { projectContext: createdProjectContext } : {}), ...(integrationCard ? { integrationCard } : {}), ...(citations.length ? { citations } : {}), ...(generatedImage ? { image: generatedImage.image, assetId: generatedImage.assetId } : {}) },
       ];
       const chat = {
         title: message.slice(0, 60),
@@ -1072,6 +1075,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
     return NextResponse.json({
       reply: safeReply,
       ...(createdProjectContext ? { projectContext: createdProjectContext, session_metadata: { projectContext: createdProjectContext } } : {}),
+      ...(integrationCard ? { integrationCard } : {}),
       ...(citations.length ? { citations } : {}),
       mode,
       agentSuggestions,
