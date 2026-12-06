@@ -49,3 +49,53 @@ test('Bram build intent respects explicit user declines', async () => {
   assert.match(source, /explicitlyDeclinesBuild/);
   assert.match(source, /!explicitlyDeclinesBuild/);
 });
+
+
+test('Bram reminders and calendar are persisted behind owner-scoped APIs and RLS', async () => {
+  const reminders = await read('app/api/bram/reminders/route.ts');
+  const calendar = await read('app/api/bram/calendar/route.ts');
+  const migration = await read('supabase/migrations/20261206131000_bram_productivity_storage.sql');
+  assert.match(reminders, /getProfile/);
+  assert.match(reminders, /\.eq\('user_id', ctx\.user\.id\)/);
+  assert.match(reminders, /validTimezone/);
+  assert.match(calendar, /getProfile/);
+  assert.match(calendar, /\.eq\('user_id', ctx\.user\.id\)/);
+  assert.match(calendar, /endsAt <= startsAt/);
+  for (const token of ['bram_reminders','bram_reminder_deliveries','bram_calendar_events','enable row level security','auth.uid()','claim_due_bram_reminders','for update skip locked','service_role']) {
+    assert.ok(migration.toLowerCase().includes(token.toLowerCase()), `missing ${token}`);
+  }
+});
+
+test('Bram scheduler is opt-in and delivery endpoint uses a constant-time secret comparison', async () => {
+  const worker = await read('app/api/cron/bram-productivity/route.ts');
+  const workflow = await read('.github/workflows/bram-productivity.yml');
+  assert.match(worker, /timingSafeEqual/);
+  assert.match(worker, /claim_due_bram_reminders/);
+  assert.match(worker, /retry_scheduled/);
+  assert.match(workflow, /BRAM_PRODUCTIVITY_SCHEDULER_ENABLED == 'true'/);
+  assert.match(workflow, /BRAM_SCHEDULER_SECRET/);
+});
+
+test('Calendar and reminder tools require explicit specialist capabilities and user intent', async () => {
+  const tools = await read('lib/ai/tool-orchestrator.ts');
+  const manager = await read('lib/agents/manager.ts');
+  const registry = await read('lib/agents/registry.ts');
+  assert.match(tools, /bram_calendar_create_event/);
+  assert.match(tools, /bram_reminder_create/);
+  assert.match(manager, /permissions\.has\('calendar_write'\)/);
+  assert.match(manager, /permissions\.has\('reminder_write'\)/);
+  assert.match(registry, /'reminder_read','reminder_write'/);
+});
+
+test('Preview data capability is short-lived, project-bound and read-only', async () => {
+  const token = await read('app/api/workspaces/[id]/preview/data-token/route.ts');
+  const data = await read('app/api/workspaces/[id]/preview/data/route.ts');
+  assert.match(token, /exp: now \+ 300/);
+  assert.match(token, /eq\('user_id', context\.user\.id\)/);
+  assert.match(token, /previewOrigin/);
+  assert.match(data, /timingSafeEqual/);
+  assert.match(data, /project_summary:read/);
+  assert.match(data, /claims\.projectId !== id/);
+  assert.match(data, /resource !== 'project_summary'/);
+  assert.doesNotMatch(data, /insert\(|update\(|delete\(/);
+});
