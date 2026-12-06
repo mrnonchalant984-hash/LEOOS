@@ -22,6 +22,8 @@ test('Bram reminders and calendar APIs are authenticated, rate-limited and accou
   assert.match(reminders, /Request origin is invalid/);
   assert.match(migration, /enable row level security/i);
   assert.match(migration, /claim_due_bram_reminders/);
+  assert.match(migration, /revoke all on public\.bram_reminders from authenticated/);
+  assert.match(migration, /revoke all on public\.bram_reminder_deliveries from authenticated/);
   assert.doesNotMatch(migration, /create extension if not exists pg_cron/i);
 });
 
