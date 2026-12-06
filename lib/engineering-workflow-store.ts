@@ -152,6 +152,9 @@ export async function updateWorkflowStage(
   const current = await getEngineeringWorkflow(ownerUserId, workflowId);
   if (current.error || !current.data) return { data: null, error: current.error || 'Workflow not found.' };
   if (current.data.status === 'CANCELLED') return { data: null, error: 'Cancelled workflows cannot be updated.' };
+  if (status === 'COMPLETED' && (!details.artifacts || Object.keys(details.artifacts).length === 0)) {
+    return { data: null, error: 'A stage cannot be marked complete without evidence artifacts from the actual backend action.' };
+  }
 
   const stages = transitionStage(current.data.stages, stageId, status, details);
   const derived = deriveWorkflowStatus(stages);
