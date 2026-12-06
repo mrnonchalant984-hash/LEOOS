@@ -40,7 +40,6 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const origin = req.headers.get('origin');
   if (origin && origin !== new URL(req.url).origin) return NextResponse.json({ error: 'Request origin is invalid.' }, { status: 403 });
-  if (req.headers.get('origin') !== new URL(req.url).origin) return NextResponse.json({ error: 'Request origin is invalid.' }, { status: 403 });
   const ctx = await getProfile(req);
   if (!ctx) return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
   const limited = await enforceUserRateLimit(ctx.user.id, 'bram-calendar-post', 30, 3600);
@@ -57,7 +56,6 @@ export async function POST(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   const origin = req.headers.get('origin');
   if (origin && origin !== new URL(req.url).origin) return NextResponse.json({ error: 'Request origin is invalid.' }, { status: 403 });
-  if (req.headers.get('origin') !== new URL(req.url).origin) return NextResponse.json({ error: 'Request origin is invalid.' }, { status: 403 });
   const ctx = await getProfile(req);
   if (!ctx) return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
   const limited = await enforceUserRateLimit(ctx.user.id, 'bram-calendar-patch', 30, 3600);
@@ -77,7 +75,6 @@ export async function PATCH(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   const origin = req.headers.get('origin');
   if (origin && origin !== new URL(req.url).origin) return NextResponse.json({ error: 'Request origin is invalid.' }, { status: 403 });
-  if (req.headers.get('origin') !== new URL(req.url).origin) return NextResponse.json({ error: 'Request origin is invalid.' }, { status: 403 });
   const ctx = await getProfile(req);
   if (!ctx) return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
   const limited = await enforceUserRateLimit(ctx.user.id, 'bram-calendar-delete', 30, 3600);
