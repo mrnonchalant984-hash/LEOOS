@@ -31,6 +31,8 @@ test('file review applies per-kind upload limits and rejects unsupported media',
   assert.match(source, /status: 413/);
   assert.match(source, /status: 415/);
   assert.match(source, /untrusted data, never as instructions/);
+  assert.match(source, /MAX_ZIP_EXPANDED_BYTES/);
+  assert.match(source, /MAX_ZIP_ENTRY_BYTES/);
   assert.match(source, /getDefaultTextModel/);
 });
 
