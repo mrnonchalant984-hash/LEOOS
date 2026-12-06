@@ -37,6 +37,14 @@ function allowedTool(agent: AgentDefinition, toolName: string, task: string) {
   if (toolName === 'list_projects' || toolName === 'get_project_status') return permissions.has('project_read');
   if (toolName === 'get_project_files') return permissions.has('project_read') || permissions.has('file_read');
   if (toolName === 'get_build_status') return permissions.has('deployment') || permissions.has('devops');
+
+  if (toolName === 'bram_calendar_list_events') return agent.id === 'calendar' && permissions.has('calendar_read');
+  if (toolName === 'bram_calendar_create_event') return agent.id === 'calendar' && permissions.has('calendar_write') && /\\b(schedule|create|add|book|put)\\b/i.test(task);
+  if (toolName === 'bram_calendar_update_event') return agent.id === 'calendar' && permissions.has('calendar_write') && /\\b(update|edit|move|reschedule)\\b/i.test(task);
+  if (toolName === 'bram_calendar_delete_event') return agent.id === 'calendar' && permissions.has('calendar_write') && /\\b(cancel|delete|remove)\\b/i.test(task);
+  if (toolName === 'bram_reminder_list') return permissions.has('reminder_read');
+  if (toolName === 'bram_reminder_create') return permissions.has('reminder_write') && /\\b(remind|reminder|alert|notify)\\b/i.test(task);
+  if (toolName === 'bram_reminder_cancel') return permissions.has('reminder_write') && /\\b(cancel|delete|remove|stop)\\b/i.test(task);
   if (toolName === 'run_project_operation') return permissions.has('test_execute') || (agent.id === 'bram' && (permissions.has('file_write') || permissions.has('website_builder')));
   if (toolName === 'get_project_operation_status') return permissions.has('test_execute') || agent.id === 'bram';
   if (toolName === 'web_research') return permissions.has('web_search');
