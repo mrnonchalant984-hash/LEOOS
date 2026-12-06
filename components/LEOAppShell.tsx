@@ -30,14 +30,13 @@ function getServerSidebarCollapsed() { return false; }
 type NavItem = readonly [string, string, typeof LayoutDashboard];
 const groups: { label: string; items: NavItem[] }[] = [
   { label: 'Workspace', items: [
-    ['Overview','/dashboard',LayoutDashboard], ['Projects','/projects',FolderKanban], ['Engineering','/engineering',Workflow], ['AI Studio','/studio',Image], ['Bram workspace','/app',Bot],
-    ['Agents','/agents',Boxes], ['Workflow studio','/workflows',GitBranch], ['Deployments','/deployments',GitBranch], ['Analytics','/analytics',BarChart3],
-    ['Observability','/observability',Activity], ['System status','/status',Gauge],
+    ['Bram','/app',Bot], ['Overview','/dashboard',LayoutDashboard],
+    ['Analytics','/analytics',BarChart3], ['Observability','/observability',Activity], ['System status','/status',Gauge],
   ] },
   { label: 'Developer platform', items: [
     ['Developers','/developers',Code2], ['Developer API','/developers/pricing',Wallet], ['API keys','/api-keys',KeyRound], ['Webhooks','/webhooks',Webhook],
     ['Integrations','/integrations',Network], ['Documentation','/docs',BookOpen], ['API reference','/docs/api',FileText],
-    ['SDK','/docs/sdk',TerminalSquare], ['CLI','/cli',TerminalSquare], ['Web IDE guide','/ide',Code2],
+    ['SDK','/docs/sdk',TerminalSquare], ['CLI','/cli',TerminalSquare],
     ['Plugins','/plugins',Package], ['Organizations','/organizations',Building2],
   ] },
   { label: 'Explore', items: [
@@ -56,7 +55,7 @@ const adminGroup: { label: string; items: NavItem[] } = { label: 'Administration
 const publicGroup: { label: string; items: NavItem[] } = { label: 'Public site', items: [
   ['Home','/',LayoutDashboard], ['About','/about',Users], ['Services','/services',Sparkles], ['Contact','/contact',LifeBuoy], ['Team','/team',Users],
   ['Testimonials','/wall-of-love',Users], ['Terms','/terms',FileText],
-  ['Privacy','/privacy',ShieldCheck], ['Refund policy','/refund-policy',CreditCard], ['Setup','/setup',Settings], ['Setup keys','/setup/keys',KeyRound],
+  ['Privacy','/privacy',ShieldCheck], ['Refund policy','/refund-policy',CreditCard],
 ] };
 const publicDestinations = publicGroup.items.map(([label, href]) => [label, href] as const);
 
