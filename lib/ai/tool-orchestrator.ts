@@ -16,6 +16,7 @@ import { validateIdeFiles } from '@/lib/ide-files';
 import { POST as buildDeployPost } from '@/app/api/build-deploy/route';
 import { mcpToolGrantedToAgent } from '@/lib/agents/mcp-capabilities';
 import { recordBramExecutionEvent } from '@/lib/bram/execution-events';
+import { getChatIntegrationStatus } from '@/lib/integrations/chat-status';
 import { assertWorkspaceAccess, getWorkspaceManifest, readWorkspaceTextFile, writeWorkspaceTextFile, mergeWorkspaceFiles, WorkspaceSourceError } from '@/lib/workspace-source';
 
 type RemoteToolReference = {
@@ -340,6 +341,9 @@ export async function createUserAssistantTools(
     references.set('gmail_send_message', { kind: 'gmail_send_message' });
   }
   if (options?.allowPlatformOperations) {
+    const integrationStatusTool = { name: 'get_project_integrations', description: 'Verify the signed-in user’s real GitHub App, Vercel, and Supabase connections from the encrypted integration records and server-managed Vercel readiness. Returns safe provider status and whether an in-chat connection card is needed. Always call this before answering deployment status, deployment readiness, or connect-services questions. Never infer a connection from configuration labels alone.', inputSchema: { type: 'object', properties: { project_id: { type: 'string', description: 'Optional owned project UUID. If omitted, the latest owned project is checked.' } }, additionalProperties: false } };
+    tools.push(integrationStatusTool as AssistantTool);
+    references.set('get_project_integrations', { kind: 'get_project_integrations' });
     const { data: platformConnections, error: platformConnectionError } = await db.from('user_integrations')
       .select('provider')
       .eq('user_id', userId)
@@ -1137,6 +1141,13 @@ export async function createUserAssistantTools(
       ].sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at)).slice(0, 40);
       if (events.error && usage.error && runs.error) return { text: 'Account observability is unavailable. Check the observability migrations and database connection.', isError: true };
       return { text: JSON.stringify({ events: merged, partial: Boolean(events.error || usage.error || runs.error) }) };
+    }
+    if (reference.kind === 'get_project_integrations') {
+      if (!options?.allowPlatformOperations || !options.request) return { text: 'Integration status is not available in this request.', isError: true };
+      const projectId = typeof args.project_id === 'string' ? args.project_id : null;
+      if (projectId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId)) return { text: 'Provide a valid owned project UUID.', isError: true };
+      try { return { text: JSON.stringify(await getChatIntegrationStatus(userId, projectId)) }; }
+      catch (error) { return { text: error instanceof Error ? error.message : 'Provider connections could not be verified.', isError: true }; }
     }
     if (reference.kind === 'get_provider_readiness') {
       const projectType = String(args.project_type || '') as ProjectType;
