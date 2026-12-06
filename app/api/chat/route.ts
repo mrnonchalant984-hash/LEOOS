@@ -696,6 +696,8 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
     let reply = "";
     let createdProjectContext: { projectId: string; projectName: string; websiteProjectId?: string } | null = null;
     let integrationCard: Record<string, unknown> | null = null;
+    let integrationStatus: Record<string, unknown> | null = null;
+    let deploymentResult: { status: 'deployed'; liveUrl: string } | null = null;
     const hasPriorIntegrationCard = (history as Array<Record<string, unknown>>).some(item => item.role === 'assistant' && Boolean(item.integrationCard));
     const verifiedToolUrls: string[] = [];
     const sanitizeBramOutput = (text: string, verifiedUrls: string[] = []) =>
@@ -898,13 +900,14 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
                 const payload = JSON.parse(toolResult.text) as Record<string, unknown>;
                 const context = payload.projectContext && typeof payload.projectContext === 'object' ? payload.projectContext as Record<string, unknown> : null;
                 const project = payload.project && typeof payload.project === 'object' ? payload.project as Record<string, unknown> : null;
-                if (toolName === 'get_project_integrations' && Array.isArray(payload.providers) && (payload.needsConnectionCard === true || hasPriorIntegrationCard)) {
-                  const previousCard = (history as Array<Record<string, unknown>>).slice().reverse().find(item => item.role === 'assistant' && item.integrationCard)?.integrationCard;
-                  const previousDeployment = previousCard && typeof previousCard === 'object' ? (previousCard as Record<string, unknown>).deploymentResult : undefined;
-                  integrationCard = { ...payload, needsConnectionCard: true, ...(previousDeployment ? { deploymentResult: previousDeployment } : {}) };
+                if (toolName === 'get_project_integrations' && Array.isArray(payload.providers)) {
+                  integrationStatus = payload;
+                  if (payload.needsConnectionCard === true) integrationCard = payload;
                 }
-                if (toolName === 'build_and_deploy_project' && integrationCard && payload.success === true && payload.status === 'deployed' && typeof payload.liveUrl === 'string' && /^https:\/\//i.test(payload.liveUrl)) {
-                  integrationCard = { ...integrationCard, deploymentResult: { status: 'deployed', liveUrl: payload.liveUrl } };
+                if (toolName === 'build_and_deploy_project' && payload.success === true && payload.status === 'deployed' && typeof payload.liveUrl === 'string' && /^https:\/\//i.test(payload.liveUrl)) {
+                  deploymentResult = { status: 'deployed', liveUrl: payload.liveUrl };
+                  if (integrationCard) integrationCard = { ...integrationCard, deploymentResult };
+                  else if (hasPriorIntegrationCard && integrationStatus) integrationCard = { ...integrationStatus, needsConnectionCard: true, deploymentResult };
                 }
                 const sourceId = payload.success === true && typeof payload.projectId === 'string'
                   ? payload.projectId
@@ -1046,7 +1049,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
       const messages = [
         ...persistedHistory,
         { role: "user" as const, content: message, ...(documentAssetIds.length ? { document_asset_ids: documentAssetIds, documents: attachedDocumentCards } : {}), ...(imageAssetIds.length ? { image_asset_ids: imageAssetIds, images: attachedImageCards } : {}) },
-        { role: "assistant" as const, content: reply, ...(createdProjectContext ? { projectContext: createdProjectContext } : {}), ...(integrationCard && !hasPriorIntegrationCard ? { integrationCard } : {}), ...(citations.length ? { citations } : {}), ...(generatedImage ? { image: generatedImage.image, assetId: generatedImage.assetId } : {}) },
+        { role: "assistant" as const, content: reply, ...(createdProjectContext ? { projectContext: createdProjectContext } : {}), ...(integrationCard && !hasPriorIntegrationCard ? { integrationCard } : {}), ...(deploymentResult ? { deploymentResult } : {}), ...(citations.length ? { citations } : {}), ...(generatedImage ? { image: generatedImage.image, assetId: generatedImage.assetId } : {}) },
       ];
       const chat = {
         title: message.slice(0, 60),
@@ -1089,6 +1092,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
       reply: safeReply,
       ...(createdProjectContext ? { projectContext: createdProjectContext, session_metadata: { projectContext: createdProjectContext } } : {}),
       ...(integrationCard ? { integrationCard } : {}),
+      ...(deploymentResult ? { deploymentResult } : {}),
       ...(citations.length ? { citations } : {}),
       mode,
       agentSuggestions,
