@@ -16,7 +16,6 @@ const MAX_TEXT_BYTES = 3 * 1024 * 1024;
 const MAX_ZIP_EXPANDED_BYTES = 1024 * 1024;
 const MAX_ZIP_ENTRY_BYTES = 200 * 1024;
 const IMAGE_TYPES = new Set(['image/png','image/jpeg','image/webp','image/gif']);
-const IMAGE_TYPES = new Set(['image/png','image/jpeg','image/webp','image/gif']);
 const AUDIO_TYPES = new Set(['audio/webm','audio/ogg','audio/wav','audio/x-wav','audio/mpeg','audio/mp4','audio/aac','audio/flac','audio/m4a','audio/opus']);
 const VIDEO_TYPES = new Set(['video/mp4','video/webm','video/quicktime','video/mpeg']);
 
