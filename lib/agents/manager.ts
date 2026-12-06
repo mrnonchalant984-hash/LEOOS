@@ -47,6 +47,7 @@ function allowedTool(agent: AgentDefinition, toolName: string, task: string) {
   if (toolName === 'bram_reminder_create') return permissions.has('reminder_write') && /\\b(remind|reminder|alert|notify)\\b/i.test(task);
   if (toolName === 'bram_reminder_cancel') return permissions.has('reminder_write') && /\\b(cancel|delete|remove|stop)\\b/i.test(task);
   if (toolName === 'run_project_operation') return permissions.has('test_execute') || (agent.id === 'bram' && (permissions.has('file_write') || permissions.has('website_builder')));
+  if (toolName === 'create_project_preview' || toolName === 'get_project_preview_status') return permissions.has('website_builder') || permissions.has('devops');
   if (toolName === 'get_project_operation_status') return permissions.has('test_execute') || agent.id === 'bram';
   if (toolName === 'web_research') return permissions.has('web_search');
   if (toolName === 'bram_computer_use') return agent.id === 'bram' && permissions.has('gemini_computer_use') && /\b(browser|browse|website|webpage|navigate|click|interact|computer use)\b/i.test(task);
