@@ -19,7 +19,7 @@ create table if not exists public.bram_reminders (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   check (jsonb_typeof(recurrence) = 'object'),
-  check (recurrence->>'frequency' in ('once','daily','weekly','monthly'))
+  check (recurrence ? 'frequency' and recurrence->>'frequency' in ('once','daily','weekly','monthly'))
 );
 create index if not exists bram_reminders_due_idx on public.bram_reminders(status,next_run_at) where status in ('scheduled','processing');
 create index if not exists bram_reminders_user_idx on public.bram_reminders(user_id,next_run_at desc);
