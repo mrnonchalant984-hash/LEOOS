@@ -564,7 +564,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             const statusResponse = await fetch(`/api/integrations/chat-status${cardProjectId ? `?project_id=${encodeURIComponent(cardProjectId)}` : ''}`, { cache: 'no-store' });
             const statusData = await statusResponse.json();
             if (statusResponse.ok) setMessages(current => current.map(item => item.integrationCard
-              ? { ...item, integrationCard: statusData.needsConnectionCard === true || oauthReturn ? { ...(statusData as IntegrationCardData), needsConnectionCard: true } : null }
+              ? { ...item, integrationCard: statusData.needsConnectionCard === true || oauthReturn || Boolean(item.integrationCard.deploymentResult) ? { ...(statusData as IntegrationCardData), needsConnectionCard: true, ...(item.integrationCard.deploymentResult ? { deploymentResult: item.integrationCard.deploymentResult } : {}) } : null }
               : item));
           } catch { /* The user can refresh the in-chat provider card if the status check is temporarily unavailable. */ }
           const cleanUrl = new URL(window.location.href);
@@ -1026,7 +1026,14 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             return false;
           }
         }) : [];
-        setMessages((m) => [...m, { role: "assistant", content: d.reply, ...(typeof d.image === "string" ? { image: d.image } : {}), ...(typeof d.assetId === "string" ? { assetId: d.assetId } : {}), ...(citations.length ? { citations } : {}), ...(d.integrationCard && d.integrationCard.needsConnectionCard === true ? { integrationCard: d.integrationCard as IntegrationCardData } : {}) }]);
+        const incomingIntegrationCard = d.integrationCard && d.integrationCard.needsConnectionCard === true ? d.integrationCard as IntegrationCardData : null;
+        setMessages(current => {
+          const hasCard = current.some(item => Boolean(item.integrationCard));
+          const updated = incomingIntegrationCard && hasCard
+            ? current.map(item => item.integrationCard ? { ...item, integrationCard: incomingIntegrationCard } : item)
+            : current;
+          return [...updated, { role: "assistant", content: d.reply, ...(typeof d.image === "string" ? { image: d.image } : {}), ...(typeof d.assetId === "string" ? { assetId: d.assetId } : {}), ...(citations.length ? { citations } : {}), ...(incomingIntegrationCard && !hasCard ? { integrationCard: incomingIntegrationCard } : {}) }];
+        });
         if (d.integrationCard?.project?.id && /^[0-9a-f-]{36}$/i.test(d.integrationCard.project.id)) { setWorkProject({ id: d.integrationCard.project.id, name: d.integrationCard.project.name || "Current project" }); setWorkspaceMode("work"); }
         if (d.projectContext && typeof d.projectContext.projectId === "string" && /^[0-9a-f-]{36}$/i.test(d.projectContext.projectId)) {
           const boundProject = { id: d.projectContext.projectId, name: typeof d.projectContext.projectName === "string" ? d.projectContext.projectName : "New project" };
