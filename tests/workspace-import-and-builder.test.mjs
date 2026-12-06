@@ -4,6 +4,8 @@ import { readFile } from 'node:fs/promises';
 
 const route = await readFile(new URL('../app/api/workspaces/import/route.ts', import.meta.url), 'utf8');
 const page = await readFile(new URL('../app/import-project/page.tsx', import.meta.url), 'utf8');
+const importCard = await readFile(new URL('../components/bram/ProjectImportCard.tsx', import.meta.url), 'utf8');
+const bramChat = await readFile(new URL('../components/LEOWidget.tsx', import.meta.url), 'utf8');
 const split = await readFile(new URL('../components/ide/WorkspaceBuilderSplit.tsx', import.meta.url), 'utf8');
 const ide = await readFile(new URL('../components/ide/WebIde.tsx', import.meta.url), 'utf8');
 const chat = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
@@ -26,12 +28,15 @@ test('GitHub and ZIP imports exclude credentials, private keys, binary files and
   assert.match(route, /AbortSignal\.timeout\(15000\)/);
 });
 
-test('import page supports public website references, connected GitHub repositories and ZIP uploads', () => {
-  assert.match(page, /type Source = 'website' \| 'github' \| 'zip'/);
-  assert.match(page, /fetch\('\/api\/workspaces\/import'/);
-  assert.match(page, /github_connection_id/);
-  assert.match(page, /form\.set\('zip',zipFile\)/);
-  assert.match(page, /router\.replace\(body\.workspace_url/);
+test('Bram chat surfaces GitHub and ZIP project import when the user asks to import a project', () => {
+  assert.match(page, /redirect\\('\\/app\\?intent=import'\\)/);
+  assert.match(importCard, /source === 'zip'/);
+  assert.match(importCard, /source: 'github'/);
+  assert.match(importCard, /api\\/workspaces\\/import/);
+  assert.match(importCard, /form\\.set\\('zip', zipFile\\)/);
+  assert.match(importCard, /onImported/);
+  assert.match(bramChat, /ProjectImportCard/);
+  assert.match(bramChat, /import|bring in|existing repo|existing project/);
 });
 
 test('existing Web IDE includes the split-screen Bram builder and keeps the code editor accessible', () => {
