@@ -55,6 +55,7 @@ import { GoogleGenAI, Modality } from "@google/genai";
 import type { LucideIcon } from "lucide-react";
 import { CodaAvatar } from "@/components/CodaAvatar";
 import { BramWorkspacePreview } from "@/components/BramWorkspacePreview";
+import { ProjectImportCard } from "@/components/bram/ProjectImportCard";
 
 type BuildProgressState = { status: string; step: string; message: string; liveUrl?: string | null; events?: Array<{ id: string; message: string; status: string; created_at: string }> };
 type ProjectBuilderAction = {
@@ -1953,6 +1954,20 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         </div>)}
       </div>}
       {uploadingDocument && <p className="mb-2 text-xs text-zinc-500" role="status">Uploading attachment…</p>}
+      {/\\b(import|bring in|existing repo|existing project)\\b/i.test(input) && !/\\b(don't|do not|never)\\s+(want to\\s+)?import\\b/i.test(input) && <ProjectImportCard onImported={(project) => {
+        setWorkProject(project);
+        setWorkspaceMode("work");
+        setInput("");
+        const nextUrl = new URL(window.location.pathname + window.location.search, window.location.origin);
+        nextUrl.searchParams.set("project_id", project.id);
+        nextUrl.searchParams.set("project_name", project.name);
+        nextUrl.searchParams.delete("intent");
+        window.history.replaceState({}, "", nextUrl.toString());
+        void fetch(`/api/workspaces/${encodeURIComponent(project.id)}/source`, { cache: "no-store" }).then(async response => {
+          const result = await response.json();
+          if (response.ok) setWorkManifest(result.data);
+        });
+      }} />}
       <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-white/[.13] bg-[#151515] p-2 shadow-[0_12px_35px_rgba(0,0,0,.22)]">
         <button
           type="button"
