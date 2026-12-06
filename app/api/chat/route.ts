@@ -314,6 +314,7 @@ export async function POST(req: NextRequest) {
     const hasRecentBuildRequest = recentUserMessages.some((item) => isExplicitBuildIntent(item.content));
     const affirmativeFollowUp = /^(?:yes(?:[.!?\s]+(?:do all|do it|please|that|this|now))?|yeah|yep|sure|okay|ok|please do(?: all| it)?|do all|go ahead(?: and do all)?|proceed(?: with it)?|continue|do it|build it|create it|deploy|publish|launch|put it live|approved|start now)[.!?\s]*$/i.test(message.trim());
     const lastAssistantMessage = [...history].reverse().find(item => item.role === 'assistant')?.content || '';
+    const projectSaveFollowUp = /^\\s*(?:please\\s+)?save(?:\\s+the)?\\s+project\\s*[.!?]*$/i.test(message.trim()) && /\\bSave project\\b/i.test(lastAssistantMessage);
     const assistantOfferedWorkspaceChange =
       /\b(?:would you like me to|shall i|should i|want me to|can i|may i)\b[\s\S]{0,700}\b(?:upgrade|build|modify|edit|repair|fix|implement|create|convert|refactor|update|write|add|remove)\b/i.test(lastAssistantMessage) &&
       /\b(?:workspace|project|code|files|website|application|app|preview|build)\b/i.test(lastAssistantMessage) &&
@@ -330,7 +331,7 @@ export async function POST(req: NextRequest) {
     // continuation of an assistant-offered workspace change. Unrelated questions
     // must never inherit a stale website/app intent from earlier chat messages.
     const requestedProjectType = customAgent ? null : inferProjectType(message) ??
-      ((shortBuildContinuation || affirmativeBuildContinuation) ? recentProjectType : null);
+      ((shortBuildContinuation || affirmativeBuildContinuation || projectSaveFollowUp) ? recentProjectType : null);
     const webProjectRequest = requestedProjectType !== null && ['website', 'web_app', 'saas'].includes(requestedProjectType);
     const negatesDeployment = /\b(?:do not|don't|never|not)\b.{0,32}\b(?:deploy|deployment|publish|launch|go live|put it online|make it live|host it)\b/i.test(message);
     const explicitDeploymentIntent = Boolean(!customAgent && !negatesDeployment &&
@@ -345,10 +346,10 @@ export async function POST(req: NextRequest) {
       PROJECT_ID_RE.test(project_id) && (requestedRequestType === 'build' || requestedRequestType === 'repair'));
     const explicitBuildIntent = Boolean(repairRequest || workspaceWriteRequest || ((webProjectRequest || requestedProjectType === 'game') &&
       (isExplicitBuildIntent(message) || shortBuildContinuation) && !explicitImageIntent) ||
-      explicitDeploymentIntent || affirmativeBuildContinuation);
+      explicitDeploymentIntent || affirmativeBuildContinuation || projectSaveFollowUp);
     const buildMode = Boolean(ctx && explicitBuildIntent && !customAgent);
     // New website/web-app/SaaS workspaces must be persisted by the authenticated Supabase intake tool before Bram can claim a project exists.
-    const requireWebsiteIntakeTool = Boolean(buildMode && webProjectRequest && !project_id && !explicitDeploymentIntent);
+    const requireWebsiteIntakeTool = Boolean(buildMode && webProjectRequest && !project_id && !explicitDeploymentIntent && projectSaveFollowUp);
     const repositoryWorkflow = Boolean(ctx && !customAgent && isRepositoryTask(message));
     const websiteWriteWorkflow = Boolean(ctx && !customAgent && isWebsiteWriteIntent(message));
     const webResearchWorkflow = Boolean(ctx && !customAgent && (isWebsiteResearchIntent(message) || websiteWriteWorkflow));
@@ -836,6 +837,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           sessionId: typeof session_id === 'string' ? session_id : undefined,
           userMessage: message,
           allowBuildActions: buildMode,
+          allowProjectSave: projectSaveFollowUp,
           allowWorkspaceReads: requestedWorkMode === true && typeof project_id === 'string' && PROJECT_ID_RE.test(project_id),
           allowWorkspaceWrites: requestedWorkMode === true && typeof project_id === 'string' && PROJECT_ID_RE.test(project_id) && (workspaceEditIntent || Boolean(selectedElement) || buildMode),
           allowDeployment: explicitDeploymentIntent,
