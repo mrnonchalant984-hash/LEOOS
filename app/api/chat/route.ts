@@ -121,8 +121,11 @@ export async function GET(req: NextRequest) {
   const active =
     sub &&
     (!sub.current_period_end || new Date(sub.current_period_end) > new Date());
+  const messages = (data?.messages || []) as Array<Record<string, unknown>>;
+  const projectContext = [...messages].reverse().find(item => item.role === 'assistant' && item.projectContext && typeof item.projectContext === 'object')?.projectContext || null;
   return NextResponse.json({
-    messages: data?.messages || [],
+    messages,
+    ...(projectContext ? { projectContext, session_metadata: { projectContext } } : {}),
     profile: { full_name: ctx.profile.full_name },
     plan: active ? sub?.plan : null,
   });
@@ -344,6 +347,8 @@ export async function POST(req: NextRequest) {
       (isExplicitBuildIntent(message) || shortBuildContinuation) && !explicitImageIntent) ||
       explicitDeploymentIntent || affirmativeBuildContinuation);
     const buildMode = Boolean(ctx && explicitBuildIntent && !customAgent);
+    // New website/web-app/SaaS workspaces must be persisted by the authenticated Supabase intake tool before Bram can claim a project exists.
+    const requireWebsiteIntakeTool = Boolean(buildMode && webProjectRequest && !project_id);
     const repositoryWorkflow = Boolean(ctx && !customAgent && isRepositoryTask(message));
     const websiteWriteWorkflow = Boolean(ctx && !customAgent && isWebsiteWriteIntent(message));
     const webResearchWorkflow = Boolean(ctx && !customAgent && (isWebsiteResearchIntent(message) || websiteWriteWorkflow));
@@ -917,7 +922,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
             return toolResult;
           },
           maxToolCalls: selectedTool ? 1 : 6,
-          ...(selectedTool ? { requiredToolName: selectedTool.name } : {}),
+          ...((selectedTool?.name || (requireWebsiteIntakeTool ? 'save_website_intake' : undefined)) ? { requiredToolName: selectedTool?.name || 'save_website_intake' } : {}),
         }), undefined, { shouldFallbackOnError: () => !request.signal?.aborted });
         const response = outcome.result;
         citations = (response.sources || []).flatMap(source => {
@@ -1025,7 +1030,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
       const messages = [
         ...history,
         { role: "user" as const, content: message, ...(documentAssetIds.length ? { document_asset_ids: documentAssetIds, documents: attachedDocumentCards } : {}), ...(imageAssetIds.length ? { image_asset_ids: imageAssetIds, images: attachedImageCards } : {}) },
-        { role: "assistant" as const, content: reply, ...(citations.length ? { citations } : {}), ...(generatedImage ? { image: generatedImage.image, assetId: generatedImage.assetId } : {}) },
+        { role: "assistant" as const, content: reply, ...(createdProjectContext ? { projectContext: createdProjectContext } : {}), ...(citations.length ? { citations } : {}), ...(generatedImage ? { image: generatedImage.image, assetId: generatedImage.assetId } : {}) },
       ];
       const chat = {
         title: message.slice(0, 60),
@@ -1066,7 +1071,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
     );
     return NextResponse.json({
       reply: safeReply,
-      ...(createdProjectContext ? { projectContext: createdProjectContext } : {}),
+      ...(createdProjectContext ? { projectContext: createdProjectContext, session_metadata: { projectContext: createdProjectContext } } : {}),
       ...(citations.length ? { citations } : {}),
       mode,
       agentSuggestions,
