@@ -696,6 +696,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
     let reply = "";
     let createdProjectContext: { projectId: string; projectName: string; websiteProjectId?: string } | null = null;
     let integrationCard: Record<string, unknown> | null = null;
+    const hasPriorIntegrationCard = (history as Array<Record<string, unknown>>).some(item => item.role === 'assistant' && Boolean(item.integrationCard));
     const verifiedToolUrls: string[] = [];
     const sanitizeBramOutput = (text: string, verifiedUrls: string[] = []) =>
       text.replace(/https?:\/\/(?:[a-zA-Z0-9-]+\.)*(?:braverton|vercel)\.app[^\s)]*/gi, url =>
@@ -897,7 +898,14 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
                 const payload = JSON.parse(toolResult.text) as Record<string, unknown>;
                 const context = payload.projectContext && typeof payload.projectContext === 'object' ? payload.projectContext as Record<string, unknown> : null;
                 const project = payload.project && typeof payload.project === 'object' ? payload.project as Record<string, unknown> : null;
-                if (toolName === 'get_project_integrations' && payload.needsConnectionCard === true && Array.isArray(payload.providers)) integrationCard = payload;
+                if (toolName === 'get_project_integrations' && Array.isArray(payload.providers) && (payload.needsConnectionCard === true || hasPriorIntegrationCard)) {
+                  const previousCard = (history as Array<Record<string, unknown>>).slice().reverse().find(item => item.role === 'assistant' && item.integrationCard)?.integrationCard;
+                  const previousDeployment = previousCard && typeof previousCard === 'object' ? (previousCard as Record<string, unknown>).deploymentResult : undefined;
+                  integrationCard = { ...payload, needsConnectionCard: true, ...(previousDeployment ? { deploymentResult: previousDeployment } : {}) };
+                }
+                if (toolName === 'build_and_deploy_project' && integrationCard && payload.success === true && payload.status === 'deployed' && typeof payload.liveUrl === 'string' && /^https:\/\//i.test(payload.liveUrl)) {
+                  integrationCard = { ...integrationCard, deploymentResult: { status: 'deployed', liveUrl: payload.liveUrl } };
+                }
                 const sourceId = payload.success === true && typeof payload.projectId === 'string'
                   ? payload.projectId
                   : typeof context?.projectId === 'string' ? context.projectId : typeof project?.source_project_id === 'string' ? project.source_project_id : '';
@@ -1032,10 +1040,13 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
             .from("leo_memories")
             .insert({ user_id: ctx.user.id, memory, source: project_id ? "project" : "chat", project_id });
       }
+      const persistedHistory = integrationCard && hasPriorIntegrationCard
+        ? (history as Array<Record<string, unknown>>).map(item => item.role === 'assistant' && item.integrationCard ? { ...item, integrationCard } : item)
+        : history;
       const messages = [
-        ...history,
+        ...persistedHistory,
         { role: "user" as const, content: message, ...(documentAssetIds.length ? { document_asset_ids: documentAssetIds, documents: attachedDocumentCards } : {}), ...(imageAssetIds.length ? { image_asset_ids: imageAssetIds, images: attachedImageCards } : {}) },
-        { role: "assistant" as const, content: reply, ...(createdProjectContext ? { projectContext: createdProjectContext } : {}), ...(integrationCard ? { integrationCard } : {}), ...(citations.length ? { citations } : {}), ...(generatedImage ? { image: generatedImage.image, assetId: generatedImage.assetId } : {}) },
+        { role: "assistant" as const, content: reply, ...(createdProjectContext ? { projectContext: createdProjectContext } : {}), ...(integrationCard && !hasPriorIntegrationCard ? { integrationCard } : {}), ...(citations.length ? { citations } : {}), ...(generatedImage ? { image: generatedImage.image, assetId: generatedImage.assetId } : {}) },
       ];
       const chat = {
         title: message.slice(0, 60),
