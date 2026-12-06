@@ -33,7 +33,7 @@ export async function getAccountBuilderAvailability(
       && typeof githubMetadata.account_login === 'string' && githubMetadata.account_login.length > 0;
     vercelUserConnected = latest.get('vercel')?.status === 'verified';
   } catch {
-    return { ...base, status: 'not_configured', message: 'GitHub and Vercel account readiness could not be verified. Retry the connection check.' };
+    return { ...base, status: 'not_configured', requiredEnvironment: [...new Set([...base.requiredEnvironment.filter(name => !['GITHUB_TOKEN', 'VERCEL_TOKEN'].includes(name)), 'GITHUB_APP_INSTALLATION'])], message: 'GitHub App and Vercel account readiness could not be verified. Retry the connection check.' };
   }
 
   const missing = base.requiredEnvironment.filter(name =>
