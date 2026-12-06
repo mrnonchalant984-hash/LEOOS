@@ -125,6 +125,14 @@ test('explicit user declines are evaluated using word boundaries rather than esc
   assert.doesNotMatch(helper, /\\\\b/);
 });
 
+test('open marketplace disputes serialize against initiating, unknown and pending seller payouts', async () => {
+  const guard = await read('supabase/migrations/20261206150001_marketplace_payout_dispute_guard.sql');
+  assert.match(guard, /marketplace_orders where id = new\.order_id for update/);
+  assert.match(guard, /status in \('initiating','unknown','pending'\)/);
+  assert.match(guard, /order has an open dispute/);
+  assert.match(guard, /buyer_confirmed_at is not null/);
+});
+
 test('marketplace checkout split includes seller delivery and payout uncertainty is preserved', async () => {
   const [checkout, orders] = await Promise.all([
     read('app/api/store/checkout/route.ts'),
