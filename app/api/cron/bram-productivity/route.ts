@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { adminSupabase } from '@/lib/auth';
 
 export const runtime = 'nodejs';
@@ -42,15 +42,16 @@ function nextOccurrence(from: Date, frequency: string, timezone: string): Date |
 function authorized(req: NextRequest) {
   const secret = process.env.BRAM_SCHEDULER_SECRET || process.env.CRON_SECRET;
   const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();
-  return Boolean(secret && secret.length >= 32 && token && token === secret);
+  if (!secret || secret.length < 32 || !token || token.length !== secret.length) return false;
+  return timingSafeEqual(Buffer.from(token), Buffer.from(secret));
 }
-async function sendEmail(to: string, title: string, body: string, scheduledFor: string) {
+async function sendEmail(to: string, title: string, body: string, scheduledFor: string, idempotencyKey: string) {
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.CONTACT_FROM_EMAIL;
   if (!apiKey || !from) return { configured: false as const };
   const response = await fetch('https://api.resend.com/emails', {
     method: 'POST',
-    headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+    headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
     body: JSON.stringify({
       from, to: [to], subject: `Reminder: ${title}`,
       html: `<p>${escapeHtml(body || title)}</p><p>Scheduled for ${escapeHtml(scheduledFor)}.</p>`,
@@ -88,7 +89,7 @@ export async function POST(req: NextRequest) {
             .select('id,status,attempt_count').eq('reminder_id', reminder.id).eq('scheduled_for', scheduledFor).eq('channel', 'email').maybeSingle();
           if (previous?.status === 'sent') emailStatus = 'sent';
           else {
-            const sent = await sendEmail(profile.email, reminder.title, reminder.body || '', scheduledFor);
+            const sent = await sendEmail(profile.email, reminder.title, reminder.body || '', scheduledFor, `bram-reminder-${reminder.id}-${new Date(scheduledFor).getTime()}`);
             if (!sent.configured) emailStatus = 'not_configured';
             else if (!sent.ok) {
               emailStatus = 'retry_pending';
@@ -100,11 +101,12 @@ export async function POST(req: NextRequest) {
               throw new Error(sent.code);
             } else {
               emailStatus = 'sent';
-              await db.from('bram_reminder_deliveries').upsert({
+              const { error: deliveryWriteError } = await db.from('bram_reminder_deliveries').upsert({
                 reminder_id: reminder.id, user_id: reminder.user_id, scheduled_for: scheduledFor,
                 channel: 'email', status: 'sent', attempt_count: Number(previous?.attempt_count || 0) + 1,
                 provider_message_id: sent.id, delivered_at: new Date().toISOString(), error_code: null,
               }, { onConflict: 'reminder_id,scheduled_for,channel' });
+              if (deliveryWriteError) throw new Error('email_delivery_persist_failed');
             }
           }
         }
