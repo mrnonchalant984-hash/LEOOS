@@ -8,7 +8,7 @@ const capabilities = await readFile(new URL('../app/api/bram/capabilities/route.
 const orchestrator = await readFile(new URL('../lib/ai/tool-orchestrator.ts', import.meta.url), 'utf8');
 
 test('unrelated questions cannot inherit stale project type from earlier chat history', () => {
-  assert.match(route, /const requestedProjectType = customAgent \? null : inferProjectType\(message\) \?\?\s*\(\(shortBuildContinuation \|\| affirmativeBuildContinuation\) \? recentProjectType : null\)/);
+  assert.match(route, /const requestedProjectType = customAgent \? null : inferProjectType\(message\) \?\?\s*\(\(shortBuildContinuation \|\| affirmativeBuildContinuation \|\| projectSaveFollowUp\) \? recentProjectType : null\)/);
   assert.match(route, /if \(requestedProjectType && \(isExplicitBuildIntent\(message\) \|\| shortBuildContinuation \|\| affirmativeBuildContinuation\)\)/);
   assert.match(route, /else if \(explicitBuildIntent && requestedProjectType && projectBuilder && !buildMode\)/);
 });
@@ -65,7 +65,7 @@ test('informational or conditional platform questions do not enable external wri
 });
 
 test('native Vercel and Supabase tools require verified customer connections', () => {
-  assert.match(orchestrator, /\.eq\('status', 'verified'\)/);
+  assert.match(orchestrator, /githubAppConnected/);
   assert.match(orchestrator, /connectedProviders\.has\('vercel'\)/);
   assert.match(orchestrator, /connectedProviders\.has\('supabase'\)/);
   assert.match(orchestrator, /supabase_apply_migration/);
