@@ -4,7 +4,7 @@ import { GoogleGenAI } from '@google/genai';
 // Keys are never exposed and the cache is process-local, not shared between users.
 const clients = new Map<string, GoogleGenAI>();
 export function getGeminiClient(apiKey: string, timeout = 30_000) {
-  const cacheKey = `${apiKey.slice(0, 6)}:${timeout}`;
+  const cacheKey = `${apiKey}:${timeout}`;
   const existing = clients.get(cacheKey);
   if (existing) return existing;
   const client = new GoogleGenAI({ apiKey, httpOptions: { timeout } });
