@@ -348,7 +348,7 @@ export async function POST(req: NextRequest) {
       (isExplicitBuildIntent(message) || shortBuildContinuation) && !explicitImageIntent) ||
       explicitDeploymentIntent || affirmativeBuildContinuation || projectSaveFollowUp);
     const buildMode = Boolean(ctx && explicitBuildIntent && !customAgent);
-    // New website/web-app/SaaS workspaces must be persisted by the authenticated Supabase intake tool before Bram can claim a project exists.
+    // Website project creation is a separate user-confirmed step after the initial architecture.
     const requireWebsiteIntakeTool = Boolean(buildMode && webProjectRequest && !project_id && !explicitDeploymentIntent && projectSaveFollowUp);
     const repositoryWorkflow = Boolean(ctx && !customAgent && isRepositoryTask(message));
     const websiteWriteWorkflow = Boolean(ctx && !customAgent && isWebsiteWriteIntent(message));
