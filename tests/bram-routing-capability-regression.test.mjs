@@ -65,7 +65,7 @@ test('informational or conditional platform questions do not enable external wri
 });
 
 test('native Vercel and Supabase tools require verified customer connections', () => {
-  assert.match(orchestrator, /githubAppConnected/);
+  assert.match(orchestrator, /\.eq\('status', 'verified'\)/);
   assert.match(orchestrator, /connectedProviders\.has\('vercel'\)/);
   assert.match(orchestrator, /connectedProviders\.has\('supabase'\)/);
   assert.match(orchestrator, /supabase_apply_migration/);
