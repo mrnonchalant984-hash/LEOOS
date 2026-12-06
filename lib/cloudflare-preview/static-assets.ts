@@ -97,6 +97,22 @@ const WORKER_SOURCE_EXTENSIONS = new Set([
 
 const PREVIEW_BRIDGE_SCRIPT = String.raw`(() => {
   let selected = null;
+  window.addEventListener('message', (event) => {
+    if (event.source !== window.parent || !event.data || event.data.type !== 'braverton:preview-data-capability') return;
+    if (typeof event.data.token !== 'string' || event.data.token.length > 2048
+      || typeof event.data.projectId !== 'string' || !/^[0-9a-f-]{36}$/i.test(event.data.projectId)
+      || typeof event.data.apiBase !== 'string') return;
+    let apiUrl;
+    try { apiUrl = new URL(event.data.apiBase); } catch { return; }
+    if (apiUrl.protocol !== 'https:' || apiUrl.origin !== event.origin
+      || apiUrl.pathname !== '/api/workspaces/' + encodeURIComponent(event.data.projectId) + '/preview/data'
+      || apiUrl.search || apiUrl.hash || apiUrl.username || apiUrl.password) return;
+    Object.defineProperty(window, '__BRAVERTON_PREVIEW_CAPABILITY__', {
+      configurable: true, writable: false, enumerable: false,
+      value: Object.freeze({ token: event.data.token, projectId: event.data.projectId, apiBase: apiUrl.toString(), receivedAt: Date.now() }),
+    });
+    window.dispatchEvent(new CustomEvent('braverton:preview-data-ready'));
+  });
   const describe = (element) => {
     const parts = [];
     let node = element;

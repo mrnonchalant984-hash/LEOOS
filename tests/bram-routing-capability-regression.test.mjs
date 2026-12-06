@@ -8,7 +8,7 @@ const capabilities = await readFile(new URL('../app/api/bram/capabilities/route.
 const orchestrator = await readFile(new URL('../lib/ai/tool-orchestrator.ts', import.meta.url), 'utf8');
 
 test('unrelated questions cannot inherit stale project type from earlier chat history', () => {
-  assert.match(route, /const requestedProjectType = customAgent \? null : inferProjectType\(message\) \?\?\s*\(\(shortBuildContinuation \|\| affirmativeBuildContinuation\) \? recentProjectType : null\)/);
+  assert.match(route, /const requestedProjectType = customAgent \? null : inferProjectType\(message\) \?\?\s*\(\(shortBuildContinuation \|\| affirmativeBuildContinuation \|\| projectSaveFollowUp\) \? recentProjectType : null\)/);
   assert.match(route, /if \(requestedProjectType && \(isExplicitBuildIntent\(message\) \|\| shortBuildContinuation \|\| affirmativeBuildContinuation\)\)/);
   assert.match(route, /else if \(explicitBuildIntent && requestedProjectType && projectBuilder && !buildMode\)/);
 });

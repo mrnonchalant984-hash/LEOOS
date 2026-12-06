@@ -5,8 +5,8 @@ import { sealConnectionConfig, type CustomerProvider, type CustomerConnectionCon
 import { verifyProviderCredential } from '@/lib/integrations/provider-verification';
 
 export const runtime = 'nodejs';
-function redirect(request: NextRequest, status: string, provider = '') {
-  const target = new URL('/integrations', request.nextUrl.origin);
+function redirect(request: NextRequest, status: string, provider = '', returnTo = '/integrations') {
+  const target = new URL(returnTo === '/app' ? '/app' : '/integrations', request.nextUrl.origin);
   target.searchParams.set('oauth', status); if (provider) target.searchParams.set('provider', provider);
   return NextResponse.redirect(target, { status: 303 });
 }
@@ -26,10 +26,12 @@ export async function GET(request: NextRequest) {
   const db = adminSupabase();
   const { data: stateRow, error: readError } = await db.from('integration_oauth_states').select('*').eq('state_hash', stateHash).is('used_at', null).gt('expires_at', new Date().toISOString()).maybeSingle();
   if (readError || !stateRow) return redirect(request, 'invalid_or_expired_state');
+  const returnTo = stateRow.metadata?.return_to === '/app' ? '/app' : '/integrations';
   // Consume state before exchanging the code to prevent replay and concurrent callback races.
   const { data: consumed } = await db.from('integration_oauth_states').update({ used_at: new Date().toISOString() }).eq('id', stateRow.id).is('used_at', null).select('id').maybeSingle();
-  if (!consumed) return redirect(request, 'state_already_used', stateRow.provider);
+  if (!consumed) return redirect(request, 'state_already_used', stateRow.provider, returnTo);
   const provider = stateRow.provider as CustomerProvider;
+  const returnTo = stateRow.metadata?.return_to === '/app' ? '/app' : '/integrations';
   const callback = process.env.INTEGRATION_OAUTH_CALLBACK_URL || new URL('/api/integrations/oauth/callback', request.nextUrl.origin).toString();
   try {
     let config: CustomerConnectionConfig = {};
@@ -42,7 +44,7 @@ export async function GET(request: NextRequest) {
       config = { token: String(json.access_token), token_type: String(json.token_type || 'bearer') };
     } else if (provider === 'firebase') {
       const projectId = typeof stateRow.metadata?.project_id === 'string' ? stateRow.metadata.project_id : '';
-      if (!/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(projectId)) return redirect(request, 'resource_required', provider);
+      if (!/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(projectId)) return redirect(request, 'resource_required', provider, returnTo);
       const json = await tokenRequest('https://oauth2.googleapis.com/token', new URLSearchParams({
         client_id: process.env.GOOGLE_OAUTH_CLIENT_ID || '',
         client_secret: process.env.GOOGLE_OAUTH_CLIENT_SECRET || '',
@@ -78,7 +80,7 @@ export async function GET(request: NextRequest) {
       if (previous?.credential_ciphertext) { try { const { openConnectionConfig } = await import('@/lib/integrations/customer-connections'); const prior = openConnectionConfig(previous.credential_ciphertext); if (prior.refresh_token) config.refresh_token = prior.refresh_token; } catch { /* replace unusable old credentials with the new grant */ } }
     }
     if (provider === 'whatsapp_business' && !config.phone_number_id) {
-      return redirect(request, 'resource_required', provider);
+      return redirect(request, 'resource_required', provider, returnTo);
     }
     const verification = await verifyProviderCredential(provider, config);
     const ciphertext = sealConnectionConfig(config);
@@ -98,8 +100,8 @@ export async function GET(request: NextRequest) {
       last_error_code: verification.code || null,
     }, { onConflict: 'user_id,provider,label' });
     if (error) throw new Error('The authorized account could not be saved.');
-    return redirect(request, verification.status === 'verified' ? 'connected' : 'connected_needs_verification', provider);
+    return redirect(request, verification.status === 'verified' ? 'connected' : 'connected_needs_verification', provider, returnTo);
   } catch {
-    return redirect(request, 'exchange_failed', provider);
+    return redirect(request, 'exchange_failed', provider, returnTo);
   }
 }
