@@ -26,9 +26,10 @@ export async function GET(request: NextRequest) {
   const db = adminSupabase();
   const { data: stateRow, error: readError } = await db.from('integration_oauth_states').select('*').eq('state_hash', stateHash).is('used_at', null).gt('expires_at', new Date().toISOString()).maybeSingle();
   if (readError || !stateRow) return redirect(request, 'invalid_or_expired_state');
+  const returnTo = stateRow.metadata?.return_to === '/app' ? '/app' : '/integrations';
   // Consume state before exchanging the code to prevent replay and concurrent callback races.
   const { data: consumed } = await db.from('integration_oauth_states').update({ used_at: new Date().toISOString() }).eq('id', stateRow.id).is('used_at', null).select('id').maybeSingle();
-  if (!consumed) return redirect(request, 'state_already_used', stateRow.provider);
+  if (!consumed) return redirect(request, 'state_already_used', stateRow.provider, returnTo);
   const provider = stateRow.provider as CustomerProvider;
   const returnTo = stateRow.metadata?.return_to === '/app' ? '/app' : '/integrations';
   const callback = process.env.INTEGRATION_OAUTH_CALLBACK_URL || new URL('/api/integrations/oauth/callback', request.nextUrl.origin).toString();
