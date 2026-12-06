@@ -124,7 +124,7 @@ test('Bram renders the integration card only after a real provider verification 
   assert.match(chatUi, /IntegrationDeploymentCard/);
   assert.match(chatUi, /oauthReturn \|\| serverMessages\.some/);
   assert.match(prompt, /only when its result explicitly says needsConnectionCard=true/);
-  assert.match(prompt, /If every provider is verified\/available, do not render a card/);
+  assert.match(prompt, /If every provider is verified\/available, do not create a new card/);
 });
 
 test('OAuth connection callbacks return to Bram chat without exposing provider credentials', async () => {
