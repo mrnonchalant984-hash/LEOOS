@@ -31,7 +31,6 @@ export async function GET(request: NextRequest) {
   const { data: consumed } = await db.from('integration_oauth_states').update({ used_at: new Date().toISOString() }).eq('id', stateRow.id).is('used_at', null).select('id').maybeSingle();
   if (!consumed) return redirect(request, 'state_already_used', stateRow.provider, returnTo);
   const provider = stateRow.provider as CustomerProvider;
-  const returnTo = stateRow.metadata?.return_to === '/app' ? '/app' : '/integrations';
   const callback = process.env.INTEGRATION_OAUTH_CALLBACK_URL || new URL('/api/integrations/oauth/callback', request.nextUrl.origin).toString();
   try {
     let config: CustomerConnectionConfig = {};
