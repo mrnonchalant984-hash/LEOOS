@@ -54,8 +54,7 @@ export async function POST(request: NextRequest) {
   const state = randomBytes(32).toString('base64url');
   const { error } = await adminSupabase().from('integration_oauth_states').insert({
     state_hash: createHash('sha256').update(state).digest('hex'), user_id: ctx.user.id,
-    provider, label, expires_at: new Date(Date.now() + 10 * 60_000).toISOString(), metadata: { return_to: returnTo },
-    ...((resourceId || projectId) ? { metadata: { ...(resourceId ? { resource_id: resourceId } : {}), ...(projectId ? { project_id: projectId } : {}) } } : {}),
+    provider, label, expires_at: new Date(Date.now() + 10 * 60_000).toISOString(), metadata: { return_to: returnTo, ...(resourceId ? { resource_id: resourceId } : {}), ...(projectId ? { project_id: projectId } : {}) },
   });
   if (error) return NextResponse.json({ error: 'OAuth state storage is unavailable. Apply the integration OAuth migration and retry.' }, { status: 503 });
   const url = new URL(provider === 'github' ? 'https://github.com/login/oauth/authorize' : provider === 'vercel' ? 'https://vercel.com/oauth/authorize' : provider === 'meta' || provider === 'whatsapp_business' ? `https://www.facebook.com/${process.env.META_GRAPH_VERSION || 'v23.0'}/dialog/oauth` : 'https://accounts.google.com/o/oauth2/v2/auth');
