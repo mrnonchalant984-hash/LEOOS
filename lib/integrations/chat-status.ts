@@ -72,7 +72,7 @@ export async function getChatIntegrationStatus(userId: string, requestedProjectI
   const supabase = latest.get('supabase');
   let supabaseConnected = false;
   if (supabase?.status === 'verified' && supabase.credential_ciphertext) {
-    try { supabaseConnected = (await verifyProviderCredential('supabase', openConnectionConfig(String(supabase.credential_ciphertext))).status === 'verified'; }
+    try { supabaseConnected = (await verifyProviderCredential('supabase', openConnectionConfig(String(supabase.credential_ciphertext)))).status === 'verified'; }
     catch { supabaseConnected = false; }
   }
   const providers: ChatIntegrationProvider[] = [
