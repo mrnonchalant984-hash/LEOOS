@@ -195,7 +195,14 @@ function friendlyToolActivityLabel(name: string) {
   return 'Connected operation';
 }
 
-export function LEOWidget({ full = false, initialSessionId = "", embedded = false, initialProjectId = "", initialProjectName = "" }: { full?: boolean; initialSessionId?: string; embedded?: boolean; initialProjectId?: string; initialProjectName?: string }) {
+export function LEOWidget({ full = false, initialSessionId = "", embedded = false, initialProjectId = "", initialProjectName = "", initialPrompt = "" }: { full?: boolean; initialSessionId?: string; embedded?: boolean; initialProjectId?: string; initialProjectName?: string; initialPrompt?: string }) {
+  const initialPromptApplied = useRef(false);
+  useEffect(() => {
+    if (initialPrompt && !initialPromptApplied.current) {
+      setInput(initialPrompt);
+      initialPromptApplied.current = true;
+    }
+  }, [initialPrompt]);
   const [open, setOpen] = useState(full),
     [workspaceMode, setWorkspaceMode] = useState<"chat" | "work">(initialProjectId ? "work" : "chat"),
     [workProject, setWorkProject] = useState<{ id: string; name: string } | null>(initialProjectId ? { id: initialProjectId, name: initialProjectName || "Current project" } : null),
