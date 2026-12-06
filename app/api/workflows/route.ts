@@ -50,6 +50,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  if (req.headers.get('origin') !== new URL(req.url).origin) return NextResponse.json({ error: 'Request origin is invalid.' }, { status: 403 });
   const ctx = await getProfile(req);
   if (!ctx) return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
   const limited = await enforceUserRateLimit(ctx.user.id, 'workflow-create', 10, 3600);
