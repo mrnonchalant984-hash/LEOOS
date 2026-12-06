@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { GoogleGenAI } from '@google/genai';
+import { getGeminiClient } from '@/lib/ai/gemini-client';
 import { getLeoSystemPrompt, LEO_PLAN_TERMINOLOGY } from '@/lib/leo-system-prompt';
 import { generateText, generateTextWithTools, getDefaultTextModel } from '@/lib/ai/provider-registry';
 import { createUserAssistantTools } from '@/lib/ai/tool-orchestrator';
@@ -57,7 +57,7 @@ async function geminiTranscribe(audio: File) {
   const mimeType = audio.type.split(';')[0]?.trim().toLowerCase() || 'audio/webm';
   if (!SUPPORTED_AUDIO_TYPES.has(mimeType)) throw new Error('Use a supported audio format: WebM, OGG, WAV, MP3, MP4, AAC, or FLAC.');
   const bytes = Buffer.from(await audio.arrayBuffer());
-  const client = new GoogleGenAI({ apiKey: key, httpOptions: { timeout: 30_000 } });
+  const client = getGeminiClient(key, 30_000);
   const configuredAudioModel = process.env.LEO_GEMINI_AUDIO_MODEL?.trim();
   // Keep voice transcription on the same Gemini Developer API free-tier model family
   // as Bram's primary text routing; the specialized Transcribe model is Vertex/Agent Platform.
@@ -131,6 +131,9 @@ export async function POST(req: NextRequest) {
         if (chat && chat.user_id !== ctx.user.id) return NextResponse.json({ error: 'Chat not found.' }, { status: 404 });
         history = Array.isArray(chat?.messages) ? chat.messages.filter((item: any) => (item?.role === 'user' || item?.role === 'assistant') && typeof item?.content === 'string').slice(-16) : [];
       }
+      // Start supplementary retrieval while the account-memory query is in flight.
+      // This overlaps independent network work instead of serializing both waits.
+      const knowledgePromise = retrieveLeoKnowledge(transcript, 4).catch(() => []);
       let memoryContext = '';
       const { data: memories, error: memoryError } = await db.from('leo_memories')
         .select('memory').eq('user_id', ctx.user.id).eq('active', true)
@@ -138,7 +141,7 @@ export async function POST(req: NextRequest) {
       if (memoryError) throw new Error('Leo memory is temporarily unavailable.');
       if (memories?.length) memoryContext = `\nUser-approved persistent memories:\n${memories.map((item: { memory: string }) => `- ${item.memory}`).join('\n')}`;
       let knowledgeContext = '';
-      try { knowledgeContext = formatKnowledgeContext(await retrieveLeoKnowledge(transcript, 4)); } catch { /* RAG is supplementary. */ }
+      try { knowledgeContext = formatKnowledgeContext(await knowledgePromise); } catch { /* RAG is supplementary. */ }
 
       const asksRepository = /\b(github|repository|repo|commit status|pull request)\b/i.test(transcript);
       const asksBuild = /\b(build|create|make|develop|implement)\b.{0,80}\b(website|web app|web application|saas|project)\b/i.test(transcript);
