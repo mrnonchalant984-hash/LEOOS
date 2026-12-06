@@ -59,7 +59,8 @@ export async function PATCH(req: NextRequest) {
   const limited = await enforceUserRateLimit(ctx.user.id, 'bram-calendar-patch', 30, 3600);
   if (limited) return limited;
   const body = await req.json().catch(() => null);
-  const id = typeof body?.id === 'string' ? body.id : '';
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return NextResponse.json({ error: 'A valid calendar event payload is required.' }, { status: 400 });
+  const id = typeof body.id === 'string' ? body.id : '';
   if (!/^[0-9a-f-]{36}$/i.test(id)) return NextResponse.json({ error: 'A valid event ID is required.' }, { status: 400 });
   const event = eventInput(body);
   if (!event) return NextResponse.json({ error: 'Provide a complete valid event update.' }, { status: 400 });
