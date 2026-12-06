@@ -151,6 +151,7 @@ export function classifyAgents(message: string, owner: boolean, allowedAgentIds?
   if (/\b(image|picture|photo|generate an image)\b/.test(text)) add('image');
   if (/\b(video|storyboard|cinematic)\b/.test(text)) add('video');
   if (/\b(email|mail)\b/.test(text)) add('email');
+  if (/calendar|appointment|meeting|schedule an event|reminder|remind me/.test(text)) add('calendar');
   if (/\b(buy|purchase|shopping|cart|checkout)\b/.test(text)) add('shopping');
   if (/\b(memory|remember|forget)\b/.test(text)) add('memory');
 
