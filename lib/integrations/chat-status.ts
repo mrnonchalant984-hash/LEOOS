@@ -77,7 +77,16 @@ export async function getChatIntegrationStatus(userId: string, requestedProjectI
     { provider: 'vercel', status: vercelConnected ? 'connected' : vercel ? 'needs_attention' : 'missing', connected: vercelConnected, accountName: vercelName, source: vercelSource, required: true, connectAction: 'vercel_oauth' },
     { provider: 'supabase', status: supabaseConnected ? 'connected' : supabase ? 'needs_attention' : 'missing', connected: supabaseConnected, accountName: supabaseConnected && supabase?.credential_ciphertext ? (() => { try { const config = openConnectionConfig(String(supabase.credential_ciphertext)); return new URL(config.project_url).hostname.split('.')[0] || (typeof supabase.label === 'string' ? supabase.label : null); } catch { return typeof supabase?.label === 'string' ? supabase.label : null; } })() : null, source: supabaseConnected ? 'customer_account' : null, required: false, connectAction: 'supabase_credentials' },
   ];
-  const project = projectResult.data ? { id: projectResult.data.id, name: projectResult.data.project_name } : null;
+  let project = projectResult.data ? { id: projectResult.data.id, name: projectResult.data.project_name } : null;
+  if (!project && requestedProjectId) {
+    const { data: websiteProject } = await db.from('website_projects').select('source_project_id,business_name')
+      .eq('id', requestedProjectId).eq('owner_user_id', userId).maybeSingle();
+    if (websiteProject?.source_project_id) {
+      const { data: sourceProject } = await db.from('projects').select('id,project_name')
+        .eq('id', websiteProject.source_project_id).eq('user_id', userId).maybeSingle();
+      if (sourceProject) project = { id: sourceProject.id, name: sourceProject.project_name || websiteProject.business_name };
+    }
+  }
   return {
     checkedAt: new Date().toISOString(), project, providers,
     needsConnectionCard: providers.some(provider => !provider.connected),
