@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { ModelProviderError, resolveModel } from '../lib/ai/model-catalog.ts';
 import { generateWithExplicitFallback, getSafeFallbackModel, isRetryableProviderFailure } from '../lib/ai/provider-fallback.ts';
 
-test('uses the free Gemini 2.5 Flash fallback after a transient primary failure', async () => {
+test('uses the free Gemini 3.5 Flash-Lite fallback after a transient primary failure', async () => {
   const calls = [];
   const result = await generateWithExplicitFallback('google/gemini-3.8-flash', 'google/gemini-3.5-flash-lite', async model => {
     calls.push(model);
@@ -86,7 +86,7 @@ test('rejects paid or unapproved model identifiers before calling a provider', a
   );
   assert.equal(calls, 0);
   assert.throws(() => resolveModel('gemini-2.5-flash'), /free-tier Gemini registry/i);
-  assert.throws(() => resolveModel('gemini-3.5-flash-lite-lite'), /free-tier Gemini registry/i);
+  assert.throws(() => resolveModel('gemini-2.5-flash-lite'), /free-tier Gemini registry/i);
   assert.equal(resolveModel('gemini-3.8-flash').model, 'gemini-3.8-flash');
 });
 
