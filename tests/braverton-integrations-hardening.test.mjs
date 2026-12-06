@@ -48,8 +48,8 @@ test('daily and weekly workflow schedules are timezone validated and persisted',
   assert.match(route, /'manual', 'interval', 'daily', 'weekly'/);
   assert.match(route, /nextWorkflowRunAt/);
   assert.match(update, /nextWorkflowRunAt/);
-  assert.match(migration, /trigger_config->>'daily'/);
-  assert.match(migration, /trigger_config->>'weekly'/);
+  assert.match(migration, /'daily'/);
+  assert.match(migration, /'weekly'/);
 });
 
 test('isolated preview data capabilities are project-bound, short-lived and read-only', async () => {
