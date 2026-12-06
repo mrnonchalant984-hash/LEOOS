@@ -35,3 +35,22 @@ jobs:
             -H "Authorization: Bearer $SCHEDULER_SECRET" \
             -H "Content-Type: application/json" \
             --data '{}'
+
+      - name: Process due durable workflows
+        if: ${{ vars.BRAM_WORKFLOW_SCHEDULER_ENABLED == 'true' }}
+        env:
+          SITE_URL: ${{ vars.BRAM_PRODUCTIVITY_SITE_URL }}
+          SCHEDULER_SECRET: ${{ secrets.BRAM_SCHEDULER_SECRET }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SCHEDULER_SECRET:-}" ]; then
+            echo "::error::BRAM_SCHEDULER_SECRET is not configured."
+            exit 1
+          fi
+          BASE_URL="${SITE_URL:-https://leoos-omega.vercel.app}"
+          case "$BASE_URL" in https://*) ;; *) echo "::error::Scheduler site URL must use HTTPS."; exit 1;; esac
+          curl --fail --silent --show-error --max-time 75 \
+            -X POST "$BASE_URL/api/internal/workflow-worker" \
+            -H "Authorization: Bearer $SCHEDULER_SECRET" \
+            -H "Content-Type: application/json" \
+            --data '{"limit":1}'
