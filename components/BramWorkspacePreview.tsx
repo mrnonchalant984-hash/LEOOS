@@ -84,8 +84,8 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
         cache: 'no-store',
       });
       if (!response.ok) return;
-      const capability = await response.json().catch(() => null) as { token?: string; previewOrigin?: string } | null;
-      if (!capability?.token || !capability.previewOrigin) return;
+      const capability = await response.json().catch(() => null) as { token?: string; previewOrigin?: string; apiBase?: string } | null;
+      if (!capability?.token || !capability.previewOrigin || !capability.apiBase) return;
       const deploymentOrigin = new URL(preview.deployment_url).origin;
       if (deploymentOrigin !== capability.previewOrigin) return;
       // The preview iframe is sandboxed without allow-same-origin, so its
@@ -95,6 +95,7 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
         type: 'braverton:preview-data-capability',
         token: capability.token,
         projectId,
+        apiBase: capability.apiBase,
       }, '*');
     } catch {
       // Preview data access is optional; never block preview rendering.
