@@ -107,7 +107,7 @@ test('Preview data capability is short-lived, project-bound and read-only', asyn
   assert.match(data, /timingSafeEqual/);
   assert.match(data, /project_summary:read/);
   assert.match(data, /claims\.projectId !== id/);
-  assert.match(data, /resource !== 'project_summary'/);
+  assert.match(data, /searchParams\.get\('resource'\) !== 'project_summary'/);
   assert.doesNotMatch(data, /\.from\([^)]*\)\.(insert|update|delete|rpc)\(/);
 });
 
