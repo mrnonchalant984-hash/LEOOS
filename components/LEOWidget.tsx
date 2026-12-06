@@ -56,6 +56,7 @@ import type { LucideIcon } from "lucide-react";
 import { CodaAvatar } from "@/components/CodaAvatar";
 import { BramWorkspacePreview } from "@/components/BramWorkspacePreview";
 import { ProjectImportCard } from "@/components/bram/ProjectImportCard";
+import { IntegrationDeploymentCard, type IntegrationCardData } from "@/components/bram/IntegrationDeploymentCard";
 
 type BuildProgressState = { status: string; step: string; message: string; liveUrl?: string | null; events?: Array<{ id: string; message: string; status: string; created_at: string }> };
 type ChatDocument = {
@@ -78,6 +79,7 @@ type Msg = {
   documents?: ChatDocument[];
   images?: ChatImage[];
   citations?: ChatCitation[];
+  integrationCard?: IntegrationCardData | null;
 };
 type ChatHistoryItem = { id: string; title: string; updatedAt: number };
 type MemoryItem = { id: string; memory: string; source?: string; created_at?: string };
@@ -1007,7 +1009,8 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             return false;
           }
         }) : [];
-        setMessages((m) => [...m, { role: "assistant", content: d.reply, ...(typeof d.image === "string" ? { image: d.image } : {}), ...(typeof d.assetId === "string" ? { assetId: d.assetId } : {}), ...(citations.length ? { citations } : {}) }]);
+        setMessages((m) => [...m, { role: "assistant", content: d.reply, ...(typeof d.image === "string" ? { image: d.image } : {}), ...(typeof d.assetId === "string" ? { assetId: d.assetId } : {}), ...(citations.length ? { citations } : {}), ...(d.integrationCard && d.integrationCard.needsConnectionCard === true ? { integrationCard: d.integrationCard as IntegrationCardData } : {}) }]);
+        if (d.integrationCard?.project?.id && /^[0-9a-f-]{36}$/i.test(d.integrationCard.project.id)) { setWorkProject({ id: d.integrationCard.project.id, name: d.integrationCard.project.name || "Current project" }); setWorkspaceMode("work"); }
         if (d.projectContext && typeof d.projectContext.projectId === "string" && /^[0-9a-f-]{36}$/i.test(d.projectContext.projectId)) {
           const boundProject = { id: d.projectContext.projectId, name: typeof d.projectContext.projectName === "string" ? d.projectContext.projectName : "New project" };
           setWorkProject(boundProject);
@@ -2285,6 +2288,11 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           <div className="whitespace-pre-wrap text-sm leading-6">
             {m.content}
           </div>
+          {m.role === "assistant" && m.integrationCard?.needsConnectionCard && <IntegrationDeploymentCard
+            data={m.integrationCard}
+            onUpdate={(next) => setMessages(current => current.map((item, itemIndex) => itemIndex === i ? { ...item, integrationCard: next } : item))}
+            onDeploy={() => { if (m.integrationCard?.project?.id) { setWorkProject({ id: m.integrationCard.project.id, name: m.integrationCard.project.name }); setWorkspaceMode("work"); void send("Deploy this project now", "normal", null, null, false); } }}
+          />}
           {m.images?.map(image => <a key={image.assetId} href={image.previewUrl} target="_blank" rel="noreferrer" className="mt-3 block">
             <Image src={image.previewUrl} alt={image.fileName || 'Uploaded image'} width={960} height={720} unoptimized className="max-h-72 max-w-full rounded-xl border border-white/10 object-contain" />
           </a>)}
