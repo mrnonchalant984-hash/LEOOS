@@ -7,6 +7,7 @@ import { nextWorkflowRunAt, type WorkflowSchedule } from '@/lib/workflow-schedul
 export const runtime = 'nodejs';
 const updateSchema = z.object({ status: z.enum(['active','paused','archived','draft']) }).strict();
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  if (req.headers.get('origin') !== new URL(req.url).origin) return NextResponse.json({ error: 'Request origin is invalid.' }, { status: 403 });
   const ctx = await getProfile(req);
   if (!ctx) return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
   const limited = await enforceUserRateLimit(ctx.user.id, 'workflow-update', 30, 3600);
