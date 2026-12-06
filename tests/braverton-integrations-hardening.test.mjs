@@ -35,6 +35,31 @@ test('Bram reminder delivery uses constant-time scheduler auth and stable email 
   assert.match(ops, /bram_scheduler_secret/);
 });
 
+test('five-minute scheduler invokes both reminder delivery and durable workflow worker with supported secrets', async () => {
+  const [workflow, worker, reminders] = await Promise.all([
+    read('.github/workflows/bram-productivity.yml'),
+    read('app/api/internal/workflow-worker/route.ts'),
+    read('app/api/cron/bram-productivity/route.ts'),
+  ]);
+  assert.match(workflow, /cron: '\*\/5 \* \* \* \*'/);
+  assert.match(workflow, /BRAM_PRODUCTIVITY_SCHEDULER_ENABLED/);
+  assert.match(workflow, /BRAM_WORKFLOW_SCHEDULER_ENABLED/);
+  assert.match(worker, /BRAM_SCHEDULER_SECRET/);
+  assert.match(worker, /WORKFLOW_WORKER_ENABLED/);
+  assert.match(reminders, /BRAM_SCHEDULER_SECRET \|\| process\.env\.CRON_SECRET/);
+});
+
+test('voice exposes per-stage Server-Timing metrics for latency diagnosis', async () => {
+  const voice = await read('app/api/voice/route.ts');
+  assert.match(voice, /getGeminiClient\(key, 30_000\)/);
+  assert.match(voice, /knowledgePromise = retrieveLeoKnowledge/);
+  assert.match(voice, /Server-Timing/);
+  assert.match(voice, /transcription;dur=/);
+  assert.match(voice, /retrieval;dur=/);
+  assert.match(voice, /response;dur=/);
+  assert.match(voice, /speech;dur=/);
+});
+
 test('daily and weekly workflow schedules are timezone validated and persisted', async () => {
   const [schedule, route, update, migration] = await Promise.all([
     read('lib/workflow-schedule.ts'),
