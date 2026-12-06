@@ -101,7 +101,7 @@ const PREVIEW_BRIDGE_SCRIPT = String.raw`(() => {
     if (event.source !== window.parent || !event.data || event.data.type !== 'braverton:preview-data-capability') return;
     let parentHost = '';
     try { parentHost = new URL(event.origin).hostname.toLowerCase(); } catch { return; }
-    if (parentHost !== 'leoos-omega.vercel.app' && !/^leoos-[a-z0-9-]+\\.vercel\\.app$/.test(parentHost)) return;
+    if (parentHost !== 'leoos-omega.vercel.app' && !/^leoos-[a-z0-9-]+\.vercel\.app$/.test(parentHost)) return;
     if (typeof event.data.token !== 'string' || event.data.token.length > 2048
       || typeof event.data.projectId !== 'string' || !/^[0-9a-f-]{36}$/i.test(event.data.projectId)
       || typeof event.data.apiBase !== 'string') return;
