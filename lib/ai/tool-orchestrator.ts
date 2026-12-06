@@ -248,6 +248,7 @@ type LeoBuildToolOptions = {
   request: Request;
   userMessage: string;
   allowBuildActions: boolean;
+  allowProjectSave?: boolean;
   allowWorkspaceReads?: boolean;
   allowWorkspaceWrites?: boolean;
   allowProjectExecution?: boolean;
@@ -407,6 +408,7 @@ export async function createUserAssistantTools(
     if (options.allowDeployment && !options.allowBrowserGame) buildTools.push({ name: 'build_and_deploy_project', description: 'Deploy the supplied generated website files through the existing GitHub/Vercel integration. Available only for an explicit deployment request in the current user message. Requires confirm=true in addition to the request-intent gate, and enforces plan, ownership, provider, idempotency, and verified deployment checks. Never claim success unless confirmed deployed status and a verified liveUrl are returned.', inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, brief: { type: 'string' }, files: { type: 'array', items: { type: 'object', properties: { path: { type: 'string' }, content: { type: 'string' } }, required: ['path', 'content'], additionalProperties: false } }, confirm: { type: 'boolean', const: true, description: 'Set true only after the user explicitly approved this deployment.' } }, required: ['project_id', 'brief', 'files', 'confirm'], additionalProperties: false } });
     if (options.allowDeployment && options.allowBrowserGame) buildTools.push({ name: 'publish_browser_game', description: 'Publish an owned browser-game project through the connected GitHub and Vercel accounts. Available only for an explicit publish/deploy request in the user message; the server rechecks ownership, game type, connected credentials, file safety, and verified deployment state.', inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, confirm: { type: 'boolean', const: true } }, required: ['project_id', 'confirm'], additionalProperties: false } });
     for (const tool of buildTools) {
+      if (!options.allowProjectSave && !options.allowBrowserGame && ['create_project', 'save_website_intake', 'create_website_from_intake'].includes(tool.name)) continue;
       tools.push(tool as AssistantTool);
       references.set(tool.name, { kind: tool.name } as LocalToolReference);
     }
