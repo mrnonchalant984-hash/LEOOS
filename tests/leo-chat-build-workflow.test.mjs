@@ -81,5 +81,5 @@ test('Bram cannot claim a project save without a successful save_website_intake 
   assert.match(chat, /payload\.success === true && typeof payload\.projectId === 'string'/);
   assert.match(chat, /createdProjectContext/);
   assert.match(widget, /setWorkProject\(boundProject\)/);
-  assert.match(widget, /Open Workspace/);
+  assert.doesNotMatch(widget, /Open Workspace/);\n  assert.match(widget, /Project linked/);
 });
