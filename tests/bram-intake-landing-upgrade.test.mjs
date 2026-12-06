@@ -80,6 +80,7 @@ test('intake project creation is idempotent for an already-linked verified proje
 
 test('tool output requires signed-in user and verified projectId before returning success', () => {
   assert.match(read('../lib/ai/tool-orchestrator.ts'), /User is not signed in\. Please sign in to save your project\./);
+  assert.match(intake, /if\(!auth\)return json\(\{success:false,error:'You must be signed in to save a project\.'\},401\)/);
   assert.match(read('../lib/ai/tool-orchestrator.ts'), /create_project: true/);
   assert.match(read('../lib/ai/tool-orchestrator.ts'), /result\.success !== true/);
   assert.match(read('../lib/ai/tool-orchestrator.ts'), /success: true, projectId, projectName/);
