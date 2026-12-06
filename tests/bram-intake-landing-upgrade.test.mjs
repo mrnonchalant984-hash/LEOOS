@@ -130,6 +130,7 @@ test('template prompts include category-specific production requirements', () =>
 test('Bram chat exposes persisted engineering workflow management tied to canonical projects', () => {
   const tools = read('../lib/ai/tool-orchestrator.ts');
   const workflowRoute = read('../app/api/engineering/workflows/route.ts');
+  const systemPrompt = read('../lib/leo-system-prompt.ts');
   assert.ok(tools.includes("name: 'create_engineering_workflow'"));
   assert.ok(tools.includes("name: 'list_engineering_workflows'"));
   assert.ok(tools.includes("name: 'get_engineering_workflow'"));
@@ -138,6 +139,6 @@ test('Bram chat exposes persisted engineering workflow management tied to canoni
   assert.ok(tools.includes("reference.kind === 'advance_engineering_workflow'"));
   assert.ok(workflowRoute.includes("body.projectId"));
   assert.ok(workflowRoute.includes("source_project_id"));
-  assert.ok(pc.includes('SINGLE BRAM WORKSPACE AND TEMPLATE-FIRST PROJECT RULES'));
-  assert.ok(pc.includes('Never mark a stage COMPLETED based on a proposed plan'));
+  assert.ok(systemPrompt.includes('SINGLE BRAM WORKSPACE AND TEMPLATE-FIRST PROJECT RULES'));
+  assert.ok(systemPrompt.includes('Never mark a stage COMPLETED based on a proposed plan'));
 });
