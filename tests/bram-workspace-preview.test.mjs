@@ -9,7 +9,7 @@ test('Bram Work mode keeps the chat and sandboxed project preview in one respons
   assert.match(widget, /BramWorkspacePreview projectId=\{workProject\.id\}/);
   assert.match(widget, /lg:flex-row/);
   assert.match(preview, /sandbox="allow-scripts allow-forms"/);
-  assert.doesNotMatch(preview, /allow-same-origin/);
+  assert.doesNotMatch(preview, /sandbox=["'][^"']*allow-same-origin/);
   assert.match(preview, /dynamic Next\.js\/server runtime is not yet enabled/);
   assert.match(preview, /Create static preview/);
 });

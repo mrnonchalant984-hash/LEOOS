@@ -56,15 +56,9 @@ import type { LucideIcon } from "lucide-react";
 import { CodaAvatar } from "@/components/CodaAvatar";
 import { BramWorkspacePreview } from "@/components/BramWorkspacePreview";
 import { ProjectImportCard } from "@/components/bram/ProjectImportCard";
+import { IntegrationDeploymentCard, type IntegrationCardData } from "@/components/bram/IntegrationDeploymentCard";
 
 type BuildProgressState = { status: string; step: string; message: string; liveUrl?: string | null; events?: Array<{ id: string; message: string; status: string; created_at: string }> };
-type ProjectBuilderAction = {
-  projectType: string;
-  status: string;
-  message: string;
-  href?: string;
-  provider?: string;
-};
 type ChatDocument = {
   assetId: string;
   fileName: string;
@@ -82,10 +76,10 @@ type Msg = {
   image?: string;
   video?: string;
   assetId?: string;
-  projectBuilder?: ProjectBuilderAction;
   documents?: ChatDocument[];
   images?: ChatImage[];
   citations?: ChatCitation[];
+  integrationCard?: IntegrationCardData | null;
 };
 type ChatHistoryItem = { id: string; title: string; updatedAt: number };
 type MemoryItem = { id: string; memory: string; source?: string; created_at?: string };
@@ -551,7 +545,10 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         });
         const d = await r.json();
         if (!r.ok) throw new Error(d.error || "Your conversation could not be loaded.");
-        const serverMessages = Array.isArray(d.messages) ? d.messages : [];
+        const serverMessages = Array.isArray(d.messages) ? d.messages as Msg[] : [];
+        const restoredCard = [...serverMessages].reverse().find(item => item.integrationCard?.project?.id)?.integrationCard;
+        if (restoredCard?.project?.id && /^[0-9a-f-]{36}$/i.test(restoredCard.project.id)) { setWorkProject({ id: restoredCard.project.id, name: restoredCard.project.name }); setWorkspaceMode('work'); }
+        if (d.projectContext?.projectId && /^[0-9a-f-]{36}$/i.test(d.projectContext.projectId)) { setWorkProject({ id: d.projectContext.projectId, name: d.projectContext.projectName || 'Current project' }); setWorkspaceMode('work'); }
         if (serverMessages.length) setMessages(serverMessages);
         else {
           try {
@@ -559,6 +556,20 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             const parsed = local ? JSON.parse(local) : null;
             setMessages(Array.isArray(parsed) ? parsed : []);
           } catch { setMessages([]); }
+        }
+        const oauthReturn = Boolean(new URLSearchParams(window.location.search).get('oauth'));
+        if (oauthReturn || serverMessages.some((item: Msg) => Boolean(item.integrationCard))) {
+          try {
+            const cardProjectId = [...serverMessages].reverse().find((item: Msg) => item.integrationCard?.project?.id)?.integrationCard?.project?.id;
+            const statusResponse = await fetch(`/api/integrations/chat-status${cardProjectId ? `?project_id=${encodeURIComponent(cardProjectId)}` : ''}`, { cache: 'no-store' });
+            const statusData = await statusResponse.json();
+            if (statusResponse.ok) setMessages(current => current.map(item => item.integrationCard
+              ? { ...item, integrationCard: statusData.needsConnectionCard === true || oauthReturn || Boolean(item.integrationCard.deploymentResult) ? { ...(statusData as IntegrationCardData), needsConnectionCard: true, ...(item.integrationCard.deploymentResult ? { deploymentResult: item.integrationCard.deploymentResult } : {}) } : null }
+              : item));
+          } catch { /* The user can refresh the in-chat provider card if the status check is temporarily unavailable. */ }
+          const cleanUrl = new URL(window.location.href);
+          cleanUrl.searchParams.delete('oauth'); cleanUrl.searchParams.delete('provider');
+          window.history.replaceState({}, '', cleanUrl.toString());
         }
         setPlan(d.plan || null);
         if (d.profile?.full_name)
@@ -1015,7 +1026,15 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             return false;
           }
         }) : [];
-        setMessages((m) => [...m, { role: "assistant", content: d.reply, projectBuilder: d.projectBuilder, ...(typeof d.image === "string" ? { image: d.image } : {}), ...(typeof d.assetId === "string" ? { assetId: d.assetId } : {}), ...(citations.length ? { citations } : {}) }]);
+        const incomingIntegrationCard = d.integrationCard && d.integrationCard.needsConnectionCard === true ? d.integrationCard as IntegrationCardData : null;
+        setMessages(current => {
+          const hasCard = current.some(item => Boolean(item.integrationCard));
+          const updated = incomingIntegrationCard && hasCard
+            ? current.map(item => item.integrationCard ? { ...item, integrationCard: incomingIntegrationCard } : item)
+            : current;
+          return [...updated, { role: "assistant", content: d.reply, ...(typeof d.image === "string" ? { image: d.image } : {}), ...(typeof d.assetId === "string" ? { assetId: d.assetId } : {}), ...(citations.length ? { citations } : {}), ...(incomingIntegrationCard && !hasCard ? { integrationCard: incomingIntegrationCard } : {}) }];
+        });
+        if (d.integrationCard?.project?.id && /^[0-9a-f-]{36}$/i.test(d.integrationCard.project.id)) { setWorkProject({ id: d.integrationCard.project.id, name: d.integrationCard.project.name || "Current project" }); setWorkspaceMode("work"); }
         if (d.projectContext && typeof d.projectContext.projectId === "string" && /^[0-9a-f-]{36}$/i.test(d.projectContext.projectId)) {
           const boundProject = { id: d.projectContext.projectId, name: typeof d.projectContext.projectName === "string" ? d.projectContext.projectName : "New project" };
           setWorkProject(boundProject);
@@ -2293,6 +2312,11 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           <div className="whitespace-pre-wrap text-sm leading-6">
             {m.content}
           </div>
+          {m.role === "assistant" && m.integrationCard?.needsConnectionCard && <IntegrationDeploymentCard
+            data={m.integrationCard}
+            onUpdate={(next) => setMessages(current => current.map((item, itemIndex) => itemIndex === i ? { ...item, integrationCard: next } : item))}
+            onDeploy={() => { if (m.integrationCard?.project?.id) { setWorkProject({ id: m.integrationCard.project.id, name: m.integrationCard.project.name }); setWorkspaceMode("work"); void send("Deploy this project now", "normal", null, null, false); } }}
+          />}
           {m.images?.map(image => <a key={image.assetId} href={image.previewUrl} target="_blank" rel="noreferrer" className="mt-3 block">
             <Image src={image.previewUrl} alt={image.fileName || 'Uploaded image'} width={960} height={720} unoptimized className="max-h-72 max-w-full rounded-xl border border-white/10 object-contain" />
           </a>)}
@@ -2322,7 +2346,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
               }}/><span>{item.text}</span></label>;
             })}
             {!workProject && <p className="mt-2 text-[10px] text-zinc-500">Create or connect a project to persist checklist progress.</p>}
-            {workProject && <div className="mt-3 flex flex-wrap items-center justify-between gap-2"><span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/20 bg-emerald-400/[.06] px-2.5 py-1 text-[10px] font-medium text-emerald-200"><CheckCircle2 size={12}/> Saved to {workProject.name}</span><a href={`/projects/${encodeURIComponent(workProject.id)}`} className="inline-flex items-center gap-1 text-[10px] font-semibold text-[var(--gold)] hover:text-white">Open Workspace <ChevronRight size={12}/></a></div>}
+            {workProject && <div className="mt-3 flex flex-wrap items-center justify-between gap-2"><span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/20 bg-emerald-400/[.06] px-2.5 py-1 text-[10px] font-medium text-emerald-200"><CheckCircle2 size={12}/> Saved to {workProject.name}</span><span className="text-[10px] text-zinc-500">Project linked</span></div>}
           </section>}
           {m.role === "assistant" && m.content.trim() && /\b(?:create|make|generate|export|download|save|provide|give me)\b.{0,60}\b(?:pdf|docx|word document|document file)\b|\b(?:pdf|docx)\b.{0,40}\b(?:file|download|export)\b/i.test(messages.slice(0, i).reverse().find(item => item.role === "user")?.content || "") && <div className="mt-3 flex flex-wrap gap-2" aria-label="Requested document exports">
             {(["pdf", "docx", "txt"] as const).map(format => {
@@ -2332,20 +2356,6 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
               </button>;
             })}
           </div>}
-          {m.projectBuilder && (
-            <div className="mt-3 rounded-xl border border-white/10 bg-white/[.04] p-3">
-              <p className="text-xs font-semibold uppercase text-[var(--gold)]">
-                {m.projectBuilder.projectType.replaceAll("_", " ")} · {m.projectBuilder.status.replaceAll("_", " ")}
-              </p>
-              <p className="mt-1 text-xs text-zinc-400">{m.projectBuilder.message}</p>
-              {m.projectBuilder.href && (
-                <a href={m.projectBuilder.href} className="mt-3 inline-flex rounded-lg bg-[var(--gold)] px-3 py-2 text-xs font-bold text-black">
-                  {m.projectBuilder.status === "plan_upgrade" ? "View plans" : m.projectBuilder.status === "sign_in_required" ? "Sign in" : "Start project setup"}
-                </a>
-              )}
-              {m.projectBuilder.provider && <p className="mt-2 text-[10px] text-zinc-600">Provider: {m.projectBuilder.provider}</p>}
-            </div>
-          )}
           {m.image && (
             <a href={m.image} target="_blank" rel="noreferrer" aria-label="Open saved generated image">
               <Image

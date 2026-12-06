@@ -66,3 +66,12 @@ test('affirmative approval of Bram workspace changes activates the write workflo
   assert.match(route, /do all/);
   assert.match(widget, /do all/);
 });
+
+test('Bram replies never render a separate project setup card or navigation CTA', async () => {
+  const footer = await readFile(new URL('../components/Footer.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(widget, /projectBuilder|Start project setup/);
+  assert.match(widget, /setWorkProject\(boundProject\)/);
+  assert.match(widget, /setWorkspaceMode\("work"\)/);
+  assert.match(footer, /Bram Workspace/);
+  assert.doesNotMatch(footer, /Coda Workspace/);
+});

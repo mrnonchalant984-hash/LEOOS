@@ -39,7 +39,7 @@ function normalizeUsage(inputTokens?: number | null, outputTokens?: number | nul
 
 async function withProviderError<T>(provider: ModelProvider, model: string, request: () => Promise<T>, signal?: AbortSignal): Promise<T> {
   try {
-    const result = await retryProviderRequest(request, { signal, maxAttempts: 2, baseDelayMs: 250, maxDelayMs: 1_000 });
+    const result = await retryProviderRequest(request, { signal, maxAttempts: 3, baseDelayMs: 500, maxDelayMs: 2_500 });
     recordModelHealth(model, true);
     return result;
   } catch (error) {

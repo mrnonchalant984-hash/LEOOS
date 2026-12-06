@@ -44,12 +44,12 @@ export async function POST(request: NextRequest) {
   let ciphertext: string;
   try { ciphertext = sealConnectionConfig(config); }
   catch { return NextResponse.json({ error: 'Credential encryption is unavailable. Configure MCP_CREDENTIAL_ENCRYPTION_KEY before saving customer credentials.' }, { status: 503 }); }
-  const { data, error } = await adminSupabase().from('user_integrations').insert({
+  const { data, error } = await adminSupabase().from('user_integrations').upsert({
     user_id: ctx.user.id, provider: body.provider, label, credential_ciphertext: ciphertext,
     status: verification.status, scopes: verification.scopes || [],
     metadata: {}, last_verified_at: verification.status === 'verified' ? new Date().toISOString() : null,
     last_error_code: verification.code || null,
-  }).select(safeSelect).single();
+  }, { onConflict: 'user_id,provider,label' }).select(safeSelect).single();
   if (error) {
     if (error.code === '23505') return NextResponse.json({ error: 'A connection with this provider and label already exists.' }, { status: 409 });
     return NextResponse.json({ error: 'Connection could not be saved. Confirm the user integrations migration is applied.' }, { status: 503 });

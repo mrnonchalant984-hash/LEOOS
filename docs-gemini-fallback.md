@@ -1,36 +1,25 @@
-# Leo AI: free-tier Gemini model routing
+# Braverton AI: Gemini free-tier model routing
 
-Leo's built-in text agents use the Gemini Developer API free tier. The server accepts only the free-tier model IDs listed below; paid-only model IDs in old environment variables are ignored or rejected.
+Braverton's built-in text agents use the Gemini Developer API. The default model is **Gemini 3.8 Flash** (`gemini-3.8-flash`), with **Gemini 3.5 Flash-Lite** (`gemini-3.5-flash-lite`) as the automatic alternate. Both models support function calling and are listed in Google's free-tier pricing table. Older Gemini 3.1 and 2.5 model settings are not accepted for text-agent routing; stale environment overrides fall back to the current catalog.
 
-## Free-tier model routing
+## Model routing
 
-- General chat, coding agents, and ordinary specialist work: `gemini-3.1-flash-lite`.
-- Research and Deep Research synthesis: `gemini-3.1-flash-lite`. Web search is handled separately through Tavily using `TAVILY_API_KEY`; its free Researcher tier includes 1,000 credits/month without a card and stops without charges unless pay-as-you-go is explicitly enabled.
-- Audio transcription: `gemini-2.5-flash` or `gemini-3.1-flash-lite`.
-- Text-to-speech: `gemini-2.5-flash-preview-tts`.
+- General chat, coding agents, and specialist work: `gemini-3.8-flash`.
+- Automatic alternate after transient failures: `gemini-3.5-flash-lite`.
+- Research synthesis: `gemini-3.8-flash`. Web search is handled separately through Tavily; it must not silently switch to paid grounding or another provider.
+- Audio transcription and image generation use their own configured model paths and are not changed by this text-model migration.
 
-Set `GEMINI_API_KEY` (or `GOOGLE_API_KEY`) only in server-side environment variables. `LEO_CHAT_MODEL`, `LEO_REASONING_MODEL`, `LEO_AGENT_MODEL`, and `LEO_FALLBACK_MODEL` are accepted only when they resolve to a model in the free-tier catalog. A global `LEO_AGENT_MODEL` no longer overrides every specialist.
+Set `GEMINI_API_KEY` (or `GOOGLE_API_KEY`) only in server-side environment variables. `LEO_CHAT_MODEL`, `LEO_REASONING_MODEL`, and `LEO_FALLBACK_MODEL` are accepted only when they resolve to the approved Gemini registry. Stale `gemini-2.5-flash` fallback settings are rejected and replaced by the catalogued alternate.
 
-Research uses a separate web-search provider and Gemini only for synthesis. If Tavily is not configured or its free allowance/rate limit is reached, Research must fail clearly; it must not silently fall back to paid Google Search grounding or another paid provider.
+## Failure handling
 
-Image generation uses a separate image-capable Gemini model and is not covered by this text-agent free-tier routing. Do not assume that a text model can generate images or that an image model is included in the free API tier.
+- HTTP 502/503/504 and 429 receive bounded retries with exponential backoff, then at most one alternate-model attempt.
+- HTTP 400/401/403/404 are not retried or hidden by fallback. In particular, 404 means the configured model is unavailable to the API project or the model identifier is invalid; check the key's project access and the selected model.
+- A successful key-presence check is not proof of live access or quota. Verify with a real authenticated generation request and inspect provider telemetry. Never expose the API key in client UI or logs.
 
-## Credential, model-access, and quota checks
+## Verify
 
-- Owner-only diagnostic endpoint: `GET /api/models/health`. It sends the production server-side key to Google's model-metadata API in an authorization header, never returns or logs the key, and checks each catalog model's `generateContent` support.
-- This metadata check verifies that Google accepts the credential and that the model is accessible. It does not run inference or consume model tokens.
-- Google does not expose remaining per-model Gemini Developer API quota through this metadata endpoint. The runtime reports quota evidence separately from actual generation: a successful generation means quota was available at that time; HTTP 429 means a rate or quota limit. Do not label remaining quota as known when it is not exposed.
-- The model registry distinguishes `credential_present` from `operational`. A model is operational only after a real generation succeeds; merely finding a key in Vercel is not a health check.
-- Authentication/permission failures (401/403) and model-not-found failures (404) are surfaced directly, not hidden by fallback. Only transient errors and rate/quota errors can trigger one alternate Gemini attempt.
-
-## Deploy and verify
-
-1. Confirm the server-side Google API key is configured.
-2. Keep `LEO_CHAT_MODEL` blank for automatic free-tier selection, or set it to `gemini-3.1-flash-lite`.
-3. Keep `LEO_REASONING_MODEL` and `LEO_AGENT_MODEL` blank unless setting a supported free-tier model.
-4. Test ordinary chat, a coding specialist, Research, and Deep Research.
-5. Confirm the execution telemetry reports `google/gemini-3.1-flash-lite` for general agents and `google/gemini-2.5-flash` for research.
-6. Set `TAVILY_API_KEY` in the server environment to enable query-based web search. Direct-URL research can still crawl supplied public URLs without Tavily.
-7. Check the Tavily dashboard for usage. Do not enable pay-as-you-go if the deployment must remain free.
-
-A configured key and passing unit tests do not prove live provider access. After deployment, call `/api/models/health` as the authenticated owner to verify the actual production key and per-model access without exposing the key. Quota remaining is not available from the metadata API; use real generation responses to distinguish success from HTTP 429.
+1. Keep `LEO_CHAT_MODEL` blank for the default `google/gemini-3.8-flash`.
+2. Keep `LEO_FALLBACK_MODEL` blank for the catalogued alternate `google/gemini-3.5-flash-lite`.
+3. Verify both models using the owner-only model health endpoint, then test normal chat and a tool-calling project workflow.
+4. Check real request telemetry for the model actually used. A green CI run does not prove production credentials, model access, or quota.

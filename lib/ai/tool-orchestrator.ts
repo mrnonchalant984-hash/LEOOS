@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { issuePlatformApprovalToken } from '@/lib/integrations/platform-approval';
 import { NextRequest } from 'next/server';
-import { adminSupabase, isPlatformOwner } from '@/lib/auth';
+import { adminSupabase, getProfile, isPlatformOwner } from '@/lib/auth';
 import { decryptMcpCredential } from '@/lib/mcp/outbound-security';
 import { callMcpTool } from '@/lib/mcp/remote-clients';
 import { validateMcpToolArguments } from '@/lib/mcp/tool-arguments';
@@ -16,6 +16,7 @@ import { validateIdeFiles } from '@/lib/ide-files';
 import { POST as buildDeployPost } from '@/app/api/build-deploy/route';
 import { mcpToolGrantedToAgent } from '@/lib/agents/mcp-capabilities';
 import { recordBramExecutionEvent } from '@/lib/bram/execution-events';
+import { getChatIntegrationStatus } from '@/lib/integrations/chat-status';
 import { assertWorkspaceAccess, getWorkspaceManifest, readWorkspaceTextFile, writeWorkspaceTextFile, mergeWorkspaceFiles, WorkspaceSourceError } from '@/lib/workspace-source';
 
 type RemoteToolReference = {
@@ -26,7 +27,7 @@ type RemoteToolReference = {
   accessLevel: 'read' | 'write';
 };
 
-type LocalToolReference = { kind: 'run_agent' } | { kind: 'run_specialist_team' } | { kind: 'gmail_list_messages' } | { kind: 'gmail_get_message' } | { kind: 'gmail_send_message' } | { kind: 'list_projects' } | { kind: 'get_project_status' } | { kind: 'get_project_files' } | { kind: 'get_workspace_source_manifest' } | { kind: 'read_workspace_source_file' } | { kind: 'write_workspace_source_file' } | { kind: 'load_skill' } | { kind: 'read_skill_file' } | { kind: 'get_observability_events' } | { kind: 'get_provider_readiness' } | { kind: 'get_model_router_status' } | { kind: 'get_knowledge_cache_status' } | { kind: 'get_build_status' } | { kind: 'run_project_operation' } | { kind: 'get_project_operation_status' } | { kind: 'list_engineering_workflows' } | { kind: 'create_engineering_workflow' } | { kind: 'get_engineering_workflow' } | { kind: 'advance_engineering_workflow' } | { kind: 'cancel_engineering_workflow' } | { kind: 'create_project' } | { kind: 'save_website_intake' } | { kind: 'create_website_from_intake' } | { kind: 'save_project_files' } | { kind: 'build_and_deploy_project' } | { kind: 'github_repository_tree' } | { kind: 'github_read_file' } | { kind: 'github_commit_status' } | { kind: 'github_commit_files' } | { kind: 'github_create_repository' } | { kind: 'github_create_branch' } | { kind: 'github_create_file' } | { kind: 'github_compare_refs' } | { kind: 'github_pull_request_details' } | { kind: 'github_pull_request_files' } | { kind: 'github_actions_runs' } | { kind: 'web_research' } | { kind: 'publish_browser_game' } | { kind: 'bram_computer_use' } | { kind: 'bram_computer_use_status' } | { kind: 'get_my_account_billing' } | { kind: 'list_braverton_prices' } | { kind: 'get_platform_status' } | { kind: 'vercel_deployment_status' } | { kind: 'vercel_deployment_logs' } | { kind: 'vercel_project_settings' } | { kind: 'vercel_update_project_settings' } | { kind: 'vercel_promote_deployment' } | { kind: 'vercel_rollback_deployment' } | { kind: 'vercel_create_project' } | { kind: 'vercel_deploy_git_repo' } | { kind: 'vercel_delete_deployment' } | { kind: 'supabase_inspect_schema' } | { kind: 'supabase_list_migrations' } | { kind: 'supabase_apply_migration' };
+type LocalToolReference = { kind: 'run_agent' } | { kind: 'run_specialist_team' } | { kind: 'gmail_list_messages' } | { kind: 'gmail_get_message' } | { kind: 'gmail_send_message' } | { kind: 'list_projects' } | { kind: 'get_project_status' } | { kind: 'get_project_files' } | { kind: 'get_workspace_source_manifest' } | { kind: 'read_workspace_source_file' } | { kind: 'write_workspace_source_file' } | { kind: 'load_skill' } | { kind: 'read_skill_file' } | { kind: 'get_observability_events' } | { kind: 'get_provider_readiness' } | { kind: 'get_model_router_status' } | { kind: 'get_knowledge_cache_status' } | { kind: 'get_build_status' } | { kind: 'create_project_preview' } | { kind: 'get_project_preview_status' } | { kind: 'run_project_operation' } | { kind: 'get_project_operation_status' } | { kind: 'list_engineering_workflows' } | { kind: 'create_engineering_workflow' } | { kind: 'get_engineering_workflow' } | { kind: 'advance_engineering_workflow' } | { kind: 'cancel_engineering_workflow' } | { kind: 'create_project' } | { kind: 'save_website_intake' } | { kind: 'create_website_from_intake' } | { kind: 'save_project_files' } | { kind: 'build_and_deploy_project' } | { kind: 'github_repository_tree' } | { kind: 'github_read_file' } | { kind: 'github_commit_status' } | { kind: 'github_commit_files' } | { kind: 'github_create_repository' } | { kind: 'github_create_branch' } | { kind: 'github_create_file' } | { kind: 'github_compare_refs' } | { kind: 'github_pull_request_details' } | { kind: 'github_pull_request_files' } | { kind: 'github_actions_runs' } | { kind: 'web_research' } | { kind: 'publish_browser_game' } | { kind: 'bram_computer_use' } | { kind: 'bram_computer_use_status' } | { kind: 'get_my_account_billing' } | { kind: 'list_braverton_prices' } | { kind: 'get_platform_status' } | { kind: 'vercel_deployment_status' } | { kind: 'vercel_deployment_logs' } | { kind: 'vercel_project_settings' } | { kind: 'vercel_update_project_settings' } | { kind: 'vercel_promote_deployment' } | { kind: 'vercel_rollback_deployment' } | { kind: 'vercel_create_project' } | { kind: 'vercel_deploy_git_repo' } | { kind: 'vercel_delete_deployment' } | { kind: 'supabase_inspect_schema' } | { kind: 'supabase_list_migrations' } | { kind: 'supabase_apply_migration' } | { kind: 'bram_calendar_list_events' } | { kind: 'bram_calendar_create_event' } | { kind: 'bram_calendar_update_event' } | { kind: 'bram_calendar_delete_event' } | { kind: 'bram_reminder_list' } | { kind: 'bram_reminder_create' } | { kind: 'bram_reminder_cancel' } | { kind: 'get_project_integrations' };
 type ToolReference = RemoteToolReference | LocalToolReference;
 
 function schemaObject(input: unknown, depth = 0): Record<string, unknown> | null {
@@ -233,12 +234,22 @@ const localTools: Array<{ name: string; description: string; inputSchema: Record
     description: 'Poll an owned project operation by job ID. Returns the actual status, exit code, stdout, stderr, and safe error summary when the runner finishes.',
     inputSchema: { type: 'object', properties: { job_id: { type: 'string' } }, required: ['job_id'], additionalProperties: false },
   },
+
+  { name: 'bram_calendar_list_events', description: 'Read the signed-in user’s Bram calendar events for a bounded date range.', inputSchema: { type: 'object', properties: { from: { type: 'string' }, to: { type: 'string' } }, additionalProperties: false } },
+  { name: 'bram_calendar_create_event', description: 'Create a private Bram calendar event. Requires explicit scheduling intent and Calendar Agent authorization.', inputSchema: { type: 'object', properties: { title: { type: 'string' }, description: { type: 'string' }, starts_at: { type: 'string' }, ends_at: { type: 'string' }, timezone: { type: 'string' }, location: { type: 'string' } }, required: ['title','starts_at','ends_at'], additionalProperties: false } },
+  { name: 'bram_calendar_update_event', description: 'Update a private Bram calendar event. Requires explicit intent and Calendar Agent authorization.', inputSchema: { type: 'object', properties: { id: { type: 'string' }, title: { type: 'string' }, description: { type: 'string' }, starts_at: { type: 'string' }, ends_at: { type: 'string' }, timezone: { type: 'string' }, location: { type: 'string' } }, required: ['id','title','starts_at','ends_at','timezone'], additionalProperties: false } },
+  { name: 'bram_calendar_delete_event', description: 'Delete a private Bram calendar event. Requires explicit cancellation intent and Calendar Agent authorization.', inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'], additionalProperties: false } },
+  { name: 'bram_reminder_list', description: 'List private Bram reminders and delivery history.', inputSchema: { type: 'object', properties: { limit: { type: 'integer' } }, additionalProperties: false } },
+  { name: 'bram_reminder_create', description: 'Create a persistent reminder after explicit user request. Supports once, daily, weekly and monthly recurrence.', inputSchema: { type: 'object', properties: { title: { type: 'string' }, body: { type: 'string' }, scheduled_for: { type: 'string' }, timezone: { type: 'string' }, frequency: { type: 'string', enum: ['once','daily','weekly','monthly'] } }, required: ['title','scheduled_for'], additionalProperties: false } },
+  { name: 'bram_reminder_cancel', description: 'Cancel a scheduled reminder after explicit user intent.', inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'], additionalProperties: false } },
 ];
 
 type LeoBuildToolOptions = {
   request: Request;
   userMessage: string;
+  timezone?: string;
   allowBuildActions: boolean;
+  allowProjectSave?: boolean;
   allowWorkspaceReads?: boolean;
   allowWorkspaceWrites?: boolean;
   allowProjectExecution?: boolean;
@@ -332,6 +343,9 @@ export async function createUserAssistantTools(
     references.set('gmail_send_message', { kind: 'gmail_send_message' });
   }
   if (options?.allowPlatformOperations) {
+    const integrationStatusTool = { name: 'get_project_integrations', description: 'Verify the signed-in user’s real GitHub App, Vercel, and Supabase connections from the encrypted integration records and server-managed Vercel readiness. Returns safe provider status and whether an in-chat connection card is needed. Always call this before answering deployment status, deployment readiness, or connect-services questions. Never infer a connection from configuration labels alone.', inputSchema: { type: 'object', properties: { project_id: { type: 'string', description: 'Optional owned project UUID. If omitted, the latest owned project is checked.' } }, additionalProperties: false } };
+    tools.push(integrationStatusTool as AssistantTool);
+    references.set('get_project_integrations', { kind: 'get_project_integrations' });
     const { data: platformConnections, error: platformConnectionError } = await db.from('user_integrations')
       .select('provider')
       .eq('user_id', userId)
@@ -380,8 +394,10 @@ export async function createUserAssistantTools(
   if (options?.allowBuildActions) {
     const buildTools: Array<{ name: string; description: string; inputSchema: Record<string, unknown> }> = [
       { name: 'create_project', description: 'Create a real, plan-authorized LeonardX website, web-app, SaaS, or browser-game project workspace. Only use this when the user explicitly asked to build or create a project. Returns the persisted source project ID.', inputSchema: { type: 'object', properties: { name: { type: 'string' }, project_type: { type: 'string', enum: ['website', 'web_app', 'saas', 'game'] }, brief: { type: 'string' } }, required: ['name', 'project_type'], additionalProperties: false } },
-      { name: 'save_website_intake', description: 'Create and persist the user’s actual project workspace in Supabase while saving its website requirements. Requires business name, description and pages. Returns success=true only after the canonical projects row is read back and verified; otherwise returns success=false with the reason.', inputSchema: { type: 'object', properties: { business_name: { type: 'string' }, project_type: { type: 'string', enum: ['website','web_app','saas'] }, website_type: { type: 'string' }, description: { type: 'string' }, pages: { type: 'array', items: { type: 'string' } }, features: { type: 'array', items: { type: 'string' } }, design_preferences: { type: 'string' }, chatbot_enabled: { type: 'boolean' }, payment_mode: { type: 'string', enum: ['manual_email','automatic_paystack'] }, intake_id: { type: 'string' } }, required: ['business_name','project_type'], additionalProperties: false } },
+      { name: 'save_website_intake', description: 'Create and persist the user’s actual website, web app, or SaaS project workspace in Supabase. Supply projectName, description, pages, and architectureSummary from the user brief. The server authenticates the current Supabase user, creates the canonical project, reads it back, and returns its real UUID. Never invent an ID.', inputSchema: { type: 'object', properties: { projectName: { type: 'string', minLength: 2, maxLength: 160, description: 'User-provided or clearly inferred project/business name.' }, description: { type: 'string', minLength: 1, maxLength: 4000 }, pages: { type: 'array', minItems: 1, maxItems: 30, items: { type: 'string' } }, architectureSummary: { type: 'string', minLength: 1, maxLength: 4000 }, project_type: { type: 'string', enum: ['website','web_app','saas'] }, website_type: { type: 'string' }, features: { type: 'array', maxItems: 50, items: { type: 'string' } }, design_preferences: { type: 'string' }, chatbot_enabled: { type: 'boolean' }, payment_mode: { type: 'string', enum: ['manual_email','automatic_paystack'] }, intake_id: { type: 'string' } }, required: ['projectName','description','pages','architectureSummary'], additionalProperties: false } },
       { name: 'create_website_from_intake', description: 'Create the actual plan-authorized website project from a saved Bram intake after the required business name, description, and pages have been collected. This calls the existing project-creation workflow and returns the real created project record.', inputSchema: { type: 'object', properties: { intake_id: { type: 'string' } }, required: ['intake_id'], additionalProperties: false } },
+      { name: 'create_project_preview', description: 'Queue an isolated Cloudflare Worker preview for saved project files. Never deploy production. Poll get_project_preview_status for provider-confirmed status.', inputSchema: { type: 'object', properties: { project_id: { type: 'string' } }, required: ['project_id'], additionalProperties: false } },
+      { name: 'get_project_preview_status', description: 'Read the latest isolated preview status for an owned project. Return a URL only after the provider confirms deployed status.', inputSchema: { type: 'object', properties: { project_id: { type: 'string' } }, required: ['project_id'], additionalProperties: false } },
       { name: 'save_project_files', description: 'Persist generated source files into an owned LeonardX project. Supply complete file contents as an array of {path, content}; paths and total size are validated. This does not deploy the project.', inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, files: { type: 'array', items: { type: 'object', properties: { path: { type: 'string' }, content: { type: 'string' } }, required: ['path', 'content'], additionalProperties: false } } }, required: ['project_id', 'files'], additionalProperties: false } },
       { name: 'list_engineering_workflows', description: 'List this account’s persisted engineering workflows and their real stored stage states. Use this from the main Bram chat instead of sending users to a separate workflow screen.', inputSchema: { type: 'object', properties: {}, additionalProperties: false } },
       { name: 'create_engineering_workflow', description: 'Create a persisted engineering workflow for the current project. Set project_id to the canonical source project UUID when known; the backend resolves its linked website workspace. Set applicability from the actual project and requested work. This creates the workflow record, not a claim that any engineering stage has run.', inputSchema: { type: 'object', properties: { title: { type: 'string', minLength: 3, maxLength: 160 }, project_id: { type: 'string' }, mode: { type: 'string', enum: ['discovery','autonomous'] }, summary: { type: 'string' }, applicability: { type: 'object', properties: { hasRepository: { type: 'boolean' }, needsDatabase: { type: 'boolean' }, needsMigrations: { type: 'boolean' }, needsDeployment: { type: 'boolean' }, needsEnvironmentConfig: { type: 'boolean' }, needsIntegrations: { type: 'boolean' }, requiresUserApproval: { type: 'boolean' } }, additionalProperties: false }, strategy: { type: 'object' } }, required: ['title','mode','applicability'], additionalProperties: false } },
@@ -393,6 +409,8 @@ export async function createUserAssistantTools(
     if (options.allowDeployment && !options.allowBrowserGame) buildTools.push({ name: 'build_and_deploy_project', description: 'Deploy the supplied generated website files through the existing GitHub/Vercel integration. Available only for an explicit deployment request in the current user message. Requires confirm=true in addition to the request-intent gate, and enforces plan, ownership, provider, idempotency, and verified deployment checks. Never claim success unless confirmed deployed status and a verified liveUrl are returned.', inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, brief: { type: 'string' }, files: { type: 'array', items: { type: 'object', properties: { path: { type: 'string' }, content: { type: 'string' } }, required: ['path', 'content'], additionalProperties: false } }, confirm: { type: 'boolean', const: true, description: 'Set true only after the user explicitly approved this deployment.' } }, required: ['project_id', 'brief', 'files', 'confirm'], additionalProperties: false } });
     if (options.allowDeployment && options.allowBrowserGame) buildTools.push({ name: 'publish_browser_game', description: 'Publish an owned browser-game project through the connected GitHub and Vercel accounts. Available only for an explicit publish/deploy request in the user message; the server rechecks ownership, game type, connected credentials, file safety, and verified deployment state.', inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, confirm: { type: 'boolean', const: true } }, required: ['project_id', 'confirm'], additionalProperties: false } });
     for (const tool of buildTools) {
+      if (!options.allowProjectSave && ['save_website_intake', 'create_website_from_intake'].includes(tool.name)) continue;
+      if (!options.allowProjectSave && !options.allowBrowserGame && tool.name === 'create_project') continue;
       tools.push(tool as AssistantTool);
       references.set(tool.name, { kind: tool.name } as LocalToolReference);
     }
@@ -549,6 +567,76 @@ export async function createUserAssistantTools(
         return { text: error instanceof Error ? error.message : `Workspace source save failed (HTTP ${status}).`, isError: true };
       }
     }
+    if (reference.kind === 'bram_calendar_list_events') {
+      const from = typeof args.from === 'string' && Number.isFinite(Date.parse(args.from)) ? new Date(args.from).toISOString() : new Date(Date.now() - 7 * 86400000).toISOString();
+      const to = typeof args.to === 'string' && Number.isFinite(Date.parse(args.to)) ? new Date(args.to).toISOString() : new Date(Date.now() + 90 * 86400000).toISOString();
+      if (new Date(to) <= new Date(from) || new Date(to).getTime() - new Date(from).getTime() > 366 * 86400000) return { text: 'Choose a valid calendar range of no more than one year.', isError: true };
+      const { data, error } = await db.from('bram_calendar_events').select('id,title,description,starts_at,ends_at,timezone,location,status,source').eq('user_id', userId).eq('status', 'confirmed').lt('starts_at', to).gt('ends_at', from).order('starts_at').limit(200);
+      if (error) return { text: 'Bram calendar is not available yet. Apply the Bram productivity database migration first.', isError: true };
+      return { text: JSON.stringify({ events: data || [], count: data?.length || 0, timezone_context: 'Timestamps are ISO-8601 instants; render them in each event timezone.' }) };
+    }
+    if (reference.kind === 'bram_calendar_create_event') {
+      if ((agentPolicy?.agentId && !['calendar', 'bram'].includes(agentPolicy.agentId)) || !/\b(schedule|create|add|book|put)\b/i.test(options?.userMessage || '')) return { text: 'Calendar event creation requires an explicit scheduling request through Bram or the Calendar Agent.', isError: true };
+      const title = typeof args.title === 'string' ? args.title.trim() : '';
+      const start = typeof args.starts_at === 'string' ? new Date(args.starts_at) : null;
+      const end = typeof args.ends_at === 'string' ? new Date(args.ends_at) : null;
+      const timezone = typeof args.timezone === 'string' ? args.timezone : (options?.timezone || 'UTC');
+      try { new Intl.DateTimeFormat('en', { timeZone: timezone }).format(new Date()); } catch { return { text: 'Provide a valid IANA timezone.', isError: true }; }
+      if (!title || title.length > 180 || !start || !end || !Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end <= start) return { text: 'Provide a title and valid start/end timestamps.', isError: true };
+      const { data, error } = await db.from('bram_calendar_events').insert({ user_id: userId, title, description: typeof args.description === 'string' ? args.description.slice(0,4000) : '', starts_at: start.toISOString(), ends_at: end.toISOString(), timezone, location: typeof args.location === 'string' ? args.location.slice(0,500) : '', source: 'bram', status: 'confirmed' }).select('id,title,starts_at,ends_at,timezone').single();
+      if (error || !data) return { text: 'Calendar event was not saved. Verify the Bram productivity migration and retry.', isError: true };
+      return { text: JSON.stringify({ event: data, persisted: true }) };
+    }
+    if (reference.kind === 'bram_calendar_update_event') {
+      if ((agentPolicy?.agentId && !['calendar', 'bram'].includes(agentPolicy.agentId)) || !/\b(update|edit|move|reschedule)\b/i.test(options?.userMessage || '')) return { text: 'Calendar updates require explicit user intent through the Calendar Agent.', isError: true };
+      const id = typeof args.id === 'string' ? args.id : '';
+      const title = typeof args.title === 'string' ? args.title.trim() : '';
+      const start = typeof args.starts_at === 'string' ? new Date(args.starts_at) : null;
+      const end = typeof args.ends_at === 'string' ? new Date(args.ends_at) : null;
+      const timezone = typeof args.timezone === 'string' ? args.timezone : (options?.timezone || 'UTC');
+      try { new Intl.DateTimeFormat('en', { timeZone: timezone }).format(new Date()); } catch { return { text: 'Provide a valid IANA timezone.', isError: true }; }
+      if (!/^[0-9a-f-]{36}$/i.test(id) || !title || !start || !end || !Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end <= start) return { text: 'Provide a valid event ID, title and time range.', isError: true };
+      const { data, error } = await db.from('bram_calendar_events').update({ title, description: typeof args.description === 'string' ? args.description.slice(0,4000) : '', starts_at: start.toISOString(), ends_at: end.toISOString(), timezone, location: typeof args.location === 'string' ? args.location.slice(0,500) : '', updated_at: new Date().toISOString() }).eq('id', id).eq('user_id', userId).select('id,title,starts_at,ends_at,timezone').maybeSingle();
+      if (error || !data) return { text: 'Calendar event was not updated; confirm that it belongs to this account.', isError: true };
+      return { text: JSON.stringify({ event: data, persisted: true }) };
+    }
+    if (reference.kind === 'bram_calendar_delete_event') {
+      if ((agentPolicy?.agentId && !['calendar', 'bram'].includes(agentPolicy.agentId)) || !/\b(cancel|delete|remove)\b/i.test(options?.userMessage || '')) return { text: 'Calendar deletion requires explicit cancellation intent through the Calendar Agent.', isError: true };
+      const id = typeof args.id === 'string' ? args.id : '';
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return { text: 'Provide a valid event ID.', isError: true };
+      const { data, error } = await db.from('bram_calendar_events').delete().eq('id', id).eq('user_id', userId).select('id').maybeSingle();
+      if (error || !data) return { text: 'Calendar event was not deleted; confirm that it belongs to this account.', isError: true };
+      return { text: JSON.stringify({ deleted: true, id }) };
+    }
+    if (reference.kind === 'bram_reminder_list') {
+      const limit = Math.max(1, Math.min(50, Number.isInteger(args.limit) ? Number(args.limit) : 20));
+      const [reminders, deliveries] = await Promise.all([
+        db.from('bram_reminders').select('id,title,body,scheduled_for,timezone,recurrence,status,next_run_at,delivered_at,last_delivery_error').eq('user_id', userId).neq('status', 'cancelled').order('next_run_at').limit(limit),
+        db.from('bram_reminder_deliveries').select('reminder_id,scheduled_for,channel,status,attempt_count,delivered_at,error_code').eq('user_id', userId).order('created_at', { ascending: false }).limit(100),
+      ]);
+      if (reminders.error || deliveries.error) return { text: 'Persistent reminders or their delivery history are not available. Verify the Bram productivity migration and retry.', isError: true };
+      return { text: JSON.stringify({ reminders: reminders.data || [], deliveries: deliveries.data || [], count: reminders.data?.length || 0 }) };
+    }
+    if (reference.kind === 'bram_reminder_cancel') {
+      if (!/\b(cancel|delete|remove|stop)\b/i.test(options?.userMessage || '')) return { text: 'Cancelling a reminder requires explicit user intent.', isError: true };
+      const id = typeof args.id === 'string' ? args.id : '';
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return { text: 'Provide a valid reminder ID.', isError: true };
+      const { data, error } = await db.from('bram_reminders').update({ status: 'cancelled', lease_owner: null, lease_expires_at: null, updated_at: new Date().toISOString() }).eq('id', id).eq('user_id', userId).in('status', ['scheduled','failed']).select('id,status').maybeSingle();
+      if (error || !data) return { text: 'Reminder was not cancelled; confirm it belongs to this account and is not currently being delivered.', isError: true };
+      return { text: JSON.stringify({ reminder: data, persisted: true }) };
+    }
+    if (reference.kind === 'bram_reminder_create') {
+      if (!/\b(remind|reminder|alert|notify)\b/i.test(options?.userMessage || '')) return { text: 'Creating a reminder requires an explicit reminder request.', isError: true };
+      const title = typeof args.title === 'string' ? args.title.trim() : '';
+      const scheduled = typeof args.scheduled_for === 'string' ? new Date(args.scheduled_for) : null;
+      const timezone = typeof args.timezone === 'string' ? args.timezone : (options?.timezone || 'UTC');
+      const frequency = ['once','daily','weekly','monthly'].includes(String(args.frequency)) ? String(args.frequency) : 'once';
+      try { new Intl.DateTimeFormat('en', { timeZone: timezone }).format(new Date()); } catch { return { text: 'Provide a valid IANA timezone.', isError: true }; }
+      if (!title || title.length > 180 || !scheduled || !Number.isFinite(scheduled.getTime()) || scheduled.getTime() <= Date.now()) return { text: 'Provide a title and a future ISO-8601 timestamp.', isError: true };
+      const { data, error } = await db.from('bram_reminders').insert({ user_id: userId, title, body: typeof args.body === 'string' ? args.body.slice(0,4000) : '', scheduled_for: scheduled.toISOString(), timezone, recurrence: { frequency }, next_run_at: scheduled.toISOString(), status: 'scheduled' }).select('id,title,scheduled_for,timezone,recurrence,status').single();
+      if (error || !data) return { text: 'Reminder was not saved. Verify the Bram productivity migration and retry.', isError: true };
+      return { text: JSON.stringify({ reminder: data, persisted: true }) };
+    }
     if (reference.kind === 'get_project_files') {
       const projectId = typeof args.project_id === 'string' ? args.project_id : '';
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId)) return { text: 'Provide a valid project UUID.', isError: true };
@@ -659,6 +747,22 @@ export async function createUserAssistantTools(
       try { return { text: JSON.stringify(await postAsUser(options.request, `/api/engineering/workflows/${encodeURIComponent(id)}/advance`, { action: 'cancel' })) }; }
       catch (error) { return { text: error instanceof Error ? error.message : 'Engineering workflow could not be cancelled.', isError: true }; }
     }
+    if (reference.kind === 'create_project_preview') {
+      if (!options?.allowBuildActions || !options.request) return { text: 'Preview creation requires an authenticated chat build request.', isError: true };
+      const projectId = typeof args.project_id === 'string' ? args.project_id : '';
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId)) return { text: 'Provide a valid project UUID.', isError: true };
+      try {
+        const result = await postAsUser(options.request, `/api/workspaces/${encodeURIComponent(projectId)}/preview`, {});
+        return { text: JSON.stringify({ ...result, note: 'Isolated preview only; this is not a production deployment. Poll get_project_preview_status for provider confirmation.' }) };
+      } catch (error) { return { text: error instanceof Error ? error.message : 'Isolated preview could not be queued.', isError: true }; }
+    }
+    if (reference.kind === 'get_project_preview_status') {
+      if (!options?.allowBuildActions || !options.request) return { text: 'Preview status requires an authenticated chat build request.', isError: true };
+      const projectId = typeof args.project_id === 'string' ? args.project_id : '';
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{12}$/i.test(projectId)) return { text: 'Provide a valid project UUID.', isError: true };
+      try { return { text: JSON.stringify(await getAsUser(options.request, `/api/workspaces/${encodeURIComponent(projectId)}/preview`)) }; }
+      catch (error) { return { text: error instanceof Error ? error.message : 'Preview status could not be loaded.', isError: true }; }
+    }
     if (reference.kind === 'get_build_status') {
       const projectId = typeof args.project_id === 'string' ? args.project_id : '';
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId)) return { text: 'Provide a valid project UUID.', isError: true };
@@ -679,15 +783,18 @@ export async function createUserAssistantTools(
     }
     if (reference.kind === 'save_website_intake') {
       const failure = (reason: string, details: Record<string, unknown> = {}) => ({ text: JSON.stringify({ success: false, error: reason, ...details }), isError: true });
-      if (!userId || !/^[0-9a-f-]{36}$/i.test(userId)) return failure('You must be signed in to save a project. Sign in and retry.');
       if (!options?.allowBuildActions || !options.request) return failure('Project saving requires an authenticated, explicitly requested build workflow.');
-      const businessName = typeof args.business_name === 'string' ? args.business_name.trim().slice(0,160) : '';
+      const authRequest = new NextRequest(options.request.url, { headers: new Headers(options.request.headers) });
+      const authenticated = await getProfile(authRequest).catch(() => null);
+      if (!authenticated || authenticated.user.id !== userId) return failure('User is not signed in. Please sign in to save your project.');
+      const businessName = (typeof args.projectName === 'string' ? args.projectName : typeof args.business_name === 'string' ? args.business_name : '').trim().slice(0,160);
       const projectType = ['website','web_app','saas'].includes(String(args.project_type)) ? String(args.project_type) : 'website';
       if (!businessName) return failure('A business or project name is required before saving.');
       const pages = Array.isArray(args.pages) ? args.pages.filter((x): x is string => typeof x === 'string').slice(0,30) : [];
       const requirements = {
         description: typeof args.description === 'string' ? args.description.slice(0,4000) : '',
         pages,
+        architecture_summary: typeof args.architectureSummary === 'string' ? args.architectureSummary.slice(0,4000) : typeof args.architecture_summary === 'string' ? args.architecture_summary.slice(0,4000) : '',
         features: Array.isArray(args.features) ? args.features.filter((x): x is string => typeof x === 'string').slice(0,50) : [],
         design_preferences: typeof args.design_preferences === 'string' ? args.design_preferences.slice(0,2000) : '',
       };
@@ -1040,6 +1147,13 @@ export async function createUserAssistantTools(
       ].sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at)).slice(0, 40);
       if (events.error && usage.error && runs.error) return { text: 'Account observability is unavailable. Check the observability migrations and database connection.', isError: true };
       return { text: JSON.stringify({ events: merged, partial: Boolean(events.error || usage.error || runs.error) }) };
+    }
+    if (reference.kind === 'get_project_integrations') {
+      if (!options?.allowPlatformOperations || !options.request) return { text: 'Integration status is not available in this request.', isError: true };
+      const projectId = typeof args.project_id === 'string' ? args.project_id : null;
+      if (projectId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId)) return { text: 'Provide a valid owned project UUID.', isError: true };
+      try { return { text: JSON.stringify(await getChatIntegrationStatus(userId, projectId)) }; }
+      catch (error) { return { text: error instanceof Error ? error.message : 'Provider connections could not be verified.', isError: true }; }
     }
     if (reference.kind === 'get_provider_readiness') {
       const projectType = String(args.project_type || '') as ProjectType;

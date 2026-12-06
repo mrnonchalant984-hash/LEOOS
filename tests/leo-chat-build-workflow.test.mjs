@@ -45,7 +45,10 @@ test('Bram never fabricates build progress, identifiers, or deployment state', a
   const prompt = await source('lib/leo-system-prompt.ts');
   assert.match(prompt, /Never simulate, roleplay, fabricate, or imply build\/deployment logs/);
   assert.match(prompt, /Never invent Build IDs, job IDs, deployment IDs/);
-  assert.match(prompt, /Deployment is not triggered yet—connect a hosting provider or run the deploy action in your workspace\./);
+  assert.match(prompt, /For an explicit deployment request, use the available authenticated deployment tool/);
+  assert.match(prompt, /NEVER write.*raw success JSON/s);
+  assert.match(prompt, /only when its result explicitly says needsConnectionCard=true/);
+  assert.doesNotMatch(prompt, /Deployment is not triggered yet—connect a hosting provider or run the deploy action in your workspace\./);
   assert.match(prompt, /Only share deployment URLs, build IDs, or job IDs verbatim from the current verified backend tool result/);
 });
 
@@ -81,5 +84,6 @@ test('Bram cannot claim a project save without a successful save_website_intake 
   assert.match(chat, /payload\.success === true && typeof payload\.projectId === 'string'/);
   assert.match(chat, /createdProjectContext/);
   assert.match(widget, /setWorkProject\(boundProject\)/);
-  assert.match(widget, /Open Workspace/);
+  assert.doesNotMatch(widget, /Open Workspace/);
+  assert.match(widget, /Project linked/);
 });
