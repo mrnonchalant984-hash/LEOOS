@@ -88,3 +88,51 @@ test('new website project saves require the real authenticated Supabase intake t
   assert.match(chatRoute, /session_metadata: \{ projectContext: createdProjectContext \}/);
   assert.match(chatRoute, /projectContext: createdProjectContext/);
 });
+
+
+test('Bram renders the integration card only after a real provider verification detects a missing connection', async () => {
+  const route = await read('app/api/chat/route.ts');
+  const tools = await read('lib/ai/tool-orchestrator.ts');
+  const status = await read('lib/integrations/chat-status.ts');
+  const statusRoute = await read('app/api/integrations/chat-status/route.ts');
+  const card = await read('components/bram/IntegrationDeploymentCard.tsx');
+  const chatUi = await read('components/LEOWidget.tsx');
+  const prompt = await read('lib/leo-system-prompt.ts');
+  assert.match(route, /integrationStatusWorkflow/);
+  assert.match(route, /requiredToolName: selectedTool\?\.name \|\| \(requireWebsiteIntakeTool \? 'save_website_intake' : 'get_project_integrations'\)/);
+  assert.match(route, /payload\.needsConnectionCard === true/);
+  assert.match(route, /integrationCard \? \{ integrationCard \} : \{\}/);
+  assert.match(route, /\(\?:\[a-zA-Z0-9-\]+\\\.\)\*/);
+  assert.match(tools, /name: 'get_project_integrations'/);
+  assert.match(tools, /reference\.kind === 'get_project_integrations'/);
+  assert.match(tools, /getChatIntegrationStatus\(userId, projectId\)/);
+  assert.match(status, /getGitHubAppInstallationTokenForId/);
+  assert.match(status, /verifyProviderCredential\('vercel'/);
+  assert.match(status, /verifyProviderCredential\('supabase'/);
+  assert.match(status, /needsConnectionCard: providers\.some\(provider => !provider\.connected\)/);
+  assert.match(status, /canDeploy: githubConnected && vercelConnected/);
+  assert.match(statusRoute, /getChatIntegrationStatus\(ctx\.user\.id, projectId\)/);
+  assert.match(card, /Connect GitHub/);
+  assert.match(card, /Connect Vercel/);
+  assert.match(card, /Connect Supabase/);
+  assert.match(card, /Deploy Now/);
+  assert.match(card, /api\/integrations\/github-app\/start/);
+  assert.match(card, /api\/integrations\/oauth\/start/);
+  assert.match(card, /api\/integrations\/connections/);
+  assert.match(chatUi, /IntegrationDeploymentCard/);
+  assert.match(chatUi, /oauthReturn \|\| serverMessages\.some/);
+  assert.match(prompt, /only when its result explicitly says needsConnectionCard=true/);
+  assert.match(prompt, /If every provider is verified\/available, do not render a card/);
+});
+
+test('OAuth connection callbacks return to Bram chat without exposing provider credentials', async () => {
+  const githubStart = await read('app/api/integrations/github-app/start/route.ts');
+  const githubCallback = await read('app/api/integrations/github-app/callback/route.ts');
+  const oauthStart = await read('app/api/integrations/oauth/start/route.ts');
+  const oauthCallback = await read('app/api/integrations/oauth/callback/route.ts');
+  assert.match(githubStart, /return_to: returnTo/);
+  assert.match(githubCallback, /stateRow\.metadata\?\.return_to === '\/app'/);
+  assert.match(oauthStart, /metadata: \{ return_to: returnTo/);
+  assert.match(oauthCallback, /stateRow\.metadata\?\.return_to === '\/app'/);
+  assert.match(oauthCallback, /sealConnectionConfig\(config\)/);
+});
