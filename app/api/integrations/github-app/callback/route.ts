@@ -60,7 +60,7 @@ export async function GET(request: NextRequest) {
       redirect: 'error',
       signal: AbortSignal.timeout(15000),
     });
-    if (!response.ok) return redirect(request, response.status === 404 ? 'github_app_installation_not_found' : 'github_app_verification_failed');
+    if (!response.ok) return redirect(request, response.status === 404 ? 'github_app_installation_not_found' : 'github_app_verification_failed', returnTo);
     const installation = await response.json() as {
       id?: number;
       app_id?: number;
