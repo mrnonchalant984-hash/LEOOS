@@ -73,6 +73,35 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
     return () => window.removeEventListener('message', handleSelection);
   }, [onSelectElement]);
 
+  const sendPreviewDataCapability = useCallback(async () => {
+    if (preview?.status !== 'deployed' || !preview.deployment_url || !iframeRef.current?.contentWindow) return;
+    try {
+      const accessToken = await getAccessToken();
+      if (!accessToken) return;
+      const response = await fetch(`/api/workspaces/${encodeURIComponent(projectId)}/preview/data-token`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${accessToken}` },
+        cache: 'no-store',
+      });
+      if (!response.ok) return;
+      const capability = await response.json().catch(() => null) as { token?: string; previewOrigin?: string } | null;
+      if (!capability?.token || !capability.previewOrigin) return;
+      const deploymentOrigin = new URL(preview.deployment_url).origin;
+      if (deploymentOrigin !== capability.previewOrigin) return;
+      iframeRef.current?.contentWindow?.postMessage({
+        type: 'braverton:preview-data-capability',
+        token: capability.token,
+        projectId,
+      }, capability.previewOrigin);
+    } catch {
+      // Preview data access is optional; never block preview rendering.
+    }
+  }, [projectId, preview?.status, preview?.deployment_url]);
+
+  useEffect(() => {
+    void sendPreviewDataCapability();
+  }, [sendPreviewDataCapability]);
+
   function askBram(prompt: string) {
     if (!selectedElement || !onRequestEdit) return;
     onRequestEdit(`Edit the selected element in the real project source files. Target: ${selectedElement.selector} (<${selectedElement.tag}>). Current text: ${selectedElement.text || '(none)'}. Current styles: color ${selectedElement.color}; background ${selectedElement.backgroundColor}; font ${selectedElement.fontFamily} / ${selectedElement.fontSize}; margin ${selectedElement.margin}; padding ${selectedElement.padding}. Requested change: ${prompt}. Inspect the actual source, modify the correct project file(s), save the change, and refresh the preview. Do not merely alter the preview DOM.`, selectedElement);
@@ -373,7 +402,7 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
       <div className="flex min-h-[320px] flex-1 items-center justify-center overflow-auto p-3 sm:p-4">
         {url ? (
           <div className={'h-full min-h-[320px] overflow-hidden rounded-xl border border-slate-300 bg-white shadow-lg ' + (viewport === 'mobile' ? 'w-[390px] max-w-full' : 'w-full')}>
-            <iframe ref={iframeRef} title={projectName + ' live preview'} src={url} loading="lazy" sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" className="h-full min-h-[320px] w-full bg-white"/>
+            <iframe ref={iframeRef} title={projectName + ' live preview'} src={url} loading="lazy" onLoad={() => void sendPreviewDataCapability()} sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" className="h-full min-h-[320px] w-full bg-white"/>
           </div>
         ) : (
           <div className="max-w-sm text-center">
