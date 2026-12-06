@@ -103,10 +103,16 @@ const PREVIEW_BRIDGE_SCRIPT = String.raw`(() => {
     try { parentHost = new URL(event.origin).hostname.toLowerCase(); } catch { return; }
     if (parentHost !== 'leoos-omega.vercel.app' && !/^leoos-[a-z0-9-]+\\.vercel\\.app$/.test(parentHost)) return;
     if (typeof event.data.token !== 'string' || event.data.token.length > 2048
-      || typeof event.data.projectId !== 'string' || !/^[0-9a-f-]{36}$/i.test(event.data.projectId)) return;
+      || typeof event.data.projectId !== 'string' || !/^[0-9a-f-]{36}$/i.test(event.data.projectId)
+      || typeof event.data.apiBase !== 'string') return;
+    let apiUrl;
+    try { apiUrl = new URL(event.data.apiBase); } catch { return; }
+    if (apiUrl.protocol !== 'https:' || apiUrl.pathname !== '/api/workspaces/' + encodeURIComponent(event.data.projectId) + '/preview/data'
+      || apiUrl.search || apiUrl.hash || apiUrl.username || apiUrl.password
+      || (apiUrl.hostname !== 'leoos-omega.vercel.app' && !/^leoos-[a-z0-9-]+\\.vercel\\.app$/.test(apiUrl.hostname.toLowerCase()))) return;
     Object.defineProperty(window, '__BRAVERTON_PREVIEW_CAPABILITY__', {
       configurable: true, writable: false, enumerable: false,
-      value: Object.freeze({ token: event.data.token, projectId: event.data.projectId, receivedAt: Date.now() }),
+      value: Object.freeze({ token: event.data.token, projectId: event.data.projectId, apiBase: apiUrl.toString(), receivedAt: Date.now() }),
     });
     window.dispatchEvent(new CustomEvent('braverton:preview-data-ready'));
   });
