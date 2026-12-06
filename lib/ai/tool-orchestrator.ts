@@ -101,6 +101,14 @@ async function postAsUser(request: Request, path: string, body: Record<string, u
     if (!match) throw new Error('Invalid workspace runtime path.');
     const { POST } = await import('@/app/api/workspaces/[id]/runtime/route');
     response = await POST(internalRequest, { params: Promise.resolve({ id: match[1] }) });
+  } else if (url.pathname === '/api/engineering/workflows') {
+    const { POST } = await import('@/app/api/engineering/workflows/route');
+    response = await POST(internalRequest);
+  } else if (/^\\/api\\/engineering\\/workflows\\/[0-9a-f-]+\\/advance$/i.test(url.pathname)) {
+    const match = url.pathname.match(/^\\/api\\/engineering\\/workflows\\/([0-9a-f-]+)\\/advance$/i);
+    if (!match) throw new Error('Invalid engineering workflow path.');
+    const { POST } = await import('@/app/api/engineering/workflows/[id]/advance/route');
+    response = await POST(internalRequest, { params: Promise.resolve({ id: match[1] }) });
   } else if (url.pathname.startsWith('/api/integrations/')) {
     const { POST } = await import('@/app/api/integrations/[provider]/[action]/route');
     const [, , , provider, action] = url.pathname.split('/');
@@ -120,13 +128,25 @@ async function getAsUser(request: Request, path: string) {
   const headers = new Headers(request.headers);
   headers.delete('content-length');
   const url = new URL(path, request.url);
-  const prefix = '/api/runtime/jobs/';
-  if (!url.pathname.startsWith(prefix)) throw new Error('Unsupported authenticated runtime status operation.');
-  const jobId = url.pathname.slice(prefix.length);
-  if (!/^[0-9a-f-]+$/i.test(jobId)) throw new Error('Invalid runtime job ID.');
   const internalRequest = new NextRequest(url, { method: 'GET', headers });
-  const { GET } = await import('@/app/api/runtime/jobs/[id]/route');
-  const response = await GET(internalRequest, { params: Promise.resolve({ id: jobId }) });
+  let response: Response;
+  if (url.pathname === '/api/engineering/workflows') {
+    const { GET } = await import('@/app/api/engineering/workflows/route');
+    response = await GET(internalRequest);
+  } else {
+    const workflowMatch = url.pathname.match(/^\\/api\\/engineering\\/workflows\\/([0-9a-f-]+)$/i);
+    if (workflowMatch) {
+      const { GET } = await import('@/app/api/engineering/workflows/[id]/route');
+      response = await GET(internalRequest, { params: Promise.resolve({ id: workflowMatch[1] }) });
+    } else {
+      const prefix = '/api/runtime/jobs/';
+      if (!url.pathname.startsWith(prefix)) throw new Error('Unsupported authenticated status operation.');
+      const jobId = url.pathname.slice(prefix.length);
+      if (!/^[0-9a-f-]+$/i.test(jobId)) throw new Error('Invalid runtime job ID.');
+      const { GET } = await import('@/app/api/runtime/jobs/[id]/route');
+      response = await GET(internalRequest, { params: Promise.resolve({ id: jobId }) });
+    }
+  }
   const data = await response.json().catch(() => ({})) as Record<string, unknown>;
   if (!response.ok) throw new Error(typeof data.error === 'string' ? data.error : 'Runtime job status could not be loaded.');
   return data;
