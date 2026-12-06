@@ -29,13 +29,13 @@ test('GitHub and ZIP imports exclude credentials, private keys, binary files and
 });
 
 test('Bram chat surfaces GitHub and ZIP project import when the user asks to import a project', () => {
-  assert.match(page, /redirect\\('\\/app\\?intent=import'\\)/);
-  assert.match(importCard, /source === 'zip'/);
-  assert.match(importCard, /source: 'github'/);
-  assert.match(importCard, /api\\/workspaces\\/import/);
-  assert.match(importCard, /form\\.set\\('zip', zipFile\\)/);
-  assert.match(importCard, /onImported/);
-  assert.match(bramChat, /ProjectImportCard/);
+  assert.ok(page.includes("redirect('/app?intent=import')"));
+  assert.ok(importCard.includes("source === 'zip'"));
+  assert.ok(importCard.includes("source: 'github'"));
+  assert.ok(importCard.includes("/api/workspaces/import"));
+  assert.ok(importCard.includes("form.set('zip', zipFile)"));
+  assert.ok(importCard.includes("onImported"));
+  assert.ok(bramChat.includes("ProjectImportCard"));
   assert.match(bramChat, /import|bring in|existing repo|existing project/);
 });
 
