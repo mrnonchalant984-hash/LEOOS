@@ -48,5 +48,6 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
     expiresInSeconds: 300,
     scope: ['project_summary:read'],
     previewOrigin: new URL(preview.deployment_url).origin,
+    apiBase: new URL(`/api/workspaces/${encodeURIComponent(id)}/preview/data`, req.nextUrl.origin).toString(),
   }, { headers: { 'Cache-Control': 'no-store, private', Pragma: 'no-cache' } });
 }
