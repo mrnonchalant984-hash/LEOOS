@@ -10,6 +10,7 @@ export type IntegrationProviderState = {
 export type IntegrationCardData = {
   checkedAt: string; project: { id: string; name: string } | null;
   providers: IntegrationProviderState[]; needsConnectionCard: boolean; canDeploy: boolean;
+  deploymentResult?: { status: 'deployed'; liveUrl: string };
 };
 
 export function IntegrationDeploymentCard({ data, onUpdate, onDeploy }: {
@@ -27,7 +28,7 @@ export function IntegrationDeploymentCard({ data, onUpdate, onDeploy }: {
     try {
       const response = await fetch(`/api/integrations/chat-status${data.project?.id ? `?project_id=${encodeURIComponent(data.project.id)}` : ''}`, { cache: 'no-store' });
       const body = await response.json(); if (!response.ok) throw new Error(body.error || 'Provider status could not be verified.');
-      onUpdate({ ...(body as IntegrationCardData), needsConnectionCard: true });
+      onUpdate({ ...(body as IntegrationCardData), needsConnectionCard: true, ...(data.deploymentResult ? { deploymentResult: data.deploymentResult } : {}) });
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Provider status could not be verified.'); }
     finally { setBusy(''); }
   }
@@ -62,6 +63,7 @@ export function IntegrationDeploymentCard({ data, onUpdate, onDeploy }: {
     </div>; })}</div>
     {error && <p role="alert" className="mx-3 mb-2 rounded-lg border border-red-400/20 bg-red-400/5 p-2 text-[11px] text-red-200">{error}</p>}{notice && <p role="status" className="mx-3 mb-2 rounded-lg border border-emerald-400/20 bg-emerald-400/5 p-2 text-[11px] text-emerald-200">{notice}</p>}
     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 px-4 py-3"><span className="text-[10px] text-zinc-500">{data.canDeploy ? 'GitHub and Vercel are verified.' : 'Connect the required deployment providers to enable deployment.'}</span><button type="button" disabled={!data.canDeploy || !data.project?.id || busy !== ''} onClick={onDeploy} className="inline-flex items-center gap-2 rounded-lg bg-sky-400 px-3 py-2 text-xs font-semibold text-slate-950 disabled:cursor-not-allowed disabled:opacity-40"><Rocket size={13}/> Deploy Now</button></div>
+    {data.deploymentResult?.status === 'deployed' && /^https:\/\//i.test(data.deploymentResult.liveUrl) && <div className="border-t border-emerald-400/15 bg-emerald-400/[.04] px-4 py-3"><p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-300">Deployment verified</p><a href={data.deploymentResult.liveUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex max-w-full break-all text-xs text-emerald-200 underline underline-offset-2">Open live site</a></div>}
     <div className="px-4 pb-3 text-[10px] text-zinc-600">Status last checked {new Date(data.checkedAt).toLocaleString()}</div>
   </section>;
 }
