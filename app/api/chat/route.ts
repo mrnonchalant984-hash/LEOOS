@@ -106,7 +106,7 @@ export async function GET(req: NextRequest) {
   const db = adminSupabase();
   const { data } = await db
     .from("chats_v2")
-    .select("messages")
+    .select("messages,session_metadata")
     .eq("id", sid)
     .eq("user_id", ctx.user.id)
     .maybeSingle();
@@ -122,10 +122,11 @@ export async function GET(req: NextRequest) {
     sub &&
     (!sub.current_period_end || new Date(sub.current_period_end) > new Date());
   const messages = (data?.messages || []) as Array<Record<string, unknown>>;
-  const projectContext = [...messages].reverse().find(item => item.role === 'assistant' && item.projectContext && typeof item.projectContext === 'object')?.projectContext || null;
+  const storedSessionMetadata = data?.session_metadata && typeof data.session_metadata === 'object' ? data.session_metadata as Record<string, unknown> : {};
+  const projectContext = storedSessionMetadata.projectContext || [...messages].reverse().find(item => item.role === 'assistant' && item.projectContext && typeof item.projectContext === 'object')?.projectContext || null;
   return NextResponse.json({
     messages,
-    ...(projectContext ? { projectContext, session_metadata: { projectContext } } : {}),
+    ...(Object.keys(storedSessionMetadata).length || projectContext ? { projectContext, session_metadata: { ...storedSessionMetadata, ...(projectContext ? { projectContext } : {}) } } : {}),
     profile: { full_name: ctx.profile.full_name },
     plan: active ? sub?.plan : null,
   });
@@ -279,16 +280,18 @@ export async function POST(req: NextRequest) {
     const db = ctx ? adminSupabase() : null;
     let history: Array<{ role: "user" | "assistant"; content: string; image?: string; assetId?: string; document_asset_ids?: string[] }> = [];
     let existingChat = false;
+    let existingSessionMetadata: Record<string, unknown> = {};
     if (ctx && db) {
       const { data, error } = await db
         .from("chats_v2")
-        .select("user_id,messages")
+        .select("user_id,messages,session_metadata")
         .eq("id", session_id)
         .maybeSingle();
       if (error) throw error;
       if (data && data.user_id !== ctx.user.id)
         return NextResponse.json({ error: "Chat not found" }, { status: 404 });
       existingChat = Boolean(data);
+      existingSessionMetadata = data?.session_metadata && typeof data.session_metadata === 'object' ? data.session_metadata as Record<string, unknown> : {};
       if (PROJECT_ID_RE.test(session_id)) {
         await recordBramExecutionEvent({
           userId: ctx.user.id,
@@ -1054,6 +1057,10 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
       const chat = {
         title: message.slice(0, 60),
         messages,
+        session_metadata: {
+          ...existingSessionMetadata,
+          ...(createdProjectContext ? { projectContext: createdProjectContext } : {}),
+        },
         updated_at: new Date().toISOString(),
       };
       const write = existingChat
