@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { issuePlatformApprovalToken } from '@/lib/integrations/platform-approval';
 import { NextRequest } from 'next/server';
-import { adminSupabase, isPlatformOwner } from '@/lib/auth';
+import { adminSupabase, getProfile, isPlatformOwner } from '@/lib/auth';
 import { decryptMcpCredential } from '@/lib/mcp/outbound-security';
 import { callMcpTool } from '@/lib/mcp/remote-clients';
 import { validateMcpToolArguments } from '@/lib/mcp/tool-arguments';
@@ -782,8 +782,10 @@ export async function createUserAssistantTools(
     }
     if (reference.kind === 'save_website_intake') {
       const failure = (reason: string, details: Record<string, unknown> = {}) => ({ text: JSON.stringify({ success: false, error: reason, ...details }), isError: true });
-      if (!userId || !/^[0-9a-f-]{36}$/i.test(userId)) return failure('Not authenticated');
       if (!options?.allowBuildActions || !options.request) return failure('Project saving requires an authenticated, explicitly requested build workflow.');
+      const authRequest = new NextRequest(options.request.url, { headers: new Headers(options.request.headers) });
+      const authenticated = await getProfile(authRequest).catch(() => null);
+      if (!authenticated || authenticated.user.id !== userId) return failure('User is not signed in. Please sign in to save your project.');
       const businessName = (typeof args.projectName === 'string' ? args.projectName : typeof args.business_name === 'string' ? args.business_name : '').trim().slice(0,160);
       const projectType = ['website','web_app','saas'].includes(String(args.project_type)) ? String(args.project_type) : 'website';
       if (!businessName) return failure('A business or project name is required before saving.');
