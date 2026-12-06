@@ -237,11 +237,15 @@ export async function POST(req: NextRequest) {
       }
       const payoutStatus = eventName === 'transfer.success' ? 'paid' : eventName === 'transfer.failed' ? 'failed' : 'reversed';
       if (payout.status === payoutStatus) return NextResponse.json({ received: true, idempotent: true });
-      const allowedStatuses = eventName === 'transfer.reversed' ? ['initiating', 'pending', 'paid'] : ['initiating', 'pending'];
+      const allowedStatuses = eventName === 'transfer.reversed'
+        ? ['initiating', 'pending', 'unknown', 'paid']
+        : ['initiating', 'pending', 'unknown'];
       const { data: updatedPayout, error: payoutUpdateError } = await db.from('marketplace_seller_payouts')
         .update({
           status: payoutStatus,
+          provider_transfer_status: eventName === 'transfer.success' ? 'success' : eventName === 'transfer.failed' ? 'failed' : 'reversed',
           failure_reason: payoutStatus === 'failed' ? 'Paystack transfer failed; review the Paystack dashboard before retrying.' : null,
+          last_provider_check_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         }).eq('id', payout.id).in('status', allowedStatuses).select('id').maybeSingle();
       if (payoutUpdateError) throw payoutUpdateError;
