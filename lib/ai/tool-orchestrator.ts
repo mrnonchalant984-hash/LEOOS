@@ -27,7 +27,7 @@ type RemoteToolReference = {
   accessLevel: 'read' | 'write';
 };
 
-type LocalToolReference = { kind: 'run_agent' } | { kind: 'run_specialist_team' } | { kind: 'gmail_list_messages' } | { kind: 'gmail_get_message' } | { kind: 'gmail_send_message' } | { kind: 'list_projects' } | { kind: 'get_project_status' } | { kind: 'get_project_files' } | { kind: 'get_workspace_source_manifest' } | { kind: 'read_workspace_source_file' } | { kind: 'write_workspace_source_file' } | { kind: 'load_skill' } | { kind: 'read_skill_file' } | { kind: 'get_observability_events' } | { kind: 'get_provider_readiness' } | { kind: 'get_model_router_status' } | { kind: 'get_knowledge_cache_status' } | { kind: 'get_build_status' } | { kind: 'create_project_preview' } | { kind: 'get_project_preview_status' } | { kind: 'run_project_operation' } | { kind: 'get_project_operation_status' } | { kind: 'list_engineering_workflows' } | { kind: 'create_engineering_workflow' } | { kind: 'get_engineering_workflow' } | { kind: 'advance_engineering_workflow' } | { kind: 'cancel_engineering_workflow' } | { kind: 'create_project' } | { kind: 'save_website_intake' } | { kind: 'create_website_from_intake' } | { kind: 'save_project_files' } | { kind: 'build_and_deploy_project' } | { kind: 'github_repository_tree' } | { kind: 'github_read_file' } | { kind: 'github_commit_status' } | { kind: 'github_commit_files' } | { kind: 'github_create_repository' } | { kind: 'github_create_branch' } | { kind: 'github_create_file' } | { kind: 'github_compare_refs' } | { kind: 'github_pull_request_details' } | { kind: 'github_pull_request_files' } | { kind: 'github_actions_runs' } | { kind: 'web_research' } | { kind: 'publish_browser_game' } | { kind: 'bram_computer_use' } | { kind: 'bram_computer_use_status' } | { kind: 'get_my_account_billing' } | { kind: 'list_braverton_prices' } | { kind: 'get_platform_status' } | { kind: 'vercel_deployment_status' } | { kind: 'vercel_deployment_logs' } | { kind: 'vercel_project_settings' } | { kind: 'vercel_update_project_settings' } | { kind: 'vercel_promote_deployment' } | { kind: 'vercel_rollback_deployment' } | { kind: 'vercel_create_project' } | { kind: 'vercel_deploy_git_repo' } | { kind: 'vercel_delete_deployment' } | { kind: 'supabase_inspect_schema' } | { kind: 'supabase_list_migrations' } | { kind: 'supabase_apply_migration' } | { kind: 'bram_calendar_list_events' } | { kind: 'bram_calendar_create_event' } | { kind: 'bram_calendar_update_event' } | { kind: 'bram_calendar_delete_event' } | { kind: 'bram_reminder_list' } | { kind: 'bram_reminder_create' } | { kind: 'bram_reminder_cancel' };
+type LocalToolReference = { kind: 'run_agent' } | { kind: 'run_specialist_team' } | { kind: 'gmail_list_messages' } | { kind: 'gmail_get_message' } | { kind: 'gmail_send_message' } | { kind: 'list_projects' } | { kind: 'get_project_status' } | { kind: 'get_project_files' } | { kind: 'get_workspace_source_manifest' } | { kind: 'read_workspace_source_file' } | { kind: 'write_workspace_source_file' } | { kind: 'load_skill' } | { kind: 'read_skill_file' } | { kind: 'get_observability_events' } | { kind: 'get_provider_readiness' } | { kind: 'get_model_router_status' } | { kind: 'get_knowledge_cache_status' } | { kind: 'get_build_status' } | { kind: 'create_project_preview' } | { kind: 'get_project_preview_status' } | { kind: 'run_project_operation' } | { kind: 'get_project_operation_status' } | { kind: 'list_engineering_workflows' } | { kind: 'create_engineering_workflow' } | { kind: 'get_engineering_workflow' } | { kind: 'advance_engineering_workflow' } | { kind: 'cancel_engineering_workflow' } | { kind: 'create_project' } | { kind: 'save_website_intake' } | { kind: 'create_website_from_intake' } | { kind: 'save_project_files' } | { kind: 'build_and_deploy_project' } | { kind: 'github_repository_tree' } | { kind: 'github_read_file' } | { kind: 'github_commit_status' } | { kind: 'github_commit_files' } | { kind: 'github_create_repository' } | { kind: 'github_create_branch' } | { kind: 'github_create_file' } | { kind: 'github_compare_refs' } | { kind: 'github_pull_request_details' } | { kind: 'github_pull_request_files' } | { kind: 'github_actions_runs' } | { kind: 'web_research' } | { kind: 'publish_browser_game' } | { kind: 'bram_computer_use' } | { kind: 'bram_computer_use_status' } | { kind: 'get_my_account_billing' } | { kind: 'list_braverton_prices' } | { kind: 'get_platform_status' } | { kind: 'vercel_deployment_status' } | { kind: 'vercel_deployment_logs' } | { kind: 'vercel_project_settings' } | { kind: 'vercel_update_project_settings' } | { kind: 'vercel_promote_deployment' } | { kind: 'vercel_rollback_deployment' } | { kind: 'vercel_create_project' } | { kind: 'vercel_deploy_git_repo' } | { kind: 'vercel_delete_deployment' } | { kind: 'supabase_inspect_schema' } | { kind: 'supabase_list_migrations' } | { kind: 'supabase_apply_migration' } | { kind: 'bram_calendar_list_events' } | { kind: 'bram_calendar_create_event' } | { kind: 'bram_calendar_update_event' } | { kind: 'bram_calendar_delete_event' } | { kind: 'bram_reminder_list' } | { kind: 'bram_reminder_create' } | { kind: 'bram_reminder_cancel' } | { kind: 'get_project_integrations' };
 type ToolReference = RemoteToolReference | LocalToolReference;
 
 function schemaObject(input: unknown, depth = 0): Record<string, unknown> | null {
@@ -233,7 +233,7 @@ const localTools: Array<{ name: string; description: string; inputSchema: Record
     name: 'get_project_operation_status',
     description: 'Poll an owned project operation by job ID. Returns the actual status, exit code, stdout, stderr, and safe error summary when the runner finishes.',
     inputSchema: { type: 'object', properties: { job_id: { type: 'string' } }, required: ['job_id'], additionalProperties: false },
-  },,
+  },
 
   { name: 'bram_calendar_list_events', description: 'Read the signed-in user’s Bram calendar events for a bounded date range.', inputSchema: { type: 'object', properties: { from: { type: 'string' }, to: { type: 'string' } }, additionalProperties: false } },
   { name: 'bram_calendar_create_event', description: 'Create a private Bram calendar event. Requires explicit scheduling intent and Calendar Agent authorization.', inputSchema: { type: 'object', properties: { title: { type: 'string' }, description: { type: 'string' }, starts_at: { type: 'string' }, ends_at: { type: 'string' }, timezone: { type: 'string' }, location: { type: 'string' } }, required: ['title','starts_at','ends_at'], additionalProperties: false } },
@@ -247,6 +247,7 @@ const localTools: Array<{ name: string; description: string; inputSchema: Record
 type LeoBuildToolOptions = {
   request: Request;
   userMessage: string;
+  timezone?: string;
   allowBuildActions: boolean;
   allowProjectSave?: boolean;
   allowWorkspaceReads?: boolean;
@@ -575,11 +576,11 @@ export async function createUserAssistantTools(
       return { text: JSON.stringify({ events: data || [], count: data?.length || 0, timezone_context: 'Timestamps are ISO-8601 instants; render them in each event timezone.' }) };
     }
     if (reference.kind === 'bram_calendar_create_event') {
-      if ((agentPolicy?.agentId && !['calendar', 'bram'].includes(agentPolicy.agentId)) || !/\b(schedule|create|add|book|put)\b/i.test(agentPolicy?.userMessage || options?.userMessage || '')) return { text: 'Calendar event creation requires an explicit scheduling request through Bram or the Calendar Agent.', isError: true };
+      if ((agentPolicy?.agentId && !['calendar', 'bram'].includes(agentPolicy.agentId)) || !/\b(schedule|create|add|book|put)\b/i.test(options?.userMessage || '')) return { text: 'Calendar event creation requires an explicit scheduling request through Bram or the Calendar Agent.', isError: true };
       const title = typeof args.title === 'string' ? args.title.trim() : '';
       const start = typeof args.starts_at === 'string' ? new Date(args.starts_at) : null;
       const end = typeof args.ends_at === 'string' ? new Date(args.ends_at) : null;
-      const timezone = typeof args.timezone === 'string' ? args.timezone : userTimezone;
+      const timezone = typeof args.timezone === 'string' ? args.timezone : (options?.timezone || 'UTC');
       try { new Intl.DateTimeFormat('en', { timeZone: timezone }).format(new Date()); } catch { return { text: 'Provide a valid IANA timezone.', isError: true }; }
       if (!title || title.length > 180 || !start || !end || !Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end <= start) return { text: 'Provide a title and valid start/end timestamps.', isError: true };
       const { data, error } = await db.from('bram_calendar_events').insert({ user_id: userId, title, description: typeof args.description === 'string' ? args.description.slice(0,4000) : '', starts_at: start.toISOString(), ends_at: end.toISOString(), timezone, location: typeof args.location === 'string' ? args.location.slice(0,500) : '', source: 'bram', status: 'confirmed' }).select('id,title,starts_at,ends_at,timezone').single();
@@ -587,12 +588,12 @@ export async function createUserAssistantTools(
       return { text: JSON.stringify({ event: data, persisted: true }) };
     }
     if (reference.kind === 'bram_calendar_update_event') {
-      if ((agentPolicy?.agentId && !['calendar', 'bram'].includes(agentPolicy.agentId)) || !/\b(update|edit|move|reschedule)\b/i.test(agentPolicy?.userMessage || options?.userMessage || '')) return { text: 'Calendar updates require explicit user intent through the Calendar Agent.', isError: true };
+      if ((agentPolicy?.agentId && !['calendar', 'bram'].includes(agentPolicy.agentId)) || !/\b(update|edit|move|reschedule)\b/i.test(options?.userMessage || '')) return { text: 'Calendar updates require explicit user intent through the Calendar Agent.', isError: true };
       const id = typeof args.id === 'string' ? args.id : '';
       const title = typeof args.title === 'string' ? args.title.trim() : '';
       const start = typeof args.starts_at === 'string' ? new Date(args.starts_at) : null;
       const end = typeof args.ends_at === 'string' ? new Date(args.ends_at) : null;
-      const timezone = typeof args.timezone === 'string' ? args.timezone : userTimezone;
+      const timezone = typeof args.timezone === 'string' ? args.timezone : (options?.timezone || 'UTC');
       try { new Intl.DateTimeFormat('en', { timeZone: timezone }).format(new Date()); } catch { return { text: 'Provide a valid IANA timezone.', isError: true }; }
       if (!/^[0-9a-f-]{36}$/i.test(id) || !title || !start || !end || !Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end <= start) return { text: 'Provide a valid event ID, title and time range.', isError: true };
       const { data, error } = await db.from('bram_calendar_events').update({ title, description: typeof args.description === 'string' ? args.description.slice(0,4000) : '', starts_at: start.toISOString(), ends_at: end.toISOString(), timezone, location: typeof args.location === 'string' ? args.location.slice(0,500) : '', updated_at: new Date().toISOString() }).eq('id', id).eq('user_id', userId).select('id,title,starts_at,ends_at,timezone').maybeSingle();
@@ -600,7 +601,7 @@ export async function createUserAssistantTools(
       return { text: JSON.stringify({ event: data, persisted: true }) };
     }
     if (reference.kind === 'bram_calendar_delete_event') {
-      if ((agentPolicy?.agentId && !['calendar', 'bram'].includes(agentPolicy.agentId)) || !/\b(cancel|delete|remove)\b/i.test(agentPolicy?.userMessage || options?.userMessage || '')) return { text: 'Calendar deletion requires explicit cancellation intent through the Calendar Agent.', isError: true };
+      if ((agentPolicy?.agentId && !['calendar', 'bram'].includes(agentPolicy.agentId)) || !/\b(cancel|delete|remove)\b/i.test(options?.userMessage || '')) return { text: 'Calendar deletion requires explicit cancellation intent through the Calendar Agent.', isError: true };
       const id = typeof args.id === 'string' ? args.id : '';
       if (!/^[0-9a-f-]{36}$/i.test(id)) return { text: 'Provide a valid event ID.', isError: true };
       const { data, error } = await db.from('bram_calendar_events').delete().eq('id', id).eq('user_id', userId).select('id').maybeSingle();
@@ -617,7 +618,7 @@ export async function createUserAssistantTools(
       return { text: JSON.stringify({ reminders: reminders.data || [], deliveries: deliveries.data || [], count: reminders.data?.length || 0 }) };
     }
     if (reference.kind === 'bram_reminder_cancel') {
-      if (!/\b(cancel|delete|remove|stop)\b/i.test(agentPolicy?.userMessage || options?.userMessage || '')) return { text: 'Cancelling a reminder requires explicit user intent.', isError: true };
+      if (!/\b(cancel|delete|remove|stop)\b/i.test(options?.userMessage || '')) return { text: 'Cancelling a reminder requires explicit user intent.', isError: true };
       const id = typeof args.id === 'string' ? args.id : '';
       if (!/^[0-9a-f-]{36}$/i.test(id)) return { text: 'Provide a valid reminder ID.', isError: true };
       const { data, error } = await db.from('bram_reminders').update({ status: 'cancelled', lease_owner: null, lease_expires_at: null, updated_at: new Date().toISOString() }).eq('id', id).eq('user_id', userId).in('status', ['scheduled','failed']).select('id,status').maybeSingle();
@@ -625,10 +626,10 @@ export async function createUserAssistantTools(
       return { text: JSON.stringify({ reminder: data, persisted: true }) };
     }
     if (reference.kind === 'bram_reminder_create') {
-      if (!/\b(remind|reminder|alert|notify)\b/i.test(agentPolicy?.userMessage || options?.userMessage || '')) return { text: 'Creating a reminder requires an explicit reminder request.', isError: true };
+      if (!/\b(remind|reminder|alert|notify)\b/i.test(options?.userMessage || '')) return { text: 'Creating a reminder requires an explicit reminder request.', isError: true };
       const title = typeof args.title === 'string' ? args.title.trim() : '';
       const scheduled = typeof args.scheduled_for === 'string' ? new Date(args.scheduled_for) : null;
-      const timezone = typeof args.timezone === 'string' ? args.timezone : userTimezone;
+      const timezone = typeof args.timezone === 'string' ? args.timezone : (options?.timezone || 'UTC');
       const frequency = ['once','daily','weekly','monthly'].includes(String(args.frequency)) ? String(args.frequency) : 'once';
       try { new Intl.DateTimeFormat('en', { timeZone: timezone }).format(new Date()); } catch { return { text: 'Provide a valid IANA timezone.', isError: true }; }
       if (!title || title.length > 180 || !scheduled || !Number.isFinite(scheduled.getTime()) || scheduled.getTime() <= Date.now()) return { text: 'Provide a title and a future ISO-8601 timestamp.', isError: true };
