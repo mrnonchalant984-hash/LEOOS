@@ -6,7 +6,7 @@ returns trigger language plpgsql security definer set search_path = public as $$
 begin
   perform 1 from public.marketplace_orders where id = new.order_id for update;
   if not found then raise exception 'marketplace order not found'; end if;
-  if exists (select 1 from public.marketplace_seller_payouts where order_id = new.order_id and status in ('initiating','unknown')) then
+  if exists (select 1 from public.marketplace_seller_payouts where order_id = new.order_id and status in ('initiating','unknown','pending')) then
     raise exception 'seller payout is in progress or requires reconciliation';
   end if;
   return new;
