@@ -54,3 +54,16 @@ test('Bram and QA can queue bounded project operations and poll actual runner re
   assert.ok(manager.includes("'test_execute'"));
   assert.ok(manager.includes("toolName === 'run_project_operation'"));
 });
+
+test('Bram performs install, preview, and deployment operations inside Braverton', () => {
+  const systemPrompt = fs.readFileSync(new URL('../lib/leo-system-prompt.ts', import.meta.url), 'utf8');
+  const websiteBuilder = fs.readFileSync(new URL('../lib/agents/website-builder.ts', import.meta.url), 'utf8');
+  assert.match(systemPrompt, /Never tell a user to open a terminal, run `npm install`, `npm ci`, `npm run build`/);
+  assert.match(systemPrompt, /queue the Braverton-managed isolated preview/);
+  assert.doesNotMatch(systemPrompt, /connect a hosting provider or run the deploy action in your workspace/);
+  assert.match(websiteBuilder, /authenticated cloud runner \(run_project_operation\)/);
+  assert.match(websiteBuilder, /invoke the Braverton-managed isolated preview operation and poll its status/);
+  assert.match(websiteBuilder, /Never ask the user to run `npm install`/);
+  assert.match(tools, /name: 'create_project_preview'/);
+  assert.match(tools, /name: 'build_and_deploy_project'/);
+});
