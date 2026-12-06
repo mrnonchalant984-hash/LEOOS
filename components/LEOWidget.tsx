@@ -545,7 +545,10 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         });
         const d = await r.json();
         if (!r.ok) throw new Error(d.error || "Your conversation could not be loaded.");
-        const serverMessages = Array.isArray(d.messages) ? d.messages : [];
+        const serverMessages = Array.isArray(d.messages) ? d.messages as Msg[] : [];
+        const restoredCard = [...serverMessages].reverse().find(item => item.integrationCard?.project?.id)?.integrationCard;
+        if (restoredCard?.project?.id && /^[0-9a-f-]{36}$/i.test(restoredCard.project.id)) { setWorkProject({ id: restoredCard.project.id, name: restoredCard.project.name }); setWorkspaceMode('work'); }
+        if (d.projectContext?.projectId && /^[0-9a-f-]{36}$/i.test(d.projectContext.projectId)) { setWorkProject({ id: d.projectContext.projectId, name: d.projectContext.projectName || 'Current project' }); setWorkspaceMode('work'); }
         if (serverMessages.length) setMessages(serverMessages);
         else {
           try {
