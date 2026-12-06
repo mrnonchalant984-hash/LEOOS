@@ -364,6 +364,7 @@ export async function POST(req: NextRequest) {
     const platformWriteWorkflow = Boolean(ctx && !customAgent && platformApprovalFollowUp);
     const platformOperationsWorkflow = Boolean(ctx && !customAgent && (/\b(?:vercel|supabase|deployment logs?|build logs?|project settings?|database schema|schema inspection|migration history|applied migrations?)\b/i.test(message) || platformWriteIntent || platformApprovalFollowUp));
     const accountReadWorkflow = Boolean(ctx && !customAgent && /\b(my account|my subscription|subscription status|billing history|payment history|my payments|my plan|what plan am i on|transaction history|renewal status)\b/i.test(message));
+    const productivityWorkflow = Boolean(ctx && !customAgent && (/\b(calendar|meeting|appointment|reminder|remind me)\b/i.test(message) || /\b(schedule|book|reschedule|cancel|move)\b.{0,48}\b(meeting|appointment|event|reminder)\b/i.test(message)));
     const pricingWorkflow = Boolean(ctx && !customAgent && /\b(pric(?:e|ing)|plan|subscription|billing|cost|how much|promo|promotion)\b/i.test(message));
     const browserWorkflow = Boolean(owner && !customAgent && isBrowserTaskIntent(message));
     if (requestedWebSearch === true && (mode === 'tools' || buildMode || repositoryWorkflow)) {
@@ -655,6 +656,7 @@ export async function POST(req: NextRequest) {
         : '') +
       (agentOrchestrationWorkflow ? `
 BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. For this substantive task, call run_specialist_team with a concise, bounded task. Omit agent_ids unless you know a valid available specialist ID; when omitted, the server selects specialists allowed by this user's plan. Wait for actual results, review their evidence and failures, and synthesize one response. Specialist work is read-only; after reviewing it, use your own currently available and authorized tools to perform only the actions explicitly requested by the user. Never claim a specialist or follow-up action succeeded without its returned result.` : '') +
+      (productivityWorkflow ? '\nPRODUCTIVITY: The signed-in user explicitly asked to manage a private reminder or calendar event. Use the account-scoped Bram reminder/calendar tools. Create, update, or delete only when the current message explicitly requests that action. Use an ISO-8601 timestamp and valid IANA timezone; if the time or timezone is ambiguous, ask one concise clarification. Confirm persistence only when the tool returns persisted=true.' : '') +
       (accountReadWorkflow ? '\nACCOUNT BILLING READ: Use get_my_account_billing to answer the signed-in user’s own account, subscription, or payment-history question. Do not query another account or infer missing payment details.' : '') +
       (browserWorkflow ? '\nHOSTED BROWSER: The user explicitly requested browser interaction and supplied a public URL. Use the bounded read-only hosted browser tool. Do not log in, enter credentials, submit forms, make payments, purchase, delete, publish, or change account settings.' : '') +
       (localContextBlock ? `\nUSER-APPROVED LOCAL CONTEXT:\n${localContextBlock}\n` : '') +
@@ -819,7 +821,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           customAgentUsageId = usageId;
         }
       }
-      if (mode === "tools" || buildMode || repositoryWorkflow || webResearchWorkflow || websiteWriteWorkflow || platformWriteWorkflow || platformOperationsWorkflow || accountReadWorkflow || browserWorkflow || agentOrchestrationWorkflow || pricingWorkflow) {
+      if (mode === "tools" || buildMode || repositoryWorkflow || webResearchWorkflow || websiteWriteWorkflow || platformWriteWorkflow || platformOperationsWorkflow || accountReadWorkflow || browserWorkflow || agentOrchestrationWorkflow || productivityWorkflow || pricingWorkflow) {
         if (!ctx) return NextResponse.json({ error: "Sign in to use account and approved MCP tools." }, { status: 401 });
         let specialistDelegationCount = 0;
         const available = await createUserAssistantTools(ctx.user.id, {
