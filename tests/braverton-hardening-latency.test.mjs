@@ -88,6 +88,8 @@ test('Calendar and reminder tools require explicit specialist capabilities and u
   assert.match(manager, /permissions\.has\('calendar_write'\)/);
   assert.match(manager, /permissions\.has\('reminder_write'\)/);
   assert.match(registry, /'reminder_read','reminder_write'/);
+  assert.match(registry, /'Bram'.*'calendar_read','calendar_write','reminder_read','reminder_write'/);
+  assert.match(registry, /'Calendar Agent'.*false,\['calendar_read'/);
 });
 
 test('Preview data capability is short-lived, project-bound and read-only', async () => {
