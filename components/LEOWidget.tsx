@@ -555,7 +555,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           } catch { setMessages([]); }
         }
         const oauthReturn = new URLSearchParams(window.location.search).get('oauth') === 'connected';
-        if (oauthReturn) {
+        if (oauthReturn || serverMessages.some((item: Msg) => Boolean(item.integrationCard))) {
           try {
             const statusResponse = await fetch('/api/integrations/chat-status', { cache: 'no-store' });
             const statusData = await statusResponse.json();
