@@ -5,6 +5,7 @@ type RetryOptions = {
   maxDelayMs?: number;
   random?: () => number;
   sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
+  shouldRetry?: (error: unknown) => boolean;
 };
 
 function statusOf(error: unknown): number | null {
@@ -61,7 +62,9 @@ export async function retryProviderRequest<T>(request: () => Promise<T>, options
       return await request();
     } catch (error) {
       const status = statusOf(error);
-      const retryable = status === 429 || status === 500 || status === 502 || status === 503 || status === 504;
+      const retryable = options.shouldRetry
+        ? options.shouldRetry(error)
+        : status === 429 || status === 500 || status === 502 || status === 503 || status === 504;
       if (!retryable || attempt >= attempts || options.signal?.aborted) throw error;
       const exponential = Math.min(cap, base * (2 ** (attempt - 1)));
       const jittered = Math.round(exponential * (0.5 + Math.max(0, Math.min(1, random()))));
@@ -71,4 +74,35 @@ export async function retryProviderRequest<T>(request: () => Promise<T>, options
       await sleep(delay, options.signal);
     }
   }
+}
+
+
+/**
+ * A stream may be retried only before any user-visible text was emitted.
+ * Once the first chunk reaches the caller, an interruption is surfaced and
+ * never replayed, preventing duplicated partial responses.
+ */
+export async function retryStreamBeforeFirstChunk<T>(
+  consume: (onChunk: (chunk: string) => void) => Promise<T>,
+  onChunk: (chunk: string) => void,
+  options: RetryOptions = {},
+): Promise<T> {
+  let emitted = false;
+  return retryProviderRequest(
+    () => consume(chunk => {
+      if (chunk) {
+        emitted = true;
+        onChunk(chunk);
+      }
+    }),
+    {
+      ...options,
+      shouldRetry: error => !emitted && (
+        options.shouldRetry ? options.shouldRetry(error) : (() => {
+          const status = statusOf(error);
+          return status === 429 || status === 500 || status === 502 || status === 503 || status === 504;
+        })()
+      ),
+    },
+  );
 }
