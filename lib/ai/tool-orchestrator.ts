@@ -331,7 +331,7 @@ export async function createUserAssistantTools(
     tools.push(tool as AssistantTool);
     references.set('bram_computer_use', { kind: 'bram_computer_use' });
     const status = { name: 'bram_computer_use_status', description: "Check the signed-in user’s own status and result for a previously queued Bram browser job. A completed result is only available after GitHub Actions returns it.", inputSchema: { type: 'object', properties: { job_id: { type: 'string' } }, required: ['job_id'], additionalProperties: false } };
-    const history = { name: 'bram_computer_use_history', description: "List the signed-in user's latest browser test runs, deterministic assertion results, diagnostics, and private screenshot evidence. Returns only this account's own runs.", inputSchema: { type: 'object', properties: { limit: { type: 'integer', description: 'Maximum history rows from 1 to 20.' } }, additionalProperties: false } };
+    const history = { name: 'bram_computer_use_history', description: "List the signed-in user's latest browser test runs, deterministic assertion results, diagnostics, and private screenshot evidence. Returns only this account's own runs.", inputSchema: { type: 'object', properties: { limit: { type: 'integer', description: 'Maximum history rows from 1 to 20.' }, project_id: { type: 'string', description: 'Optional project UUID to scope history.' } }, additionalProperties: false } };
     tools.push(status as AssistantTool);
     references.set('bram_computer_use_status', { kind: 'bram_computer_use_status' });
     tools.push(history as AssistantTool);
@@ -930,7 +930,8 @@ export async function createUserAssistantTools(
     if (reference.kind === 'bram_computer_use_history') {
       if (!options?.request || !options.allowComputerUse || agentPolicy?.agentId !== 'bram') return { text: 'Browser history is available only to Bram for the signed-in account.', isError: true };
       const limit = Number.isInteger(args.limit) ? Math.min(20, Math.max(1, Number(args.limit))) : 10;
-      try { return { text: JSON.stringify(await getAsUser(options.request, `/api/runtime/jobs?limit=${limit}`)) }; }
+      const projectId = typeof args.project_id === 'string' ? args.project_id : '';
+      try { return { text: JSON.stringify(await getAsUser(options.request, `/api/runtime/jobs?limit=${limit}${projectId ? `&project_id=${encodeURIComponent(projectId)}` : ''}`)) }; }
       catch (error) { return { text: error instanceof Error ? error.message : 'Browser history could not be loaded.', isError: true }; }
     }
     if (reference.kind === 'bram_computer_use_status') {
