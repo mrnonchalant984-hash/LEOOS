@@ -123,6 +123,21 @@ test('non-idempotent tool calls are not duplicated within one chat request', asy
   assert.equal(state.toolResults.length, 1);
 });
 
+
+test('tool execution budget is global across fallback and cached completed operations remain reusable', async () => {
+  const state = createToolExecutionState('bram-tool-budget-1');
+  let executions = 0;
+  const run = (name, id) => executeToolOnce(state, name, { id }, async () => {
+    executions += 1;
+    return { text: `ok-${id}` };
+  }, 6);
+  for (let i = 0; i < 6; i += 1) assert.equal((await run(`read_${i}`, i)).isError, undefined);
+  assert.equal((await run('write_seventh', 7)).isError, true);
+  assert.equal((await run('read_0', 0)).text, 'ok-0');
+  assert.equal(executions, 6);
+  assert.equal(state.toolCallCount, 6);
+});
+
 test('stream interruption before first visible chunk can retry safely', async () => {
   let attempts = 0;
   const chunks = [];
