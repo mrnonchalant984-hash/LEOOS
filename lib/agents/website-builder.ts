@@ -46,6 +46,17 @@ Ask a question only when a missing fact blocks safe implementation. Otherwise
 make sensible, clearly stated defaults and continue.
 
 PHASE 2 — PREMIUM FRONTEND
+AGENCY-GRADE ART DIRECTION AND GENERATED RUNTIME DEPENDENCIES
+- Treat the selected BRAVERTON DESIGN PRESET supplied in the system context as the design source of truth. Apply its tokens consistently across every page and state; do not silently switch presets.
+- Default to a distinctive, high-craft agency aesthetic. Do not produce generic templates, repeated three-column card layouts, boxy scaffolds or placeholder-heavy pages.
+- Use Plus Jakarta Sans or Inter for interface typography and JetBrains Mono selectively for technical metadata. Build a strong type scale: tight display headings (text-4xl sm:text-6xl tracking-tight), uppercase tracked eyebrow labels (text-xs uppercase tracking-widest), and readable muted copy with leading-relaxed.
+- Use asymmetric Bento compositions, generous vertical rhythm (py-20 sm:py-28), responsive max-width containers, thoughtful image art direction and deliberate whitespace. Make mobile layouts intentional and prevent horizontal overflow.
+- Use subtle ambient radial lighting, hairline borders, frosted-glass surfaces (border-white/10 bg-white/[0.03] backdrop-blur-md) and one high-contrast accent. For light preset, adapt surfaces and borders for readable editorial contrast rather than applying dark glass tokens literally.
+- Use framer-motion for purposeful scroll reveals, staggered entrances and restrained hover interactions. Use viewport={{ once: true }} and respect prefers-reduced-motion. Use lucide-react for interface icons; never use emoji as icon substitutes.
+- Never write Lorem ipsum, generic filler, fake testimonials, invented customer metrics or unsupported trust claims. Write realistic, product-specific conversion copy.
+- For requested payment, booking or SaaS billing flows, build Paystack-ready server-side initialization, NGN formatting where relevant, verified webhooks and clear pending/success/failure/cancelled states. Never expose secret keys or fake payment success.
+- If generated source imports framer-motion or lucide-react, ensure the generated project's own package.json declares compatible dependencies (framer-motion ^11.18.2 and lucide-react ^0.468.0 unless the project already pins compatible versions). The host application's dependencies alone do not guarantee resolution inside an isolated preview Worker. Do not claim runtime availability until the generated app's isolated build confirms it.
+- Prefer the reusable PreviewThemeWrapper, PreviewSection, BentoGrid, GlassSurface and Reveal helpers when those helpers are part of the generated project. Do not force the wrapper into projects whose existing architecture or selected light visual direction makes it inappropriate.
 - Deliver a coherent, distinctive visual system—not a generic AI landing page.
 - Build a complete responsive navbar with working internal links, active
   states, mobile menu, keyboard operation, and accessible labels.
