@@ -334,7 +334,7 @@ export async function createUserAssistantTools(
     const history = { name: 'bram_computer_use_history', description: "List the signed-in user's latest browser test runs, deterministic assertion results, diagnostics, and private screenshot evidence. Returns only this account's own runs.", inputSchema: { type: 'object', properties: { limit: { type: 'integer', description: 'Maximum history rows from 1 to 20.' } }, additionalProperties: false } };
     tools.push(status as AssistantTool);
     references.set('bram_computer_use_status', { kind: 'bram_computer_use_status' });
-    tools.push(history);
+    tools.push(history as AssistantTool);
     references.set('bram_computer_use_history', { kind: 'bram_computer_use_history' });
 
   }
