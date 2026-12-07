@@ -2,17 +2,6 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { NextRequest, NextResponse } from 'next/server';
 import { AUTH_COOKIE } from '@/lib/auth-cookies';
 
-function shouldRefresh(token: string) {
-  try {
-    const payload = token.split('.')[1]?.replace(/-/g, '+').replace(/_/g, '/');
-    if (!payload) return true;
-    const claims = JSON.parse(atob(payload.padEnd(Math.ceil(payload.length / 4) * 4, '='))) as { exp?: number };
-    return typeof claims.exp !== 'number' || claims.exp * 1000 < Date.now() + 90_000;
-  } catch {
-    return true;
-  }
-}
-
 function isMfaExemptPath(pathname: string) {
   return pathname === '/auth/mfa' || pathname === '/auth/callback' || pathname.startsWith('/api/auth/');
 }
@@ -65,7 +54,7 @@ export async function middleware(request: NextRequest) {
   if (accessToken) {
     const { error } = await supabase.auth.getUser(accessToken);
     validAccessToken = !error;
-    if (validAccessToken && (!refreshToken || !shouldRefresh(accessToken))) {
+    if (validAccessToken) {
       return (await enforceMfa(request, response, supabase, accessToken)) ?? response;
     }
   }
