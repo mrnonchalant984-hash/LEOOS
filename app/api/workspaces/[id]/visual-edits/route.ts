@@ -10,6 +10,15 @@ export const dynamic = 'force-dynamic';
 
 type Context = { params: Promise<{ id: string }> };
 
+function addGlobalStyleImport(source: string, importLine: string) {
+  const trimmed = source.trimStart();
+  if (trimmed.startsWith("'use client'") || trimmed.startsWith('"use client"')) {
+    const lineEnd = source.indexOf('\n');
+    if (lineEnd >= 0) return source.slice(0, lineEnd + 1) + importLine + '\n' + source.slice(lineEnd + 1);
+  }
+  return importLine + '\n' + source;
+}
+
 export async function POST(req: NextRequest, { params }: Context) {
   const auth = await getProfile(req);
   if (!auth) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
@@ -52,7 +61,7 @@ export async function POST(req: NextRequest, { params }: Context) {
       importerPath = appLayout;
       importerContent = await readIfPresent(appLayout);
       if (!importerContent.includes("from './braverton-visual-edits.css'") && !importerContent.includes("import './braverton-visual-edits.css'")) {
-        importerUpdate = "import './braverton-visual-edits.css';\n" + importerContent;
+        importerUpdate = addGlobalStyleImport(importerContent, "import './braverton-visual-edits.css';");
       }
     } else {
       const pagesApp = [
@@ -65,7 +74,7 @@ export async function POST(req: NextRequest, { params }: Context) {
         importerPath = pagesApp;
         importerContent = await readIfPresent(pagesApp);
         if (!importerContent.includes('braverton-visual-edits.css')) {
-          importerUpdate = "import '../styles/braverton-visual-edits.css';\n" + importerContent;
+          importerUpdate = addGlobalStyleImport(importerContent, "import '../styles/braverton-visual-edits.css';");
         }
       } else if (paths.has('index.html')) {
         cssPath = 'braverton-visual-edits.css';
