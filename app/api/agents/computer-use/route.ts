@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import JSZip from 'jszip';
-import { getProfile, isPlatformOwner, adminSupabase } from '@/lib/auth';
+import { getProfile, adminSupabase } from '@/lib/auth';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
 import { queueGitHubRuntimeJob } from '@/lib/runtime/github-actions';
 
@@ -21,7 +21,7 @@ function allowedHosts(value: unknown, startHost: string): string[] {
 export async function POST(req: NextRequest) {
   const ctx = await getProfile(req);
   if (!ctx) return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
-  if (!isPlatformOwner(ctx.profile)) return NextResponse.json({ error: 'Bram computer use is owner-only.' }, { status: 403 });
+  // Browser access is available to every authenticated account; per-user limits and the isolated read-only runner remain enforced.
   const limited = await enforceUserRateLimit(ctx.user.id, 'bram-computer-use', 5, 3600);
   if (limited) return limited;
 
@@ -78,7 +78,7 @@ export async function POST(req: NextRequest) {
 export async function PUT(req: NextRequest) {
   const ctx = await getProfile(req);
   if (!ctx) return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
-  if (!isPlatformOwner(ctx.profile)) return NextResponse.json({ error: 'Bram computer use is owner-only.' }, { status: 403 });
+  // Keep the endpoint available to every authenticated account; the runtime still blocks sensitive actions.
   return NextResponse.json({
     error: 'Interactive browser approval is not available in the GitHub Actions runtime yet. Sensitive actions are blocked rather than executed.',
   }, { status: 409 });
