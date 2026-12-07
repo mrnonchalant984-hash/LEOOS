@@ -308,6 +308,7 @@ export async function generateTextStream(
     recordModelHealth(resolved.model, true);
     return { text: streamed.text, model: resolved.model, provider: 'google', usage: streamed.usage, toolCalls: [] };
   } catch (error) {
+    if (request.signal?.aborted) throw request.signal.reason ?? error;
     const candidate = error && typeof error === 'object' ? error as { status?: unknown; statusCode?: unknown } : {};
     const status = error instanceof ModelProviderError ? error.statusCode
       : typeof candidate.status === 'number' ? candidate.status
