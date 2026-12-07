@@ -6,6 +6,7 @@ import { generateText, generateTextWithTools, getDefaultTextModel, ModelProvider
 import { generateWithExplicitFallback, getSafeFallbackModel } from "@/lib/ai/provider-fallback";
 import type { ModelMessage } from "@/lib/ai/provider-registry";
 import { createUserAssistantTools } from "@/lib/ai/tool-orchestrator";
+import { createToolExecutionState } from "@/lib/ai/tool-execution-state";
 import { shouldUseWebSearch } from "@/lib/ai/web-search-policy";
 import { formatKnowledgeContext, retrieveLeoKnowledge } from "@/lib/leo-knowledge";
 import { adminSupabase, getProfile, isPlatformOwner } from "@/lib/auth";
@@ -210,6 +211,7 @@ export async function POST(req: NextRequest) {
     const requestId = req.headers.get("idempotency-key") || request_id || randomUUID();
     if (!CHAT_REQUEST_ID_RE.test(requestId)) return NextResponse.json({ error: "Invalid request ID." }, { status: 400 });
     const executionId = randomUUID();
+    const toolExecutionState = createToolExecutionState(requestId);
     if (!["normal", "deep", "tools"].includes(mode)) return NextResponse.json({ error: "Choose a supported chat mode." }, { status: 400 });
     if (requestedWebSearch !== undefined && typeof requestedWebSearch !== 'boolean') {
       return NextResponse.json({ error: "Web Search must be enabled or disabled explicitly." }, { status: 400 });
@@ -894,6 +896,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           : getSafeFallbackModel(selectedModel, process.env.LEO_FALLBACK_MODEL?.trim());
         const outcome = await generateWithExplicitFallback(selectedModel, fallbackModel, model => generateTextWithTools({
           ...request,
+          executionState: toolExecutionState,
           model,
           tools: selectedTools,
           executeTool: async (toolName, toolArgs, signal) => {
@@ -992,8 +995,21 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         await refundCustomAgentUsage();
       }
       reportFailure(error);
+      console.error(JSON.stringify({
+        event: 'bram.chat.provider_failure',
+        request_id: requestId,
+        execution_id: executionId,
+        status_code: providerStatus,
+        error_type: error instanceof Error ? error.name : 'unknown',
+        completed_tool_count: toolExecutionState.toolResults.length,
+        failed_tool_count: toolExecutionState.toolResults.filter(result => !result.success).length,
+      }));
       if (error instanceof ModelProviderError) {
-        return NextResponse.json({ error: error.message }, { status: error.statusCode });
+        return NextResponse.json({
+          error: error.message,
+          request_id: requestId,
+          ...(toolExecutionState.toolResults.length ? { partial_results: toolExecutionState.toolResults.slice(0, 6) } : {}),
+        }, { status: error.statusCode });
       }
       throw error;
     }
