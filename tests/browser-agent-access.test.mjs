@@ -7,8 +7,8 @@ const registry = readFileSync(new URL('../lib/agents/registry.ts', import.meta.u
 const runtime = readFileSync(new URL('../lib/runtime/github-actions.ts', import.meta.url), 'utf8');
 
 test('browser and computer-use agents are available to non-owner authenticated accounts', () => {
-  assert.match(registry, /\['browser',[\s\S]*?\],false,\['browser'\],\['read'\],false\]/);
-  assert.match(registry, /\['computer-use',[\s\S]*?\],false,\['computer_use'\],\['read'\],false\]/);
+  assert.match(registry, /\['browser','Browser Agent',[^\n]+,false,\['browser'\],\['read'\],false\]/);
+  assert.match(registry, /\['computer-use','Computer Use Agent',[^\n]+,false,\['computer_use'\],\['read'\],false\]/);
   assert.doesNotMatch(route, /isPlatformOwner|owner-only/i);
   assert.match(route, /getProfile\(req\)/);
 });
