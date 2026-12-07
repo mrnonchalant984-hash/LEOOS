@@ -15,6 +15,18 @@ function statusOf(error: unknown): number | null {
   return typeof status === 'number' ? status : null;
 }
 
+function isRetryableTransient(error: unknown) {
+  const status = statusOf(error);
+  if (status === 408 || status === 409 || status === 429 || status === 500 || status === 502 || status === 503 || status === 504) return true;
+  if (status !== null || !(error instanceof Error)) return false;
+  const cause = 'cause' in error && error.cause && typeof error.cause === 'object'
+    ? error.cause as { code?: unknown }
+    : null;
+  const code = typeof cause?.code === 'string' ? cause.code : '';
+  return /^(?:ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|EHOSTUNREACH|UND_ERR_SOCKET)$/.test(code)
+    || (error instanceof TypeError && /fetch|network|socket/i.test(error.message));
+}
+
 function retryAfterMs(error: unknown): number | null {
   if (!error || typeof error !== 'object') return null;
   const headers = (error as { headers?: unknown }).headers;
@@ -64,7 +76,7 @@ export async function retryProviderRequest<T>(request: () => Promise<T>, options
       const status = statusOf(error);
       const retryable = options.shouldRetry
         ? options.shouldRetry(error)
-        : status === 429 || status === 500 || status === 502 || status === 503 || status === 504;
+        : isRetryableTransient(error);
       if (!retryable || attempt >= attempts || options.signal?.aborted) throw error;
       const exponential = Math.min(cap, base * (2 ** (attempt - 1)));
       const jittered = Math.round(exponential * (0.5 + Math.max(0, Math.min(1, random()))));
@@ -98,10 +110,7 @@ export async function retryStreamBeforeFirstChunk<T>(
     {
       ...options,
       shouldRetry: error => !emitted && (
-        options.shouldRetry ? options.shouldRetry(error) : (() => {
-          const status = statusOf(error);
-          return status === 429 || status === 500 || status === 502 || status === 503 || status === 504;
-        })()
+        options.shouldRetry ? options.shouldRetry(error) : isRetryableTransient(error)
       ),
     },
   );
