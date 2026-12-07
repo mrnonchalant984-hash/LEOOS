@@ -39,6 +39,13 @@ async function enforceMfa(
 export const runtime = 'experimental-edge';
 
 export async function middleware(request: NextRequest) {
+  // Retire the legacy production worker hostname. Project preview workers use
+  // separate hostnames and are intentionally left untouched.
+  if (request.nextUrl.hostname === 'leonardx.leonardudoh5.workers.dev') {
+    const canonical = new URL(request.nextUrl.pathname + request.nextUrl.search, 'https://leoos-omega.vercel.app');
+    return NextResponse.redirect(canonical, 308);
+  }
+
   let response = NextResponse.next({ request });
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
