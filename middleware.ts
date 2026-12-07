@@ -83,6 +83,9 @@ export async function middleware(request: NextRequest) {
 
   request.cookies.set('leo_access_token', data.session.access_token);
   request.cookies.set('leo_refresh_token', data.session.refresh_token);
+  // Keep downstream route handlers aligned with the rotated cookie session.
+  // A stale browser Authorization header must not override the refreshed token.
+  request.headers.set('authorization', 'Bearer ' + data.session.access_token);
   response = NextResponse.next({ request });
   response.cookies.set('leo_access_token', data.session.access_token, AUTH_COOKIE);
   response.cookies.set('leo_refresh_token', data.session.refresh_token, AUTH_COOKIE);
