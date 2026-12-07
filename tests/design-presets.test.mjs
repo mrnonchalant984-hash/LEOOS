@@ -40,6 +40,7 @@ test("agency design defaults and generated preview dependency contract are prese
   const prompt = await readFile(new URL("../lib/leo-system-prompt.ts", import.meta.url), "utf8");
   const builder = await readFile(new URL("../lib/agents/website-builder.ts", import.meta.url), "utf8");
   const wrapper = await readFile(new URL("../components/preview/PreviewThemeWrapper.tsx", import.meta.url), "utf8");
+  const previewWorker = await readFile(new URL("../scripts/cloudflare-preview-worker.mjs", import.meta.url), "utf8");
   assert.match(prompt, /BRAM_AGENCY_DESIGN_RULES/);
   assert.match(prompt, /Paystack-ready/);
   assert.match(builder, /framer-motion \^11\.18\.2/);
