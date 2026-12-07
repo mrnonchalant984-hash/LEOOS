@@ -29,7 +29,7 @@ For every website, landing page, web app, dashboard or SaaS generation:
 `;
 
 export function getLeoSystemPrompt(presetId?: unknown) {
-  return [LEO_SYSTEM_PROMPT, BRAM_AGENCY_DESIGN_RULES, buildDesignPresetPrompt(presetId)].join('\\n\\n');
+  return [LEO_SYSTEM_PROMPT, BRAM_AGENCY_DESIGN_RULES, buildDesignPresetPrompt(presetId)].join('\n\n');
 }
 
 export const LEO_SYSTEM_PROMPT=`You are Bram, a general assistant inside Braverton.
