@@ -27,8 +27,9 @@ Baseline inspected: PR #75 feature branch and private runtime repository, 7 Dec 
 - Acceptance: deploy a Next.js fixture with a dynamic route and a test-only database connection; verify SSR, route handlers, refresh behavior, logs, and data isolation; redeploy and roll back; confirm cleanup, lease recovery, and truthful failed/pending/deployed states.
 
 ### 2. Direct visual editing
-- Add a safe in-preview selection/edit overlay for text, spacing, typography, colour, sizing, alignment, and image replacement.
-- Translate edits into scoped source diffs and design-token changes; never make a visual-only mutation that disappears on reload.
+- Current first slice: selected elements can receive immediate live style changes in the sandboxed preview for colour, padding, and font family. Saving creates a validated, revisioned `braverton-visual-edits.css` source override and queues a fresh preview; supported entrypoints are Next.js App Router layouts, existing Pages Router `_app`, and root `index.html`.
+- Expand the safe in-preview editor to text, sizing, alignment, image replacement, richer design tokens, and undo/redo for individual visual edits.
+- Keep translating edits into scoped source diffs; never make a visual-only mutation that disappears on reload.
 - Show diff, undo/redo, and explicit apply/revert; preserve responsive breakpoints.
 - Validate message origin and payload schema; keep the sandbox boundary.
 - Acceptance: edit a heading, button, spacing, and colour; reload preview and confirm persistence in source; verify undo/redo and mobile layout.
@@ -90,7 +91,7 @@ Baseline inspected: PR #75 feature branch and private runtime repository, 7 Dec 
 - Browser assertions and viewport settings are validated server-side and in the trusted runner. Assertion failures make the run fail. Final screenshots are stored privately and exposed only through short-lived signed URLs after owner-scoped job checks. Bram can query recent browser test history.
 - The browser tool supports project-scoped testing of the latest successfully deployed preview, guarded by project read access and a hostname-only allowlist. Public-site inspection remains separately supported.
 - The private runtime runner records bounded console, page, request, and HTTP diagnostics; supports deterministic assertions and responsive viewport bounds; persists a final JPEG screenshot privately for each run; and exposes screenshot links and assertion summaries in the project preview's Browser test history panel. Signed screenshot access and an account-scoped browser history API are implemented. The diagnostic redaction regexes have regression coverage.
-- Direct visual editing remains a source-edit handoff through Bram; an immediate local overlay-to-source patch editor is not yet implemented.
+- Direct visual editing now supports immediate in-preview colour, padding, and font-family changes plus revisioned CSS source overrides for supported project entrypoints. Text and image edits still go through Bram; richer visual property coverage and per-edit undo/redo remain outstanding.
 - The existing OpenNext/Cloudflare Worker preview pipeline is retained. Full-stack SSR/database behavior, project environment bindings, rollback, and cleanup still require connected staging proof.
 - Durable replay/recovery, plan mode/parallel drafts, robust GitHub conflict resolution, integrated security/quality scans, and expanded collaboration/operations remain incomplete.
 - These are implementation slices, not Lovable parity. No merge, production migration, or production deployment is included.
