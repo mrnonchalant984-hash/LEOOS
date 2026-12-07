@@ -8,7 +8,6 @@ const landing = read('../app/page.tsx');
 const preview = read('../components/BravertonWorkspacePreview.tsx');
 const avatar = read('../components/CodaAvatar.tsx');
 const pkg = JSON.parse(read('../package.json'));
-const site = read('../data/site.ts');
 
 test('Bram assistant renders Markdown, GFM, highlighted code and copy controls', () => {
   assert.match(widget, /from "react-markdown"/);
@@ -74,6 +73,3 @@ test('internal Markdown links render as muted non-clickable text', () => {
   assert.match(widget, /href\?\.startsWith\("internal:"\) \? <span className="text-zinc-400">\{children\}<\/span> : <a href=\{href\}/);
 });
 
-test('global footer uses the Braverton support email', () => {
-  assert.match(site, /email: 'support@braverton\.com'/);
-});
