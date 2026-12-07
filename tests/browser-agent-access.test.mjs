@@ -32,3 +32,17 @@ test('browser task admission rejects private hosts and credential-bearing URLs',
   assert.match(route, /url\.hostname\.endsWith\('\.local'\)/);
   assert.match(route, /url\.hostname\.endsWith\('\.internal'\)/);
 });
+
+
+test('browser tests can target only an accessible project with a successful saved preview', () => {
+  assert.match(route, /getProjectAccess\(ctx\.user\.id, ctx\.profile, projectId, 'read'\)/);
+  assert.match(route, /from\('cloudflare_preview_jobs'\)/);
+  assert.match(route, /\.eq\('project_id', projectId\)/);
+  assert.match(route, /\.eq\('status', 'deployed'\)/);
+  assert.match(route, /Create a successful project preview before running browser tests/);
+  assert.match(route, /projectId \? \[url\.hostname\.toLowerCase\(\)\]/);
+  assert.match(route, /project_id: projectId \|\| null/);
+  assert.match(orchestrator, /project_id: \{ type: "string" \}/);
+  assert.match(orchestrator, /either a project_id for its saved preview or a valid public starting URL/);
+  assert.match(orchestrator, /\{ task, url, projectId, allowedDomains \}/);
+});
