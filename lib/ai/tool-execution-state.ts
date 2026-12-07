@@ -15,10 +15,13 @@ export type ToolExecutionState = {
   /** Bounded partial results returned to the client if final synthesis fails. */
   toolResults: RecordedToolResult[];
   providerCalls: number;
+  inputTokens: number;
+  outputTokens: number;
+  usageReported: boolean;
 };
 
 export function createToolExecutionState(requestId: string): ToolExecutionState {
-  return { requestId, operations: new Map(), toolResults: [], providerCalls: 0 };
+  return { requestId, operations: new Map(), toolResults: [], providerCalls: 0, inputTokens: 0, outputTokens: 0, usageReported: false };
 }
 
 function stableValue(value: unknown): unknown {
