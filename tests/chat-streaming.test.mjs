@@ -20,6 +20,8 @@ test('stream endpoint authenticates, rate limits, checks chat ownership, persist
   assert.match(route, /enforceLeoCodeDailyQuota/);
   assert.match(route, /chat\.user_id !== ctx\.user\.id/);
   assert.match(route, /generateTextStream\(/);
+  assert.match(route, /generateWithExplicitFallback/);
+  assert.match(route, /getSafeFallbackModel/);
   assert.match(route, /type: 'delta'/);
   assert.match(route, /type: 'done'/);
   assert.match(route, /type: 'error'/);
