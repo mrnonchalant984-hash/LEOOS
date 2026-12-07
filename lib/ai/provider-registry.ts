@@ -99,6 +99,10 @@ async function executeProviderTool(
   maxExecutions = 6,
 ) {
   const executionState = state || createToolExecutionState('untracked');
+  const safeSummary = (value: unknown) => (value instanceof Error ? value.message : String(value || 'Unknown tool error'))
+    .replace(/(?:Bearer\s+)[A-Za-z0-9._~+\/-]+=*/gi, 'Bearer [REDACTED]')
+    .replace(/(?:api[_-]?key|token|secret|password)\s*[:=]\s*[^\s,;]+/gi, '[REDACTED]')
+    .slice(0, 400);
   const failed = (message: string) => {
     executionState.toolResults.push({ tool_name: name, success: false, result: message.slice(0, 12_000) });
     console.error(JSON.stringify({ event: 'bram.tool.execution', request_id: executionState.requestId, tool_name: name, status: 'failed', error_summary: safeSummary(message) }));
@@ -110,10 +114,6 @@ async function executeProviderTool(
   const tool = tools.find(item => item.name === name);
   if (!tool) return failed('The model requested tool "' + name + '", but it is not registered for this request. Check request-scoped tool setup and the agent\'s allowed permissions.');
   const retrySafe = name === 'web_research' || /(?:^|_)(?:get|list|read|search|inspect|fetch|check|lookup|find|view|load|query|compare)(?:_|$)/i.test(name);
-  const safeSummary = (value: unknown) => (value instanceof Error ? value.message : String(value || 'Unknown tool error'))
-    .replace(/(?:Bearer\s+)[A-Za-z0-9._~+\/-]+=*/gi, 'Bearer [REDACTED]')
-    .replace(/(?:api[_-]?key|token|secret|password)\s*[:=]\s*[^\s,;]+/gi, '[REDACTED]')
-    .slice(0, 400);
   try {
     const result = await executeToolOnce(executionState, name, args, () => executeTool(name, args, signal), maxExecutions, retrySafe);
     console.info(JSON.stringify({
