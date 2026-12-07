@@ -27,7 +27,7 @@ test('visual edit styles allow bounded design properties and reject CSS injectio
 
 test('visual edit CSS rule is deterministic and marks only validated declarations', () => {
   const rule = buildVisualEditRule('main > h1:nth-of-type(1)', { color: '#fff', padding: '12px' });
-  assert.match(rule, /main > h1:nth-of-type\\(1\\)/);
+  assert.match(rule, /main > h1:nth-of-type\(1\)/);
   assert.match(rule, /color: #fff !important;/);
   assert.match(rule, /padding: 12px !important;/);
   assert.throws(() => buildVisualEditRule('body { color:red }', { color: '#fff' }), /Invalid visual edit selector/);
@@ -37,9 +37,9 @@ test('visual edit endpoint uses project write access and optimistic revisioned s
   const route = await readFile(new URL('../app/api/workspaces/[id]/visual-edits/route.ts', import.meta.url), 'utf8');
   const source = await readFile(new URL('../lib/workspace-source.ts', import.meta.url), 'utf8');
   const bridge = await readFile(new URL('../lib/cloudflare-preview/static-assets.ts', import.meta.url), 'utf8');
-  assert.match(route, /getProjectAccess\\(auth\\.user\\.id, auth\\.profile, id, 'write'\\)/);
-  assert.match(route, /mergeWorkspaceFiles\\(access\\.user_id, id, updates, body\\.expected_revision\\)/);
+  assert.match(route, /getProjectAccess\(auth\.user\.id, auth\.profile, id, 'write'\)/);
+  assert.match(route, /mergeWorkspaceFiles\(access\.user_id, id, updates, body\.expected_revision\)/);
   assert.match(source, /expectedRevision !== undefined/);
   assert.match(bridge, /braverton:preview-style/);
-  assert.match(route, /braverton-visual-edits\\.css/);
+  assert.match(route, /braverton-visual-edits\.css/);
 });
