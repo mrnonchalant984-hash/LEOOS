@@ -47,4 +47,6 @@ test("agency design defaults and generated preview dependency contract are prese
   assert.match(builder, /lucide-react \^0\.468\.0/);
   assert.match(wrapper, /viewport=\{\{ once: true/);
   assert.match(wrapper, /bg-white\/\[0\.03\] backdrop-blur-md/);
+  assert.ok(previewWorker.includes("packageJson.dependencies['framer-motion'] = '^11.18.2'"));
+  assert.ok(previewWorker.includes("packageJson.dependencies['lucide-react'] = '^0.468.0'"));
 });
