@@ -1,0 +1,69 @@
+export type ToolExecutionResult = { text: string; isError?: boolean };
+
+export type RecordedToolResult = {
+  tool_name: string;
+  success: boolean;
+  result: string;
+};
+
+export type ToolExecutionState = {
+  requestId: string;
+  /** Gemini conversation, including every function call and its matching response. */
+  conversation?: unknown[];
+  /** Per-request operation cache. A state-changing operation is never replayed during fallback. */
+  operations: Map<string, Promise<ToolExecutionResult>>;
+  /** Bounded partial results returned to the client if final synthesis fails. */
+  toolResults: RecordedToolResult[];
+  providerCalls: number;
+};
+
+export function createToolExecutionState(requestId: string): ToolExecutionState {
+  return { requestId, operations: new Map(), toolResults: [], providerCalls: 0 };
+}
+
+function stableValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(stableValue);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.keys(value as Record<string, unknown>).sort().map(key => [
+      key,
+      stableValue((value as Record<string, unknown>)[key]),
+    ]));
+  }
+  return value;
+}
+
+export function operationKey(name: string, args: Record<string, unknown>) {
+  return JSON.stringify([name, stableValue(args)]);
+}
+
+/**
+ * Execute a tool at most once for this chat request. This is deliberately
+ * conservative: even failed operations are not replayed automatically because
+ * a timeout/error may have occurred after an external side effect committed.
+ */
+export async function executeToolOnce(
+  state: ToolExecutionState,
+  name: string,
+  args: Record<string, unknown>,
+  execute: () => Promise<ToolExecutionResult>,
+): Promise<ToolExecutionResult> {
+  const key = operationKey(name, args);
+  const existing = state.operations.get(key);
+  if (existing) return existing;
+
+  const operation = execute();
+  state.operations.set(key, operation);
+  const result = await operation;
+  state.toolResults.push({
+    tool_name: name,
+    success: !result.isError,
+    result: result.text.slice(0, 12_000),
+  });
+  return result;
+}
+
+export function consumeProviderCall(state: ToolExecutionState, maxCalls = 8) {
+  if (state.providerCalls >= maxCalls) return false;
+  state.providerCalls += 1;
+  return true;
+}
