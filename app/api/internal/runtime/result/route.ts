@@ -61,6 +61,7 @@ export async function POST(req: NextRequest) {
     .select('id,storage_path,metadata')
     .maybeSingle();
   if (error || !data) {
+    if (screenshotPath) await db.storage.from('leo-files').remove([screenshotPath]).catch(() => undefined);
     return NextResponse.json({ error: 'Job result could not be saved; job may be expired or already completed.' }, { status: 409 });
   }
   if (screenshotPath) {
