@@ -56,3 +56,15 @@ test('sensitive actions are blocked when the GitHub runtime cannot resume approv
   assert.match(route, /Sensitive actions are blocked rather than executed/);
   assert.match(route, /Interactive browser approval is not available/);
 });
+
+test('browser history lists only the signed-in user’s runs and signs private screenshot URLs', async () => {
+  const history = await read('app/api/runtime/jobs/route.ts');
+  const orchestrator = await read('lib/ai/tool-orchestrator.ts');
+  assert.match(history, /eq\('owner_id', auth\.user\.id\)/);
+  assert.match(history, /eq\('kind', 'browser'\)/);
+  assert.match(history, /order\('created_at', \{ ascending: false \}\)/);
+  assert.match(history, /createSignedUrl/);
+  assert.match(history, /browser-artifacts/);
+  assert.match(orchestrator, /bram_computer_use_history/);
+  assert.match(orchestrator, /\/api\/runtime\/jobs\?limit=/);
+});
