@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
 
   let url: URL;
   try { url = new URL(rawUrl); } catch { return NextResponse.json({ error: 'A valid starting URL is required.' }, { status: 400 }); }
-  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password ||
+  if ((projectId && url.protocol !== 'https:') || !['http:', 'https:'].includes(url.protocol) || url.username || url.password ||
       url.hostname === 'localhost' || url.hostname.endsWith('.local') || url.hostname.endsWith('.internal') ||
       /^\d{1,3}(?:\.\d{1,3}){3}$/.test(url.hostname) || url.hostname.includes(':')) {
     return NextResponse.json({ error: 'The starting URL must use a public DNS hostname.' }, { status: 400 });
