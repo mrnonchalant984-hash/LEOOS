@@ -60,6 +60,8 @@ import { GoogleGenAI, Modality } from "@google/genai";
 import type { LucideIcon } from "lucide-react";
 import { CodaAvatar } from "@/components/CodaAvatar";
 import { BramWorkspacePreview } from "@/components/BramWorkspacePreview";
+import { StylePresetSelector } from "@/components/preview/StylePresetSelector";
+import type { DesignPresetId } from "@/lib/design-presets";
 import { ProjectImportCard } from "@/components/bram/ProjectImportCard";
 import { IntegrationDeploymentCard, type IntegrationCardData } from "@/components/bram/IntegrationDeploymentCard";
 
@@ -270,6 +272,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
     [muted, setMuted] = useState(false),
     [voiceLocked, setVoiceLocked] = useState(false),
     [voiceFallbackMode, setVoiceFallbackMode] = useState(false);
+  const [designPreset, setDesignPreset] = useState<DesignPresetId>("dark-obsidian");
   const [selectedPreviewElement, setSelectedPreviewElement] = useState<{ selector: string; tag: string; id: string; classes: string; text: string; color: string; backgroundColor: string; fontSize: string; fontFamily: string; margin: string; padding: string } | null>(null);
   const [platformCredits, setPlatformCredits] = useState<number | null>(null);
   const [activityLabel, setActivityLabel] = useState("Thinking");
@@ -994,7 +997,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           method: "POST",
           signal: aborter.signal,
           headers: { "Content-Type": "application/json", ...(t ? { Authorization: `Bearer ${t}` } : {}) },
-          body: JSON.stringify({ session_id: sidRef.current, message: next, ...(selectedModel !== 'auto' && selectedModel !== 'unavailable' ? { model: selectedModel } : {}), local_context: { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", local_datetime: new Date().toString(), ...(localContextEnabled && localLocation ? { location: localLocation } : {}) } }),
+          body: JSON.stringify({ session_id: sidRef.current, message: next, design_preset: designPreset, ...(selectedModel !== 'auto' && selectedModel !== 'unavailable' ? { model: selectedModel } : {}), local_context: { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", local_datetime: new Date().toString(), ...(localContextEnabled && localLocation ? { location: localLocation } : {}) } }),
         });
         if (!response.ok) {
           const failure = await response.json().catch(() => ({}));
@@ -1042,7 +1045,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           else sessionStorage.removeItem(retryStorageKey);
         } catch { /* A fresh request ID is safe when session storage is unavailable. */ }
         try { sessionStorage.setItem(retryStorageKey, JSON.stringify({ message: next, request_id: retryRequestId })); } catch { /* The server still accepts request IDs from the request body. */ }
-        const chatRequestBody = { session_id: sidRef.current, message: next, work_mode: workspaceMode === "work", ...(workspaceMode === "work" && workProject ? { project_id: workProject.id } : {}), ...(previewElementForRequest && workProject ? { selected_element: previewElementForRequest } : {}), mode: effectiveMode, request_id: retryRequestId, ...(attachedTool ? { tool_name: attachedTool.name } : {}), ...(attachedAgent ? { custom_agent_id: attachedAgent.id } : {}), ...(selectedModel !== 'auto' && selectedModel !== 'unavailable' ? { model: selectedModel } : {}), ...(forceWebSearch ? { web_search: true } : {}), ...(attachedDocuments.length ? { document_asset_ids: attachedDocuments.map(document => document.assetId) } : {}), ...(attachedImages.length ? { image_asset_ids: attachedImages.map(image => image.assetId) } : {}), local_context: { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", local_datetime: new Date().toString(), ...(localContextEnabled && localLocation ? { location: localLocation } : {}) } };
+        const chatRequestBody = { session_id: sidRef.current, message: next, design_preset: designPreset, work_mode: workspaceMode === "work", ...(workspaceMode === "work" && workProject ? { project_id: workProject.id } : {}), ...(previewElementForRequest && workProject ? { selected_element: previewElementForRequest } : {}), mode: effectiveMode, request_id: retryRequestId, ...(attachedTool ? { tool_name: attachedTool.name } : {}), ...(attachedAgent ? { custom_agent_id: attachedAgent.id } : {}), ...(selectedModel !== 'auto' && selectedModel !== 'unavailable' ? { model: selectedModel } : {}), ...(forceWebSearch ? { web_search: true } : {}), ...(attachedDocuments.length ? { document_asset_ids: attachedDocuments.map(document => document.assetId) } : {}), ...(attachedImages.length ? { image_asset_ids: attachedImages.map(image => image.assetId) } : {}), local_context: { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", local_datetime: new Date().toString(), ...(localContextEnabled && localLocation ? { location: localLocation } : {}) } };
         const r = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json", "Idempotency-Key": chatRequestBody.request_id, ...(t ? { Authorization: `Bearer ${t}` } : {}) },
@@ -2071,6 +2074,9 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           className="min-h-[76px] max-h-48 w-full resize-y overflow-y-auto bg-transparent px-2 py-2 text-sm leading-6 outline-none placeholder:text-zinc-500"
           placeholder={workspaceMode === "work" ? "Describe what you want Bram to do with your files…" : "Message Bram..."}
         />
+        <div className="px-1 pt-1">
+          <StylePresetSelector value={designPreset} onChange={setDesignPreset} disabled={loading} />
+        </div>
         {(selectedTool || selectedAgent || workspaceMode === "work") && (
           <div className="mb-2 flex flex-wrap items-center gap-2 px-1">
             {(selectedTool || selectedAgent) && <button type="button" onClick={() => { setSelectedTool(null); setSelectedAgent(null); }} aria-label="Remove selected tool or agent" className="inline-flex max-w-[60%] items-center gap-1 rounded-full border border-white/10 px-2 py-1 text-[10px] text-zinc-300"><Wrench size={11}/><span className="truncate">{selectedAgent ? "Agent: " + selectedAgent.name : selectedTool?.name}</span><X size={11}/></button>}
