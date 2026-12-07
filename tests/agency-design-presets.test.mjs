@@ -54,12 +54,13 @@ test('preview theme helpers are self-contained and generated-project guidance av
   const wrapper = await read('components/preview/PreviewThemeWrapper.tsx');
   const builder = await read('lib/agents/website-builder.ts');
 
-  for (const helper of ['PreviewThemeWrapper', 'PreviewSection', 'BentoGrid', 'GlassSurface', 'Reveal', 'RevealGroup']) {
+  for (const helper of ['PreviewThemeWrapper', 'PreviewSection', 'BentoGrid', 'GlassSurface', 'Reveal', 'StaggerGroup']) {
     assert.ok(wrapper.includes(`function ${helper}`), `Missing helper: ${helper}`);
   }
   assert.match(wrapper, /useReducedMotion/);
   assert.match(wrapper, /viewport=\{\{ once: true/);
-  assert.match(wrapper, /--braverton-glass-bg/);
+  assert.match(wrapper, /isLight = preset === "editorial-light"/);
+  assert.match(wrapper, /data-braverton-theme/);
   assert.match(builder, /isolated preview workers cannot resolve host-only source paths/);
   assert.match(builder, /components\/preview\/PreviewThemeWrapper\.tsx/);
 });
