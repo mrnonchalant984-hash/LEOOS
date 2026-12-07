@@ -64,3 +64,11 @@ test('real project preview fills its panel without forcing a clipped 380px mobil
   assert.match(preview, /flex min-h-0 flex-1 items-center justify-center overflow-auto/);
   assert.match(preview, /h-full min-h-\[180px\]/);
 });
+
+test('Markdown tables scroll horizontally on mobile without shrinking columns', () => {
+  assert.match(widget, /table: \(\{ children \}\) => <div className="overflow-x-auto w-full my-4"><table className="min-w-\[600px\] w-full border-collapse text-left text-xs">/);
+});
+
+test('internal Markdown links render as muted non-clickable text', () => {
+  assert.match(widget, /href\?\.startsWith\("internal:"\) \? <span className="text-zinc-400">\{children\}<\/span> : <a href=\{href\}/);
+});
