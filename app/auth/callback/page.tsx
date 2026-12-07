@@ -46,7 +46,7 @@ export default function AuthCallbackPage() {
         });
         const sessionParsed = await readApiResponse<{ session?: { access_token: string; refresh_token: string } }>(sessionResponse);
         const securedSession = sessionParsed.data?.session;
-        if (!sessionParsed.ok || !securedSession?.access_token || !securedSession.refresh_token) {
+        if (!sessionParsed.ok || !securedSession || !securedSession.access_token || !securedSession.refresh_token) {
           throw new Error(sessionParsed.error || 'Your sign-in session could not be secured. Please retry.');
         }
         const sessionResult = securedSession;
