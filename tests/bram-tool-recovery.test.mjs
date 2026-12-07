@@ -195,6 +195,9 @@ test('provider continuation is bounded and the chat route returns partial result
   assert.match(route, /createToolExecutionState\(requestId\)/);
   assert.match(route, /executionState: toolExecutionState/);
   assert.match(route, /partial_results: toolExecutionState\.toolResults/);
+  const widget = await readFile(new URL('../components/LEOWidget.tsx', import.meta.url), 'utf8');
+  assert.match(widget, /d\.partial_results/);
+  assert.match(widget, /Bram couldn't finish the final response/);
   assert.match(route, /request_id: requestId/);
   const streamRoute = await readFile(new URL('../app/api/chat/stream/route.ts', import.meta.url), 'utf8');
   assert.match(streamRoute, /x-request-id/);
