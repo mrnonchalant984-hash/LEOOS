@@ -4,11 +4,13 @@ import { readFile } from 'node:fs/promises';
 
 const read = path => readFile(new URL('../' + path, import.meta.url), 'utf8');
 
-test('Bram browser tasks are owner-only and queued on the private GitHub Actions runtime', async () => {
+test('Bram browser tasks are available to authenticated users and queued on the private GitHub Actions runtime', async () => {
   const route = await read('app/api/agents/computer-use/route.ts');
   const adapter = await read('lib/runtime/github-actions.ts');
   const orchestrator = await read('lib/ai/tool-orchestrator.ts');
-  assert.match(route, /isPlatformOwner/);
+  assert.doesNotMatch(route, /isPlatformOwner|owner-only/i);
+  assert.match(route, /getProfile\(req\)/);
+  assert.match(route, /enforceUserRateLimit\(ctx\.user\.id/);
   assert.match(route, /queueGitHubRuntimeJob/);
   assert.match(route, /kind:\s*'browser'/);
   assert.match(route, /operation:\s*'computer_use'/);
