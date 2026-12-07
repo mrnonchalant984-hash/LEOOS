@@ -415,9 +415,9 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
             <p className="mt-2 text-xs leading-5 text-slate-500">
               {pending
                 ? 'The preview worker is processing your saved project. This panel will refresh automatically.'
-                : 'The current preview service publishes prebuilt static HTML, CSS and JavaScript. A dynamic Next.js/server runtime is not yet enabled.'}
+                : 'The preview service supports static projects and Next.js builds deployed as isolated Cloudflare Workers. Server-side routes and database integrations still depend on configured runtime bindings and staging verification.'}
             </p>
-            {!pending && <button type="button" onClick={() => void createPreview()} disabled={busy} className="mt-4 rounded-full bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50">{busy ? 'Queueing…' : 'Create static preview'}</button>}
+            {!pending && <button type="button" onClick={() => void createPreview()} disabled={busy} className="mt-4 rounded-full bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50">{busy ? 'Queueing…' : 'Create project preview'}</button>}
           </div>
         )}
       </div>
