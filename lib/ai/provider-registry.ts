@@ -1,7 +1,7 @@
 import { GoogleGenAI } from '@google/genai';
 import { ModelProviderError, isProviderConfigured, recordModelHealth, resolveModel, type ModelMessage, type ModelProvider } from './model-catalog';
 import { FunctionCallingConfigMode, type Content, type Part } from '@google/genai';
-import { retryProviderRequest } from './provider-retry';
+import { retryProviderRequest, retryStreamBeforeFirstChunk } from './provider-retry';
 import { createToolExecutionState, consumeProviderCall, executeToolOnce, type ToolExecutionState } from './tool-execution-state';
 
 export { getDefaultTextModel, getModelProviderStatus, ModelProviderError, resolveModel } from './model-catalog';
@@ -288,23 +288,37 @@ export async function generateTextStream(
   const system = request.messages.filter(message => message.role === 'system' || message.role === 'developer').map(message => message.content).join('\n\n');
   const maxOutputTokens = Math.max(64, Math.min(20_000, Math.trunc(request.maxOutputTokens || 1200)));
   const temperature = Math.max(0, Math.min(2, request.temperature ?? 0.3));
-  const stream = await withProviderError('google', resolved.model, () => client.models.generateContentStream({
-    model: resolved.model,
-    contents: providerContents(request.messages, request.images),
-    config: { maxOutputTokens, temperature, ...(request.signal ? { abortSignal: request.signal } : {}), ...(system ? { systemInstruction: system } : {}) },
-  }), request.signal);
-
-  let fullText = '';
-  let inputTokens: number | undefined;
-  let outputTokens: number | undefined;
-  for await (const chunk of stream) {
-    if (request.signal?.aborted) throw request.signal.reason ?? new Error('Request aborted');
-    const text = chunk.text || '';
-    if (text) { fullText += text; onText(text); }
-    if (chunk.usageMetadata?.promptTokenCount !== undefined) inputTokens = chunk.usageMetadata.promptTokenCount;
-    if (chunk.usageMetadata?.candidatesTokenCount !== undefined) outputTokens = chunk.usageMetadata.candidatesTokenCount;
+  try {
+    const streamed = await retryStreamBeforeFirstChunk(async emit => {
+      const stream = await client.models.generateContentStream({
+        model: resolved.model,
+        contents: providerContents(request.messages, request.images),
+        config: { maxOutputTokens, temperature, ...(request.signal ? { abortSignal: request.signal } : {}), ...(system ? { systemInstruction: system } : {}) },
+      });
+      let fullText = '';
+      let inputTokens: number | undefined;
+      let outputTokens: number | undefined;
+      for await (const chunk of stream) {
+        if (request.signal?.aborted) throw request.signal.reason ?? new Error('Request aborted');
+        const text = chunk.text || '';
+        if (text) { fullText += text; emit(text); }
+        if (chunk.usageMetadata?.promptTokenCount !== undefined) inputTokens = chunk.usageMetadata.promptTokenCount;
+        if (chunk.usageMetadata?.candidatesTokenCount !== undefined) outputTokens = chunk.usageMetadata.candidatesTokenCount;
+      }
+      return { text: fullText, usage: normalizeUsage(inputTokens, outputTokens) };
+    }, onText, { signal: request.signal, maxAttempts: 2, baseDelayMs: 400, maxDelayMs: 1_800 });
+    recordModelHealth(resolved.model, true);
+    return { text: streamed.text, model: resolved.model, provider: 'google', usage: streamed.usage, toolCalls: [] };
+  } catch (error) {
+    const candidate = error && typeof error === 'object' ? error as { status?: unknown; statusCode?: unknown } : {};
+    const status = error instanceof ModelProviderError ? error.statusCode
+      : typeof candidate.status === 'number' ? candidate.status
+        : typeof candidate.statusCode === 'number' ? candidate.statusCode : 502;
+    const safeStatus = status >= 400 && status <= 599 ? status : 502;
+    recordModelHealth(resolved.model, false, safeStatus);
+    if (error instanceof ModelProviderError) throw error;
+    throw new ModelProviderError('Gemini streaming was interrupted before completion. Any emitted text was not replayed; retry the request to continue.', safeStatus);
   }
-  return { text: fullText, model: resolved.model, provider: 'google', usage: normalizeUsage(inputTokens, outputTokens), toolCalls: [] };
 }
 
 export async function generateText(request: TextGenerationRequest): Promise<TextGenerationResult> {
