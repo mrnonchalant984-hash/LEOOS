@@ -118,7 +118,11 @@ async function executeProviderTool(
     }));
     return result;
   } catch (error) {
-    const result = { text: 'The tool could not be completed. No raw arguments or credentials were logged.', isError: true };
+    const safeError = safeSummary(error);
+    const result = { text: 'Tool failed: ' + safeError, isError: true };
+    if (!executionState.toolResults.some(item => item.tool_name === name && item.result === result.text)) {
+      executionState.toolResults.push({ tool_name: name, success: false, result: result.text.slice(0, 12_000) });
+    }
     console.error(JSON.stringify({
       event: 'bram.tool.execution',
       request_id: executionState.requestId,
