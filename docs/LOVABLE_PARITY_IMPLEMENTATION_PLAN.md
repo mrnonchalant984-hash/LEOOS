@@ -38,6 +38,9 @@ Baseline inspected: PR #75 feature branch and private runtime repository, 7 Dec 
 - Support screenshot, navigation, click, typing, form validation, viewport changes, console and network diagnostics.
 - Add explicit approval gates for sensitive actions; keep payments, destructive actions, and production publishing blocked unless separately authorized.
 - Persist test steps, artifacts, errors, and reproducible run receipts.
+- Current first slice: Bram can now target a project ID and the server resolves that project's latest successfully deployed preview after checking the caller's project read access. The preview hostname becomes the entire allowlist; a caller cannot widen it with `allowed_domains`. Public-site research remains a separate URL-based mode.
+- Current runtime diagnostics capture bounded console errors, uncaught page errors, failed requests, HTTP errors, viewport metadata, and screenshot status. Secret redaction patterns were corrected and regression assertions added.
+- Still missing: persistent/resumable sessions, a proper test-run/test-step data model, assertions and structured test scripts, screenshot artifacts exposed in the workspace UI, responsive viewport selection from the request, and interactive approval/resume.
 - Acceptance: run a scripted flow against a test app, capture desktop/mobile screenshots, assert form behavior, report console/network errors, and resume a paused safe session.
 
 ### 4. Durable Bram execution
@@ -79,8 +82,13 @@ Baseline inspected: PR #75 feature branch and private runtime repository, 7 Dec 
 - Verify staging with real connected services; do not use fabricated jobs, preview URLs, deployment records, or success states.
 - No production migration, merge to main, or deployment is included in this programme branch without separate explicit approval.
 
-## Current verified status
+## Current verified status (7 Dec 2026)
 
-- Repository: mrnonchalant984-hash/LEOOS; default branch main; authenticated GitHub permissions include push/admin.
-- Working branch created: feat/lovable-parity-foundation.
-- This document records scope and acceptance gates only. It does not claim that any capability above has been implemented.
+- Repository: mrnonchalant984-hash/LEOOS; default branch main. Current implementation branch: `fix/bram-markdown-mobile-ui` (PR #75).
+- Browser access is available to authenticated users, with per-user rate limits and user-scoped runtime jobs. Anonymous access remains denied.
+- The browser tool supports project-scoped testing of the latest successfully deployed preview, guarded by project read access and a hostname-only allowlist. Public-site inspection remains separately supported.
+- The private runtime runner records bounded console, page, request, and HTTP diagnostics and screenshot-capture status. The diagnostic redaction regexes have regression coverage.
+- Direct visual editing remains a source-edit handoff through Bram; an immediate local overlay-to-source patch editor is not yet implemented.
+- The existing OpenNext/Cloudflare Worker preview pipeline is retained. Full-stack SSR/database behavior, project environment bindings, rollback, and cleanup still require connected staging proof.
+- Durable replay/recovery, plan mode/parallel drafts, robust GitHub conflict resolution, integrated security/quality scans, and expanded collaboration/operations remain incomplete.
+- These are implementation slices, not Lovable parity. No merge, production migration, or production deployment is included.
