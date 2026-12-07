@@ -10,8 +10,9 @@ test('Bram Work mode keeps the chat and sandboxed project preview in one respons
   assert.match(widget, /lg:flex-row/);
   assert.match(preview, /sandbox="allow-scripts allow-forms"/);
   assert.doesNotMatch(preview, /sandbox=["'][^"']*allow-same-origin/);
-  assert.match(preview, /dynamic Next\.js\/server runtime is not yet enabled/);
-  assert.match(preview, /Create static preview/);
+  assert.match(preview, /Next\.js builds deployed as isolated Cloudflare Workers/);
+  assert.match(preview, /runtime bindings and staging verification/);
+  assert.doesNotMatch(preview, /dynamic Next\.js\/server runtime is not yet enabled/);
 });
 
 test('Bram project collections are keyed by project ID instead of clearing state in an effect', async () => {
@@ -22,4 +23,27 @@ test('Bram project collections are keyed by project ID instead of clearing state
   assert.doesNotMatch(widget, /setProjectResources\(\[\]\)/);
   assert.doesNotMatch(widget, /setProjectChecklist\(null\)/);
   assert.match(widget, /activeProjectResources = projectResources && workProject && projectResources\.projectId === workProject\.id/);
+});
+
+test('workspace preview exposes project-scoped browser test and screenshot history', async () => {
+  const preview = await readFile(new URL('../components/BramWorkspacePreview.tsx', import.meta.url), 'utf8');
+  assert.match(preview, /Browser test history/);
+  assert.match(preview, /\/api\/runtime\/jobs\?limit=30/);
+  assert.match(preview, /project_id=\$\{encodeURIComponent\(projectId\)\}/);
+  assert.match(preview, /Open screenshot evidence/);
+  assert.match(preview, /assertions\.passed/);
+  assert.match(preview, /row\.steps\.slice\(0, 4\)/);
+});
+
+test('workspace visual style controls preview immediately and save revisioned CSS source', async () => {
+  const preview = await readFile(new URL('../components/BramWorkspacePreview.tsx', import.meta.url), 'utf8');
+  assert.match(preview, /braverton:preview-style/);
+  assert.match(preview, /saveVisualStyle\('color', editColor\)/);
+  assert.match(preview, /saveVisualStyle\('padding', editPadding\)/);
+  assert.match(preview, /saveVisualStyle\('font-family', editFont\)/);
+  assert.match(preview, /\/visual-edits/);
+  assert.match(preview, /expected_revision/);
+  const route = await readFile(new URL('../app/api/workspaces/[id]/visual-edits/route.ts', import.meta.url), 'utf8');
+  assert.match(preview, /bram:workspace-saved/);
+  assert.match(route, /preview_refresh_required/);
 });

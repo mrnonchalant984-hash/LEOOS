@@ -41,7 +41,7 @@ test('Knowledge Agent and Bram retrieve curated Braverton knowledge with explici
   assert.match(migration, /no such approved escrow\/wallet policy/);
 });
 
-test('Hosted browser agent queues only through the owner-protected ephemeral runtime', async () => {
+test('Hosted browser agent queues through the authenticated ephemeral runtime', async () => {
   const browser = await read('lib/agents/browser-agent-disabled.ts');
   const route = await read('app/api/agents/computer-use/route.ts');
   const chat = await read('app/api/chat/route.ts');
@@ -49,11 +49,13 @@ test('Hosted browser agent queues only through the owner-protected ephemeral run
   const registry = await read('lib/agents/registry.ts');
   assert.match(browser, /api\/agents\/computer-use/);
   assert.match(browser, /meta\.request/);
-  assert.match(route, /isPlatformOwner/);
+  assert.match(route, /getProfile\(req\)/);
+  assert.match(route, /enforceUserRateLimit\(ctx\.user\.id/);
+  assert.doesNotMatch(route, /isPlatformOwner|owner-only/i);
   assert.match(route, /queueGitHubRuntimeJob/);
   assert.match(route, /public DNS hostname/);
   assert.match(browser, /\['browser', 'computer-use'\]\.includes\(agent\.id\)/);
-  assert.match(registry, /\['browser'\],\['read'\],true\]/);
+  assert.match(registry, /\['browser',[^\n]+,false,\['browser'\],\['read'\],false\]/);
   assert.match(chat, /accountReadWorkflow = Boolean\(ctx/);
   assert.match(chat, /allowComputerUse: browserWorkflow/);
   assert.match(chat, /allowAccountRead: !customAgent && \(accountReadWorkflow \|\| mode === 'tools'\)/);

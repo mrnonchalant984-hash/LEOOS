@@ -125,6 +125,16 @@ const PREVIEW_BRIDGE_SCRIPT = String.raw`(() => {
     }
     return parts.join(' > ');
   };
+  window.addEventListener('message', (event) => {
+    if (event.source !== window.parent || !event.data || event.data.type !== 'braverton:preview-style' || !selected) return;
+    const styles = event.data.styles;
+    if (!styles || typeof styles !== 'object' || Array.isArray(styles)) return;
+    const allowed = new Set(['color','background-color','font-size','font-family','font-weight','line-height','letter-spacing','margin','padding','width','height','border-radius','text-align']);
+    for (const [property, value] of Object.entries(styles)) {
+      if (!allowed.has(property) || typeof value !== 'string' || value.length > 120 || /[;{}<>\u0000-\u001f\\]/.test(value)) continue;
+      selected.style.setProperty(property, value);
+    }
+  });
   document.addEventListener('click', (event) => {
     const element = event.target && event.target.closest ? event.target.closest('body *') : null;
     if (!element || element.closest('[data-braverton-preview-bridge]')) return;

@@ -378,7 +378,7 @@ export async function POST(req: NextRequest) {
     const accountReadWorkflow = Boolean(ctx && !customAgent && /\b(my account|my subscription|subscription status|billing history|payment history|my payments|my plan|what plan am i on|transaction history|renewal status)\b/i.test(message));
     const productivityWorkflow = Boolean(ctx && !customAgent && (/\b(calendar|meeting|appointment|reminder|remind me)\b/i.test(message) || /\b(schedule|book|reschedule|cancel|move)\b.{0,48}\b(meeting|appointment|event|reminder)\b/i.test(message)));
     const pricingWorkflow = Boolean(ctx && !customAgent && /\b(pric(?:e|ing)|plan|subscription|billing|cost|how much|promo|promotion)\b/i.test(message));
-    const browserWorkflow = Boolean(owner && !customAgent && isBrowserTaskIntent(message));
+    const browserWorkflow = Boolean(ctx && !customAgent && isBrowserTaskIntent(message));
     if (requestedWebSearch === true && (mode === 'tools' || buildMode || repositoryWorkflow)) {
       return NextResponse.json({
         error: "Grounded Web Search is available in Chat mode only. Turn off Web Search or switch out of authorized tool, build, and repository workflows.",

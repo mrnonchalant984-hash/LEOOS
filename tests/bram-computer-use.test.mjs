@@ -4,11 +4,17 @@ import { readFile } from 'node:fs/promises';
 
 const read = path => readFile(new URL('../' + path, import.meta.url), 'utf8');
 
-test('Bram browser tasks are owner-only and queued on the private GitHub Actions runtime', async () => {
+test('Bram browser tasks are available to authenticated users and queued on the private GitHub Actions runtime', async () => {
   const route = await read('app/api/agents/computer-use/route.ts');
   const adapter = await read('lib/runtime/github-actions.ts');
   const orchestrator = await read('lib/ai/tool-orchestrator.ts');
-  assert.match(route, /isPlatformOwner/);
+  const chat = await read('app/api/chat/route.ts');
+  assert.doesNotMatch(route, /isPlatformOwner|owner-only/i);
+  assert.match(route, /getProfile\(req\)/);
+  assert.match(route, /enforceUserRateLimit\(ctx\.user\.id/);
+  assert.match(chat, /const browserWorkflow = Boolean\(ctx && !customAgent && isBrowserTaskIntent\(message\)\)/);
+  assert.match(orchestrator, /available to Bram for an explicit browser task requested by the signed-in user/);
+  assert.doesNotMatch(orchestrator, /owner-authorized browser task|owner account/);
   assert.match(route, /queueGitHubRuntimeJob/);
   assert.match(route, /kind:\s*'browser'/);
   assert.match(route, /operation:\s*'computer_use'/);
@@ -36,7 +42,13 @@ test('private runtime migration permits browser workload rows', async () => {
 
 test('signed runtime callback removes the private task archive after persisting the result', async () => {
   const callback = await read('app/api/internal/runtime/result/route.ts');
-  assert.ok(callback.includes("select('id,storage_path')"));
+  assert.ok(callback.includes("select('id,storage_path,metadata')"));
+  assert.match(callback, /screenshot_base64/);
+  assert.match(callback, /browser-artifacts/);
+  assert.match(callback, /if \(screenshotPath\) await db\.storage\.from\('leo-files'\)\.remove/);
+  const statusRoute = await read('app/api/runtime/jobs/[id]/route.ts');
+  assert.match(statusRoute, /createSignedUrl/);
+  assert.match(statusRoute, /browser-artifacts/);
   assert.ok(callback.includes("storage.from('leo-files').remove"));
 });
 
@@ -44,4 +56,20 @@ test('sensitive actions are blocked when the GitHub runtime cannot resume approv
   const route = await read('app/api/agents/computer-use/route.ts');
   assert.match(route, /Sensitive actions are blocked rather than executed/);
   assert.match(route, /Interactive browser approval is not available/);
+});
+
+test('browser history lists only the signed-in user’s runs and signs private screenshot URLs', async () => {
+  const history = await read('app/api/runtime/jobs/route.ts');
+  const orchestrator = await read('lib/ai/tool-orchestrator.ts');
+  assert.match(history, /eq\('owner_id', auth\.user\.id\)/);
+  assert.match(history, /eq\('kind', 'browser'\)/);
+  assert.match(history, /getProjectAccess\(auth\.user\.id, auth\.profile, projectId, 'read'\)/);
+  assert.match(history, /query = query\.eq\('project_id', projectId\)/);
+  assert.match(history, /order\('created_at', \{ ascending: false \}\)/);
+  assert.match(history, /createSignedUrl/);
+  assert.match(history, /browserResult\?\.step_log/);
+  assert.match(history, /browser-artifacts/);
+  assert.match(orchestrator, /bram_computer_use_history/);
+  assert.match(orchestrator, /\/api\/runtime\/jobs\?limit=/);
+  assert.match(orchestrator, /project_id: \{ type: 'string', description: 'Optional project UUID to scope history\.' \}/);
 });

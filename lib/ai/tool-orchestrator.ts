@@ -27,7 +27,7 @@ type RemoteToolReference = {
   accessLevel: 'read' | 'write';
 };
 
-type LocalToolReference = { kind: 'run_agent' } | { kind: 'run_specialist_team' } | { kind: 'gmail_list_messages' } | { kind: 'gmail_get_message' } | { kind: 'gmail_send_message' } | { kind: 'list_projects' } | { kind: 'get_project_status' } | { kind: 'get_project_files' } | { kind: 'get_workspace_source_manifest' } | { kind: 'read_workspace_source_file' } | { kind: 'write_workspace_source_file' } | { kind: 'load_skill' } | { kind: 'read_skill_file' } | { kind: 'get_observability_events' } | { kind: 'get_provider_readiness' } | { kind: 'get_model_router_status' } | { kind: 'get_knowledge_cache_status' } | { kind: 'get_build_status' } | { kind: 'create_project_preview' } | { kind: 'get_project_preview_status' } | { kind: 'run_project_operation' } | { kind: 'get_project_operation_status' } | { kind: 'list_engineering_workflows' } | { kind: 'create_engineering_workflow' } | { kind: 'get_engineering_workflow' } | { kind: 'advance_engineering_workflow' } | { kind: 'cancel_engineering_workflow' } | { kind: 'create_project' } | { kind: 'save_website_intake' } | { kind: 'create_website_from_intake' } | { kind: 'save_project_files' } | { kind: 'build_and_deploy_project' } | { kind: 'github_repository_tree' } | { kind: 'github_read_file' } | { kind: 'github_commit_status' } | { kind: 'github_commit_files' } | { kind: 'github_create_repository' } | { kind: 'github_create_branch' } | { kind: 'github_create_file' } | { kind: 'github_compare_refs' } | { kind: 'github_pull_request_details' } | { kind: 'github_pull_request_files' } | { kind: 'github_actions_runs' } | { kind: 'web_research' } | { kind: 'publish_browser_game' } | { kind: 'bram_computer_use' } | { kind: 'bram_computer_use_status' } | { kind: 'get_my_account_billing' } | { kind: 'list_braverton_prices' } | { kind: 'get_platform_status' } | { kind: 'vercel_deployment_status' } | { kind: 'vercel_deployment_logs' } | { kind: 'vercel_project_settings' } | { kind: 'vercel_update_project_settings' } | { kind: 'vercel_promote_deployment' } | { kind: 'vercel_rollback_deployment' } | { kind: 'vercel_create_project' } | { kind: 'vercel_deploy_git_repo' } | { kind: 'vercel_delete_deployment' } | { kind: 'supabase_inspect_schema' } | { kind: 'supabase_list_migrations' } | { kind: 'supabase_apply_migration' } | { kind: 'bram_calendar_list_events' } | { kind: 'bram_calendar_create_event' } | { kind: 'bram_calendar_update_event' } | { kind: 'bram_calendar_delete_event' } | { kind: 'bram_reminder_list' } | { kind: 'bram_reminder_create' } | { kind: 'bram_reminder_cancel' } | { kind: 'get_project_integrations' };
+type LocalToolReference = { kind: 'run_agent' } | { kind: 'run_specialist_team' } | { kind: 'gmail_list_messages' } | { kind: 'gmail_get_message' } | { kind: 'gmail_send_message' } | { kind: 'list_projects' } | { kind: 'get_project_status' } | { kind: 'get_project_files' } | { kind: 'get_workspace_source_manifest' } | { kind: 'read_workspace_source_file' } | { kind: 'write_workspace_source_file' } | { kind: 'load_skill' } | { kind: 'read_skill_file' } | { kind: 'get_observability_events' } | { kind: 'get_provider_readiness' } | { kind: 'get_model_router_status' } | { kind: 'get_knowledge_cache_status' } | { kind: 'get_build_status' } | { kind: 'create_project_preview' } | { kind: 'get_project_preview_status' } | { kind: 'run_project_operation' } | { kind: 'get_project_operation_status' } | { kind: 'list_engineering_workflows' } | { kind: 'create_engineering_workflow' } | { kind: 'get_engineering_workflow' } | { kind: 'advance_engineering_workflow' } | { kind: 'cancel_engineering_workflow' } | { kind: 'create_project' } | { kind: 'save_website_intake' } | { kind: 'create_website_from_intake' } | { kind: 'save_project_files' } | { kind: 'build_and_deploy_project' } | { kind: 'github_repository_tree' } | { kind: 'github_read_file' } | { kind: 'github_commit_status' } | { kind: 'github_commit_files' } | { kind: 'github_create_repository' } | { kind: 'github_create_branch' } | { kind: 'github_create_file' } | { kind: 'github_compare_refs' } | { kind: 'github_pull_request_details' } | { kind: 'github_pull_request_files' } | { kind: 'github_actions_runs' } | { kind: 'web_research' } | { kind: 'publish_browser_game' } | { kind: 'bram_computer_use' } | { kind: 'bram_computer_use_status' } | { kind: 'bram_computer_use_history' } | { kind: 'get_my_account_billing' } | { kind: 'list_braverton_prices' } | { kind: 'get_platform_status' } | { kind: 'vercel_deployment_status' } | { kind: 'vercel_deployment_logs' } | { kind: 'vercel_project_settings' } | { kind: 'vercel_update_project_settings' } | { kind: 'vercel_promote_deployment' } | { kind: 'vercel_rollback_deployment' } | { kind: 'vercel_create_project' } | { kind: 'vercel_deploy_git_repo' } | { kind: 'vercel_delete_deployment' } | { kind: 'supabase_inspect_schema' } | { kind: 'supabase_list_migrations' } | { kind: 'supabase_apply_migration' } | { kind: 'bram_calendar_list_events' } | { kind: 'bram_calendar_create_event' } | { kind: 'bram_calendar_update_event' } | { kind: 'bram_calendar_delete_event' } | { kind: 'bram_reminder_list' } | { kind: 'bram_reminder_create' } | { kind: 'bram_reminder_cancel' } | { kind: 'get_project_integrations' };
 type ToolReference = RemoteToolReference | LocalToolReference;
 
 function schemaObject(input: unknown, depth = 0): Record<string, unknown> | null {
@@ -140,12 +140,17 @@ async function getAsUser(request: Request, path: string) {
       const { GET } = await import('@/app/api/engineering/workflows/[id]/route');
       response = await GET(internalRequest, { params: Promise.resolve({ id: workflowMatch[1] }) });
     } else {
-      const prefix = '/api/runtime/jobs/';
-      if (!url.pathname.startsWith(prefix)) throw new Error('Unsupported authenticated status operation.');
-      const jobId = url.pathname.slice(prefix.length);
+      if (url.pathname === '/api/runtime/jobs') {
+        const { GET } = await import('@/app/api/runtime/jobs/route');
+        response = await GET(internalRequest);
+      } else {
+        const prefix = '/api/runtime/jobs/';
+        if (!url.pathname.startsWith(prefix)) throw new Error('Unsupported authenticated status operation.');
+        const jobId = url.pathname.slice(prefix.length);
       if (!/^[0-9a-f-]+$/i.test(jobId)) throw new Error('Invalid runtime job ID.');
-      const { GET } = await import('@/app/api/runtime/jobs/[id]/route');
-      response = await GET(internalRequest, { params: Promise.resolve({ id: jobId }) });
+        const { GET } = await import('@/app/api/runtime/jobs/[id]/route');
+        response = await GET(internalRequest, { params: Promise.resolve({ id: jobId }) });
+      }
     }
   }
   const data = await response.json().catch(() => ({})) as Record<string, unknown>;
@@ -323,12 +328,15 @@ export async function createUserAssistantTools(
     references.set('list_braverton_prices', { kind: 'list_braverton_prices' } as LocalToolReference);
   }
   if (options?.allowComputerUse) {
-    const tool = { name: 'bram_computer_use', description: 'Queue a bounded Gemini Computer Use browser task on a temporary GitHub-hosted runner. Requires an explicit browser task and starting URL. The browser is restricted to the starting host and any explicitly supplied allowed_domains. Sensitive actions are blocked; this runner does not yet support interactive approval or resuming a paused action. The tool returns a queued job ID, not a completed result.', inputSchema: { type: 'object', properties: { task: { type: 'string' }, url: { type: 'string' }, allowed_domains: { type: 'array', items: { type: 'string' } } }, required: ['task','url'], additionalProperties: false } };
+    const tool = { name: "bram_computer_use", description: "Run a bounded browser task on a temporary isolated runner. Provide project_id to test that project’s latest successful Braverton preview, or url to inspect a public website. Project-preview tests are restricted to the saved preview hostname. Sensitive actions are blocked; interactive approval and resume are not yet available. Returns a queued job ID, not a completed result.", inputSchema: { type: "object", properties: { task: { type: "string" }, project_id: { type: "string" }, url: { type: "string" }, allowed_domains: { type: "array", items: { type: "string" } }, assertions: { type: "array", description: "Up to 20 deterministic checks: url_contains, title_contains, text_visible, text_not_visible, selector_visible, selector_count_min. Each check uses value; selector_count_min also uses min (0–100).", items: { type: "object", properties: { type: { type: "string" }, value: { type: "string" }, min: { type: "integer" } } } }, viewport: { type: "object", properties: { width: { type: "integer" }, height: { type: "integer" } } } }, required: ["task"], additionalProperties: false } };
     tools.push(tool as AssistantTool);
     references.set('bram_computer_use', { kind: 'bram_computer_use' });
-    const status = { name: 'bram_computer_use_status', description: 'Check the owner-scoped status and result of a previously queued Bram browser job. A completed result is only available after GitHub Actions returns it.', inputSchema: { type: 'object', properties: { job_id: { type: 'string' } }, required: ['job_id'], additionalProperties: false } };
+    const status = { name: 'bram_computer_use_status', description: "Check the signed-in user’s own status and result for a previously queued Bram browser job. A completed result is only available after GitHub Actions returns it.", inputSchema: { type: 'object', properties: { job_id: { type: 'string' } }, required: ['job_id'], additionalProperties: false } };
+    const history = { name: 'bram_computer_use_history', description: "List the signed-in user's latest browser test runs, deterministic assertion results, diagnostics, and private screenshot evidence. Returns only this account's own runs.", inputSchema: { type: 'object', properties: { limit: { type: 'integer', description: 'Maximum history rows from 1 to 20.' }, project_id: { type: 'string', description: 'Optional project UUID to scope history.' } }, additionalProperties: false } };
     tools.push(status as AssistantTool);
     references.set('bram_computer_use_status', { kind: 'bram_computer_use_status' });
+    tools.push(history as AssistantTool);
+    references.set('bram_computer_use_history', { kind: 'bram_computer_use_history' });
 
   }
   if (options?.allowEmailRead) {
@@ -920,21 +928,31 @@ export async function createUserAssistantTools(
         return { text: error instanceof Error ? error.message : 'Connected repository operation failed.', isError: true };
       }
     }
+    if (reference.kind === 'bram_computer_use_history') {
+      if (!options?.request || !options.allowComputerUse || agentPolicy?.agentId !== 'bram') return { text: 'Browser history is available only to Bram for the signed-in account.', isError: true };
+      const limit = Number.isInteger(args.limit) ? Math.min(20, Math.max(1, Number(args.limit))) : 10;
+      const projectId = typeof args.project_id === 'string' ? args.project_id : '';
+      try { return { text: JSON.stringify(await getAsUser(options.request, `/api/runtime/jobs?limit=${limit}${projectId ? `&project_id=${encodeURIComponent(projectId)}` : ''}`)) }; }
+      catch (error) { return { text: error instanceof Error ? error.message : 'Browser history could not be loaded.', isError: true }; }
+    }
     if (reference.kind === 'bram_computer_use_status') {
-      if (!options?.request || !options.allowComputerUse || agentPolicy?.agentId !== 'bram') return { text: 'Browser job status is available only to Bram for the owner account.', isError: true };
+      if (!options?.request || !options.allowComputerUse || agentPolicy?.agentId !== 'bram') return { text: 'Browser job status is available only to Bram for the signed-in account.', isError: true };
       const jobId = typeof args.job_id === 'string' ? args.job_id : '';
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(jobId)) return { text: 'Provide a valid browser job UUID.', isError: true };
       try { return { text: JSON.stringify(await getAsUser(options.request, `/api/runtime/jobs/${encodeURIComponent(jobId)}`)) }; }
       catch (error) { return { text: error instanceof Error ? error.message : 'Browser job status could not be loaded.', isError: true }; }
     }
     if (reference.kind === 'bram_computer_use') {
-      if (!options?.request || !options.allowComputerUse || agentPolicy?.agentId !== 'bram' || args.confirm === true) return { text: 'Gemini browser execution is available only to Bram for an explicit owner-authorized browser task.', isError: true };
+      if (!options?.request || !options.allowComputerUse || agentPolicy?.agentId !== 'bram' || args.confirm === true) return { text: 'Gemini browser execution is available to Bram for an explicit browser task requested by the signed-in user.', isError: true };
       const task = typeof args.task === 'string' ? args.task.trim().slice(0,4000) : '';
       const url = typeof args.url === 'string' ? args.url.trim() : '';
+      const projectId = typeof args.project_id === 'string' ? args.project_id.trim() : '';
       const allowedDomains = Array.isArray(args.allowed_domains) ? args.allowed_domains.slice(0,20) : [];
-      if (!task || !(url.startsWith('https://') || url.startsWith('http://'))) return { text: 'Provide a browser task and a valid starting URL.', isError: true };
+      const assertions = Array.isArray(args.assertions) ? args.assertions.slice(0,20) : [];
+      const viewport = args.viewport && typeof args.viewport === 'object' ? args.viewport : undefined;
+      if (!task || (!projectId && !(url.startsWith('https://') || url.startsWith('http://')))) return { text: 'Provide a browser task and either a project_id for its saved preview or a valid public starting URL.', isError: true };
       try {
-        const result = await postAsUser(options.request, '/api/agents/computer-use', { task, url, allowedDomains });
+        const result = await postAsUser(options.request, '/api/agents/computer-use', { task, url, projectId, allowedDomains, assertions, viewport });
         return { text: JSON.stringify(result) };
       } catch (error) {
         return { text: error instanceof Error ? error.message : 'Gemini computer use failed.', isError: true };
@@ -1213,7 +1231,7 @@ export async function createUserAssistantTools(
       return { text: 'The MCP credential cannot be decrypted. Reconnect the server.', isError: true };
     }
     const startedAt = Date.now();
-    const requestId = randomUUID();
+    const requestId = options?.requestId || randomUUID();
     let result: { isError: boolean; text: string };
     try {
       const remoteArgs = { ...args };
@@ -1274,7 +1292,7 @@ function githubToolAuditMetadata(name: string, args: Record<string, unknown>, re
 }
 
   const executeWithLifecycle: AssistantToolExecutor = async (name, args, signal) => {
-    const requestId = options?.requestId || randomUUID();
+    const requestId = randomUUID();
     const sessionId = options?.sessionId;
     const persist = async (eventType: 'started' | 'completed' | 'failed', status: 'running' | 'succeeded' | 'failed', isError = false) => {
       if (!sessionId || !/^[0-9a-f-]{36}$/i.test(sessionId)) return;
