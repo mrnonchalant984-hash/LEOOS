@@ -2,6 +2,7 @@ import { recordAiUsageFinancials } from '@/lib/ai/usage-financials';
 import { NextRequest, NextResponse } from 'next/server';
 import { randomUUID } from 'node:crypto';
 import { getLeoSystemPrompt } from '@/lib/leo-system-prompt';
+import { isDesignPresetId } from '@/lib/design-presets';
 import { generateTextStream, getDefaultTextModel, ModelProviderError, type ModelMessage } from '@/lib/ai/provider-registry';
 import { generateWithExplicitFallback, getSafeFallbackModel } from '@/lib/ai/provider-fallback';
 import { getProfile, adminSupabase, isPlatformOwner } from '@/lib/auth';
@@ -58,11 +59,12 @@ export async function POST(req: NextRequest) {
   const limited = await enforceUserRateLimit(ctx.user.id, 'leo-chat-stream', 30, 60);
   if (limited) return limited;
 
-  let body: { session_id?: unknown; message?: unknown; model?: unknown; local_context?: unknown };
+  let body: { session_id?: unknown; message?: unknown; model?: unknown; local_context?: unknown; design_preset?: unknown };
   try { body = await req.json(); } catch { return NextResponse.json({ error: 'Invalid request body.' }, { status: 400 }); }
   const requestId = req.headers.get('x-request-id') || req.headers.get('idempotency-key') || randomUUID();
   if (!/^[A-Za-z0-9._:-]{1,128}$/.test(requestId)) return NextResponse.json({ error: 'Invalid request ID.' }, { status: 400 });
   const sessionId = typeof body.session_id === 'string' ? body.session_id : '';
+  const designPreset = isDesignPresetId(body.design_preset) ? body.design_preset : 'dark-obsidian';
   const message = typeof body.message === 'string' ? body.message.trim() : '';
   if (!/^[0-9a-f-]{36}$/i.test(sessionId) || !message || message.length > 20_000) {
     return NextResponse.json({ error: 'A valid chat session and message are required.' }, { status: 400 });
@@ -104,7 +106,7 @@ export async function POST(req: NextRequest) {
     latitude !== null && longitude !== null ? `User-approved browser location (accuracy approximately ${accuracy ?? 'unknown'} metres): latitude ${latitude}, longitude ${longitude}. Use only when relevant. Do not infer a street address or track the user.` : '',
   ].filter(Boolean).join('\n');
   const messages: ModelMessage[] = [
-    { role: 'system', content: getLeoSystemPrompt() + (localContextInstruction ? `\nUSER-APPROVED LOCAL CONTEXT:\n${localContextInstruction}` : '') },
+    { role: 'system', content: getLeoSystemPrompt(designPreset) + (localContextInstruction ? `\nUSER-APPROVED LOCAL CONTEXT:\n${localContextInstruction}` : '') },
     ...boundedHistory,
     { role: 'user', content: message },
   ];
