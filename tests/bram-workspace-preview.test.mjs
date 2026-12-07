@@ -24,3 +24,12 @@ test('Bram project collections are keyed by project ID instead of clearing state
   assert.doesNotMatch(widget, /setProjectChecklist\(null\)/);
   assert.match(widget, /activeProjectResources = projectResources && workProject && projectResources\.projectId === workProject\.id/);
 });
+
+test('workspace preview exposes project-scoped browser test and screenshot history', async () => {
+  const preview = await readFile(new URL('../components/BramWorkspacePreview.tsx', import.meta.url), 'utf8');
+  assert.match(preview, /Browser test history/);
+  assert.match(preview, /\/api\/runtime\/jobs\?limit=30/);
+  assert.match(preview, /row\.project_id === projectId/);
+  assert.match(preview, /Open screenshot evidence/);
+  assert.match(preview, /assertions\.passed/);
+});
