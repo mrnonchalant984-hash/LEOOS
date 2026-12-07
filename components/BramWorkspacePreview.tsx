@@ -5,7 +5,7 @@ import { createBrowserClient } from '@supabase/ssr';
 import { ExternalLink, FlaskConical, History, Monitor, RefreshCw, Smartphone } from 'lucide-react';
 
 type SelectedElement = { selector: string; tag: string; id: string; classes: string; text: string; color: string; backgroundColor: string; fontSize: string; fontFamily: string; margin: string; padding: string };
-type BrowserHistoryRow = { id: string; status: string; task_summary: string; created_at: string; result: { summary?: string; assertions?: { total: number; passed: number; failed: number }; diagnostics?: { console_errors?: unknown[]; page_errors?: unknown[]; http_errors?: unknown[] } } | null; screenshot: { url: string; created_at: string } | null; project_id: string | null };
+type BrowserHistoryRow = { id: string; status: string; task_summary: string; created_at: string; result: { summary?: string; assertions?: { total: number; passed: number; failed: number }; diagnostics?: { console_errors?: unknown[]; page_errors?: unknown[]; http_errors?: unknown[] } } | null; screenshot: { url: string; created_at: string } | null; steps: Array<{ step: number; action: string; status: string; url: string; title?: string }>; project_id: string | null };
 type PreviewJob = {
   id: string;
   status: 'queued' | 'running' | 'deployed' | 'failed';
@@ -402,6 +402,7 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
           <div className="flex items-center justify-between gap-2"><span className="truncate text-[11px] font-semibold text-slate-800">{row.task_summary || 'Browser test'}</span><span className={'shrink-0 text-[10px] font-semibold ' + (row.status === 'completed' ? 'text-emerald-700' : row.status === 'failed' ? 'text-rose-700' : 'text-amber-700')}>{row.status}</span></div>
           <p className="mt-1 text-[10px] text-slate-500">{row.result?.assertions ? `${row.result.assertions.passed}/${row.result.assertions.total} assertions passed` : 'No explicit assertions'} · {new Date(row.created_at).toLocaleString()}</p>
           {row.result?.summary && <p className="mt-1 text-[10px] text-slate-600">{row.result.summary}</p>}
+          {row.steps?.length > 0 && <p className="mt-1 line-clamp-2 text-[10px] text-slate-500">Steps: {row.steps.slice(0, 4).map(step => step.action).join(' · ')}{row.steps.length > 4 ? ' …' : ''}</p>}
           {row.screenshot?.url && <a href={row.screenshot.url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-[10px] font-semibold text-indigo-600 underline">Open screenshot evidence</a>}
         </article>)}</div> : <p className="text-[11px] text-slate-500">{browserHistoryBusy ? 'Loading browser test runs…' : 'No browser tests recorded for this project yet.'}</p>}
       </section>}
