@@ -29,7 +29,7 @@ test('workspace preview exposes project-scoped browser test and screenshot histo
   const preview = await readFile(new URL('../components/BramWorkspacePreview.tsx', import.meta.url), 'utf8');
   assert.match(preview, /Browser test history/);
   assert.match(preview, /\/api\/runtime\/jobs\?limit=30/);
-  assert.match(preview, /row\.project_id === projectId/);
+  assert.match(preview, /project_id=\$\{encodeURIComponent\(projectId\)\}/);
   assert.match(preview, /Open screenshot evidence/);
   assert.match(preview, /assertions\.passed/);
   assert.match(preview, /row\.steps\.slice\(0, 4\)/);
@@ -43,5 +43,7 @@ test('workspace visual style controls preview immediately and save revisioned CS
   assert.match(preview, /saveVisualStyle\('font-family', editFont\)/);
   assert.match(preview, /\/visual-edits/);
   assert.match(preview, /expected_revision/);
-  assert.match(preview, /preview_refresh_required/);
+  const route = await readFile(new URL('../app/api/workspaces/[id]/visual-edits/route.ts', import.meta.url), 'utf8');
+  assert.match(preview, /bram:workspace-saved/);
+  assert.match(route, /preview_refresh_required/);
 });
