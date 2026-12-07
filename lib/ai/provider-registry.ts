@@ -2,7 +2,7 @@ import { GoogleGenAI } from '@google/genai';
 import { ModelProviderError, isProviderConfigured, recordModelHealth, resolveModel, type ModelMessage, type ModelProvider } from './model-catalog';
 import { FunctionCallingConfigMode, type Content, type Part } from '@google/genai';
 import { retryProviderRequest, retryStreamBeforeFirstChunk } from './provider-retry';
-import { createToolExecutionState, consumeProviderCall, executeToolOnce, type ToolExecutionState } from './tool-execution-state';
+import { createToolExecutionState, consumeProviderCall, executeToolOnce, type PendingToolCall, type ToolExecutionState } from './tool-execution-state';
 
 export { getDefaultTextModel, getModelProviderStatus, ModelProviderError, resolveModel } from './model-catalog';
 export type { ModelMessage, ModelProvider } from './model-catalog';
@@ -21,6 +21,8 @@ export type TextGenerationRequest = {
   images?: Array<{ mimeType: 'image/png' | 'image/jpeg' | 'image/webp'; data: string }>;
   /** Shared across Gemini primary/fallback attempts so completed tool work is never discarded. */
   executionState?: ToolExecutionState;
+  /** Persists bounded provider conversation and pending tool state after each safe transition. */
+  persistCheckpoint?: (snapshot: Record<string, unknown>) => Promise<void>;
 };
 export type TextGenerationResult = {
   text: string;
@@ -172,11 +174,59 @@ export async function generateTextWithTools(
   }));
   const maxCalls = Math.max(1, Math.min(8, Math.trunc(request.maxToolCalls || 6)));
   const maxTurns = Math.max(1, Math.min(5, Math.trunc(request.maxToolTurns || 5)));
-  let callsMade = 0;
-  let toolErrors = 0;
+  let callsMade = executionState.toolCallCount;
+  let toolErrors = executionState.toolResults.filter(item => !item.success).length;
 
-  const toolCalls: Array<{ name: string; success: boolean }> = [];
+  const toolCalls: Array<{ name: string; success: boolean }> = executionState.toolResults.map(item => ({ name: item.tool_name, success: item.success }));
   let finalText = '';
+  const persistCheckpoint = async (phase: string) => {
+    executionState.conversation = contents;
+    if (!request.persistCheckpoint) return;
+    await request.persistCheckpoint({
+      version: 1, phase, conversation: contents,
+      toolResults: executionState.toolResults.slice(-40),
+      pendingToolCalls: executionState.pendingToolCalls,
+      pendingResultParts: executionState.pendingResultParts,
+      providerCalls: executionState.providerCalls,
+      toolCallCount: executionState.toolCallCount,
+    });
+  };
+  const functionResponse = (call: PendingToolCall, result: { text: string; isError?: boolean }): Part => ({
+    functionResponse: {
+      name: call.name,
+      ...(call.id ? { id: call.id } : {}),
+      response: { result: result.text.slice(0, 12_000), is_error: Boolean(result.isError) },
+    },
+  });
+  const recoverPendingToolCalls = async () => {
+    if (!executionState.pendingToolCalls.length) return;
+    const resultParts = executionState.pendingResultParts as Part[];
+    while (executionState.pendingToolCalls.length) {
+      const pending = executionState.pendingToolCalls[0];
+      const wasRunning = pending.status === 'running';
+      let result: { text: string; isError?: boolean };
+      if (wasRunning && !pending.retrySafe) {
+        executionState.toolCallCount += 1;
+        result = { text: 'This operation was interrupted after it started. Bram did not repeat it because it may already have completed. Check the operation status before requesting another attempt.', isError: true };
+      } else {
+        pending.status = 'running';
+        await persistCheckpoint('tool_running');
+        result = await executeProviderTool(pending.name, pending.args, request.tools, request.executeTool, request.signal, executionState, maxCalls);
+      }
+      if (result.isError) toolErrors += 1;
+      callsMade += 1;
+      toolCalls.push({ name: pending.name, success: !result.isError });
+      resultParts.push(functionResponse(pending, result));
+      executionState.pendingToolCalls.shift();
+      executionState.pendingResultParts = resultParts;
+      await persistCheckpoint('tool_result_saved');
+    }
+    contents.push({ role: 'user', parts: resultParts });
+    executionState.pendingResultParts = [];
+    await persistCheckpoint('tool_turn_recovered');
+  };
+  await persistCheckpoint('provider_ready');
+  await recoverPendingToolCalls();
   const temperature = Math.max(0, Math.min(2, request.temperature ?? 0.3));
   const maxOutputTokens = Math.max(64, Math.min(20_000, Math.trunc(request.maxOutputTokens || 1200)));
   const addUsage = (response: { usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number } | null }) => {
@@ -217,26 +267,19 @@ export async function generateTextWithTools(
       break;
     }
 
-    // Keep the model's function-call turn immediately before its matching
-    // function responses, as required by Gemini's conversation sequencing.
+    // Persist the provider's function-call turn before starting any external operation.
     if (content) contents.push(content);
     executionState.conversation = contents;
-    const resultParts: Part[] = [];
-    for (const call of calls) {
-      callsMade += 1;
-      const result = await executeProviderTool(call.name || '', call.args, request.tools, request.executeTool, request.signal, executionState, maxCalls);
-      if (result.isError) toolErrors += 1;
-      toolCalls.push({ name: call.name || '', success: !result.isError });
-      resultParts.push({
-        functionResponse: {
-          name: call.name || '',
-          ...(call.id ? { id: call.id } : {}),
-          response: { result: result.text.slice(0, 12_000), is_error: Boolean(result.isError) },
-        },
-      });
-    }
-    contents.push({ role: 'user', parts: resultParts });
-    executionState.conversation = contents;
+    executionState.pendingToolCalls = calls.map(call => ({
+      name: call.name || '',
+      args: toolArguments(call.args) || {},
+      ...(call.id ? { id: call.id } : {}),
+      retrySafe: (call.name || '') === 'web_research' || /(?:^|_)(?:get|list|read|search|inspect|fetch|check|lookup|find|view|load|query|compare)(?:_|$)/i.test(call.name || ''),
+      status: 'pending' as const,
+    }));
+    executionState.pendingResultParts = [];
+    await persistCheckpoint('tool_calls_received');
+    await recoverPendingToolCalls();
   }
 
   if (request.requiredToolName && !executionState.toolResults.some(result => result.tool_name === request.requiredToolName && result.success)) {
