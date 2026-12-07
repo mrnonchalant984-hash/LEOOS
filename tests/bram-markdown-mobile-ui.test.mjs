@@ -48,3 +48,19 @@ test('landing service links are distinct and the preview count has no inserted w
   assert.match(preview, /\$\{done\.length\}\/\$\{checklist\.length\}/);
   assert.doesNotMatch(avatar, />Zz<\/text>/);
 });
+
+test('Bram preview stays visible in chat mode even before a project is linked', () => {
+  assert.match(widget, /className="flex min-h-0 flex-1 flex-col lg:flex-row"/);
+  assert.match(widget, /aria-label="Project preview"/);
+  assert.match(widget, /Your preview will appear here/);
+  assert.match(widget, /No project is connected yet · Nothing has been deployed/);
+  assert.match(widget, /workProject \? <BramWorkspacePreview/);
+  assert.match(widget, /h-\[34dvh\] min-h-\[220px\] max-h-\[42dvh\]/);
+});
+
+test('real project preview fills its panel without forcing a clipped 380px mobile minimum', () => {
+  const preview = read('../components/BramWorkspacePreview.tsx');
+  assert.match(preview, /h-full min-h-0 min-w-0 flex-col/);
+  assert.match(preview, /flex min-h-0 flex-1 items-center justify-center overflow-auto/);
+  assert.match(preview, /h-full min-h-\[180px\]/);
+});
