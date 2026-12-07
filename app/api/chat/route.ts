@@ -32,6 +32,8 @@ import { inspectImageUpload, MAX_STUDIO_IMAGE_BYTES } from '@/lib/generation/ima
 import { getWorkspaceManifest, readWorkspaceTextFile } from '@/lib/workspace-source';
 import { requireWorkspaceAccess } from '@/lib/workspace-access';
 import { recordBramExecutionEvent } from '@/lib/bram/execution-events';
+import { claimBramExecutionCheckpoint, loadBramExecutionCheckpoint, releaseBramExecutionCheckpoint, saveBramExecutionCheckpoint } from '@/lib/bram/execution-checkpoints';
+import { restoreToolExecutionState } from '@/lib/ai/tool-execution-state';
 export const runtime = "nodejs";
 export const maxDuration = 110;
 const PROJECT_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -210,8 +212,14 @@ export async function POST(req: NextRequest) {
     if (repairRequest && (!project_id || typeof project_id !== 'string' || !PROJECT_ID_RE.test(project_id))) return NextResponse.json({ error: "Error repair requires a valid project workspace." }, { status: 400 });
     const requestId = req.headers.get("idempotency-key") || request_id || randomUUID();
     if (!CHAT_REQUEST_ID_RE.test(requestId)) return NextResponse.json({ error: "Invalid request ID." }, { status: 400 });
-    const executionId = randomUUID();
+    let executionId = randomUUID();
     const toolExecutionState = createToolExecutionState(requestId);
+    let checkpointId: string | null = null;
+    const releaseCheckpoint = async (consume: boolean) => {
+      if (!checkpointId || !ctx) return;
+      await releaseBramExecutionCheckpoint({ checkpointId, userId: ctx.user.id, executionId, consume });
+      if (consume) checkpointId = null;
+    };
     if (!["normal", "deep", "tools"].includes(mode)) return NextResponse.json({ error: "Choose a supported chat mode." }, { status: 400 });
     if (requestedWebSearch !== undefined && typeof requestedWebSearch !== 'boolean') {
       return NextResponse.json({ error: "Web Search must be enabled or disabled explicitly." }, { status: 400 });
@@ -294,6 +302,27 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "Chat not found" }, { status: 404 });
       existingChat = Boolean(data);
       existingSessionMetadata = data?.session_metadata && typeof data.session_metadata === 'object' ? data.session_metadata as Record<string, unknown> : {};
+      // Checkpoint rows reference chats_v2, so create the owner-scoped chat shell before model work.
+      if (!data) {
+        const created = await db.from("chats_v2").insert({
+          id: session_id, user_id: ctx.user.id, title: message.slice(0, 60), messages: [], updated_at: new Date().toISOString(),
+        });
+        if (created.error) throw created.error;
+        existingChat = true;
+      }
+      if (PROJECT_ID_RE.test(session_id)) {
+        const claimed = await claimBramExecutionCheckpoint({ userId: ctx.user.id, sessionId: session_id, requestId, executionId });
+        if (claimed) {
+          const saved = await loadBramExecutionCheckpoint({ userId: ctx.user.id, sessionId: session_id, requestId, checkpointKey: 'gemini-tool-conversation' });
+          if (!saved) throw new Error('Bram checkpoint lease was acquired but its saved state could not be loaded.');
+          checkpointId = saved.id;
+          if (!restoreToolExecutionState(toolExecutionState, saved.checkpoint)) {
+            await releaseCheckpoint(false);
+            throw new Error('Bram saved execution state is invalid and cannot be resumed safely.');
+          }
+          console.info(JSON.stringify({ event: 'bram.execution.checkpoint_resumed', request_id: requestId, execution_id: executionId }));
+        }
+      }
       if (PROJECT_ID_RE.test(session_id)) {
         await recordBramExecutionEvent({
           userId: ctx.user.id,
@@ -812,6 +841,13 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         temperature: mode === "deep" ? 0.3 : 0.7,
         maxOutputTokens: buildMode ? 16000 : mode === "deep" ? 1200 : 900,
         maxToolTurns: buildMode ? 8 : 5,
+        persistCheckpoint: async (snapshot: Record<string, unknown>) => {
+          if (!ctx || !db || !PROJECT_ID_RE.test(session_id)) return;
+          checkpointId = await saveBramExecutionCheckpoint({
+            userId: ctx.user.id, sessionId: session_id, requestId, executionId,
+            checkpointKey: 'gemini-tool-conversation', checkpoint: snapshot,
+          });
+        },
         ...(chatImages.length ? { images: chatImages.map(({ mimeType, data }) => ({ mimeType, data })) } : {}),
         ...(mode === "deep" ? { reasoning: { effort: "high" as const } } : {}),
       };
@@ -1021,6 +1057,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           partialSaved = !write.error;
           if (write.error) console.error(JSON.stringify({ event: 'bram.chat.partial_result_persist_failure', request_id: requestId, execution_id: executionId }));
         }
+        if (checkpointId && ctx) await releaseCheckpoint(false).catch(() => undefined);
         return NextResponse.json({
           error: error.message,
           request_id: requestId,
@@ -1109,6 +1146,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           });
       if (write.error) throw write.error;
     }
+    if (checkpointId && ctx) await releaseCheckpoint(true);
     if (ctx && db && PROJECT_ID_RE.test(session_id)) {
       await recordBramExecutionEvent({
         userId: ctx.user.id,
@@ -1147,6 +1185,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
     });
   } catch (e) {
     reportFailure(e);
+    if (checkpointId && ctx) await releaseCheckpoint(false).catch(() => undefined);
     if (e instanceof ModelProviderError) {
       return NextResponse.json({ error: e.message }, { status: e.statusCode });
     }
