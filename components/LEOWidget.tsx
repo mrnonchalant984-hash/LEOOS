@@ -221,7 +221,7 @@ function BramMarkdown({ content }: { content: string }) {
         th: ({ children }) => <th className="border border-white/10 bg-white/[.06] px-3 py-2 font-semibold">{children}</th>,
         td: ({ children }) => <td className="border border-white/10 px-3 py-2 align-top">{children}</td>,
         pre: ({ children }) => <MarkdownCodeBlock>{children}</MarkdownCodeBlock>,
-        code: ({ className, children, ...props }) => className ? <code className={className} {...props}>{children}</code> : <code className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-sm text-purple-200" {...props}>{children}</code>,
+        code: ({ className, children }) => className ? <code className={className}>{children}</code> : <code className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-sm text-purple-200">{children}</code>,
         hr: () => <hr className="my-4 border-white/10" />,
       }}>
       {content}
