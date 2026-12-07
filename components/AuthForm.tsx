@@ -204,6 +204,7 @@ export function AuthForm() {
         </>}
       </div>
       {status && <p role={statusError ? 'alert' : 'status'} className={`auth-status ${statusError ? 'error' : ''}`}>{status}</p>}
+      {statusError && /profile|temporarily unavailable|incomplete response/i.test(status) && <a href="/auth" className="mt-3 inline-flex text-sm font-semibold text-cyan-300 underline underline-offset-4">Retry profile check without signing in again</a>}
       <div className="auth-switch">{mode === 'login' ? <>New to Braverton? <button type="button" onClick={() => changeMode('signup')}>Create an account</button></> : mode === 'signup' ? <>Already have an account? <button type="button" onClick={() => changeMode('login')}>Sign in</button></> : <>Remembered your password? <button type="button" onClick={() => changeMode('login')}>Return to sign in</button></>}</div>
       <p className="auth-legal">By continuing, you agree to the <a href="/terms">Terms</a> and <a href="/privacy">Privacy Policy</a>.</p>
     </form>
