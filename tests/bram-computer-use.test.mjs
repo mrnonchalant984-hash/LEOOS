@@ -42,7 +42,12 @@ test('private runtime migration permits browser workload rows', async () => {
 
 test('signed runtime callback removes the private task archive after persisting the result', async () => {
   const callback = await read('app/api/internal/runtime/result/route.ts');
-  assert.ok(callback.includes("select('id,storage_path')"));
+  assert.ok(callback.includes("select('id,storage_path,metadata')"));
+  assert.match(callback, /screenshot_base64/);
+  assert.match(callback, /browser-artifacts/);
+  const statusRoute = await read('app/api/runtime/jobs/[id]/route.ts');
+  assert.match(statusRoute, /createSignedUrl/);
+  assert.match(statusRoute, /browser-artifacts/);
   assert.ok(callback.includes("storage.from('leo-files').remove"));
 });
 
