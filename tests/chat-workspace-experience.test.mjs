@@ -43,9 +43,12 @@ test('chat workspace has visible keyboard focus and mobile safe-area treatment',
   assert.match(styles, /prefers-reduced-motion/);
 });
 
-test('project preview stays inside the Bram chat workspace beside the conversation', () => {
-  assert.match(widget, /className=\{workProject \? "flex min-h-0 flex-1 flex-col lg:flex-row"/);
-  assert.match(widget, /\{workProject && <BramWorkspacePreview projectId=\{workProject\.id\}/);
+test('project preview stays visible inside the Bram chat workspace beside the conversation', () => {
+  assert.match(widget, /className="flex min-h-0 flex-1 flex-col lg:flex-row"/);
+  assert.match(widget, /\{workProject \? <BramWorkspacePreview projectId=\{workProject\.id\}/);
+  assert.match(widget, /Your preview will appear here/);
+  assert.match(widget, /Waiting for project/);
+  assert.match(widget, /No project is connected yet · Nothing has been deployed/);
 });
 
 test('Bram visual selection is routed into the real project-edit request', () => {
