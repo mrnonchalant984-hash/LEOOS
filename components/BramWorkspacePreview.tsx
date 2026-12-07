@@ -46,6 +46,7 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
   const [browserHistoryBusy, setBrowserHistoryBusy] = useState(false);
   const [browserHistoryRows, setBrowserHistoryRows] = useState<BrowserHistoryRow[]>([]);
   const [redoStack, setRedoStack] = useState<number[]>([]);
+  const [visualEditBusy, setVisualEditBusy] = useState(false);
   const [githubBusy, setGithubBusy] = useState(false);
   const [githubResult, setGithubResult] = useState<{ repository: string; url: string; branch: string; commit: string } | null>(null);
   const [githubConnection, setGithubConnection] = useState<{ repository_full_name: string; repository_url: string; default_branch: string; sync_branch?: string | null; last_synced_revision: number | null } | null>(null);
@@ -109,6 +110,35 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
   useEffect(() => {
     void sendPreviewDataCapability();
   }, [sendPreviewDataCapability]);
+
+  function previewStyle(property: string, value: string) {
+    if (!iframeRef.current?.contentWindow || !selectedElement) return;
+    iframeRef.current.contentWindow.postMessage({ type: 'braverton:preview-style', styles: { [property]: value } }, '*');
+  }
+
+  async function saveVisualStyle(property: string, value: string) {
+    if (!selectedElement || visualEditBusy) return;
+    setVisualEditBusy(true);
+    setError('');
+    try {
+      const accessToken = await getAccessToken();
+      const headers = { 'Content-Type': 'application/json', ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) };
+      const manifestResponse = await fetch(`/api/workspaces/${encodeURIComponent(projectId)}/source`, { headers, cache: 'no-store' });
+      const manifestData = await manifestResponse.json().catch(() => ({}));
+      if (!manifestResponse.ok || !Number.isInteger(manifestData.data?.revision)) throw new Error(manifestData.error || 'The current source revision could not be loaded.');
+      const response = await fetch(`/api/workspaces/${encodeURIComponent(projectId)}/visual-edits`, {
+        method: 'POST', headers,
+        body: JSON.stringify({ selector: selectedElement.selector, styles: { [property]: value }, expected_revision: manifestData.data.revision }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'The visual edit could not be saved.');
+      window.dispatchEvent(new CustomEvent('bram:workspace-saved', { detail: { projectId, savedAt: new Date().toISOString() } }));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'The visual edit could not be saved.');
+    } finally {
+      setVisualEditBusy(false);
+    }
+  }
 
   function askBram(prompt: string) {
     if (!selectedElement || !onRequestEdit) return;
@@ -419,23 +449,23 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
             <button type="button" onClick={() => askBram(`Change the selected element's visible text to: ${editText}`)} className="mt-1 rounded-md bg-violet-700 px-2 py-1.5 text-[10px] font-semibold text-white">Apply text via Bram</button>
           </label>
           <label className="text-[10px] font-semibold text-slate-600">Text colour
-            <input type="color" value={editColor} onChange={e => setEditColor(e.target.value)} className="mt-1 h-9 w-full rounded-md border border-slate-200 bg-white p-1"/>
-            <button type="button" onClick={() => askBram(`Set the selected element's text color to ${editColor}`)} className="mt-1 rounded-md bg-violet-700 px-2 py-1.5 text-[10px] font-semibold text-white">Apply colour via Bram</button>
+            <input type="color" value={editColor} onChange={e => { setEditColor(e.target.value); previewStyle('color', e.target.value); }} className="mt-1 h-9 w-full rounded-md border border-slate-200 bg-white p-1"/>
+            <button type="button" onClick={() => void saveVisualStyle('color', editColor)} disabled={visualEditBusy} className="mt-1 rounded-md bg-violet-700 px-2 py-1.5 text-[10px] font-semibold text-white disabled:opacity-50">{visualEditBusy ? 'Saving…' : 'Save colour to source'}</button>
           </label>
           <label className="text-[10px] font-semibold text-slate-600">Padding / spacing
-            <input value={editPadding} onChange={e => setEditPadding(e.target.value)} placeholder="e.g. 16px 24px" className="mt-1 w-full rounded-md border border-slate-200 bg-white px-2 py-2 text-xs font-normal"/>
-            <button type="button" onClick={() => askBram(`Set the selected element's CSS padding to ${editPadding}`)} className="mt-1 rounded-md bg-violet-700 px-2 py-1.5 text-[10px] font-semibold text-white">Apply spacing via Bram</button>
+            <input value={editPadding} onChange={e => { setEditPadding(e.target.value); previewStyle('padding', e.target.value); }} placeholder="e.g. 16px 24px" className="mt-1 w-full rounded-md border border-slate-200 bg-white px-2 py-2 text-xs font-normal"/>
+            <button type="button" onClick={() => void saveVisualStyle('padding', editPadding)} disabled={visualEditBusy} className="mt-1 rounded-md bg-violet-700 px-2 py-1.5 text-[10px] font-semibold text-white disabled:opacity-50">{visualEditBusy ? 'Saving…' : 'Save spacing to source'}</button>
           </label>
           <label className="text-[10px] font-semibold text-slate-600">Font family
-            <input value={editFont} onChange={e => setEditFont(e.target.value)} placeholder="e.g. Inter, sans-serif" className="mt-1 w-full rounded-md border border-slate-200 bg-white px-2 py-2 text-xs font-normal"/>
-            <button type="button" onClick={() => askBram(`Set the selected element's font family to ${editFont}`)} className="mt-1 rounded-md bg-violet-700 px-2 py-1.5 text-[10px] font-semibold text-white">Apply font via Bram</button>
+            <input value={editFont} onChange={e => { setEditFont(e.target.value); previewStyle('font-family', e.target.value); }} placeholder="e.g. Inter, sans-serif" className="mt-1 w-full rounded-md border border-slate-200 bg-white px-2 py-2 text-xs font-normal"/>
+            <button type="button" onClick={() => void saveVisualStyle('font-family', editFont)} disabled={visualEditBusy} className="mt-1 rounded-md bg-violet-700 px-2 py-1.5 text-[10px] font-semibold text-white disabled:opacity-50">{visualEditBusy ? 'Saving…' : 'Save font to source'}</button>
           </label>
           <label className="col-span-2 text-[10px] font-semibold text-slate-600">Image replacement URL or description
             <input value={editImageUrl} onChange={e => setEditImageUrl(e.target.value)} placeholder="Paste an image URL or describe the image" className="mt-1 w-full rounded-md border border-slate-200 bg-white px-2 py-2 text-xs font-normal"/>
             <button type="button" onClick={() => askBram(`Update the selected image or image-bearing element using this source or description: ${editImageUrl}`)} className="mt-1 rounded-md bg-violet-700 px-2 py-1.5 text-[10px] font-semibold text-white">Apply image change via Bram</button>
           </label>
         </div>
-        <p className="mt-2 text-[10px] text-slate-500">Changes are sent to Bram to edit the project source; they are not applied to the preview until the source is saved and a new preview is built.</p>
+        <p className="mt-2 text-[10px] text-slate-500">Style changes preview immediately. Saving writes a revisioned CSS override into the project source and queues a fresh preview; text and image edits still go through Bram.</p>
       </section>}
       {error && <div role="alert" className="border-b border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">{error}</div>}
       {shareUrl && <div className="border-b border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-950"><span className="font-semibold">Share link created:</span> <a className="break-all underline" href={shareUrl} target="_blank" rel="noreferrer">{shareUrl}</a></div>}
