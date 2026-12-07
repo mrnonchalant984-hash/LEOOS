@@ -36,6 +36,18 @@ export async function POST(req: NextRequest) {
     provider: 'github_actions',
   };
   const db = adminSupabase();
+  let screenshotPath: string | null = null;
+  const screenshotBase64 = typeof result.screenshot_base64 === 'string' ? result.screenshot_base64 : '';
+  if (screenshotBase64 && screenshotBase64.length <= 1_500_000 && /^[A-Za-z0-9+/]+={0,2}$/.test(screenshotBase64)) {
+    try {
+      const screenshot = Buffer.from(screenshotBase64, 'base64');
+      if (screenshot.length <= 1_100_000 && screenshot.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))) {
+        screenshotPath = `browser-artifacts/${body.user_id}/${body.job_id}/final.jpg`;
+        const upload = await db.storage.from('leo-files').upload(screenshotPath, screenshot, { contentType: 'image/jpeg', upsert: false, cacheControl: 'private, no-store' });
+        if (upload.error) screenshotPath = null;
+      }
+    } catch { screenshotPath = null; }
+  }
   const { data, error } = await db.from('private_runtime_jobs')
     .update({
       status: finalStatus,
@@ -46,10 +58,14 @@ export async function POST(req: NextRequest) {
     .eq('id', body.job_id)
     .eq('owner_id', body.user_id)
     .in('status', ['running', 'queued'])
-    .select('id,storage_path')
+    .select('id,storage_path,metadata')
     .maybeSingle();
   if (error || !data) {
     return NextResponse.json({ error: 'Job result could not be saved; job may be expired or already completed.' }, { status: 409 });
+  }
+  if (screenshotPath) {
+    const currentMetadata = data.metadata && typeof data.metadata === 'object' && !Array.isArray(data.metadata) ? data.metadata : {};
+    await db.from('private_runtime_jobs').update({ metadata: { ...currentMetadata, screenshot_path: screenshotPath, screenshot_mime: 'image/jpeg', screenshot_saved_at: new Date().toISOString() } }).eq('id', body.job_id).eq('owner_id', body.user_id);
   }
   if (data.storage_path) {
     await db.storage.from('leo-files').remove([data.storage_path]).catch(() => undefined);
