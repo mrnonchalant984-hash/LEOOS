@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createBrowserClient } from '@supabase/ssr';
-import { ExternalLink, History, Monitor, RefreshCw, Smartphone } from 'lucide-react';
+import { ExternalLink, FlaskConical, History, Monitor, RefreshCw, Smartphone } from 'lucide-react';
 
 type SelectedElement = { selector: string; tag: string; id: string; classes: string; text: string; color: string; backgroundColor: string; fontSize: string; fontFamily: string; margin: string; padding: string };
+type BrowserHistoryRow = { id: string; status: string; task_summary: string; created_at: string; result: { summary?: string; assertions?: { total: number; passed: number; failed: number }; diagnostics?: { console_errors?: unknown[]; page_errors?: unknown[]; http_errors?: unknown[] } } | null; screenshot: { url: string; created_at: string } | null; project_id: string | null };
 type PreviewJob = {
   id: string;
   status: 'queued' | 'running' | 'deployed' | 'failed';
@@ -41,6 +42,9 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyBusy, setHistoryBusy] = useState(false);
   const [historyRows, setHistoryRows] = useState<Array<{ revision: number; created_at: string | null; current: boolean }>>([]);
+  const [browserHistoryOpen, setBrowserHistoryOpen] = useState(false);
+  const [browserHistoryBusy, setBrowserHistoryBusy] = useState(false);
+  const [browserHistoryRows, setBrowserHistoryRows] = useState<BrowserHistoryRow[]>([]);
   const [redoStack, setRedoStack] = useState<number[]>([]);
   const [githubBusy, setGithubBusy] = useState(false);
   const [githubResult, setGithubResult] = useState<{ repository: string; url: string; branch: string; commit: string } | null>(null);
@@ -297,6 +301,24 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
     return () => window.clearInterval(interval);
   }, [preview?.status, refresh]);
 
+  async function loadBrowserHistory() {
+    setBrowserHistoryBusy(true);
+    try {
+      const accessToken = await getAccessToken();
+      const response = await fetch('/api/runtime/jobs?limit=30', {
+        headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+        cache: 'no-store',
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Browser test history could not be loaded.');
+      setBrowserHistoryRows((Array.isArray(data.jobs) ? data.jobs : []).filter((row: BrowserHistoryRow) => row.project_id === projectId));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Browser test history could not be loaded.');
+    } finally {
+      setBrowserHistoryBusy(false);
+    }
+  }
+
   async function createShare() {
     if (shareBusy || !url) return;
     setShareBusy(true);
@@ -362,6 +384,7 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
           <button type="button" onClick={() => setViewport('desktop')} aria-pressed={viewport === 'desktop'} aria-label="Desktop preview" className={'rounded-lg p-2 ' + (viewport === 'desktop' ? 'bg-slate-100' : 'text-slate-400')}><Monitor size={15}/></button>
           <button type="button" onClick={() => setViewport('mobile')} aria-pressed={viewport === 'mobile'} aria-label="Mobile preview" className={'rounded-lg p-2 ' + (viewport === 'mobile' ? 'bg-slate-100' : 'text-slate-400')}><Smartphone size={15}/></button>
           <button type="button" onClick={() => void loadHistory()} disabled={historyBusy} aria-label="Workspace version history" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 disabled:opacity-50"><History size={15}/></button>
+          <button type="button" onClick={() => { const next = !browserHistoryOpen; setBrowserHistoryOpen(next); if (next) void loadBrowserHistory(); }} disabled={browserHistoryBusy} aria-label="Browser test history" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 disabled:opacity-50"><FlaskConical size={15}/></button>
           <button type="button" onClick={() => void refresh().catch(cause => setError(cause instanceof Error ? cause.message : 'Preview status could not be loaded.'))} aria-label="Refresh preview status" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><RefreshCw size={15}/></button>
           {url && <a href={url} target="_blank" rel="noopener noreferrer" aria-label="Open preview in a new tab" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><ExternalLink size={15}/></a>}
           {url && <button type="button" onClick={() => void createShare()} disabled={shareBusy} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50">{shareBusy ? 'Sharing…' : 'Share preview'}</button>}
@@ -370,6 +393,18 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
 
         </div>
       </header>
+      {browserHistoryOpen && <section className="max-h-64 overflow-y-auto border-b border-slate-200 bg-slate-50 px-3 py-3">
+        <div className="mb-2 flex items-center justify-between">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Browser test history</p>
+          <button type="button" onClick={() => void loadBrowserHistory()} disabled={browserHistoryBusy} className="text-[10px] font-semibold text-indigo-600 disabled:opacity-50">{browserHistoryBusy ? 'Refreshing…' : 'Refresh'}</button>
+        </div>
+        {browserHistoryRows.length ? <div className="space-y-2">{browserHistoryRows.slice(0, 8).map(row => <article key={row.id} className="rounded-lg border border-slate-200 bg-white p-2">
+          <div className="flex items-center justify-between gap-2"><span className="truncate text-[11px] font-semibold text-slate-800">{row.task_summary || 'Browser test'}</span><span className={'shrink-0 text-[10px] font-semibold ' + (row.status === 'completed' ? 'text-emerald-700' : row.status === 'failed' ? 'text-rose-700' : 'text-amber-700')}>{row.status}</span></div>
+          <p className="mt-1 text-[10px] text-slate-500">{row.result?.assertions ? `${row.result.assertions.passed}/${row.result.assertions.total} assertions passed` : 'No explicit assertions'} · {new Date(row.created_at).toLocaleString()}</p>
+          {row.result?.summary && <p className="mt-1 text-[10px] text-slate-600">{row.result.summary}</p>}
+          {row.screenshot?.url && <a href={row.screenshot.url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-[10px] font-semibold text-indigo-600 underline">Open screenshot evidence</a>}
+        </article>)}</div> : <p className="text-[11px] text-slate-500">{browserHistoryBusy ? 'Loading browser test runs…' : 'No browser tests recorded for this project yet.'}</p>}
+      </section>}
       {historyOpen && <section className="border-b border-slate-200 bg-white px-3 py-3 text-slate-900"><div className="mb-2 flex items-center justify-between"><p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Workspace versions</p><button type="button" onClick={() => setHistoryOpen(false)} className="text-xs text-slate-500">Close</button></div><div className="mb-2 flex gap-2"><button type="button" onClick={undoHistoryRevision} disabled={historyBusy || historyRows.filter(row => !row.current).length === 0} className="rounded-md border border-slate-200 px-3 py-1.5 text-[10px] font-semibold disabled:opacity-40">Undo</button><button type="button" onClick={redoHistoryRevision} disabled={historyBusy || redoStack.length === 0} className="rounded-md border border-slate-200 px-3 py-1.5 text-[10px] font-semibold disabled:opacity-40">Redo</button></div>{historyRows.length ? <div className="max-h-32 space-y-1 overflow-auto">{historyRows.map(row => <div key={row.revision} className="flex items-center justify-between gap-2 rounded-md bg-slate-50 px-2 py-1.5 text-[11px]"><span className="text-slate-600">Revision {row.revision}{row.current ? ' · Current' : ''}</span>{!row.current && <button type="button" disabled={historyBusy} onClick={() => void restoreHistoryRevision(row.revision)} className="font-semibold text-indigo-600 disabled:opacity-50">Restore</button>}</div>)}</div> : <p className="text-xs text-slate-500">No saved revisions yet.</p>}</section>}
       {githubResult && <div className="border-b border-emerald-200 bg-emerald-50 px-3 py-2 text-[10px] text-emerald-900"><p className="font-semibold">GitHub sync verified</p><a href={githubResult.url} target="_blank" rel="noreferrer" className="underline">{githubResult.repository}</a><p>Branch: {githubResult.branch} · Commit: {githubResult.commit}</p></div>}
       {selectedElement && <section className="border-b border-violet-200 bg-violet-50 px-3 py-3 text-slate-900">
