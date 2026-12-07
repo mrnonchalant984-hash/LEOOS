@@ -17,7 +17,7 @@ test('Bram assistant renders Markdown, GFM, highlighted code and copy controls',
   assert.match(widget, /rehypeHighlight/);
   assert.match(widget, /aria-label="Copy code"/);
   assert.match(widget, /overflow-x-auto/);
-  assert.match(widget, /text-purple-200/);
+  assert.match(widget, /bg-white\/10 text-purple-200 px-1\.5 py-0\.5 rounded font-mono text-xs/);
   assert.match(widget, /m\.role === "assistant"[\s\S]*?<BramMarkdown content=\{m\.content\}/);
   assert.equal(pkg.dependencies['react-markdown'], '^10.1.0');
   assert.equal(pkg.dependencies['remark-gfm'], '^4.0.1');
