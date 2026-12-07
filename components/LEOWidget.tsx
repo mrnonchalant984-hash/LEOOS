@@ -218,11 +218,11 @@ function BramMarkdown({ content }: { content: string }) {
         li: ({ children }) => <li className="pl-1">{children}</li>,
         blockquote: ({ children }) => <blockquote className="my-3 border-l-2 border-violet-400/60 pl-4 text-zinc-400">{children}</blockquote>,
         a: ({ href, children }) => href?.startsWith("internal:") ? <span className="text-zinc-400">{children}</span> : <a href={href} target="_blank" rel="noopener noreferrer" className="text-sky-300 underline decoration-sky-300/30 underline-offset-2 hover:text-sky-200">{children}</a>,
-        table: ({ children }) => <div className="overflow-x-auto w-full my-4"><table className="min-w-[600px] w-full border-collapse text-left text-xs">{children}</table></div>,
-        th: ({ children }) => <th className="border border-white/10 bg-white/[.06] px-3 py-2 font-semibold">{children}</th>,
-        td: ({ children }) => <td className="border border-white/10 px-3 py-2 align-top">{children}</td>,
+        table: ({ children }) => <div className="overflow-x-auto w-full my-4 rounded-xl border border-white/10"><table className="min-w-[600px] w-full border-collapse text-left text-sm">{children}</table></div>,
+        th: ({ children }) => <th className="bg-white/5 px-3 py-2.5 border-b border-white/10 font-semibold">{children}</th>,
+        td: ({ children }) => <td className="px-3 py-2.5 border-b border-white/10 align-top">{children}</td>,
         pre: ({ children }) => <MarkdownCodeBlock>{children}</MarkdownCodeBlock>,
-        code: ({ className, children }) => className ? <code className={className}>{children}</code> : <code className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-sm text-purple-200">{children}</code>,
+        code: ({ className, children }) => className ? <code className={className}>{children}</code> : <code className="bg-white/10 text-purple-200 px-1.5 py-0.5 rounded font-mono text-xs">{children}</code>,
         hr: () => <hr className="my-4 border-white/10" />,
       }}>
       {content}
@@ -2028,7 +2028,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         });
       }} />}
 
-      <div className="rounded-2xl border border-white/[.13] bg-[#151515] p-2 sm:p-3 shadow-[0_12px_35px_rgba(0,0,0,.22)]">
+      <div className="flex flex-col gap-2 rounded-2xl border border-white/[.13] bg-[#151515] p-2 sm:p-3 shadow-[0_12px_35px_rgba(0,0,0,.22)]">
         <label className="sr-only" htmlFor="bram-message-input">Message Bram</label>
         <textarea
           id="bram-message-input"
@@ -2054,7 +2054,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             {workspaceMode === "work" && <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-blue-500/10 px-2.5 py-1.5 text-[10px] font-semibold text-blue-300"><Wrench size={11}/> Work</span>}
           </div>
         )}
-        <div className="flex w-full items-center justify-between gap-2 border-t border-white/10 pt-2">
+        <div className="flex w-full flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-2">
           <div className="flex min-w-0 items-center gap-1">
             <button type="button" onClick={() => setMenu((value) => !value)} aria-label="Open Bram tools" aria-expanded={menu} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[.04] hover:bg-white/[.08]"><Plus size={19}/></button>
             <div className="relative">
@@ -2332,7 +2332,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           key={i}
           className={
             m.role === "user"
-              ? "ml-auto max-w-[85%] break-words rounded-2xl bg-[var(--gold)] px-4 py-3 text-black"
+              ? "ml-auto max-w-[85%] ml-auto rounded-2xl break-words bg-[var(--gold)] px-4 py-3 text-black"
               : "max-w-[92%] min-w-0 px-1 py-2 text-zinc-200"
           }
         >
