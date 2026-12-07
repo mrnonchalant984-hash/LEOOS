@@ -64,6 +64,7 @@ test('browser history lists only the signed-in user’s runs and signs private s
   assert.match(history, /eq\('kind', 'browser'\)/);
   assert.match(history, /order\('created_at', \{ ascending: false \}\)/);
   assert.match(history, /createSignedUrl/);
+  assert.match(history, /browserResult\?\.step_log/);
   assert.match(history, /browser-artifacts/);
   assert.match(orchestrator, /bram_computer_use_history/);
   assert.match(orchestrator, /\/api\/runtime\/jobs\?limit=/);
