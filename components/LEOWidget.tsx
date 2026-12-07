@@ -2550,8 +2550,8 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
               <a href="/account" className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-300"><UserCircle size={14}/> Account</a>
               <a href="/pricing" className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-300"><CreditCard size={14}/> Upgrade</a>
             </div>
-            <div className={workProject ? "flex min-h-0 flex-1 flex-col lg:flex-row" : "flex min-h-0 flex-1 flex-col"}>
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+            <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+            <div className="flex min-h-0 min-w-0 flex-[1_1_0%] flex-col lg:w-[54%] lg:flex-none">
             <div ref={chatScrollRef} onScroll={(event) => {
               const element = event.currentTarget;
               const atBottom = element.scrollHeight - element.scrollTop - element.clientHeight < 120;
@@ -2587,7 +2587,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
               {composer}
             </div></div>}
             </div>
-            {workProject && <BramWorkspacePreview projectId={workProject.id} projectName={workProject.name} onSelectElement={setSelectedPreviewElement} onRequestEdit={(prompt, element) => { setSelectedPreviewElement(element); setInput(prompt); }} />}
+            {workProject ? <BramWorkspacePreview projectId={workProject.id} projectName={workProject.name} onSelectElement={setSelectedPreviewElement} onRequestEdit={(prompt, element) => { setSelectedPreviewElement(element); setInput(prompt); }} /> : <aside aria-label="Project preview" className="flex h-[34dvh] min-h-[220px] max-h-[42dvh] min-w-0 flex-none flex-col border-t border-white/10 bg-[#f1f3f7] text-slate-900 lg:h-auto lg:max-h-none lg:min-h-0 lg:w-[46%] lg:border-l lg:border-t-0"><header className="flex items-center justify-between border-b border-slate-200 bg-white px-3 py-3"><div><p className="text-[10px] font-semibold uppercase tracking-[.14em] text-indigo-500">Live workspace</p><h2 className="text-sm font-semibold">Project preview</h2></div><span className="rounded-full border border-slate-200 px-2.5 py-1 text-[10px] text-slate-500">Waiting for project</span></header><div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-4"><div className="max-w-sm text-center"><div className="mx-auto grid h-11 w-11 place-items-center rounded-2xl bg-indigo-100 text-indigo-600"><Monitor size={21}/></div><h3 className="mt-3 text-sm font-semibold">Your preview will appear here</h3><p className="mt-2 text-xs leading-5 text-slate-500">Keep chatting with Bram. Once a project is created or connected, its real preview will load in this panel.</p></div></div><footer className="border-t border-slate-200 bg-white px-3 py-2 text-[10px] text-slate-500">No project is connected yet · Nothing has been deployed</footer></aside>}
             </div>
             {voiceOpen && (
               <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xl">
