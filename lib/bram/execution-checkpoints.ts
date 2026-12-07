@@ -49,3 +49,33 @@ export async function consumeBramExecutionCheckpoint(checkpointId: string, userI
   if (error) throw new Error('Bram execution checkpoint could not be consumed.');
   return data === true;
 }
+
+
+/** Atomically acquire the resume lease. A false result means another worker owns it. */
+export async function claimBramExecutionCheckpoint(input: {
+  userId: string; sessionId: string; requestId: string; executionId: string;
+}): Promise<boolean> {
+  if (![input.userId, input.sessionId, input.executionId].every(value => /^[0-9a-f-]{36}$/i.test(value)) ||
+      !input.requestId || input.requestId.length > 128) throw new Error('Invalid Bram checkpoint lease identity.');
+  const { data, error } = await adminSupabase().rpc('claim_bram_execution_checkpoint', {
+    p_user_id: input.userId, p_session_id: input.sessionId, p_request_id: input.requestId,
+    p_lease_token: input.executionId,
+  });
+  if (error) throw new Error('Bram execution checkpoint lease could not be acquired.');
+  return data === true;
+}
+
+/** Release a lease after completion or interruption; completed checkpoints become one-shot. */
+export async function releaseBramExecutionCheckpoint(input: {
+  checkpointId: string; userId: string; executionId: string; consume: boolean;
+}): Promise<boolean> {
+  if (![input.checkpointId, input.userId, input.executionId].every(value => /^[0-9a-f-]{36}$/i.test(value))) {
+    throw new Error('Invalid Bram checkpoint release identity.');
+  }
+  const { data, error } = await adminSupabase().rpc('release_bram_execution_checkpoint', {
+    p_checkpoint_id: input.checkpointId, p_user_id: input.userId,
+    p_lease_token: input.executionId, p_consume: input.consume,
+  });
+  if (error) throw new Error('Bram execution checkpoint lease could not be released.');
+  return data === true;
+}
