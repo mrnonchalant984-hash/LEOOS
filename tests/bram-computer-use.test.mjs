@@ -63,10 +63,13 @@ test('browser history lists only the signed-in user’s runs and signs private s
   const orchestrator = await read('lib/ai/tool-orchestrator.ts');
   assert.match(history, /eq\('owner_id', auth\.user\.id\)/);
   assert.match(history, /eq\('kind', 'browser'\)/);
+  assert.match(history, /getProjectAccess\(auth\.user\.id, auth\.profile, projectId, 'read'\)/);
+  assert.match(history, /query = query\.eq\('project_id', projectId\)/);
   assert.match(history, /order\('created_at', \{ ascending: false \}\)/);
   assert.match(history, /createSignedUrl/);
   assert.match(history, /browserResult\?\.step_log/);
   assert.match(history, /browser-artifacts/);
   assert.match(orchestrator, /bram_computer_use_history/);
   assert.match(orchestrator, /\/api\/runtime\/jobs\?limit=/);
+  assert.match(orchestrator, /project_id: \{ type: 'string', description: 'Optional project UUID to scope history\.' \}/);
 });
