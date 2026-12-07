@@ -167,19 +167,17 @@ export async function generateTextWithTools(
   const maxTurns = Math.max(1, Math.min(5, Math.trunc(request.maxToolTurns || 5)));
   let callsMade = 0;
   let toolErrors = 0;
-  let totalInputTokens = 0;
-  let totalOutputTokens = 0;
+
   const toolCalls: Array<{ name: string; success: boolean }> = [];
-  let usageReported = false;
   let finalText = '';
   const temperature = Math.max(0, Math.min(2, request.temperature ?? 0.3));
   const maxOutputTokens = Math.max(64, Math.min(20_000, Math.trunc(request.maxOutputTokens || 1200)));
   const addUsage = (response: { usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number } | null }) => {
     const usage = response.usageMetadata;
     if (usage?.promptTokenCount !== undefined && usage.candidatesTokenCount !== undefined) {
-      usageReported = true;
-      totalInputTokens += usage.promptTokenCount;
-      totalOutputTokens += usage.candidatesTokenCount;
+      executionState.usageReported = true;
+      executionState.inputTokens += usage.promptTokenCount;
+      executionState.outputTokens += usage.candidatesTokenCount;
     }
   };
 
@@ -268,7 +266,7 @@ export async function generateTextWithTools(
     text: finalText,
     model: resolved.model,
     provider: 'google',
-    usage: usageReported ? normalizeUsage(totalInputTokens, totalOutputTokens) : null,
+    usage: executionState.usageReported ? normalizeUsage(executionState.inputTokens, executionState.outputTokens) : null,
     toolCalls: executionState.toolResults.map(result => ({ name: result.tool_name, success: result.success })),
   };
 }
