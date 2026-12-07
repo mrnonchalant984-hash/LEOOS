@@ -21,7 +21,7 @@ export const projects = big12Projects
 export const profileImage = '/profile.png'
 
 export const siteData = {
-  owner: 'Leonard Udoh', title: 'Founder · Developer', description: 'Website concepts, software builds, and practical code reviews for businesses and creators.', tagline: 'Practical website and software services, powered by thoughtful design and AI-assisted development.', price: 'Practical services for software teams', location: 'Remote — Worldwide', email: 'leonardudoh5@gmail.com', phone: '+2349115936466', phoneDisplay: '+234 911 593 6466', brand: '#FFD700', cv: '/documents/Codernard-Udoh-CV.pdf',
+  owner: 'Leonard Udoh', title: 'Founder · Developer', description: 'Website concepts, software builds, and practical code reviews for businesses and creators.', tagline: 'Practical website and software services, powered by thoughtful design and AI-assisted development.', price: 'Practical services for software teams', location: 'Remote — Worldwide', email: 'support@braverton.com', phone: '+2349115936466', phoneDisplay: '+234 911 593 6466', brand: '#FFD700', cv: '/documents/Codernard-Udoh-CV.pdf',
   liveProjects: [
     {name:'Qveli',description:'A social media platform for creators.',url:process.env.NEXT_PUBLIC_LIVE_QVELI_URL||'',image:'/qveli-logo.svg'},
     {name:'Braverton',description:'An AI software creation platform for planning, building, testing and deploying software.',url:process.env.NEXT_PUBLIC_LIVE_CoderNARDX_URL||'',image:'https://images.unsplash.com/photo-1556761175-b413da4baf72?auto=format&fit=crop&w=1600&q=85'}
