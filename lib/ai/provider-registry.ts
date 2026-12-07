@@ -208,6 +208,7 @@ export async function generateTextWithTools(
       if (wasRunning && !pending.retrySafe) {
         executionState.toolCallCount += 1;
         result = { text: 'This operation was interrupted after it started. Bram did not repeat it because it may already have completed. Check the operation status before requesting another attempt.', isError: true };
+        executionState.toolResults.push({ tool_name: pending.name, success: false, result: result.text });
       } else {
         pending.status = 'running';
         await persistCheckpoint('tool_running');
