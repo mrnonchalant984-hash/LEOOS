@@ -98,9 +98,11 @@ test('Bram visual selection edits real archive files with revision checks', asyn
   assert.match(component, /event\.source !== iframeRef\.current\?\.contentWindow/);
   assert.match(component, /Apply text via Bram/);
   assert.match(component, /action: 'push'/);
-  assert.match(component, /Apply colour via Bram/);
-  assert.match(component, /Apply spacing via Bram/);
-  assert.match(component, /Apply font via Bram/);
+  assert.match(component, /Save colour to source/);
+  assert.match(component, /Save spacing to source/);
+  assert.match(component, /Save font to source/);
+  assert.match(component, /saveVisualStyle/);
+  assert.match(component, /braverton:preview-style/);
   const widget = await read('components/LEOWidget.tsx');
   assert.match(widget, /selected_element: previewElementForRequest/);
   assert.match(widget, /!selectedPreviewElement/);
