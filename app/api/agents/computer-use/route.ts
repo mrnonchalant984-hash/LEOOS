@@ -28,11 +28,27 @@ export async function POST(req: NextRequest) {
 
   const body = await req.json().catch(() => null);
   const task = typeof body?.task === 'string' ? body.task.trim() : '';
+  const projectId = typeof body?.projectId === 'string' ? body.projectId.trim() : typeof body?.project_id === 'string' ? body.project_id.trim() : '';
   const rawUrl = typeof body?.url === 'string' ? body.url.trim() : '';
   if (!task || task.length > MAX_TASK) return NextResponse.json({ error: 'A task of 1–4,000 characters is required.' }, { status: 400 });
+  if (projectId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId)) {
+    return NextResponse.json({ error: 'A valid project ID is required.' }, { status: 400 });
+  }
 
   let url: URL;
-  try { url = new URL(rawUrl); } catch { return NextResponse.json({ error: 'A valid starting URL is required.' }, { status: 400 }); }
+  if (projectId) {
+    const access = await getProjectAccess(ctx.user.id, ctx.profile, projectId, 'read');
+    if (!access) return NextResponse.json({ error: 'Project not found or read access denied.' }, { status: 404 });
+    const { data: preview, error: previewError } = await adminSupabase().from('cloudflare_preview_jobs')
+      .select('deployment_url')
+      .eq('project_id', projectId).eq('user_id', access.user_id).eq('status', 'deployed')
+      .not('deployment_url', 'is', null).order('created_at', { ascending: false }).limit(1).maybeSingle();
+    if (previewError) return NextResponse.json({ error: 'The saved project preview could not be verified.' }, { status: 503 });
+    if (!preview?.deployment_url) return NextResponse.json({ error: 'Create a successful project preview before running browser tests.' }, { status: 409 });
+    try { url = new URL(preview.deployment_url); } catch { return NextResponse.json({ error: 'The saved project preview URL is invalid.' }, { status: 503 }); }
+  } else {
+    try { url = new URL(rawUrl); } catch { return NextResponse.json({ error: 'A valid starting URL is required.' }, { status: 400 }); }
+  }
   if ((projectId && url.protocol !== 'https:') || !['http:', 'https:'].includes(url.protocol) || url.username || url.password ||
       url.hostname === 'localhost' || url.hostname.endsWith('.local') || url.hostname.endsWith('.internal') ||
       /^\d{1,3}(?:\.\d{1,3}){3}$/.test(url.hostname) || url.hostname.includes(':')) {
@@ -40,7 +56,7 @@ export async function POST(req: NextRequest) {
   }
 
   let domains: string[];
-  try { domains = allowedHosts(body?.allowedDomains, url.hostname.toLowerCase()); }
+  try { domains = projectId ? [url.hostname.toLowerCase()] : allowedHosts(body?.allowedDomains, url.hostname.toLowerCase()); }
   catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : 'Invalid allowed host list.' }, { status: 400 }); }
 
   try {
