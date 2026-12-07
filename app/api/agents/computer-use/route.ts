@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import JSZip from 'jszip';
 import { getProfile, adminSupabase } from '@/lib/auth';
+import { getProjectAccess } from '@/lib/project-access';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
 import { queueGitHubRuntimeJob } from '@/lib/runtime/github-actions';
 
@@ -44,14 +45,14 @@ export async function POST(req: NextRequest) {
 
   try {
     const zip = new JSZip();
-    zip.file('runtime-metadata.json', JSON.stringify({ task, url: url.href, allowedDomains: domains }));
+    zip.file('runtime-metadata.json', JSON.stringify({ task, url: url.href, allowedDomains: domains, projectId: projectId || null }));
     const archive = Buffer.from(await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE', compressionOptions: { level: 5 } }));
     const job = await queueGitHubRuntimeJob({
       userId: ctx.user.id,
       kind: 'browser',
       operation: 'computer_use',
       archive,
-      metadata: { source: 'bram_computer_use', url_host: url.hostname, task_summary: task.slice(0, 160) },
+      metadata: { source: 'bram_computer_use', url_host: url.hostname, project_id: projectId || null, task_summary: task.slice(0, 160) },
     });
     try {
       await adminSupabase().from('agent_execution_events').insert({
