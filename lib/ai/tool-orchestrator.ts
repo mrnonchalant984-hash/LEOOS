@@ -325,7 +325,7 @@ export async function createUserAssistantTools(
     const tool = { name: 'bram_computer_use', description: 'Queue a bounded Gemini Computer Use browser task on a temporary GitHub-hosted runner. Requires an explicit browser task and starting URL. The browser is restricted to the starting host and any explicitly supplied allowed_domains. Sensitive actions are blocked; this runner does not yet support interactive approval or resuming a paused action. The tool returns a queued job ID, not a completed result.', inputSchema: { type: 'object', properties: { task: { type: 'string' }, url: { type: 'string' }, allowed_domains: { type: 'array', items: { type: 'string' } } }, required: ['task','url'], additionalProperties: false } };
     tools.push(tool as AssistantTool);
     references.set('bram_computer_use', { kind: 'bram_computer_use' });
-    const status = { name: 'bram_computer_use_status', description: 'Check the owner-scoped status and result of a previously queued Bram browser job. A completed result is only available after GitHub Actions returns it.', inputSchema: { type: 'object', properties: { job_id: { type: 'string' } }, required: ['job_id'], additionalProperties: false } };
+    const status = { name: 'bram_computer_use_status', description: 'Check the signed-in user's own status and result for a previously queued Bram browser job. A completed result is only available after GitHub Actions returns it.', inputSchema: { type: 'object', properties: { job_id: { type: 'string' } }, required: ['job_id'], additionalProperties: false } };
     tools.push(status as AssistantTool);
     references.set('bram_computer_use_status', { kind: 'bram_computer_use_status' });
 
@@ -920,14 +920,14 @@ export async function createUserAssistantTools(
       }
     }
     if (reference.kind === 'bram_computer_use_status') {
-      if (!options?.request || !options.allowComputerUse || agentPolicy?.agentId !== 'bram') return { text: 'Browser job status is available only to Bram for the owner account.', isError: true };
+      if (!options?.request || !options.allowComputerUse || agentPolicy?.agentId !== 'bram') return { text: 'Browser job status is available only to Bram for the signed-in account.', isError: true };
       const jobId = typeof args.job_id === 'string' ? args.job_id : '';
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(jobId)) return { text: 'Provide a valid browser job UUID.', isError: true };
       try { return { text: JSON.stringify(await getAsUser(options.request, `/api/runtime/jobs/${encodeURIComponent(jobId)}`)) }; }
       catch (error) { return { text: error instanceof Error ? error.message : 'Browser job status could not be loaded.', isError: true }; }
     }
     if (reference.kind === 'bram_computer_use') {
-      if (!options?.request || !options.allowComputerUse || agentPolicy?.agentId !== 'bram' || args.confirm === true) return { text: 'Gemini browser execution is available only to Bram for an explicit owner-authorized browser task.', isError: true };
+      if (!options?.request || !options.allowComputerUse || agentPolicy?.agentId !== 'bram' || args.confirm === true) return { text: 'Gemini browser execution is available to Bram for an explicit browser task requested by the signed-in user.', isError: true };
       const task = typeof args.task === 'string' ? args.task.trim().slice(0,4000) : '';
       const url = typeof args.url === 'string' ? args.url.trim() : '';
       const allowedDomains = Array.isArray(args.allowed_domains) ? args.allowed_domains.slice(0,20) : [];
