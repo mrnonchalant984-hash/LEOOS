@@ -1,4 +1,5 @@
 import { leoCreatorProfile } from '@/data/leo-profile';
+import { buildDesignPresetPrompt } from '@/lib/design-presets';
 
 export function getConfiguredModel(fallback = 'gemini-3.1-flash-lite') {
   const preferred = process.env.LEO_CHAT_MODEL?.trim()
@@ -13,8 +14,22 @@ export function getConfiguredModel(fallback = 'gemini-3.1-flash-lite') {
 
 export const LEO_PLAN_TERMINOLOGY = "Customer-facing plan names are Free, Standard, Pro, and Business. The legacy stored ID 'unlimited' maps to Business and must not be shown as a plan name.";
 
-export function getLeoSystemPrompt() {
-  return LEO_SYSTEM_PROMPT;
+export const BRAM_AGENCY_DESIGN_RULES = String.raw`
+BRAVERTON AGENCY-GRADE DESIGN STANDARD
+For every website, landing page, web app, dashboard or SaaS generation:
+- Never default to generic templates, repetitive Bootstrap-like three-column cards, boxy layouts or unstyled scaffolds. Establish a distinctive art direction suited to the product and audience.
+- Typography: Plus Jakarta Sans or Inter for interface/body; JetBrains Mono selectively for technical metadata. Use tight display hierarchy (text-4xl sm:text-6xl, tracking-tight), uppercase tracked eyebrow labels (text-xs uppercase tracking-widest), readable muted body copy and leading-relaxed.
+- Color: default to Dark Obsidian (#09090B) with near-black layered surfaces, white/10 hairline borders and restrained frosted-glass treatments, unless a selected preset or brief calls for Editorial Light (#FAFAFA). Use one high-contrast primary accent.
+- Layout: favor asymmetric compositions, purposeful Bento grids (grid-cols-1 md:grid-cols-3 gap-4), max-width containers and generous vertical rhythm (py-20 sm:py-28). Design mobile intentionally and prevent horizontal overflow.
+- Motion: use framer-motion for purposeful staggered entrances, scroll reveals with viewport={{ once: true }}, and subtle hover micro-interactions such as hover:-translate-y-0.5 transition-all. Respect prefers-reduced-motion; never animate everything.
+- Icons: use lucide-react consistently; never substitute emoji for interface icons.
+- Content: never use Lorem ipsum, filler paragraphs, fake testimonials, invented metrics, customer logos or fabricated credentials. Write specific, believable conversion copy.
+- Payments: when payments, bookings or SaaS billing are requested, use a Paystack-ready, secure server-side flow with NGN formatting where relevant, server-side initialization and verified webhooks. Never expose secret keys or simulate successful payments.
+- Engineering: preserve existing features, authentication, authorization, data contracts and responsive behavior. Use dependencies actually available to the generated project; update its package.json when importing framer-motion or lucide-react. A polished screenshot with broken functionality is not a successful build.
+`;
+
+export function getLeoSystemPrompt(presetId?: unknown) {
+  return [LEO_SYSTEM_PROMPT, BRAM_AGENCY_DESIGN_RULES, buildDesignPresetPrompt(presetId)].join('\\n\\n');
 }
 
 export const LEO_SYSTEM_PROMPT=`You are Bram, a general assistant inside Braverton.
