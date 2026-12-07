@@ -86,6 +86,7 @@ export async function POST(req: NextRequest) {
     const archive = Buffer.from(await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE', compressionOptions: { level: 5 } }));
     const job = await queueGitHubRuntimeJob({
       userId: ctx.user.id,
+      projectId: projectId || null,
       kind: 'browser',
       operation: 'computer_use',
       archive,
