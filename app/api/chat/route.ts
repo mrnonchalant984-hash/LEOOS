@@ -1065,6 +1065,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           ...(toolExecutionState.toolResults.length ? { partial_results: toolExecutionState.toolResults.slice(0, 6) } : {}),
         }, { status: error.statusCode });
       }
+      if (checkpointId && ctx) await releaseCheckpoint(false).catch(() => undefined);
       throw error;
     }
     let customAgentCreditsUsed = 0;
@@ -1185,7 +1186,6 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
     });
   } catch (e) {
     reportFailure(e);
-    if (checkpointId && ctx) await releaseCheckpoint(false).catch(() => undefined);
     if (e instanceof ModelProviderError) {
       return NextResponse.json({ error: e.message }, { status: e.statusCode });
     }
