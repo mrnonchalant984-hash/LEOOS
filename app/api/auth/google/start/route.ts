@@ -7,6 +7,8 @@ const PUBLIC_ORIGIN = 'https://leoos-omega.vercel.app';
 
 function safeNext(value: string | null) {
   return value?.startsWith('/') && !value.startsWith('//') && !value.includes('\\\\')
+    && !/^\\/(?:api|_next|workers?)(?:\\/|$)/i.test(value)
+    && !/(?:^|\\/)preview(?:\\/|$)/i.test(value)
     ? value
     : '/dashboard';
 }
