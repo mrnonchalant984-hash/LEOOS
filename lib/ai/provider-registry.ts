@@ -104,8 +104,8 @@ async function executeProviderTool(
   if (!tool) return { text: 'The model requested tool "' + name + '", but it is not registered for this request. Check request-scoped tool setup and the agent\'s allowed permissions.', isError: true };
   const executionState = state || createToolExecutionState('untracked');
   const safeSummary = (value: unknown) => (value instanceof Error ? value.message : String(value || 'Unknown tool error'))
-    .replace(/(?:Bearer\\s+)[A-Za-z0-9._~+\\/-]+=*/gi, 'Bearer [REDACTED]')
-    .replace(/(?:api[_-]?key|token|secret|password)\\s*[:=]\\s*[^\\s,;]+/gi, '$1=[REDACTED]')
+    .replace(/(?:Bearer\s+)[A-Za-z0-9._~+\/-]+=*/gi, 'Bearer [REDACTED]')
+    .replace(/(?:api[_-]?key|token|secret|password)\s*[:=]\s*[^\s,;]+/gi, '[REDACTED]')
     .slice(0, 400);
   try {
     const result = await executeToolOnce(executionState, name, args, () => executeTool(name, args, signal));
@@ -150,7 +150,10 @@ export async function generateTextWithTools(
 
   const client = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim() || '', httpOptions: { timeout: 30_000 } });
   const system = request.messages.filter(message => message.role === 'system' || message.role === 'developer').map(message => message.content).join('\n\n');
-  const contents: Content[] = providerContents(request.messages, request.images);
+  const executionState = request.executionState || createToolExecutionState('untracked');
+  const contents: Content[] = Array.isArray(executionState.conversation)
+    ? executionState.conversation as Content[]
+    : providerContents(request.messages, request.images);
   const definitions = request.tools.map(tool => ({
     name: tool.name,
     description: tool.description,
