@@ -34,3 +34,14 @@ test('workspace preview exposes project-scoped browser test and screenshot histo
   assert.match(preview, /assertions\.passed/);
   assert.match(preview, /row\.steps\.slice\(0, 4\)/);
 });
+
+test('workspace visual style controls preview immediately and save revisioned CSS source', async () => {
+  const preview = await readFile(new URL('../components/BramWorkspacePreview.tsx', import.meta.url), 'utf8');
+  assert.match(preview, /braverton:preview-style/);
+  assert.match(preview, /saveVisualStyle\('color', editColor\)/);
+  assert.match(preview, /saveVisualStyle\('padding', editPadding\)/);
+  assert.match(preview, /saveVisualStyle\('font-family', editFont\)/);
+  assert.match(preview, /\/visual-edits/);
+  assert.match(preview, /expected_revision/);
+  assert.match(preview, /preview_refresh_required/);
+});
