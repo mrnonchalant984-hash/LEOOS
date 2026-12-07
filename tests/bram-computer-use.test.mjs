@@ -8,9 +8,13 @@ test('Bram browser tasks are available to authenticated users and queued on the 
   const route = await read('app/api/agents/computer-use/route.ts');
   const adapter = await read('lib/runtime/github-actions.ts');
   const orchestrator = await read('lib/ai/tool-orchestrator.ts');
+  const chat = await read('app/api/chat/route.ts');
   assert.doesNotMatch(route, /isPlatformOwner|owner-only/i);
   assert.match(route, /getProfile\(req\)/);
   assert.match(route, /enforceUserRateLimit\(ctx\.user\.id/);
+  assert.match(chat, /const browserWorkflow = Boolean\(ctx && !customAgent && isBrowserTaskIntent\(message\)\)/);
+  assert.match(orchestrator, /available to Bram for an explicit browser task requested by the signed-in user/);
+  assert.doesNotMatch(orchestrator, /owner-authorized browser task|owner account/);
   assert.match(route, /queueGitHubRuntimeJob/);
   assert.match(route, /kind:\s*'browser'/);
   assert.match(route, /operation:\s*'computer_use'/);
