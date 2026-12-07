@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getProfile, adminSupabase } from '@/lib/auth';
+import { getProjectAccess } from '@/lib/project-access';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -7,6 +8,12 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: NextRequest) {
   const auth = await getProfile(req);
   if (!auth) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
+  const projectId = req.nextUrl.searchParams.get('project_id');
+  if (projectId) {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId)) return NextResponse.json({ error: 'Invalid project ID.' }, { status: 400 });
+    const access = await getProjectAccess(auth.user.id, auth.profile, projectId, 'read');
+    if (!access) return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
+  }
   const requested = Number(req.nextUrl.searchParams.get('limit') || 20);
   const limit = Number.isInteger(requested) ? Math.min(50, Math.max(1, requested)) : 20;
   const { data, error } = await adminSupabase().from('private_runtime_jobs')
@@ -14,7 +21,8 @@ export async function GET(req: NextRequest) {
     .eq('owner_id', auth.user.id).eq('kind', 'browser').eq('operation', 'computer_use')
     .order('created_at', { ascending: false }).limit(limit);
   if (error) return NextResponse.json({ error: 'Browser test history is unavailable.' }, { status: 503 });
-  const jobs = await Promise.all((data || []).map(async row => {
+  const scopedRows = projectId ? (data || []).filter(row => row.project_id === projectId) : (data || []);
+  const jobs = await Promise.all(scopedRows.map(async row => {
     const metadata = row.metadata && typeof row.metadata === 'object' && !Array.isArray(row.metadata)
       ? row.metadata as Record<string, unknown> : {};
     let browserResult: Record<string, unknown> | null = null;
