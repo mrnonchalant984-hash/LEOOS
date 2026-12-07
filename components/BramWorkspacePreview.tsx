@@ -305,13 +305,13 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
     setBrowserHistoryBusy(true);
     try {
       const accessToken = await getAccessToken();
-      const response = await fetch('/api/runtime/jobs?limit=30', {
+      const response = await fetch(`/api/runtime/jobs?limit=30&project_id=${encodeURIComponent(projectId)}`, {
         headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
         cache: 'no-store',
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'Browser test history could not be loaded.');
-      setBrowserHistoryRows((Array.isArray(data.jobs) ? data.jobs : []).filter((row: BrowserHistoryRow) => row.project_id === projectId));
+      setBrowserHistoryRows(Array.isArray(data.jobs) ? data.jobs as BrowserHistoryRow[] : []);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Browser test history could not be loaded.');
     } finally {
