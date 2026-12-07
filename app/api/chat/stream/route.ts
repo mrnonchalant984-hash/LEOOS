@@ -30,7 +30,7 @@ function createSafeDeltaEmitter(controller: ReadableStreamDefaultController<Uint
   return {
     push(chunk: string) {
       pending += chunk;
-      const boundary = Math.max(pending.lastIndexOf(' '), pending.lastIndexOf('\\n'), pending.lastIndexOf('\\t'), pending.lastIndexOf('\\r'));
+      const boundary = Math.max(pending.lastIndexOf(' '), pending.lastIndexOf('\n'), pending.lastIndexOf('\t'), pending.lastIndexOf('\r'));
       if (boundary >= 0) {
         emit(pending.slice(0, boundary + 1));
         pending = pending.slice(boundary + 1);
