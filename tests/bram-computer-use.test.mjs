@@ -45,6 +45,7 @@ test('signed runtime callback removes the private task archive after persisting 
   assert.ok(callback.includes("select('id,storage_path,metadata')"));
   assert.match(callback, /screenshot_base64/);
   assert.match(callback, /browser-artifacts/);
+  assert.match(callback, /if \(screenshotPath\) await db\.storage\.from\('leo-files'\)\.remove/);
   const statusRoute = await read('app/api/runtime/jobs/[id]/route.ts');
   assert.match(statusRoute, /createSignedUrl/);
   assert.match(statusRoute, /browser-artifacts/);
