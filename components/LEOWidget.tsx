@@ -2332,7 +2332,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           key={i}
           className={
             m.role === "user"
-              ? "ml-auto max-w-[85%] ml-auto rounded-2xl break-words bg-[var(--gold)] px-4 py-3 text-black"
+              ? "max-w-[85%] ml-auto rounded-2xl break-words bg-[var(--gold)] px-4 py-3 text-black"
               : "max-w-[92%] min-w-0 px-1 py-2 text-zinc-200"
           }
         >
