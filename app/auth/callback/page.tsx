@@ -61,7 +61,7 @@ export default function AuthCallbackPage() {
         if (syncError) throw new Error('Your Google session was created but could not be synchronized. Please sign in again.');
 
         const profileResponse = await fetch('/api/auth/profile', {
-          headers: { Authorization: 'Bearer ' + sessionResult.session.access_token },
+          headers: { Authorization: 'Bearer ' + sessionResult.access_token },
           cache: 'no-store',
         });
         const profileParsed = await readApiResponse<{ user?: { onboarding_completed?: boolean } }>(profileResponse);
