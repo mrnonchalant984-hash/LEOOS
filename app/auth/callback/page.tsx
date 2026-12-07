@@ -45,17 +45,18 @@ export default function AuthCallbackPage() {
           cache: 'no-store',
         });
         const sessionParsed = await readApiResponse<{ session?: { access_token: string; refresh_token: string } }>(sessionResponse);
-        if (!sessionParsed.ok || !sessionParsed.data?.session?.access_token || !sessionParsed.data.session.refresh_token) {
+        const securedSession = sessionParsed.data?.session;
+        if (!sessionParsed.ok || !securedSession?.access_token || !securedSession.refresh_token) {
           throw new Error(sessionParsed.error || 'Your sign-in session could not be secured. Please retry.');
         }
-        const sessionResult = sessionParsed.data;
+        const sessionResult = securedSession;
 
         // The server rotates the refresh token when it secures the session cookie.
         // Keep the browser Supabase client in sync or its next refresh can reuse
         // the now-invalid pre-rotation token.
         const { error: syncError } = await supabase.auth.setSession({
-          access_token: sessionResult.session.access_token,
-          refresh_token: sessionResult.session.refresh_token,
+          access_token: sessionResult.access_token,
+          refresh_token: sessionResult.refresh_token,
         });
         if (syncError) throw new Error('Your Google session was created but could not be synchronized. Please sign in again.');
 
