@@ -53,6 +53,7 @@ import {
   Palette,
   Puzzle,
   Copy,
+  Monitor,
 } from "lucide-react";
 import { createBrowserClient } from "@supabase/ssr";
 import { GoogleGenAI, Modality } from "@google/genai";
