@@ -1,7 +1,10 @@
 "use client";
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { isValidElement, useEffect, useRef, useState, type ReactNode } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import rehypeHighlight from "rehype-highlight";
 import type { FormEvent } from "react";
 import { sharePrivateImage } from "@/lib/client/share-private-media";
 import {
@@ -49,6 +52,7 @@ import {
   Plug,
   Palette,
   Puzzle,
+  Copy,
 } from "lucide-react";
 import { createBrowserClient } from "@supabase/ssr";
 import { GoogleGenAI, Modality } from "@google/genai";
@@ -188,6 +192,41 @@ function friendlyToolActivityLabel(name: string) {
   if (/github|repository/.test(value)) return 'Repository operation';
   if (/project|workspace/.test(value)) return 'Project workspace';
   return 'Connected operation';
+}
+
+
+function MarkdownCodeBlock({ children }: { children: ReactNode }) {
+  const code = isValidElement<{ children?: ReactNode }>(children)
+    ? String(children.props.children ?? "")
+    : typeof children === "string" ? children : "";
+  return <div className="group relative my-3 min-w-0 max-w-full overflow-hidden rounded-xl border border-white/10 bg-[#09090d]">
+    <button type="button" onClick={() => { if (navigator.clipboard?.writeText) void navigator.clipboard.writeText(code); }} aria-label="Copy code" title="Copy code" className="absolute right-2 top-2 z-10 rounded-lg border border-white/10 bg-[#1b1b22] px-2.5 py-1.5 text-[10px] text-zinc-300"><Copy size={12}/> Copy</button>
+    <pre className="m-0 max-w-full overflow-x-auto p-4 pr-20 text-xs leading-6 text-zinc-200">{children}</pre>
+  </div>;
+}
+function BramMarkdown({ content }: { content: string }) {
+  return <div className="leo-markdown min-w-0 break-words text-sm leading-6">
+    <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[[rehypeHighlight, { detect: true, ignoreMissing: true }]]}
+      components={{
+        p: ({ children }) => <p className="mb-3 last:mb-0 whitespace-pre-wrap break-words">{children}</p>,
+        h1: ({ children }) => <h1 className="mb-3 mt-5 text-xl font-bold text-white">{children}</h1>,
+        h2: ({ children }) => <h2 className="mb-2 mt-5 text-lg font-bold text-white">{children}</h2>,
+        h3: ({ children }) => <h3 className="mb-2 mt-4 text-base font-semibold text-white">{children}</h3>,
+        ul: ({ children }) => <ul className="mb-3 ml-5 list-disc space-y-1">{children}</ul>,
+        ol: ({ children }) => <ol className="mb-3 ml-5 list-decimal space-y-1">{children}</ol>,
+        li: ({ children }) => <li className="pl-1">{children}</li>,
+        blockquote: ({ children }) => <blockquote className="my-3 border-l-2 border-violet-400/60 pl-4 text-zinc-400">{children}</blockquote>,
+        a: ({ href, children }) => <a href={href} target="_blank" rel="noopener noreferrer" className="text-sky-300 underline decoration-sky-300/30 underline-offset-2 hover:text-sky-200">{children}</a>,
+        table: ({ children }) => <div className="my-3 max-w-full overflow-x-auto"><table className="w-full border-collapse text-left text-xs">{children}</table></div>,
+        th: ({ children }) => <th className="border border-white/10 bg-white/[.06] px-3 py-2 font-semibold">{children}</th>,
+        td: ({ children }) => <td className="border border-white/10 px-3 py-2 align-top">{children}</td>,
+        pre: ({ children }) => <MarkdownCodeBlock>{children}</MarkdownCodeBlock>,
+        code: ({ className, children, ...props }) => className ? <code className={className} {...props}>{children}</code> : <code className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-sm text-purple-200" {...props}>{children}</code>,
+        hr: () => <hr className="my-4 border-white/10" />,
+      }}>
+      {content}
+    </ReactMarkdown>
+  </div>;
 }
 
 export function LEOWidget({ full = false, initialSessionId = "", embedded = false, initialProjectId = "", initialProjectName = "", initialPrompt = "" }: { full?: boolean; initialSessionId?: string; embedded?: boolean; initialProjectId?: string; initialProjectName?: string; initialPrompt?: string }) {
@@ -2304,14 +2343,14 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           key={i}
           className={
             m.role === "user"
-              ? "ml-auto max-w-[88%] rounded-3xl bg-[var(--gold)] px-4 py-3 text-black"
-              : "max-w-[92%] px-1 py-2 text-zinc-200"
+              ? "ml-auto max-w-[85%] break-words rounded-2xl bg-[var(--gold)] px-4 py-3 text-black"
+              : "max-w-[92%] min-w-0 px-1 py-2 text-zinc-200"
           }
         >
           {m.role === "user" && m.selectedToolLabel && <p className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-black/20 bg-black/10 px-2.5 py-1 text-[11px] font-semibold"><Wrench size={12}/> {m.selectedToolLabel}</p>}
-          <div className="whitespace-pre-wrap text-sm leading-6">
-            {m.content}
-          </div>
+          {m.role === "assistant"
+            ? <BramMarkdown content={m.content} />
+            : <div className="whitespace-pre-wrap break-words text-sm leading-6">{m.content}</div>}
           {m.role === "assistant" && m.integrationCard?.needsConnectionCard && <IntegrationDeploymentCard
             data={m.integrationCard}
             onUpdate={(next) => setMessages(current => current.map((item, itemIndex) => itemIndex === i ? { ...item, integrationCard: next } : item))}
