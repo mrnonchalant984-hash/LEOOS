@@ -159,6 +159,9 @@ test('provider continuation is bounded and the chat route returns partial result
   assert.match(route, /executionState: toolExecutionState/);
   assert.match(route, /partial_results: toolExecutionState\.toolResults/);
   assert.match(route, /request_id: requestId/);
+  const streamRoute = await readFile(new URL('../app/api/chat/stream/route.ts', import.meta.url), 'utf8');
+  assert.match(streamRoute, /x-request-id/);
+  assert.match(streamRoute, /request_id: requestId/);
   assert.match(registry, /executionState\.conversation/);
   assert.match(registry, /executeToolOnce\(executionState/);
   assert.match(registry, /consumeProviderCall\(executionState, 8\)/);
