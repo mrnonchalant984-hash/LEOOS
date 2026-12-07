@@ -843,6 +843,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         const available = await createUserAssistantTools(ctx.user.id, {
           request: req,
           sessionId: typeof session_id === 'string' ? session_id : undefined,
+          requestId,
           userMessage: message,
           allowBuildActions: buildMode,
           allowProjectSave: projectSaveFollowUp,
