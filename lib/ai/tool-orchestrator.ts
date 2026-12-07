@@ -322,7 +322,7 @@ export async function createUserAssistantTools(
     references.set('list_braverton_prices', { kind: 'list_braverton_prices' } as LocalToolReference);
   }
   if (options?.allowComputerUse) {
-    const tool = { name: 'bram_computer_use', description: 'Queue a bounded Gemini Computer Use browser task on a temporary GitHub-hosted runner. Requires an explicit browser task and starting URL. The browser is restricted to the starting host and any explicitly supplied allowed_domains. Sensitive actions are blocked; this runner does not yet support interactive approval or resuming a paused action. The tool returns a queued job ID, not a completed result.', inputSchema: { type: 'object', properties: { task: { type: 'string' }, url: { type: 'string' }, allowed_domains: { type: 'array', items: { type: 'string' } } }, required: ['task','url'], additionalProperties: false } };
+    const tool = { name: "bram_computer_use", description: "Run a bounded browser task on a temporary isolated runner. Provide project_id to test that project’s latest successful Braverton preview, or url to inspect a public website. Project-preview tests are restricted to the saved preview hostname. Sensitive actions are blocked; interactive approval and resume are not yet available. Returns a queued job ID, not a completed result.", inputSchema: { type: "object", properties: { task: { type: "string" }, project_id: { type: "string" }, url: { type: "string" }, allowed_domains: { type: "array", items: { type: "string" } } }, required: ["task"], additionalProperties: false } };
     tools.push(tool as AssistantTool);
     references.set('bram_computer_use', { kind: 'bram_computer_use' });
     const status = { name: 'bram_computer_use_status', description: "Check the signed-in user’s own status and result for a previously queued Bram browser job. A completed result is only available after GitHub Actions returns it.", inputSchema: { type: 'object', properties: { job_id: { type: 'string' } }, required: ['job_id'], additionalProperties: false } };
@@ -930,10 +930,11 @@ export async function createUserAssistantTools(
       if (!options?.request || !options.allowComputerUse || agentPolicy?.agentId !== 'bram' || args.confirm === true) return { text: 'Gemini browser execution is available to Bram for an explicit browser task requested by the signed-in user.', isError: true };
       const task = typeof args.task === 'string' ? args.task.trim().slice(0,4000) : '';
       const url = typeof args.url === 'string' ? args.url.trim() : '';
+      const projectId = typeof args.project_id === 'string' ? args.project_id.trim() : '';
       const allowedDomains = Array.isArray(args.allowed_domains) ? args.allowed_domains.slice(0,20) : [];
-      if (!task || !(url.startsWith('https://') || url.startsWith('http://'))) return { text: 'Provide a browser task and a valid starting URL.', isError: true };
+      if (!task || (!projectId && !(url.startsWith('https://') || url.startsWith('http://')))) return { text: 'Provide a browser task and either a project_id for its saved preview or a valid public starting URL.', isError: true };
       try {
-        const result = await postAsUser(options.request, '/api/agents/computer-use', { task, url, allowedDomains });
+        const result = await postAsUser(options.request, '/api/agents/computer-use', { task, url, projectId, allowedDomains });
         return { text: JSON.stringify(result) };
       } catch (error) {
         return { text: error instanceof Error ? error.message : 'Gemini computer use failed.', isError: true };
