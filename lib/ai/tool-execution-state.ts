@@ -15,13 +15,14 @@ export type ToolExecutionState = {
   /** Bounded partial results returned to the client if final synthesis fails. */
   toolResults: RecordedToolResult[];
   providerCalls: number;
+  toolCallCount: number;
   inputTokens: number;
   outputTokens: number;
   usageReported: boolean;
 };
 
 export function createToolExecutionState(requestId: string): ToolExecutionState {
-  return { requestId, operations: new Map(), toolResults: [], providerCalls: 0, inputTokens: 0, outputTokens: 0, usageReported: false };
+  return { requestId, operations: new Map(), toolResults: [], providerCalls: 0, toolCallCount: 0, inputTokens: 0, outputTokens: 0, usageReported: false };
 }
 
 function stableValue(value: unknown): unknown {
@@ -49,10 +50,17 @@ export async function executeToolOnce(
   name: string,
   args: Record<string, unknown>,
   execute: () => Promise<ToolExecutionResult>,
+  maxExecutions = 6,
 ): Promise<ToolExecutionResult> {
   const key = operationKey(name, args);
   const existing = state.operations.get(key);
   if (existing) return existing;
+  if (state.toolCallCount >= maxExecutions) {
+    const limited = { text: 'Bram reached the per-request tool execution limit. No additional operation was started.', isError: true };
+    state.toolResults.push({ tool_name: name, success: false, result: limited.text });
+    return limited;
+  }
+  state.toolCallCount += 1;
 
   const operation = execute();
   state.operations.set(key, operation);
