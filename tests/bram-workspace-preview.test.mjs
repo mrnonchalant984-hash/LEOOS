@@ -32,4 +32,5 @@ test('workspace preview exposes project-scoped browser test and screenshot histo
   assert.match(preview, /row\.project_id === projectId/);
   assert.match(preview, /Open screenshot evidence/);
   assert.match(preview, /assertions\.passed/);
+  assert.match(preview, /row\.steps\.slice\(0, 4\)/);
 });
