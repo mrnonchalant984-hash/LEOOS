@@ -39,7 +39,7 @@ export async function GET(req: NextRequest) {
       started_at: row.started_at, completed_at: row.completed_at,
       project_id: typeof metadata.project_id === 'string' ? metadata.project_id : null,
       task_summary: typeof metadata.task_summary === 'string' ? metadata.task_summary : '',
-      result: browserResult, screenshot,
+      result: browserResult, steps: Array.isArray(browserResult?.step_log) ? browserResult.step_log : [], screenshot,
     };
   }));
   return NextResponse.json({ jobs }, { headers: { 'Cache-Control': 'private, no-store' } });
