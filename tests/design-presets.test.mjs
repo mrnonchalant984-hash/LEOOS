@@ -50,3 +50,21 @@ test("agency design defaults and generated preview dependency contract are prese
   assert.ok(previewWorker.includes("packageJson.dependencies['framer-motion'] = '^11.18.2'"));
   assert.ok(previewWorker.includes("packageJson.dependencies['lucide-react'] = '^0.468.0'"));
 });
+
+
+test("workspace builder exposes the style selector and sends the selected preset to Bram", async () => {
+  const builder = await readFile(new URL("../components/ide/WorkspaceBuilderSplit.tsx", import.meta.url), "utf8");
+  assert.match(builder, /StylePresetSelector/);
+  assert.match(builder, /design_preset:designPreset/);
+  assert.match(builder, /\[busy,projectId,designPreset\]/);
+});
+
+test("preview theme helpers adapt surfaces to the selected preset and support staggered motion", async () => {
+  const wrapper = await readFile(new URL("../components/preview/PreviewThemeWrapper.tsx", import.meta.url), "utf8");
+  assert.match(wrapper, /PreviewDesignContext\.Provider/);
+  assert.match(wrapper, /JetBrains Mono/);
+  assert.match(wrapper, /color-mix\(in srgb/);
+  assert.match(wrapper, /export function StaggerGroup/);
+  assert.match(wrapper, /staggerChildren/);
+  assert.match(wrapper, /useReducedMotion/);
+});
