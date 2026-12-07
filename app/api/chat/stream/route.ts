@@ -35,6 +35,8 @@ export async function POST(req: NextRequest) {
 
   let body: { session_id?: unknown; message?: unknown; model?: unknown; local_context?: unknown };
   try { body = await req.json(); } catch { return NextResponse.json({ error: 'Invalid request body.' }, { status: 400 }); }
+  const requestId = req.headers.get('x-request-id') || req.headers.get('idempotency-key') || randomUUID();
+  if (!/^[A-Za-z0-9._:-]{1,128}$/.test(requestId)) return NextResponse.json({ error: 'Invalid request ID.' }, { status: 400 });
   const sessionId = typeof body.session_id === 'string' ? body.session_id : '';
   const message = typeof body.message === 'string' ? body.message.trim() : '';
   if (!/^[0-9a-f-]{36}$/i.test(sessionId) || !message || message.length > 20_000) {
@@ -89,7 +91,7 @@ export async function POST(req: NextRequest) {
 
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
-      event(controller, { type: 'start', requestId: randomUUID() });
+      event(controller, { type: 'start', requestId });
       void (async () => {
         try {
           const result = await generateTextStream({ model, messages, signal: generationSignal, temperature: 0.7, maxOutputTokens: 1200 }, () => undefined);
@@ -109,7 +111,8 @@ export async function POST(req: NextRequest) {
         } catch (error) {
           if (!abortController.signal.aborted) {
             const message = error instanceof ModelProviderError ? error.message : 'Bram could not complete the streamed response.';
-            event(controller, { type: 'error', error: message });
+            console.error(JSON.stringify({ event: 'bram.chat.stream_failure', request_id: requestId, error_type: error instanceof Error ? error.name : 'unknown', status_code: error instanceof ModelProviderError ? error.statusCode : 500 }));
+            event(controller, { type: 'error', error: message, request_id: requestId });
           }
         } finally {
           try { controller.close(); } catch { /* Client may have disconnected. */ }
