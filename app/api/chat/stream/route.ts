@@ -14,7 +14,31 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 110;
 
 function event(controller: ReadableStreamDefaultController<Uint8Array>, value: Record<string, unknown>) {
-  controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(value)}\n\n`));
+  try { controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(value)}\n\n`)); return true; }
+  catch { return false; }
+}
+
+function createSafeDeltaEmitter(controller: ReadableStreamDefaultController<Uint8Array>) {
+  let pending = '';
+  let safeText = '';
+  const emit = (value: string) => {
+    const safe = sanitizeBramOutput(value);
+    if (!safe) return;
+    safeText += safe;
+    event(controller, { type: 'delta', text: safe });
+  };
+  return {
+    push(chunk: string) {
+      pending += chunk;
+      const boundary = Math.max(pending.lastIndexOf(' '), pending.lastIndexOf('\\n'), pending.lastIndexOf('\\t'), pending.lastIndexOf('\\r'));
+      if (boundary >= 0) {
+        emit(pending.slice(0, boundary + 1));
+        pending = pending.slice(boundary + 1);
+      }
+    },
+    flush() { if (pending) emit(pending); pending = ''; return safeText; },
+    get text() { return safeText; },
+  };
 }
 
 const sanitizeBramOutput = (text: string, verifiedToolUrls: string[] = []) =>
@@ -94,25 +118,34 @@ export async function POST(req: NextRequest) {
     start(controller) {
       event(controller, { type: 'start', requestId });
       void (async () => {
+        const safeEmitter = createSafeDeltaEmitter(controller);
+        let receivedAnyChunk = false;
+        let responsePersisted = false;
+        const persistAssistant = async (content: string) => {
+          const updated = [...history, { role: 'user' as const, content: message }, { role: 'assistant' as const, content }];
+          const write = chat
+            ? await db.from('chats_v2').update({ messages: updated, updated_at: new Date().toISOString() }).eq('id', sessionId).eq('user_id', ctx.user.id)
+            : await db.from('chats_v2').insert({ id: sessionId, user_id: ctx.user.id, title: message.slice(0, 60), messages: updated, updated_at: new Date().toISOString() });
+          if (write.error) throw new Error('The response streamed, but chat history could not be saved.');
+          responsePersisted = true;
+        };
         try {
           const fallbackModel = getSafeFallbackModel(model, process.env.LEO_FALLBACK_MODEL?.trim());
           const outcome = await generateWithExplicitFallback(
             model,
             fallbackModel,
-            selectedModel => generateTextStream({ model: selectedModel, messages, signal: generationSignal, temperature: 0.7, maxOutputTokens: 1200 }, () => undefined),
+            selectedModel => generateTextStream(
+              { model: selectedModel, messages, signal: generationSignal, temperature: 0.7, maxOutputTokens: 1200 },
+              chunk => { receivedAnyChunk = true; safeEmitter.push(chunk); },
+            ),
             undefined,
-            { shouldFallbackOnError: () => !generationSignal.aborted },
+            { shouldFallbackOnError: () => !generationSignal.aborted && !receivedAnyChunk },
           );
           const result = outcome.result;
           if (abortController.signal.aborted) return;
           if (outcome.fallback_used) console.info(JSON.stringify({ event: 'bram.chat.stream_fallback', request_id: requestId, model: outcome.model }));
-          const safeText = sanitizeBramOutput(result.text);
-          if (safeText && !abortController.signal.aborted) event(controller, { type: 'delta', text: safeText });
-          const updated = [...history, { role: 'user' as const, content: message }, { role: 'assistant' as const, content: safeText }];
-          const write = chat
-            ? await db.from('chats_v2').update({ messages: updated, updated_at: new Date().toISOString() }).eq('id', sessionId).eq('user_id', ctx.user.id)
-            : await db.from('chats_v2').insert({ id: sessionId, user_id: ctx.user.id, title: message.slice(0, 60), messages: updated, updated_at: new Date().toISOString() });
-          if (write.error) throw new Error('The response streamed, but chat history could not be saved.');
+          const safeText = safeEmitter.flush();
+          await persistAssistant(safeText);
           if (result.usage) {
             const { data: usageRow } = await db.from('ai_usage').insert({ user_id: ctx.user.id, feature: 'chat', model: `${result.provider}/${result.model}`, prompt_tokens: result.usage.inputTokens, completion_tokens: result.usage.outputTokens, total_tokens: result.usage.totalTokens, credits_used: 0, metadata: { session_id: sessionId, streamed: true, provider: result.provider, request_status: 'completed' } }).select('id').single();
             if (usageRow) await recordAiUsageFinancials({ aiUsageId: usageRow.id, provider: result.provider, model: result.model, inputTokens: result.usage.inputTokens, outputTokens: result.usage.outputTokens });
@@ -120,9 +153,15 @@ export async function POST(req: NextRequest) {
           event(controller, { type: 'done', usage: result.usage, model: `${result.provider}/${result.model}` });
         } catch (error) {
           if (!abortController.signal.aborted) {
+            let partialSaved = responsePersisted;
+            const partialText = safeEmitter.flush();
+            if (partialText.trim() && !responsePersisted) {
+              try { await persistAssistant(partialText); partialSaved = true; }
+              catch { console.error(JSON.stringify({ event: 'bram.chat.stream_partial_persist_failure', request_id: requestId })); }
+            }
             const message = error instanceof ModelProviderError ? error.message : 'Bram could not complete the streamed response.';
-            console.error(JSON.stringify({ event: 'bram.chat.stream_failure', request_id: requestId, error_type: error instanceof Error ? error.name : 'unknown', status_code: error instanceof ModelProviderError ? error.statusCode : 500 }));
-            event(controller, { type: 'error', error: message, request_id: requestId });
+            console.error(JSON.stringify({ event: 'bram.chat.stream_failure', request_id: requestId, error_type: error instanceof Error ? error.name : 'unknown', status_code: error instanceof ModelProviderError ? error.statusCode : 500, partial_text_preserved: partialSaved }));
+            event(controller, { type: 'error', error: message, request_id: requestId, partial_text_preserved: partialSaved });
           }
         } finally {
           try { controller.close(); } catch { /* Client may have disconnected. */ }
