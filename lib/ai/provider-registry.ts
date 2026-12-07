@@ -2,6 +2,7 @@ import { GoogleGenAI } from '@google/genai';
 import { ModelProviderError, isProviderConfigured, recordModelHealth, resolveModel, type ModelMessage, type ModelProvider } from './model-catalog';
 import { FunctionCallingConfigMode, type Content, type Part } from '@google/genai';
 import { retryProviderRequest } from './provider-retry';
+import { createToolExecutionState, consumeProviderCall, executeToolOnce, type ToolExecutionState } from './tool-execution-state';
 
 export { getDefaultTextModel, getModelProviderStatus, ModelProviderError, resolveModel } from './model-catalog';
 export type { ModelMessage, ModelProvider } from './model-catalog';
@@ -18,6 +19,8 @@ export type TextGenerationRequest = {
   webSearch?: boolean;
   /** Private, owner-verified image attachments for the current user turn. */
   images?: Array<{ mimeType: 'image/png' | 'image/jpeg' | 'image/webp'; data: string }>;
+  /** Shared across Gemini primary/fallback attempts so completed tool work is never discarded. */
+  executionState?: ToolExecutionState;
 };
 export type TextGenerationResult = {
   text: string;
@@ -39,7 +42,7 @@ function normalizeUsage(inputTokens?: number | null, outputTokens?: number | nul
 
 async function withProviderError<T>(provider: ModelProvider, model: string, request: () => Promise<T>, signal?: AbortSignal): Promise<T> {
   try {
-    const result = await retryProviderRequest(request, { signal, maxAttempts: 3, baseDelayMs: 500, maxDelayMs: 2_500 });
+    const result = await retryProviderRequest(request, { signal, maxAttempts: 2, baseDelayMs: 400, maxDelayMs: 1_800 });
     recordModelHealth(model, true);
     return result;
   } catch (error) {
@@ -92,16 +95,39 @@ async function executeProviderTool(
   tools: AssistantTool[],
   executeTool: AssistantToolExecutor,
   signal?: AbortSignal,
+  state?: ToolExecutionState,
 ) {
   if (signal?.aborted) return { text: 'Agent execution timed out or was cancelled. No tool call was started.', isError: true };
   const args = toolArguments(input);
   if (!args) return { text: 'Tool arguments must be a JSON object no larger than 16 KB.', isError: true };
   const tool = tools.find(item => item.name === name);
   if (!tool) return { text: 'The model requested tool "' + name + '", but it is not registered for this request. Check request-scoped tool setup and the agent\'s allowed permissions.', isError: true };
+  const executionState = state || createToolExecutionState('untracked');
+  const safeSummary = (value: unknown) => (value instanceof Error ? value.message : String(value || 'Unknown tool error'))
+    .replace(/(?:Bearer\\s+)[A-Za-z0-9._~+\\/-]+=*/gi, 'Bearer [REDACTED]')
+    .replace(/(?:api[_-]?key|token|secret|password)\\s*[:=]\\s*[^\\s,;]+/gi, '$1=[REDACTED]')
+    .slice(0, 400);
   try {
-    return await executeTool(name, args, signal);
-  } catch {
-    return { text: 'The tool could not be completed. No raw arguments or credentials were logged.', isError: true };
+    const result = await executeToolOnce(executionState, name, args, () => executeTool(name, args, signal));
+    console.info(JSON.stringify({
+      event: 'bram.tool.execution',
+      request_id: executionState.requestId,
+      tool_name: name,
+      status: result.isError ? 'failed' : 'succeeded',
+      ...(result.isError ? { error_summary: safeSummary(result.text) } : {}),
+    }));
+    return result;
+  } catch (error) {
+    const result = { text: 'The tool could not be completed. No raw arguments or credentials were logged.', isError: true };
+    console.error(JSON.stringify({
+      event: 'bram.tool.execution',
+      request_id: executionState.requestId,
+      tool_name: name,
+      status: 'failed',
+      error_type: error instanceof Error ? error.name : 'unknown',
+      error_summary: safeSummary(error),
+    }));
+    return result;
   }
 }
 
@@ -151,6 +177,7 @@ export async function generateTextWithTools(
   };
 
   for (let turn = 0; turn < maxTurns; turn += 1) {
+    if (!consumeProviderCall(executionState, 8)) throw new ModelProviderError('Bram reached the bounded provider-continuation limit. Completed tool results were preserved; retry with a shorter request.', 503);
     const response = await withProviderError('google', resolved.model, () => client.models.generateContent({
       model: resolved.model,
       contents,
@@ -181,11 +208,12 @@ export async function generateTextWithTools(
     // Keep the model's function-call turn immediately before its matching
     // function responses, as required by Gemini's conversation sequencing.
     if (content) contents.push(content);
+    executionState.conversation = contents;
     const resultParts: Part[] = [];
     for (const call of calls) {
       callsMade += 1;
       const result = callsMade <= maxCalls
-        ? await executeProviderTool(call.name || '', call.args, request.tools, request.executeTool, request.signal)
+        ? await executeProviderTool(call.name || '', call.args, request.tools, request.executeTool, request.signal, executionState)
         : { text: 'Tool-call limit reached. No further tools were executed; summarize completed results and tell the user what remains.', isError: true };
       if (result.isError) toolErrors += 1;
       toolCalls.push({ name: call.name || '', success: !result.isError });
@@ -198,16 +226,18 @@ export async function generateTextWithTools(
       });
     }
     contents.push({ role: 'user', parts: resultParts });
+    executionState.conversation = contents;
   }
 
-  if (request.requiredToolName && callsMade === 0) {
+  if (request.requiredToolName && !executionState.toolResults.some(result => result.tool_name === request.requiredToolName && result.success)) {
     throw new ModelProviderError('The selected tool was not called. Please retry or choose another approved tool.', 502);
   }
 
   // If the final permitted tool turn produced no user-facing answer, ask for
   // one text-only synthesis from the already-recorded tool results. This call
   // cannot re-run side effects because no function declarations are supplied.
-  if (!finalText && callsMade > 0) {
+  if (!finalText && (callsMade > 0 || executionState.toolResults.length > 0)) {
+    if (!consumeProviderCall(executionState, 8)) throw new ModelProviderError('Bram preserved the completed tool results but reached its provider-continuation limit before writing the final answer.', 503);
     const response = await withProviderError('google', resolved.model, () => client.models.generateContent({
       model: resolved.model,
       contents,
@@ -232,7 +262,7 @@ export async function generateTextWithTools(
     model: resolved.model,
     provider: 'google',
     usage: usageReported ? normalizeUsage(totalInputTokens, totalOutputTokens) : null,
-    toolCalls,
+    toolCalls: executionState.toolResults.map(result => ({ name: result.tool_name, success: result.success })),
   };
 }
 
