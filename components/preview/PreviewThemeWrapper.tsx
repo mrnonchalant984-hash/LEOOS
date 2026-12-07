@@ -60,14 +60,20 @@ export function BentoGrid({ children, className = "" }: { children: ReactNode; c
   return <div className={`grid grid-cols-1 gap-4 md:grid-cols-3 ${className}`}>{children}</div>;
 }
 
-export function GlassSurface({ children, className = "" }: { children: ReactNode; className?: string }) {
+export function GlassSurface({
+  children,
+  className = "",
+  preset = "dark-obsidian",
+}: {
+  children: ReactNode;
+  className?: string;
+  preset?: DesignPresetId;
+}) {
+  const isLight = preset === "editorial-light";
   return (
     <div
-      className={`rounded-2xl border backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl data-[braverton-theme=editorial-light]:border-zinc-200 data-[braverton-theme=editorial-light]:bg-white/80 data-[braverton-theme=editorial-light]:text-zinc-900 ${className}`}
-      style={{
-        borderColor: "var(--braverton-border)",
-        backgroundColor: "color-mix(in srgb, currentColor 3%, transparent)",
-      }}
+      className={`rounded-2xl border backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl ${isLight ? "border-zinc-200 bg-white/80 text-zinc-900" : "border-white/10 bg-white/[0.03]"} ${className}`}
+      style={{ borderColor: isLight ? "#E4E4E7" : "var(--braverton-border)" }}
     >
       {children}
     </div>
