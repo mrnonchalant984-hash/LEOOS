@@ -5,12 +5,17 @@ import { readFileSync } from 'node:fs';
 const route = readFileSync(new URL('../app/api/agents/computer-use/route.ts', import.meta.url), 'utf8');
 const registry = readFileSync(new URL('../lib/agents/registry.ts', import.meta.url), 'utf8');
 const runtime = readFileSync(new URL('../lib/runtime/github-actions.ts', import.meta.url), 'utf8');
+const chat = readFileSync(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
+const orchestrator = readFileSync(new URL('../lib/ai/tool-orchestrator.ts', import.meta.url), 'utf8');
 
 test('browser and computer-use agents are available to non-owner authenticated accounts', () => {
   assert.match(registry, /\['browser','Browser Agent',[^\n]+,false,\['browser'\],\['read'\],false\]/);
   assert.match(registry, /\['computer-use','Computer Use Agent',[^\n]+,false,\['computer_use'\],\['read'\],false\]/);
   assert.doesNotMatch(route, /isPlatformOwner|owner-only/i);
   assert.match(route, /getProfile\(req\)/);
+  assert.match(chat, /const browserWorkflow = Boolean\(ctx && !customAgent && isBrowserTaskIntent\(message\)\)/);
+  assert.match(orchestrator, /available to Bram for an explicit browser task requested by the signed-in user/);
+  assert.doesNotMatch(orchestrator, /owner-authorized browser task|owner account/);
 });
 
 test('browser runtime remains authenticated, rate-limited and isolated per user', () => {
