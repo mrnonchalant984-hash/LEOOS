@@ -1,7 +1,7 @@
 export type VisualEditStyle = Record<string, string>;
 
-const SELECTOR_PART = String.raw\`[a-z][a-z0-9-]*(?:#[A-Za-z0-9_-]+)?(?::nth-of-type\([1-9][0-9]*\))?\`;
-const SELECTOR_PATTERN = new RegExp(String.raw\`^\${SELECTOR_PART}(?:\s*>\s*\${SELECTOR_PART})*$\`, 'i');
+const SELECTOR_PART = '[a-z][a-z0-9-]*(?:#[A-Za-z0-9_-]+)?(?::nth-of-type\\([1-9][0-9]*\\))?';
+const SELECTOR_PATTERN = new RegExp('^' + SELECTOR_PART + '(?:\\s*>\\s*' + SELECTOR_PART + ')*$', 'i');
 const STYLE_PROPERTIES = new Set([
   'color', 'background-color', 'font-size', 'font-family', 'font-weight',
   'line-height', 'letter-spacing', 'margin', 'padding', 'width', 'height',
