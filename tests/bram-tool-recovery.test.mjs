@@ -52,6 +52,24 @@ test('bounded exponential backoff retries transient provider failures and stops 
   assert.deepEqual(delays, [50, 100]);
 });
 
+
+test('transient socket and fetch failures are retryable but client validation errors are not', async () => {
+  let attempts = 0;
+  const value = await retryProviderRequest(async () => {
+    attempts += 1;
+    if (attempts === 1) throw new TypeError('fetch failed', { cause: { code: 'ECONNRESET' } });
+    return 'network recovered';
+  }, { maxAttempts: 2, baseDelayMs: 50, sleep: async () => {} });
+  assert.equal(value, 'network recovered');
+  assert.equal(attempts, 2);
+  let clientAttempts = 0;
+  await assert.rejects(retryProviderRequest(async () => {
+    clientAttempts += 1;
+    throw { status: 400 };
+  }, { maxAttempts: 3, sleep: async () => {} }));
+  assert.equal(clientAttempts, 1);
+});
+
 test('one failed tool among five successful calls is retained in the request result ledger', async () => {
   const state = createToolExecutionState('bram-request-5');
   for (let i = 0; i < 5; i += 1) {
