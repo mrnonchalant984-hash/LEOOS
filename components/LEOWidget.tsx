@@ -1002,6 +1002,20 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         });
         const d = await r.json();
         if (!r.ok) {
+          const partialResults = Array.isArray(d.partial_results)
+            ? d.partial_results.filter((item: unknown): item is { tool_name: string; success: boolean; result: string } =>
+                Boolean(item && typeof item === 'object' &&
+                  typeof (item as { tool_name?: unknown }).tool_name === 'string' &&
+                  typeof (item as { success?: unknown }).success === 'boolean' &&
+                  typeof (item as { result?: unknown }).result === 'string'))
+            : [];
+          if (partialResults.length) {
+            const preserved = [
+              "Bram couldn't finish the final response, but these tool results were preserved:",
+              ...partialResults.map(item => `\n\n[${item.success ? 'Completed' : 'Failed'}] ${item.tool_name}\n${item.result.slice(0, 2_500)}`),
+            ].join('');
+            setMessages(current => [...current, { role: 'assistant', content: preserved }]);
+          }
           if (/github app|github integration|connect github|install.*github/i.test(String(d.error || ''))) {
             try {
               sessionStorage.setItem('bram:pending-oauth-request', JSON.stringify({
