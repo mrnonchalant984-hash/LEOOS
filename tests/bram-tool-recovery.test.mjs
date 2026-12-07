@@ -124,6 +124,28 @@ test('non-idempotent tool calls are not duplicated within one chat request', asy
 });
 
 
+
+test('only read-only operations receive one bounded retry after a failed result', async () => {
+  const state = createToolExecutionState('bram-safe-retry-1');
+  let reads = 0;
+  const read = () => executeToolOnce(state, 'get_workspace_source_manifest', { project_id: 'p1' }, async () => {
+    reads += 1;
+    return reads === 1 ? { text: 'temporary read failure', isError: true } : { text: 'manifest loaded' };
+  }, 6, true);
+  assert.equal((await read()).isError, true);
+  assert.equal((await read()).text, 'manifest loaded');
+  assert.equal(reads, 2);
+
+  let writes = 0;
+  const write = () => executeToolOnce(state, 'create_project', { name: 'Demo' }, async () => {
+    writes += 1;
+    return { text: 'write outcome uncertain', isError: true };
+  }, 6, false);
+  assert.equal((await write()).isError, true);
+  assert.equal((await write()).isError, true);
+  assert.equal(writes, 1);
+});
+
 test('tool execution budget is global across fallback and cached completed operations remain reusable', async () => {
   const state = createToolExecutionState('bram-tool-budget-1');
   let executions = 0;
