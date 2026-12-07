@@ -9,6 +9,19 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 const MAX_TASK = 4000;
+const ASSERTION_TYPES = new Set(['url_contains', 'title_contains', 'text_visible', 'text_not_visible', 'selector_visible', 'selector_count_min']);
+function validateBrowserAssertions(value: unknown) {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > 20) throw new Error('Provide at most 20 browser assertions.');
+  return value.map((item, index) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) throw new Error('Invalid browser assertion.');
+    const assertion = item as Record<string, unknown>;
+    if (typeof assertion.type !== 'string' || !ASSERTION_TYPES.has(assertion.type)) throw new Error(`Assertion ${index + 1} has an unsupported type.`);
+    if (typeof assertion.value !== 'string' || !assertion.value.trim() || assertion.value.length > 500) throw new Error(`Assertion ${index + 1} requires a value up to 500 characters.`);
+    if (assertion.type === 'selector_count_min' && (!Number.isInteger(assertion.min) || Number(assertion.min) < 0 || Number(assertion.min) > 100)) throw new Error(`Assertion ${index + 1} requires min between 0 and 100.`);
+    return { type: assertion.type, value: assertion.value.trim(), ...(assertion.type === 'selector_count_min' ? { min: assertion.min } : {}) };
+  });
+}
 
 function allowedHosts(value: unknown, startHost: string): string[] {
   if (!Array.isArray(value) || value.length > 19) return [startHost];
@@ -31,6 +44,14 @@ export async function POST(req: NextRequest) {
   const projectId = typeof body?.projectId === 'string' ? body.projectId.trim() : typeof body?.project_id === 'string' ? body.project_id.trim() : '';
   const rawUrl = typeof body?.url === 'string' ? body.url.trim() : '';
   if (!task || task.length > MAX_TASK) return NextResponse.json({ error: 'A task of 1–4,000 characters is required.' }, { status: 400 });
+  let assertions: Array<Record<string, unknown>>;
+  try { assertions = validateBrowserAssertions(body?.assertions); }
+  catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : 'Invalid browser assertions.' }, { status: 400 }); }
+  const requestedViewport = body?.viewport && typeof body.viewport === 'object' ? body.viewport : {};
+  const viewport = {
+    width: Math.min(1920, Math.max(320, Number.isInteger(requestedViewport.width) ? requestedViewport.width : 1280)),
+    height: Math.min(1200, Math.max(240, Number.isInteger(requestedViewport.height) ? requestedViewport.height : 800)),
+  };
   if (projectId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId)) {
     return NextResponse.json({ error: 'A valid project ID is required.' }, { status: 400 });
   }
@@ -61,7 +82,7 @@ export async function POST(req: NextRequest) {
 
   try {
     const zip = new JSZip();
-    zip.file('runtime-metadata.json', JSON.stringify({ task, url: url.href, allowedDomains: domains, projectId: projectId || null }));
+    zip.file('runtime-metadata.json', JSON.stringify({ task, url: url.href, allowedDomains: domains, projectId: projectId || null, assertions, viewport }));
     const archive = Buffer.from(await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE', compressionOptions: { level: 5 } }));
     const job = await queueGitHubRuntimeJob({
       userId: ctx.user.id,
@@ -85,7 +106,7 @@ export async function POST(req: NextRequest) {
       ...job,
       status: 'queued',
       poll_url: '/api/runtime/jobs/' + job.job_id,
-      message: 'Bram browser task was queued on a temporary GitHub-hosted runner. Poll the job URL for its result.',
+      message: 'Bram browser task was queued on a temporary isolated runner. Explicit assertions and viewport evidence are included when requested; poll the job URL for the result.',
     }, { status: 202, headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : 'Browser task could not be queued.' }, { status: 503 });
