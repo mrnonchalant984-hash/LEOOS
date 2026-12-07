@@ -16,13 +16,13 @@ export async function GET(req: NextRequest) {
   }
   const requested = Number(req.nextUrl.searchParams.get('limit') || 20);
   const limit = Number.isInteger(requested) ? Math.min(50, Math.max(1, requested)) : 20;
-  const { data, error } = await adminSupabase().from('private_runtime_jobs')
-    .select('id,kind,operation,status,metadata,result,error,created_at,started_at,completed_at')
-    .eq('owner_id', auth.user.id).eq('kind', 'browser').eq('operation', 'computer_use')
-    .order('created_at', { ascending: false }).limit(limit);
+  let query = adminSupabase().from('private_runtime_jobs')
+    .select('id,kind,operation,status,metadata,result,error,created_at,started_at,completed_at,project_id')
+    .eq('owner_id', auth.user.id).eq('kind', 'browser').eq('operation', 'computer_use');
+  if (projectId) query = query.eq('project_id', projectId);
+  const { data, error } = await query.order('created_at', { ascending: false }).limit(limit);
   if (error) return NextResponse.json({ error: 'Browser test history is unavailable.' }, { status: 503 });
-  const scopedRows = projectId ? (data || []).filter(row => row.project_id === projectId) : (data || []);
-  const jobs = await Promise.all(scopedRows.map(async row => {
+  const jobs = await Promise.all((data || []).map(async row => {
     const metadata = row.metadata && typeof row.metadata === 'object' && !Array.isArray(row.metadata)
       ? row.metadata as Record<string, unknown> : {};
     let browserResult: Record<string, unknown> | null = null;
