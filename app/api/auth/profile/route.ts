@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { adminSupabase, getProfile } from '@/lib/auth';
 
@@ -18,18 +19,23 @@ function profilePayload(context: NonNullable<Awaited<ReturnType<typeof getProfil
 }
 
 export async function GET(req: NextRequest) {
+  const requestId = req.headers.get('x-request-id')?.slice(0, 128) || randomUUID();
   try {
     const context = await getProfile(req);
-    if (!context) return NextResponse.json({ authenticated: false, error: 'Your sign-in session is missing or expired. Please sign in again.' }, { status: 401 });
+    if (!context) return NextResponse.json({ authenticated: false, error: 'Your sign-in session is missing or expired. Please sign in again.', requestId }, { status: 401, headers: { 'Cache-Control': 'no-store', 'X-Request-Id': requestId } });
     return NextResponse.json({ authenticated: true, user: profilePayload(context) }, {
-      headers: { 'Cache-Control': 'private, no-store' },
+      headers: { 'Cache-Control': 'private, no-store', 'X-Request-Id': requestId },
     });
   } catch (error) {
-    console.error('Authenticated profile lookup failed:', error instanceof Error ? error.message : error);
+    const diagnosticCode = error && typeof error === 'object' && 'code' in error && typeof error.code === 'string'
+      ? error.code.slice(0, 40) : 'PROFILE_RESOLUTION_FAILED';
+    console.error(JSON.stringify({ event: 'auth.profile.lookup_failed', request_id: requestId, diagnostic_code: diagnosticCode }));
     return NextResponse.json({
+      authenticated: true,
       error: 'Your sign-in succeeded, but the account profile service is temporarily unavailable. Please retry shortly.',
       code: 'PROFILE_LOOKUP_UNAVAILABLE',
-    }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
+      requestId,
+    }, { status: 503, headers: { 'Cache-Control': 'no-store', 'X-Request-Id': requestId } });
   }
 }
 
