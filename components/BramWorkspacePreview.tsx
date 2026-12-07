@@ -351,7 +351,7 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
   }, [autoCreateVersion, busy, pending, preview?.created_at, createPreview]);
 
   return (
-    <aside className="flex min-h-[380px] min-w-0 flex-col border-t border-white/10 bg-[#f1f3f7] text-slate-900 lg:min-h-0 lg:w-[46%] lg:border-l lg:border-t-0">
+    <aside className="flex h-full min-h-0 min-w-0 flex-col border-t border-white/10 bg-[#f1f3f7] text-slate-900 lg:w-[46%] lg:border-l lg:border-t-0">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 py-3">
         <div className="min-w-0">
           <p className="text-[10px] font-semibold uppercase tracking-[.14em] text-indigo-500">Live workspace</p>
@@ -403,10 +403,10 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
       </section>}
       {error && <div role="alert" className="border-b border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">{error}</div>}
       {shareUrl && <div className="border-b border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-950"><span className="font-semibold">Share link created:</span> <a className="break-all underline" href={shareUrl} target="_blank" rel="noreferrer">{shareUrl}</a></div>}
-      <div className="flex min-h-[320px] flex-1 items-center justify-center overflow-auto p-3 sm:p-4">
+      <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-3 sm:p-4">
         {url ? (
-          <div className={'h-full min-h-[320px] overflow-hidden rounded-xl border border-slate-300 bg-white shadow-lg ' + (viewport === 'mobile' ? 'w-[390px] max-w-full' : 'w-full')}>
-            <iframe ref={iframeRef} title={projectName + ' live preview'} src={url} loading="lazy" onLoad={() => void sendPreviewDataCapability()} sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" className="h-full min-h-[320px] w-full bg-white"/>
+          <div className={'h-full min-h-[180px] overflow-hidden rounded-xl border border-slate-300 bg-white shadow-lg ' + (viewport === 'mobile' ? 'w-[390px] max-w-full' : 'w-full')}>
+            <iframe ref={iframeRef} title={projectName + ' live preview'} src={url} loading="lazy" onLoad={() => void sendPreviewDataCapability()} sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" className="h-full min-h-[180px] w-full bg-white"/>
           </div>
         ) : (
           <div className="max-w-sm text-center">
