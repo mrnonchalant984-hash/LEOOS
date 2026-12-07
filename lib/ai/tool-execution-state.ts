@@ -6,6 +6,8 @@ export type RecordedToolResult = {
   result: string;
 };
 
+export type PendingToolCall = { name: string; args: Record<string, unknown>; id?: string; retrySafe: boolean; status: 'pending' | 'running' };
+
 export type ToolExecutionState = {
   requestId: string;
   /** Gemini conversation, including every function call and its matching response. */
@@ -14,6 +16,10 @@ export type ToolExecutionState = {
   operations: Map<string, { promise: Promise<ToolExecutionResult>; attempts: number; retrySafe: boolean }>;
   /** Bounded partial results returned to the client if final synthesis fails. */
   toolResults: RecordedToolResult[];
+  /** Calls persisted before execution; running non-read operations are ambiguous after interruption. */
+  pendingToolCalls: PendingToolCall[];
+  /** Function responses accumulated for the current Gemini tool-call turn. */
+  pendingResultParts: unknown[];
   providerCalls: number;
   toolCallCount: number;
   inputTokens: number;
@@ -22,7 +28,7 @@ export type ToolExecutionState = {
 };
 
 export function createToolExecutionState(requestId: string): ToolExecutionState {
-  return { requestId, operations: new Map(), toolResults: [], providerCalls: 0, toolCallCount: 0, inputTokens: 0, outputTokens: 0, usageReported: false };
+  return { requestId, operations: new Map(), toolResults: [], pendingToolCalls: [], pendingResultParts: [], providerCalls: 0, toolCallCount: 0, inputTokens: 0, outputTokens: 0, usageReported: false };
 }
 
 function stableValue(value: unknown): unknown {
@@ -87,5 +93,20 @@ export async function executeToolOnce(
 export function consumeProviderCall(state: ToolExecutionState, maxCalls = 8) {
   if (state.providerCalls >= maxCalls) return false;
   state.providerCalls += 1;
+  return true;
+}
+
+
+export function restoreToolExecutionState(state: ToolExecutionState, snapshot: Record<string, unknown>) {
+  if (snapshot.version !== 1 || !Array.isArray(snapshot.conversation) || !Array.isArray(snapshot.toolResults)) return false;
+  if (snapshot.toolResults.some(item => !item || typeof item !== 'object' || typeof (item as Record<string, unknown>).tool_name !== 'string' || typeof (item as Record<string, unknown>).success !== 'boolean' || typeof (item as Record<string, unknown>).result !== 'string')) return false;
+  if (snapshot.pendingToolCalls !== undefined && (!Array.isArray(snapshot.pendingToolCalls) || snapshot.pendingToolCalls.some(item => !item || typeof item !== 'object' || typeof (item as Record<string, unknown>).name !== 'string' || !['pending', 'running'].includes(String((item as Record<string, unknown>).status))))) return false;
+  if (snapshot.pendingResultParts !== undefined && !Array.isArray(snapshot.pendingResultParts)) return false;
+  state.conversation = snapshot.conversation;
+  state.toolResults = (snapshot.toolResults as RecordedToolResult[]).slice(0, 40);
+  state.pendingToolCalls = (Array.isArray(snapshot.pendingToolCalls) ? snapshot.pendingToolCalls : []) as PendingToolCall[];
+  state.pendingResultParts = Array.isArray(snapshot.pendingResultParts) ? snapshot.pendingResultParts : [];
+  state.providerCalls = Number.isInteger(snapshot.providerCalls) ? Math.max(0, Math.min(8, Number(snapshot.providerCalls))) : 0;
+  state.toolCallCount = Number.isInteger(snapshot.toolCallCount) ? Math.max(0, Math.min(12, Number(snapshot.toolCallCount))) : 0;
   return true;
 }
