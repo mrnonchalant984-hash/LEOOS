@@ -16,10 +16,11 @@ export function PreviewThemeWrapper({
   className?: string;
 }) {
   const theme = getDesignPreset(preset);
+  const isLight = preset === "editorial-light";
   const style = {
     backgroundColor: theme.tokens.background,
     color: theme.tokens.foreground,
-    fontFamily: `"${theme.tokens.font}", Inter, sans-serif`,
+    fontFamily: `"${theme.tokens.font}", Inter, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif`,
     "--braverton-accent": theme.tokens.accent,
     "--braverton-border": theme.tokens.border,
     "--braverton-muted": theme.tokens.muted,
