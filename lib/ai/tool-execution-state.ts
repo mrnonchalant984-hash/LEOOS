@@ -11,7 +11,7 @@ export type ToolExecutionState = {
   /** Gemini conversation, including every function call and its matching response. */
   conversation?: unknown[];
   /** Per-request operation cache. A state-changing operation is never replayed during fallback. */
-  operations: Map<string, Promise<ToolExecutionResult>>;
+  operations: Map<string, { promise: Promise<ToolExecutionResult>; attempts: number; retrySafe: boolean }>;
   /** Bounded partial results returned to the client if final synthesis fails. */
   toolResults: RecordedToolResult[];
   providerCalls: number;
@@ -51,10 +51,21 @@ export async function executeToolOnce(
   args: Record<string, unknown>,
   execute: () => Promise<ToolExecutionResult>,
   maxExecutions = 6,
+  retrySafe = false,
 ): Promise<ToolExecutionResult> {
   const key = operationKey(name, args);
   const existing = state.operations.get(key);
-  if (existing) return existing;
+  if (existing) {
+    let previous: ToolExecutionResult;
+    try { previous = await existing.promise; }
+    catch { previous = { text: 'The previous tool attempt failed before returning a result.', isError: true }; }
+    if (!previous.isError || !existing.retrySafe || !retrySafe || existing.attempts >= 2) return previous;
+    const retryPromise = execute();
+    state.operations.set(key, { promise: retryPromise, attempts: existing.attempts + 1, retrySafe: true });
+    const retried = await retryPromise;
+    state.toolResults.push({ tool_name: name, success: !retried.isError, result: retried.text.slice(0, 12_000) });
+    return retried;
+  }
   if (state.toolCallCount >= maxExecutions) {
     const limited = { text: 'Bram reached the per-request tool execution limit. No additional operation was started.', isError: true };
     state.toolResults.push({ tool_name: name, success: false, result: limited.text });
@@ -63,7 +74,7 @@ export async function executeToolOnce(
   state.toolCallCount += 1;
 
   const operation = execute();
-  state.operations.set(key, operation);
+  state.operations.set(key, { promise: operation, attempts: 1, retrySafe });
   const result = await operation;
   state.toolResults.push({
     tool_name: name,
