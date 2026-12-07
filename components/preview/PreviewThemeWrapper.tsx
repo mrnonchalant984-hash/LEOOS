@@ -1,8 +1,10 @@
 "use client";
 
-import type { CSSProperties, ReactNode } from "react";
+import { createContext, useContext, type CSSProperties, type ReactNode } from "react";
 import { motion, useReducedMotion, type Variants } from "framer-motion";
 import { getDesignPreset, type DesignPresetId } from "@/lib/design-presets";
+
+const PreviewDesignContext = createContext<DesignPresetId>("dark-obsidian");
 
 export function PreviewThemeWrapper({
   children,
@@ -14,7 +16,6 @@ export function PreviewThemeWrapper({
   className?: string;
 }) {
   const theme = getDesignPreset(preset);
-  const isLight = preset === "editorial-light";
   const style = {
     backgroundColor: theme.tokens.background,
     color: theme.tokens.foreground,
@@ -26,6 +27,7 @@ export function PreviewThemeWrapper({
   } as CSSProperties;
 
   return (
+    <PreviewDesignContext.Provider value={preset}>
     <div
       data-braverton-theme={preset}
       style={style}
@@ -49,6 +51,7 @@ export function PreviewThemeWrapper({
       </div>
       <div className="relative mx-auto w-full max-w-[1440px]">{children}</div>
     </div>
+    </PreviewDesignContext.Provider>
   );
 }
 
@@ -60,15 +63,8 @@ export function BentoGrid({ children, className = "" }: { children: ReactNode; c
   return <div className={`grid grid-cols-1 gap-4 md:grid-cols-3 ${className}`}>{children}</div>;
 }
 
-export function GlassSurface({
-  children,
-  className = "",
-  preset = "dark-obsidian",
-}: {
-  children: ReactNode;
-  className?: string;
-  preset?: DesignPresetId;
-}) {
+export function GlassSurface({ children, className = "" }: { children: ReactNode; className?: string }) {
+  const preset = useContext(PreviewDesignContext);
   const isLight = preset === "editorial-light";
   return (
     <div
