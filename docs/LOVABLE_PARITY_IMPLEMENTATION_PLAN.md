@@ -2,13 +2,13 @@
 
 Status: implementation plan; not a claim of feature completion.
 Target branch: feat/lovable-parity-foundation
-Baseline inspected: public main branch, 7 Dec 2026.
+Baseline inspected: PR #75 feature branch and private runtime repository, 7 Dec 2026.
 
 ## Baseline evidence
 
 - The workspace preview UI already has desktop/mobile viewports, element selection messages, revision/history controls, and a source-edit handoff to Bram.
-- The preview API persists and reads Cloudflare preview jobs, but its current publishing path validates a constrained set of static assets. The UI and route must not present this as a full persistent Next.js/server runtime.
-- The Cloudflare preview configuration is gated by an enable flag, Pages project name, and cron secret.
+- The preview pipeline already supports both bounded static assets and Next.js source builds through OpenNext on Cloudflare Workers. It queues project-scoped jobs, deploys a deterministic Worker URL, health-checks it, captures runtime logs on failures, and persists lease/retry state. This is more than static-only hosting. However, no evidence yet proves hot reload, persistent development processes, user-managed runtime environment bindings, durable application data across rebuilds, or end-to-end Next.js server-route/database behavior in the connected Cloudflare account.
+- The Cloudflare Worker preview configuration is gated by an enable flag, Worker name prefix, and cron secret; the scheduled GitHub Actions worker also needs Cloudflare account/token secrets. Runtime availability and applied migration state must be verified before enabling it.
 - The browser-agent adapter explicitly rejects persistent sessions, interactive approvals, continuation, and session deletion. It queues bounded hosted jobs instead.
 - Gemini tool execution has bounded multi-turn calls and transient provider retries. Tool execution is request-local in the inspected provider registry; durable replay/recovery must be verified and implemented at the orchestration/persistence boundary.
 - Agent manager persists a single execution metadata object on agent_runs. That is useful diagnostics, but is not yet evidence of a complete append-only, replayable event history.
@@ -16,13 +16,15 @@ Baseline inspected: public main branch, 7 Dec 2026.
 
 ## P0 — close core product gaps
 
-### 1. Persistent full-stack preview runtime
-- Add isolated per-workspace runtime environments for supported frameworks, beginning with Next.js.
-- Preserve files, process state, environment configuration, runtime logs, and preview URL across refreshes.
-- Support install/start/build lifecycle, hot reload, health checks, timeout/idle cleanup, and recoverable job states.
-- Keep static preview as an explicit fallback, never silently label it full-stack.
+### 1. Complete the existing full-stack preview runtime
+- Preserve and harden the existing OpenNext-to-Cloudflare-Workers Next.js build/deploy path; do not replace it with a static-only implementation.
+- Add a real staging fixture with a dynamic server route, server-rendered data, and a safe database-backed test flow; verify actual Cloudflare runtime behavior before claiming full-stack support.
+- Define secure per-project runtime bindings for non-secret preview configuration and explicitly approved test-only secrets; never copy production service-role keys or user credentials into public preview source or build logs.
+- Add preview refresh/version semantics, deployment/build history, runtime diagnostics surfaced in the workspace UI, and deterministic cleanup/rollback for obsolete preview Workers.
+- Evaluate hot reload separately: current jobs build and deploy a project-scoped Worker, but a persistent development process is not established by this architecture. Add it only with an isolated sandbox and explicit resource/egress limits.
+- Keep static preview as an explicit supported fallback, never silently label it a full-stack runtime.
 - Enforce per-user quotas, resource limits, network egress policy, and secret isolation.
-- Acceptance: create a Next.js app with a server route and database-backed page; refresh the preview; verify server route, logs, and state persist; terminate/restart worker and recover; verify failure states are visible and accurate.
+- Acceptance: deploy a Next.js fixture with a dynamic route and a test-only database connection; verify SSR, route handlers, refresh behavior, logs, and data isolation; redeploy and roll back; confirm cleanup, lease recovery, and truthful failed/pending/deployed states.
 
 ### 2. Direct visual editing
 - Add a safe in-preview selection/edit overlay for text, spacing, typography, colour, sizing, alignment, and image replacement.
