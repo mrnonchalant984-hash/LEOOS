@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { randomUUID } from 'node:crypto';
 import { getLeoSystemPrompt } from '@/lib/leo-system-prompt';
 import { generateTextStream, getDefaultTextModel, ModelProviderError, type ModelMessage } from '@/lib/ai/provider-registry';
+import { generateWithExplicitFallback, getSafeFallbackModel } from '@/lib/ai/provider-fallback';
 import { getProfile, adminSupabase, isPlatformOwner } from '@/lib/auth';
 import { getEffectiveUserPlan } from '@/lib/plan-access';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
@@ -94,8 +95,17 @@ export async function POST(req: NextRequest) {
       event(controller, { type: 'start', requestId });
       void (async () => {
         try {
-          const result = await generateTextStream({ model, messages, signal: generationSignal, temperature: 0.7, maxOutputTokens: 1200 }, () => undefined);
+          const fallbackModel = getSafeFallbackModel(model, process.env.LEO_FALLBACK_MODEL?.trim());
+          const outcome = await generateWithExplicitFallback(
+            model,
+            fallbackModel,
+            selectedModel => generateTextStream({ model: selectedModel, messages, signal: generationSignal, temperature: 0.7, maxOutputTokens: 1200 }, () => undefined),
+            undefined,
+            { shouldFallbackOnError: () => !generationSignal.aborted },
+          );
+          const result = outcome.result;
           if (abortController.signal.aborted) return;
+          if (outcome.fallback_used) console.info(JSON.stringify({ event: 'bram.chat.stream_fallback', request_id: requestId, model: outcome.model }));
           const safeText = sanitizeBramOutput(result.text);
           if (safeText && !abortController.signal.aborted) event(controller, { type: 'delta', text: safeText });
           const updated = [...history, { role: 'user' as const, content: message }, { role: 'assistant' as const, content: safeText }];
