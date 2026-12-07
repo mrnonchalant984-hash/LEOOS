@@ -40,7 +40,8 @@ Baseline inspected: PR #75 feature branch and private runtime repository, 7 Dec 
 - Persist test steps, artifacts, errors, and reproducible run receipts.
 - Current first slice: Bram can now target a project ID and the server resolves that project's latest successfully deployed preview after checking the caller's project read access. The preview hostname becomes the entire allowlist; a caller cannot widen it with `allowed_domains`. Public-site research remains a separate URL-based mode.
 - Current runtime diagnostics capture bounded console errors, uncaught page errors, failed requests, HTTP errors, viewport metadata, and screenshot status. Secret redaction patterns were corrected and regression assertions added.
-- Still missing: persistent/resumable sessions, a proper test-run/test-step data model, assertions and structured test scripts, screenshot artifacts exposed in the workspace UI, responsive viewport selection from the request, and interactive approval/resume.
+- New browser-testing slice on PR #75 and companion runtime PR #5: up to 20 deterministic assertions (`url_contains`, `title_contains`, visible/not-visible text, selector visibility, minimum selector count); bounded responsive viewport requests; failed assertions produce failed job status; final JPEG screenshots are persisted in private `leo-files` storage and exposed through one-hour owner-scoped signed URLs; an owner-scoped browser-history API and Bram history tool list recent runs and evidence.
+- Still missing: persistent interactive/resumable browser contexts, a first-class test-run/test-step event model with per-step screenshots, screenshot history surfaced directly in the workspace UI, and safe interactive approval/resume. Current jobs still run in ephemeral GitHub-hosted runners.
 - Acceptance: run a scripted flow against a test app, capture desktop/mobile screenshots, assert form behavior, report console/network errors, and resume a paused safe session.
 
 ### 4. Durable Bram execution
@@ -86,8 +87,9 @@ Baseline inspected: PR #75 feature branch and private runtime repository, 7 Dec 
 
 - Repository: mrnonchalant984-hash/LEOOS; default branch main. Current implementation branch: `fix/bram-markdown-mobile-ui` (PR #75).
 - Browser access is available to authenticated users, with per-user rate limits and user-scoped runtime jobs. Anonymous access remains denied.
+- Browser assertions and viewport settings are validated server-side and in the trusted runner. Assertion failures make the run fail. Final screenshots are stored privately and exposed only through short-lived signed URLs after owner-scoped job checks. Bram can query recent browser test history.
 - The browser tool supports project-scoped testing of the latest successfully deployed preview, guarded by project read access and a hostname-only allowlist. Public-site inspection remains separately supported.
-- The private runtime runner records bounded console, page, request, and HTTP diagnostics and screenshot-capture status. The diagnostic redaction regexes have regression coverage.
+- The private runtime runner records bounded console, page, request, and HTTP diagnostics; supports deterministic assertions and responsive viewport bounds; and persists a final JPEG screenshot privately for each run. Signed screenshot access and an account-scoped browser history API are implemented. The diagnostic redaction regexes have regression coverage.
 - Direct visual editing remains a source-edit handoff through Bram; an immediate local overlay-to-source patch editor is not yet implemented.
 - The existing OpenNext/Cloudflare Worker preview pipeline is retained. Full-stack SSR/database behavior, project environment bindings, rollback, and cleanup still require connected staging proof.
 - Durable replay/recovery, plan mode/parallel drafts, robust GitHub conflict resolution, integrated security/quality scans, and expanded collaboration/operations remain incomplete.
