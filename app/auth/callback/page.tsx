@@ -3,9 +3,11 @@
 import { useEffect, useState } from 'react';
 import { createBrowserClient } from '@supabase/ssr';
 import { LoaderCircle } from 'lucide-react';
+import { readApiResponse } from '@/lib/api-response';
 
 function safeNext(value: string | null) {
   return value?.startsWith('/') && !value.startsWith('//') && !value.includes('\\') && value !== '/getting-started'
+    && !/^\/(?:api|_next|workers?)(?:\/|$)/i.test(value) && !/(?:^|\/)preview(?:\/|$)/i.test(value)
     ? value
     : '/dashboard';
 }
@@ -42,10 +44,11 @@ export default function AuthCallbackPage() {
           body: JSON.stringify(exchangeResult.session),
           cache: 'no-store',
         });
-        const sessionResult = await sessionResponse.json().catch(() => ({}));
-        if (!sessionResponse.ok || !sessionResult.session?.access_token || !sessionResult.session?.refresh_token) {
-          throw new Error(sessionResult.error || 'Your sign-in session could not be secured. Please try again.');
+        const sessionParsed = await readApiResponse<{ session?: { access_token: string; refresh_token: string } }>(sessionResponse);
+        if (!sessionParsed.ok || !sessionParsed.data?.session?.access_token || !sessionParsed.data.session.refresh_token) {
+          throw new Error(sessionParsed.error || 'Your sign-in session could not be secured. Please retry.');
         }
+        const sessionResult = sessionParsed.data;
 
         // The server rotates the refresh token when it secures the session cookie.
         // Keep the browser Supabase client in sync or its next refresh can reuse
@@ -60,9 +63,9 @@ export default function AuthCallbackPage() {
           headers: { Authorization: 'Bearer ' + sessionResult.session.access_token },
           cache: 'no-store',
         });
-        const profileResult = await profileResponse.json().catch(() => ({}));
-        if (!profileResponse.ok || !profileResult.user) throw new Error(profileResult.error || 'Your profile could not be checked.');
-        const destination = profileResult.user.onboarding_completed === true
+        const profileParsed = await readApiResponse<{ user?: { onboarding_completed?: boolean } }>(profileResponse);
+        if (!profileParsed.ok || !profileParsed.data?.user) throw new Error(profileParsed.error || 'Your profile could not be checked. Please retry.');
+        const destination = profileParsed.data.user.onboarding_completed === true
           ? safeNext(new URLSearchParams(window.location.search).get('next'))
           : '/getting-started';
         window.location.replace(destination);
