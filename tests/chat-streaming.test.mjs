@@ -9,7 +9,8 @@ const widget = await readFile(new URL('../components/LEOWidget.tsx', import.meta
 test('Gemini streaming uses provider chunks and captures final usage without faking token reveal', () => {
   assert.match(provider, /generateContentStream\(/);
   assert.match(provider, /for await \(const chunk of stream\)/);
-  assert.match(provider, /onText\(text\)/);
+  assert.match(provider, /retryStreamBeforeFirstChunk/);
+  assert.match(provider, /emit\(text\)/);
   assert.match(provider, /normalizeUsage\(inputTokens, outputTokens\)/);
 });
 
