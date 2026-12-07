@@ -96,6 +96,7 @@ async function executeProviderTool(
   executeTool: AssistantToolExecutor,
   signal?: AbortSignal,
   state?: ToolExecutionState,
+  maxExecutions = 6,
 ) {
   if (signal?.aborted) return { text: 'Agent execution timed out or was cancelled. No tool call was started.', isError: true };
   const args = toolArguments(input);
@@ -108,7 +109,7 @@ async function executeProviderTool(
     .replace(/(?:api[_-]?key|token|secret|password)\s*[:=]\s*[^\s,;]+/gi, '[REDACTED]')
     .slice(0, 400);
   try {
-    const result = await executeToolOnce(executionState, name, args, () => executeTool(name, args, signal));
+    const result = await executeToolOnce(executionState, name, args, () => executeTool(name, args, signal), maxExecutions);
     console.info(JSON.stringify({
       event: 'bram.tool.execution',
       request_id: executionState.requestId,
@@ -217,9 +218,7 @@ export async function generateTextWithTools(
     const resultParts: Part[] = [];
     for (const call of calls) {
       callsMade += 1;
-      const result = callsMade <= maxCalls
-        ? await executeProviderTool(call.name || '', call.args, request.tools, request.executeTool, request.signal, executionState)
-        : { text: 'Tool-call limit reached. No further tools were executed; summarize completed results and tell the user what remains.', isError: true };
+      const result = await executeProviderTool(call.name || '', call.args, request.tools, request.executeTool, request.signal, executionState, maxCalls);
       if (result.isError) toolErrors += 1;
       toolCalls.push({ name: call.name || '', success: !result.isError });
       resultParts.push({
