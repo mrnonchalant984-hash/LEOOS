@@ -8,6 +8,7 @@ const landing = read('../app/page.tsx');
 const preview = read('../components/BravertonWorkspacePreview.tsx');
 const avatar = read('../components/CodaAvatar.tsx');
 const pkg = JSON.parse(read('../package.json'));
+const site = read('../data/site.ts');
 
 test('Bram assistant renders Markdown, GFM, highlighted code and copy controls', () => {
   assert.match(widget, /from "react-markdown"/);
@@ -24,7 +25,7 @@ test('Bram assistant renders Markdown, GFM, highlighted code and copy controls',
 });
 
 test('Bram mobile chat layout constrains bubbles, feed, header and shortcut strip', () => {
-  assert.match(widget, /max-w-\[85%\] break-words rounded-2xl/);
+  assert.match(widget, /max-w-\[85%\] ml-auto rounded-2xl break-words/);
   assert.match(widget, /px-4 pt-4 pb-6 md:px-8/);
   assert.match(widget, /max-w-\[140px\] truncate text-sm sm:max-w-\[260px\]/);
   assert.match(widget, /hidden shrink-0 items-center gap-2 rounded-lg[\s\S]*?sm:flex/);
@@ -66,9 +67,13 @@ test('real project preview fills its panel without forcing a clipped 380px mobil
 });
 
 test('Markdown tables scroll horizontally on mobile without shrinking columns', () => {
-  assert.match(widget, /table: \(\{ children \}\) => <div className="overflow-x-auto w-full my-4"><table className="min-w-\[600px\] w-full border-collapse text-left text-xs">/);
+  assert.match(widget, /table: \(\{ children \}\) => <div className="overflow-x-auto w-full my-4 rounded-xl border border-white\/10"><table className="min-w-\[600px\] w-full border-collapse text-left text-sm">/);
 });
 
 test('internal Markdown links render as muted non-clickable text', () => {
   assert.match(widget, /href\?\.startsWith\("internal:"\) \? <span className="text-zinc-400">\{children\}<\/span> : <a href=\{href\}/);
+});
+
+test('global footer uses the Braverton support email', () => {
+  assert.match(site, /email: 'support@braverton\.com'/);
 });
