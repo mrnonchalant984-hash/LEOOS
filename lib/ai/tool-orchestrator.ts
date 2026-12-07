@@ -272,6 +272,7 @@ type LeoBuildToolOptions = {
   allowPlatformWrites?: boolean;
   approvedPlatformProposal?: string;
   sessionId?: string;
+  requestId?: string;
 };
 
 type AgentToolPolicy = {
@@ -1273,7 +1274,7 @@ function githubToolAuditMetadata(name: string, args: Record<string, unknown>, re
 }
 
   const executeWithLifecycle: AssistantToolExecutor = async (name, args, signal) => {
-    const requestId = randomUUID();
+    const requestId = options?.requestId || randomUUID();
     const sessionId = options?.sessionId;
     const persist = async (eventType: 'started' | 'completed' | 'failed', status: 'running' | 'succeeded' | 'failed', isError = false) => {
       if (!sessionId || !/^[0-9a-f-]{36}$/i.test(sessionId)) return;
