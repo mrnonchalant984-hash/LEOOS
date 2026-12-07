@@ -927,6 +927,12 @@ export async function createUserAssistantTools(
         return { text: error instanceof Error ? error.message : 'Connected repository operation failed.', isError: true };
       }
     }
+    if (reference.kind === 'bram_computer_use_history') {
+      if (!options?.request || !options.allowComputerUse || agentPolicy?.agentId !== 'bram') return { text: 'Browser history is available only to Bram for the signed-in account.', isError: true };
+      const limit = Number.isInteger(args.limit) ? Math.min(20, Math.max(1, Number(args.limit))) : 10;
+      try { return { text: JSON.stringify(await getAsUser(options.request, `/api/runtime/jobs?limit=${limit}`)) }; }
+      catch (error) { return { text: error instanceof Error ? error.message : 'Browser history could not be loaded.', isError: true }; }
+    }
     if (reference.kind === 'bram_computer_use_status') {
       if (!options?.request || !options.allowComputerUse || agentPolicy?.agentId !== 'bram') return { text: 'Browser job status is available only to Bram for the signed-in account.', isError: true };
       const jobId = typeof args.job_id === 'string' ? args.job_id : '';
