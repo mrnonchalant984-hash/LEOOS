@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 
 const route = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
+const widget = await readFile(new URL('../components/LEOWidget.tsx', import.meta.url), 'utf8');
 const streamRoute = await readFile(new URL('../app/api/chat/stream/route.ts', import.meta.url), 'utf8');
 const voiceRoute = await readFile(new URL('../app/api/voice/route.ts', import.meta.url), 'utf8');
 const envExample = await readFile(new URL('../.env.example', import.meta.url), 'utf8');
@@ -35,6 +36,12 @@ test('explicit web searches use the authenticated Tavily research tool instead o
   assert.match(route, /allowWebResearch: webResearchWorkflow/);
   assert.match(route, /!webResearchWorkflow && mode !== 'tools'/);
   assert.match(voiceRoute, /domain\|web\|internet\|online/);
+});
+
+test('website URLs and site-research requests bypass the tool-free streaming route', () => {
+  assert.match(widget, /const hasPublicUrl = \/https\?:\\/\\/\[\^\\s<>()\]\+\/i\.test\(message\)/);
+  assert.match(widget, /const asksToInspectSite = \/\\b\(search\|research\|browse\|inspect\|read\|fetch\|crawl\|summari\[sz\]e\|analy\[sz\]e\|look at\)/);
+  assert.match(widget, /!isCurrentResearchRequest\(next\)/);
 });
 
 test('Bram autonomously executes explicit research and website-build requests without permission loops', () => {
