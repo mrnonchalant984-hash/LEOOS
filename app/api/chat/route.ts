@@ -34,6 +34,7 @@ import { requireWorkspaceAccess } from '@/lib/workspace-access';
 import { recordBramExecutionEvent } from '@/lib/bram/execution-events';
 import { claimBramExecutionCheckpoint, loadBramExecutionCheckpoint, releaseBramExecutionCheckpoint, saveBramExecutionCheckpoint } from '@/lib/bram/execution-checkpoints';
 import { restoreToolExecutionState } from '@/lib/ai/tool-execution-state';
+import { isDesignPresetId } from '@/lib/design-presets';
 export const runtime = "nodejs";
 export const maxDuration = 110;
 const PROJECT_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
