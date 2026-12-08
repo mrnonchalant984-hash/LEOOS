@@ -11,6 +11,13 @@ export type CloudflareImageResult = {
 };
 
 const DEFAULT_MODEL = '@cf/black-forest-labs/flux-1-schnell';
+const QUALITY_DIRECTION = 'Art direction: create a polished, professionally art-directed image with a clear focal point, intentional composition, coherent cinematic lighting, refined color grading, realistic materials, and crisp fine details. Follow the requested subject and style precisely. Do not add text, logos, watermarks, borders, or extra objects unless requested.';
+
+export function buildCloudflareImagePrompt(prompt: string) {
+  const cleanPrompt = prompt.trim();
+  const enhanced = cleanPrompt + '\n\n' + QUALITY_DIRECTION;
+  return enhanced.length <= 2048 ? enhanced : cleanPrompt;
+}
 
 export function getCloudflareImageConfig(env: NodeJS.ProcessEnv = process.env): CloudflareImageConfig | null {
   const accountId = env.CLOUDFLARE_ACCOUNT_ID?.trim() || '';
@@ -43,7 +50,7 @@ export async function generateCloudflareImage(
       Authorization: `Bearer ${config.apiToken}`,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ prompt: cleanPrompt, steps: 8 }),
+    body: JSON.stringify({ prompt: buildCloudflareImagePrompt(cleanPrompt), steps: 8 }),
     signal: AbortSignal.timeout(90_000),
   });
   const payload = await response.json().catch(() => null) as {
