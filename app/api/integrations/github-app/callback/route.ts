@@ -47,8 +47,10 @@ export async function GET(request: NextRequest) {
   const privateKey = process.env.GITHUB_APP_PRIVATE_KEY?.trim() || '';
   if (!/^\d{1,20}$/.test(appId) || !privateKey) return redirect(request, 'github_app_not_configured', returnTo);
 
+  let verificationStage = 'jwt_signing';
   try {
     const jwt = createGitHubAppJwt(appId, privateKey);
+    verificationStage = 'installation_lookup';
     const response = await fetch(`https://api.github.com/app/installations/${encodeURIComponent(installationId)}`, {
       headers: {
         Authorization: `Bearer ${jwt}`,
@@ -83,6 +85,7 @@ export async function GET(request: NextRequest) {
     }
 
     // Prove the installation can mint an installation token before marking it verified.
+    verificationStage = 'installation_token_exchange';
     const tokenResponse = await fetch(`https://api.github.com/app/installations/${encodeURIComponent(installationId)}/access_tokens`, {
       method: 'POST',
       headers: {
@@ -101,6 +104,7 @@ export async function GET(request: NextRequest) {
       return redirect(request, 'github_app_token_exchange_failed', returnTo);
     }
 
+    verificationStage = 'save_integration';
     const config = {
       auth_method: 'github_app',
       installation_id: installationId,
@@ -169,7 +173,18 @@ export async function GET(request: NextRequest) {
       }
     }
     return redirect(request, 'connected', returnTo);
-  } catch {
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : '';
+    const failureCode = /private key could not be used|PEM|key/i.test(errorMessage)
+      ? 'private_key_signing_failed'
+      : /fetch failed|network|timed out|timeout|ECONN|ENOTFOUND/i.test(errorMessage)
+        ? 'github_api_network_error'
+        : 'callback_internal_error';
+    console.error('[github-app] callback verification failed', {
+      stage: verificationStage,
+      failure_code: failureCode,
+      error_type: error instanceof Error ? error.name : 'UnknownError',
+    });
     return redirect(request, 'github_app_verification_failed', returnTo);
   }
 }

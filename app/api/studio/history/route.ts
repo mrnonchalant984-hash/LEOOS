@@ -24,23 +24,17 @@ export async function GET(request: NextRequest) {
     .in('job_id', jobIds);
   if (assetError) return NextResponse.json({ error: 'Studio media history is unavailable.' }, { status: 503 });
 
-  const assetResults = await Promise.all((assets || []).map(async asset => {
-    const { data: signed, error: signError } = await db.storage.from(asset.bucket).createSignedUrl(asset.storage_path, 60 * 60);
-    if (signError || !signed?.signedUrl) return null;
-    return {
-      id: asset.id,
-      job_id: asset.job_id,
-      kind: asset.kind,
-      mime_type: asset.mime_type,
-      size_bytes: asset.size_bytes,
-      created_at: asset.created_at,
-      url: signed.signedUrl,
-      url_expires_in: 3600,
-    };
+  // Return a stable, authenticated media endpoint instead of a one-hour signed URL.
+  // The media route checks ownership and mints a fresh short-lived storage URL on every request.
+  const assetResults = (assets || []).map(asset => ({
+    id: asset.id,
+    job_id: asset.job_id,
+    kind: asset.kind,
+    mime_type: asset.mime_type,
+    size_bytes: asset.size_bytes,
+    created_at: asset.created_at,
+    url: `/api/media/${encodeURIComponent(asset.id)}?view=1`,
   }));
-  if (assetResults.some(asset => asset === null)) {
-    return NextResponse.json({ error: 'A secure studio media preview could not be created.' }, { status: 502 });
-  }
 
   const safeJobs = jobs.map(job => ({
     id: job.id,

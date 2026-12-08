@@ -12,7 +12,7 @@ test('Bram browser tasks are available to authenticated users and queued on the 
   assert.doesNotMatch(route, /isPlatformOwner|owner-only/i);
   assert.match(route, /getProfile\(req\)/);
   assert.match(route, /enforceUserRateLimit\(ctx\.user\.id/);
-  assert.match(chat, /const browserWorkflow = Boolean\(ctx && !customAgent && isBrowserTaskIntent\(message\)\)/);
+  assert.match(chat, /const browserWorkflow = Boolean\(ctx && !customAgent && isBrowserTaskIntent\(message, typeof project_id === 'string' && PROJECT_ID_RE.test\(project_id\)\)\)/);
   assert.match(orchestrator, /available to Bram for an explicit browser task requested by the signed-in user/);
   assert.doesNotMatch(orchestrator, /owner-authorized browser task|owner account/);
   assert.match(route, /queueGitHubRuntimeJob/);
@@ -47,7 +47,8 @@ test('signed runtime callback removes the private task archive after persisting 
   assert.match(callback, /browser-artifacts/);
   assert.match(callback, /if \(screenshotPath\) await db\.storage\.from\('leo-files'\)\.remove/);
   const statusRoute = await read('app/api/runtime/jobs/[id]/route.ts');
-  assert.match(statusRoute, /createSignedUrl/);
+  assert.match(statusRoute, /\/api\/runtime\/jobs\/\$\{encodeURIComponent\(id\)\}\/screenshot/);
+  assert.doesNotMatch(statusRoute, /createSignedUrl/);
   assert.match(statusRoute, /browser-artifacts/);
   assert.ok(callback.includes("storage.from('leo-files').remove"));
 });

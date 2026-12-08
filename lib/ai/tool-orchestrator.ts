@@ -158,6 +158,22 @@ async function getAsUser(request: Request, path: string) {
   return data;
 }
 
+async function waitForBrowserJobInChat(request: Request, jobId: string, maxWaitMs = 64_000) {
+  const deadline = Date.now() + maxWaitMs;
+  let latest: Record<string, unknown> = {};
+  while (Date.now() < deadline) {
+    latest = await getAsUser(request, `/api/runtime/jobs/${encodeURIComponent(jobId)}`);
+    const job = latest.job && typeof latest.job === 'object' ? latest.job as Record<string, unknown> : {};
+    const status = typeof job.status === 'string' ? job.status.toLowerCase() : '';
+    if (['completed', 'succeeded', 'failed', 'cancelled', 'canceled'].includes(status)) {
+      return { ...latest, waited_in_chat: true, terminal: true };
+    }
+    await new Promise(resolve => setTimeout(resolve, 4000));
+  }
+  latest = await getAsUser(request, `/api/runtime/jobs/${encodeURIComponent(jobId)}`);
+  return { ...latest, waited_in_chat: true, terminal: false, message: 'The browser run is still processing. Its job remains attached to this chat; check its status again rather than starting a duplicate run.' };
+}
+
 const localTools: Array<{ name: string; description: string; inputSchema: Record<string, unknown> }> = [
   {
     name: 'list_projects',
@@ -270,6 +286,7 @@ type LeoBuildToolOptions = {
   allowEmailRead?: boolean;
   allowEmailSend?: boolean;
   allowComputerUse?: boolean;
+  activeProjectId?: string;
   allowAccountRead?: boolean;
   allowPriceRead?: boolean;
   allowPlatformStatusRead?: boolean;
@@ -328,10 +345,10 @@ export async function createUserAssistantTools(
     references.set('list_braverton_prices', { kind: 'list_braverton_prices' } as LocalToolReference);
   }
   if (options?.allowComputerUse) {
-    const tool = { name: "bram_computer_use", description: "Run a bounded browser task on a temporary isolated runner. Provide project_id to test that project’s latest successful Braverton preview, or url to inspect a public website. Project-preview tests are restricted to the saved preview hostname. Sensitive actions are blocked; interactive approval and resume are not yet available. Returns a queued job ID, not a completed result.", inputSchema: { type: "object", properties: { task: { type: "string" }, project_id: { type: "string" }, url: { type: "string" }, allowed_domains: { type: "array", items: { type: "string" } }, assertions: { type: "array", description: "Up to 20 deterministic checks: url_contains, title_contains, text_visible, text_not_visible, selector_visible, selector_count_min. Each check uses value; selector_count_min also uses min (0–100).", items: { type: "object", properties: { type: { type: "string" }, value: { type: "string" }, min: { type: "integer" } } } }, viewport: { type: "object", properties: { width: { type: "integer" }, height: { type: "integer" } } } }, required: ["task"], additionalProperties: false } };
+    const tool = { name: "bram_computer_use", description: "Run a complete read-only browser research task directly from this chat. Open the supplied public URL or active project preview, inspect visible content and layout, navigate pages, scroll, open menus, and click ordinary non-submitting controls; capture screenshots and return page findings. The chat waits for the isolated browser job for up to about one minute and returns its completed result and durable authenticated screenshot URL when ready. If still running, report that honestly and continue polling the same job; never start a duplicate. Stay on the starting host unless the user explicitly allows additional public hosts. Never log in, enter credentials, submit forms, create accounts, post, purchase, pay, delete, publish, or perform other consequential actions.", inputSchema: { type: "object", properties: { task: { type: "string" }, project_id: { type: "string" }, url: { type: "string" }, allowed_domains: { type: "array", items: { type: "string" } }, assertions: { type: "array", description: "Up to 20 deterministic checks: url_contains, title_contains, text_visible, text_not_visible, selector_visible, selector_count_min. Each check uses value; selector_count_min also uses min (0–100).", items: { type: "object", properties: { type: { type: "string" }, value: { type: "string" }, min: { type: "integer" } } } }, viewport: { type: "object", properties: { width: { type: "integer" }, height: { type: "integer" } } } }, required: ["task"], additionalProperties: false } };
     tools.push(tool as AssistantTool);
     references.set('bram_computer_use', { kind: 'bram_computer_use' });
-    const status = { name: 'bram_computer_use_status', description: "Check the signed-in user’s own status and result for a previously queued Bram browser job. A completed result is only available after GitHub Actions returns it.", inputSchema: { type: 'object', properties: { job_id: { type: 'string' } }, required: ['job_id'], additionalProperties: false } };
+    const status = { name: 'bram_computer_use_status', description: "Continue waiting for the same signed-in user's browser job from this chat and return its result and screenshot when it reaches a terminal state. Waits for up to about one minute per call; never create a duplicate job.", inputSchema: { type: 'object', properties: { job_id: { type: 'string' } }, required: ['job_id'], additionalProperties: false } };
     const history = { name: 'bram_computer_use_history', description: "List the signed-in user's latest browser test runs, deterministic assertion results, diagnostics, and private screenshot evidence. Returns only this account's own runs.", inputSchema: { type: 'object', properties: { limit: { type: 'integer', description: 'Maximum history rows from 1 to 20.' }, project_id: { type: 'string', description: 'Optional project UUID to scope history.' } }, additionalProperties: false } };
     tools.push(status as AssistantTool);
     references.set('bram_computer_use_status', { kind: 'bram_computer_use_status' });
@@ -981,20 +998,23 @@ export async function createUserAssistantTools(
       if (!options?.request || !options.allowComputerUse || agentPolicy?.agentId !== 'bram') return { text: 'Browser job status is available only to Bram for the signed-in account.', isError: true };
       const jobId = typeof args.job_id === 'string' ? args.job_id : '';
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(jobId)) return { text: 'Provide a valid browser job UUID.', isError: true };
-      try { return { text: JSON.stringify(await getAsUser(options.request, `/api/runtime/jobs/${encodeURIComponent(jobId)}`)) }; }
+      try { return { text: JSON.stringify(await waitForBrowserJobInChat(options.request, jobId)) }; }
       catch (error) { return { text: error instanceof Error ? error.message : 'Browser job status could not be loaded.', isError: true }; }
     }
     if (reference.kind === 'bram_computer_use') {
       if (!options?.request || !options.allowComputerUse || agentPolicy?.agentId !== 'bram' || args.confirm === true) return { text: 'Gemini browser execution is available to Bram for an explicit browser task requested by the signed-in user.', isError: true };
       const task = typeof args.task === 'string' ? args.task.trim().slice(0,4000) : '';
       const url = typeof args.url === 'string' ? args.url.trim() : '';
-      const projectId = typeof args.project_id === 'string' ? args.project_id.trim() : '';
+      const projectId = typeof args.project_id === 'string' && args.project_id.trim() ? args.project_id.trim() : options.activeProjectId || '';
       const allowedDomains = Array.isArray(args.allowed_domains) ? args.allowed_domains.slice(0,20) : [];
       const assertions = Array.isArray(args.assertions) ? args.assertions.slice(0,20) : [];
       const viewport = args.viewport && typeof args.viewport === 'object' ? args.viewport : undefined;
       if (!task || (!projectId && !(url.startsWith('https://') || url.startsWith('http://')))) return { text: 'Provide a browser task and either a project_id for its saved preview or a valid public starting URL.', isError: true };
       try {
-        const result = await postAsUser(options.request, '/api/agents/computer-use', { task, url, projectId, allowedDomains, assertions, viewport });
+        const queued = await postAsUser(options.request, '/api/agents/computer-use', { task, url, projectId, allowedDomains, assertions, viewport });
+        const jobId = typeof queued.job_id === 'string' ? queued.job_id : typeof queued.id === 'string' ? queued.id : '';
+        if (!jobId) return { text: JSON.stringify({ ...queued, message: 'The browser task was accepted, but no job identifier was returned. Do not claim the inspection is complete.' }) };
+        const result = await waitForBrowserJobInChat(options.request, jobId);
         return { text: JSON.stringify(result) };
       } catch (error) {
         return { text: error instanceof Error ? error.message : 'Gemini computer use failed.', isError: true };
@@ -1013,7 +1033,11 @@ export async function createUserAssistantTools(
     }
     if (reference.kind === 'save_project_files') {
       if ((!options?.allowBuildActions && !options?.allowWorkspaceWrites) || !options.request) return { text: 'File writes require an authenticated build or authorized workspace-edit request.', isError: true };
-      const fileEntries = Array.isArray(args.files) ? args.files.filter((file): file is { path: string; content: string } => Boolean(file && typeof file === 'object' && typeof (file as Record<string, unknown>).path === 'string' && typeof (file as Record<string, unknown>).content === 'string')) : [];
+      const fileEntries = Array.isArray(args.files)
+        ? args.files.filter((file): file is { path: string; content: string } => Boolean(file && typeof file === 'object' && typeof (file as Record<string, unknown>).path === 'string' && typeof (file as Record<string, unknown>).content === 'string'))
+        : args.files && typeof args.files === 'object'
+          ? Object.entries(args.files as Record<string, unknown>).filter((entry): entry is [string, string] => typeof entry[1] === 'string').map(([path, content]) => ({ path, content }))
+          : [];
       if (!fileEntries.length || fileEntries.length > 250) return { text: 'Files were not saved: provide between 1 and 250 source files.', isError: true };
       const files: Record<string, string> = {};
       for (const file of fileEntries) {

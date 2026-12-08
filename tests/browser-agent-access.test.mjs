@@ -13,7 +13,7 @@ test('browser and computer-use agents are available to non-owner authenticated a
   assert.match(registry, /\['computer-use','Computer Use Agent',[^\n]+,false,\['computer_use'\],\['read'\],false\]/);
   assert.doesNotMatch(route, /isPlatformOwner|owner-only/i);
   assert.match(route, /getProfile\(req\)/);
-  assert.match(chat, /const browserWorkflow = Boolean\(ctx && !customAgent && isBrowserTaskIntent\(message\)\)/);
+  assert.match(chat, /const browserWorkflow = Boolean\(ctx && !customAgent && isBrowserTaskIntent\(message, typeof project_id === 'string' && PROJECT_ID_RE.test\(project_id\)\)\)/);
   assert.match(orchestrator, /available to Bram for an explicit browser task requested by the signed-in user/);
   assert.doesNotMatch(orchestrator, /owner-authorized browser task|owner account/);
 });
