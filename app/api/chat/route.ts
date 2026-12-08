@@ -1056,7 +1056,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         selectedModel = `${response.provider}/${response.model}`;
       }
     }
-    if (buildMode) {
+    if (buildMode || (hasActiveProject && workspaceMutationIntent)) {
       const persistedSource = toolExecutionState.toolResults.some(result =>
         result.success && ['save_project_files', 'write_workspace_source_file'].includes(result.tool_name)
       );
