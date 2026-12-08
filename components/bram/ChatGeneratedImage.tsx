@@ -20,7 +20,7 @@ export function ChatGeneratedImage({ src, assetId }: ChatGeneratedImageProps) {
       {failed ? (
         <div className="flex min-h-40 flex-col items-center justify-center gap-3 rounded-2xl border border-white/10 bg-white/[.035] p-5 text-center">
           <p className="text-sm text-zinc-300">The saved image could not load right now.</p>
-          <p className="text-xs text-zinc-500">Your saved asset has not been deleted. Check your connection and retry.</p>
+          <p className="text-xs text-zinc-500">Check your connection and try loading the image again.</p>
           <button
             type="button"
             onClick={() => {
