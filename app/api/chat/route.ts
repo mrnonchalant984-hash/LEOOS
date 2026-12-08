@@ -915,6 +915,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           allowPlatformWrites: platformWriteWorkflow,
           approvedPlatformProposal: platformWriteWorkflow ? lastAssistantMessage : undefined,
           allowComputerUse: browserWorkflow,
+          activeProjectId: typeof project_id === 'string' && PROJECT_ID_RE.test(project_id) ? project_id : undefined,
           allowSpecialistExecution: agentOrchestrationWorkflow,
           runSpecialists: agentOrchestrationWorkflow ? (specialistTask, agentIds) => {
             if (specialistDelegationCount >= 1) throw new Error('Bram can delegate one specialist batch per chat request.');
