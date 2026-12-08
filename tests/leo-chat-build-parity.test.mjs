@@ -22,7 +22,9 @@ test('Leo build tools create an owned project and persist generated files with p
   assert.match(tools, /create_customer_project/);
   assert.match(tools, /\.eq\('user_id', userId\)/);
   assert.match(tools, /validateIdeFiles\(files\)/);
-  assert.match(tools, /files_persisted: true/);
+  assert.match(tools, /files_persisted: false/);
+  assert.match(tools, /workspace_created: true/);
+  assert.match(tools, /success: true, projectId: sourceId/);
 });
 
 test('production deployment tool is only registered for explicit deploy intent and requires verified success', () => {
