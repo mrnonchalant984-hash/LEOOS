@@ -6,7 +6,7 @@ const read = (path) => readFile(new URL(`../${path.replace(/^\.\//, '')}`, impor
 
 test('Braverton host and isolated Next.js previews provide motion and icon dependencies', async () => {
   const pkg = JSON.parse(await read('package.json'));
-  const worker = await read('../scripts/cloudflare-preview-worker.mjs');
+  const worker = await read('scripts/cloudflare-preview-worker.mjs');
 
   assert.ok(pkg.dependencies['framer-motion']);
   assert.ok(pkg.dependencies['lucide-react']);
