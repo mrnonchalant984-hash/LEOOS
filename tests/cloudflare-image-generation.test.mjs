@@ -48,7 +48,7 @@ test('Cloudflare image generation calls Workers AI and returns a persistable JPE
     });
   });
   assert.equal(capturedUrl, 'https://api.cloudflare.com/client/v4/accounts/' + config.accountId + '/ai/run/' + config.model);
-  assert.equal((capturedInit?.headers as Record<string, string>).Authorization, 'Bearer private-token');
+  assert.equal(capturedInit?.headers?.Authorization, 'Bearer private-token');
   const requestBody = JSON.parse(String(capturedInit?.body));
   assert.equal(requestBody.steps, 8);
   assert.ok(requestBody.prompt.startsWith('A cinematic portrait of a friendly robot'));
