@@ -270,6 +270,7 @@ type LeoBuildToolOptions = {
   allowEmailRead?: boolean;
   allowEmailSend?: boolean;
   allowComputerUse?: boolean;
+  activeProjectId?: string;
   allowAccountRead?: boolean;
   allowPriceRead?: boolean;
   allowPlatformStatusRead?: boolean;
@@ -988,7 +989,7 @@ export async function createUserAssistantTools(
       if (!options?.request || !options.allowComputerUse || agentPolicy?.agentId !== 'bram' || args.confirm === true) return { text: 'Gemini browser execution is available to Bram for an explicit browser task requested by the signed-in user.', isError: true };
       const task = typeof args.task === 'string' ? args.task.trim().slice(0,4000) : '';
       const url = typeof args.url === 'string' ? args.url.trim() : '';
-      const projectId = typeof args.project_id === 'string' ? args.project_id.trim() : '';
+      const projectId = typeof args.project_id === 'string' && args.project_id.trim() ? args.project_id.trim() : options.activeProjectId || '';
       const allowedDomains = Array.isArray(args.allowed_domains) ? args.allowed_domains.slice(0,20) : [];
       const assertions = Array.isArray(args.assertions) ? args.assertions.slice(0,20) : [];
       const viewport = args.viewport && typeof args.viewport === 'object' ? args.viewport : undefined;
