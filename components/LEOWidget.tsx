@@ -126,9 +126,14 @@ function extractBramChecklist(content: string): BramChecklistItem[] {
 }
 
 function isCurrentResearchRequest(message: string) {
-  return /\b(search (the )?web|web search|look (it )?up online|google (it|search)|find (current|recent|latest|today'?s?) (news|information|price|updates?)|browse (the )?web|research (this|the|online)|sources? and citations?|latest|current|currently|today|tonight|this week|this month|recent|right now|as of \d{4}|202[5-9]|news|price|pricing today|availability|release notes|newly released|updated recently)\b/i.test(message);
+  // Any explicit public URL or website/site/page research request must use
+  // the tool-enabled chat route; the lightweight stream route has no tools.
+  const hasPublicUrl = /https?:\/\/[^\s<>()]+/i.test(message);
+  const asksToInspectSite = /\b(search|research|browse|inspect|read|fetch|crawl|summari[sz]e|analy[sz]e|look at)\b.{0,80}\b(this|that|the|a|an)?\s*(website|web site|site|webpage|web page|domain|url|link|page)\b/i.test(message);
+  const asksToSearchOnline = /\b(search|research|look up|find|check)\b.{0,60}\b(web|internet|online)\b/i.test(message);
+  return hasPublicUrl || asksToInspectSite || asksToSearchOnline ||
+    /\b(search (the )?web|web search|look (it )?up online|google (it|search)|find (current|recent|latest|today'?s?) (news|information|price|updates?)|browse (the )?web|research (this|the|online)|sources? and citations?|latest|current|currently|today|tonight|this week|this month|recent|right now|as of \d{4}|202[5-9]|news|price|pricing today|availability|release notes|newly released|updated recently)\b/i.test(message);
 }
-
 function resampleTo16k(samples: Float32Array, sourceRate: number) {
   if (sourceRate === 16000) return samples;
   const ratio = sourceRate / 16000;
