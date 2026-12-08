@@ -747,12 +747,18 @@ export function createUserMcpServer(userId: string, scopes: string[], projects: 
       description: 'Save source files supplied by the connected AI into an owned LeonardX project workspace. The connected client AI should generate the code and pass it here; this tool does not call Leo AI or consume Leo AI credits. Requires user approval and confirm=true. File paths and size are validated.',
       inputSchema: {
         project_id: z.string().uuid(),
-        files: z.record(z.string(), z.string()),
+        files: z.union([
+          z.record(z.string(), z.string()),
+          z.array(z.object({ path: z.string().min(1).max(240), content: z.string().max(256_000) })).min(1).max(250),
+        ]),
         confirm: z.literal(true).describe('Set true only after the user explicitly approves saving these files.'),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     }, async ({ project_id, files }) => {
-      const { data, error } = await projects.saveProjectFiles(userId, project_id, files);
+      const normalizedFiles = Array.isArray(files)
+        ? Object.fromEntries(files.map(file => [file.path, file.content]))
+        : files;
+      const { data, error } = await projects.saveProjectFiles(userId, project_id, normalizedFiles);
       if (error) return toolError(typeof error === 'string' ? error : 'Files could not be saved. Check ownership, file paths, and size limits.');
       return { content: [{ type: 'text', text: JSON.stringify(data) }] };
     });
