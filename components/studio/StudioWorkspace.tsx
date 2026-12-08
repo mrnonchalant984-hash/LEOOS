@@ -92,12 +92,13 @@ export default function StudioWorkspace() {
   }, []);
 
   async function refreshAfterGeneration(assetId?: string) {
-    await Promise.all([loadHistory(), loadCredits()]);
+    const [history] = await Promise.all([fetchHistory(), loadCredits()]);
+    setJobs(history.jobs);
+    setAssets(history.assets);
     if (!assetId) return;
-    const response = await fetch(`/api/media/${encodeURIComponent(assetId)}`, { cache: 'no-store' });
-    const body = await response.json();
-    if (!response.ok) throw new Error(body.error || 'The saved result could not be opened.');
-    setActiveAsset({ id: assetId, job_id: '', kind: body.mime_type?.startsWith('video/') ? 'video' : 'image', mime_type: body.mime_type, url: body.url, url_expires_in: body.url_expires_in });
+    const savedAsset = history.assets.find(asset => asset.id === assetId);
+    if (!savedAsset) throw new Error('The generated result was saved, but it is not yet available in Studio history. Refresh history and try again.');
+    setActiveAsset(savedAsset);
   }
 
   async function pollVideo(jobId: string, attempt = 0): Promise<void> {
