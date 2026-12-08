@@ -407,7 +407,6 @@ export async function createUserAssistantTools(
       { name: 'create_website_from_intake', description: 'Create the actual plan-authorized website project from a saved Bram intake after the required business name, description, and pages have been collected. This calls the existing project-creation workflow and returns the real created project record.', inputSchema: { type: 'object', properties: { intake_id: { type: 'string' } }, required: ['intake_id'], additionalProperties: false } },
       { name: 'create_project_preview', description: 'Queue an isolated Cloudflare Worker preview for saved project files. Never deploy production. Poll get_project_preview_status for provider-confirmed status.', inputSchema: { type: 'object', properties: { project_id: { type: 'string' } }, required: ['project_id'], additionalProperties: false } },
       { name: 'get_project_preview_status', description: 'Read the latest isolated preview status for an owned project. Return a URL only after the provider confirms deployed status.', inputSchema: { type: 'object', properties: { project_id: { type: 'string' } }, required: ['project_id'], additionalProperties: false } },
-      { name: 'save_project_files', description: 'Save generated source files into the active owned project. If project_id is omitted or is "default", Bram creates a plan-authorized project, binds it to the active chat session, then saves the files. Returns the canonical project ID and verified saved-file result. Paths are normalized to safe project-relative paths. This does not deploy.', inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, project_name: { type: 'string' }, project_type: { type: 'string', enum: ['website', 'web_app', 'saas'] }, files: { type: 'array', items: { type: 'object', properties: { path: { type: 'string' }, content: { type: 'string' } }, required: ['path', 'content'], additionalProperties: false } } }, required: ['files'], additionalProperties: false } },
       { name: 'list_engineering_workflows', description: 'List this account’s persisted engineering workflows and their real stored stage states. Use this from the main Bram chat instead of sending users to a separate workflow screen.', inputSchema: { type: 'object', properties: {}, additionalProperties: false } },
       { name: 'create_engineering_workflow', description: 'Create a persisted engineering workflow for the current project. Set project_id to the canonical source project UUID when known; the backend resolves its linked website workspace. Set applicability from the actual project and requested work. This creates the workflow record, not a claim that any engineering stage has run.', inputSchema: { type: 'object', properties: { title: { type: 'string', minLength: 3, maxLength: 160 }, project_id: { type: 'string' }, mode: { type: 'string', enum: ['discovery','autonomous'] }, summary: { type: 'string' }, applicability: { type: 'object', properties: { hasRepository: { type: 'boolean' }, needsDatabase: { type: 'boolean' }, needsMigrations: { type: 'boolean' }, needsDeployment: { type: 'boolean' }, needsEnvironmentConfig: { type: 'boolean' }, needsIntegrations: { type: 'boolean' }, requiresUserApproval: { type: 'boolean' } }, additionalProperties: false }, strategy: { type: 'object' } }, required: ['title','mode','applicability'], additionalProperties: false } },
       { name: 'get_engineering_workflow', description: 'Read one account-owned engineering workflow and its persisted events/stages. Report only the returned statuses and artifacts.', inputSchema: { type: 'object', properties: { workflow_id: { type: 'string' } }, required: ['workflow_id'], additionalProperties: false } },
@@ -423,6 +422,26 @@ export async function createUserAssistantTools(
       tools.push(tool as AssistantTool);
       references.set(tool.name, { kind: tool.name } as LocalToolReference);
     }
+  }
+
+  if (options?.allowBuildActions || options?.allowWorkspaceWrites) {
+    const saveProjectFilesTool = {
+      name: 'save_project_files',
+      description: 'Save source files into the active owned project. For an existing project, provide its project_id. If project_id is omitted or "default", a new project is created only for an explicit build request. The tool binds the project to the active chat before saving and returns the canonical project ID plus the verified persistence result.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          project_id: { type: 'string' },
+          project_name: { type: 'string' },
+          project_type: { type: 'string', enum: ['website', 'web_app', 'saas'] },
+          files: { type: 'array', items: { type: 'object', properties: { path: { type: 'string' }, content: { type: 'string' } }, required: ['path', 'content'], additionalProperties: false } },
+        },
+        required: ['files'],
+        additionalProperties: false,
+      },
+    };
+    tools.push(saveProjectFilesTool as AssistantTool);
+    references.set('save_project_files', { kind: 'save_project_files' });
   }
 
   // Repository read tools are independent of project-builder/write capabilities.
@@ -970,7 +989,7 @@ export async function createUserAssistantTools(
       }
     }
     if (reference.kind === 'save_project_files') {
-      if (!options?.allowBuildActions || !options.request) return { text: 'File writes require an authenticated, explicitly requested build workflow.', isError: true };
+      if ((!options?.allowBuildActions && !options?.allowWorkspaceWrites) || !options.request) return { text: 'File writes require an authenticated build or authorized workspace-edit request.', isError: true };
       const fileEntries = Array.isArray(args.files) ? args.files.filter((file): file is { path: string; content: string } => Boolean(file && typeof file === 'object' && typeof (file as Record<string, unknown>).path === 'string' && typeof (file as Record<string, unknown>).content === 'string')) : [];
       if (!fileEntries.length || fileEntries.length > 250) return { text: 'Files were not saved: provide between 1 and 250 source files.', isError: true };
       const files: Record<string, string> = {};
@@ -988,6 +1007,7 @@ export async function createUserAssistantTools(
 
       const suppliedProjectId = typeof args.project_id === 'string' ? args.project_id.trim() : '';
       const needsProject = !suppliedProjectId || suppliedProjectId.toLowerCase() === 'default';
+      if (needsProject && !options?.allowBuildActions) return { text: 'Creating a new project requires an explicit build request. Existing-project writes must include the owned project ID.', isError: true };
       if (!needsProject && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(suppliedProjectId)) {
         return { text: 'Files were not saved: project_id must be an owned project UUID, omitted, or "default".', isError: true };
       }
