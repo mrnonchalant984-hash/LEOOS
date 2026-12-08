@@ -979,7 +979,7 @@ export async function createUserAssistantTools(
         const projectRelativePath = rawPath
           .replace(/^\/?(?:workspace|project|project-root|root)\//i, '')
           .replace(/^\/+/, '')
-          .replace(/^(?:\.\/)+/, '')
+          .replace(/^(?:\.\/)+/, '');
         const safePath = normalizeIdePath(projectRelativePath);
         if (!safePath || Object.prototype.hasOwnProperty.call(files, safePath)) return { text: `Files were not saved: "${file.path}" is not a safe, unique project-relative path.`, isError: true };
         files[safePath] = file.content;
@@ -998,6 +998,9 @@ export async function createUserAssistantTools(
         let websiteProjectId: string | undefined;
         if (needsProject) {
           const sessionId = options.sessionId || '';
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(sessionId)) {
+          throw new Error('The active chat session could not be verified; files were not written.');
+        }
           if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(sessionId)) {
             return { text: 'Files were not saved: the active chat session could not be verified, so a new project was not created.', isError: true };
           }
@@ -1059,8 +1062,6 @@ export async function createUserAssistantTools(
             ? await db.from('chats_v2').update({ session_metadata: sessionMetadata, updated_at: new Date().toISOString() }).eq('id', sessionId).eq('user_id', userId)
             : await db.from('chats_v2').insert({ id: sessionId, user_id: userId, title: options.userMessage.slice(0, 60) || projectName, messages: [], session_metadata: sessionMetadata, updated_at: new Date().toISOString() });
           if (binding.error) throw new Error('The new project could not be bound to the active chat session; files were not written.');
-        } else if (needsProject) {
-          throw new Error('The active chat session could not be verified; files were not written.');
         }
 
         const saved = await mergeWorkspaceFiles(userId, sourceId, files);
