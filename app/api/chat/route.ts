@@ -383,8 +383,9 @@ export async function POST(req: NextRequest) {
       (isExplicitBuildIntent(message) || shortBuildContinuation) && !explicitImageIntent) ||
       explicitDeploymentIntent || affirmativeBuildContinuation || projectSaveFollowUp);
     const buildMode = Boolean(ctx && explicitBuildIntent && !customAgent);
-    // Website project creation is a separate user-confirmed step after the initial architecture.
-    const requireWebsiteIntakeTool = Boolean(buildMode && webProjectRequest && !project_id && !explicitDeploymentIntent && projectSaveFollowUp);
+    // An explicit build request authorizes routine project creation and source persistence.
+    // Keep deployment and irreversible external actions separately gated.
+    const requireWebsiteIntakeTool = Boolean(buildMode && webProjectRequest && !project_id && !explicitDeploymentIntent);
     const repositoryWorkflow = Boolean(ctx && !customAgent && isRepositoryTask(message));
     const websiteWriteWorkflow = Boolean(ctx && !customAgent && isWebsiteWriteIntent(message));
     const webResearchWorkflow = Boolean(ctx && !customAgent && (isWebsiteResearchIntent(message) || websiteWriteWorkflow));
@@ -884,7 +885,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           requestId: executionId,
           userMessage: message,
           allowBuildActions: buildMode,
-          allowProjectSave: projectSaveFollowUp,
+          allowProjectSave: Boolean(projectSaveFollowUp || (buildMode && webProjectRequest && !project_id)),
           allowWorkspaceReads: requestedWorkMode === true && typeof project_id === 'string' && PROJECT_ID_RE.test(project_id),
           allowWorkspaceWrites: requestedWorkMode === true && typeof project_id === 'string' && PROJECT_ID_RE.test(project_id) && (workspaceEditIntent || Boolean(selectedElement) || buildMode),
           allowDeployment: explicitDeploymentIntent && Boolean(project_id),
@@ -983,7 +984,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
             return toolResult;
           },
           maxToolCalls: selectedTool ? 1 : 6,
-          ...((selectedTool?.name || (requireWebsiteIntakeTool ? 'save_website_intake' : integrationStatusWorkflow ? 'get_project_integrations' : undefined)) ? { requiredToolName: selectedTool?.name || (requireWebsiteIntakeTool ? 'save_website_intake' : 'get_project_integrations') } : {}),
+          ...((selectedTool?.name || (webResearchWorkflow ? 'web_research' : requireWebsiteIntakeTool ? 'save_website_intake' : integrationStatusWorkflow ? 'get_project_integrations' : undefined)) ? { requiredToolName: selectedTool?.name || (webResearchWorkflow ? 'web_research' : requireWebsiteIntakeTool ? 'save_website_intake' : 'get_project_integrations') } : {}),
         }), undefined, { shouldFallbackOnError: () => !request.signal?.aborted });
         const response = outcome.result;
         citations = (response.sources || []).flatMap(source => {
