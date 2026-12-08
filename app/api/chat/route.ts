@@ -700,7 +700,7 @@ export async function POST(req: NextRequest) {
       locationLat !== null && locationLon !== null ? `User-approved browser location (coordinates; accuracy approximately ${locationAccuracy ?? 'unknown'} metres): latitude ${locationLat}, longitude ${locationLon}. This location was supplied after an explicit browser permission action. Use only when relevant to the user's request; do not infer a street address or track the user.` : '',
     ].filter(Boolean).join('\n');
     const workspaceEditIntent = requestedWorkMode === true && typeof project_id === 'string' && PROJECT_ID_RE.test(project_id)
-      && /\b(edit|change|update|fix|repair|modify|add|remove|replace|refactor|implement|rewrite)\b/i.test(message);
+      && /\\b(edit|change|update|fix|repair|modify|add|remove|replace|refactor|implement|rewrite)\\b/i.test(message);
     const workspaceEditInstruction = (buildMode || Boolean(selectedElement) || workspaceEditIntent) && typeof project_id === 'string' && PROJECT_ID_RE.test(project_id)
       ? 'EXISTING WORKSPACE EDIT MODE: The user has approved the change you just offered for the selected project (' + project_id + '). This is an authorised source-edit task, not a read-only chat. First call get_workspace_source_manifest for this exact project ID. If it contains files, read the relevant source with read_workspace_source_file and persist each real source edit with write_workspace_source_file using the exact current revision and confirm=true. This archive-backed editor is the source of truth for uploaded workspaces; do not save these changes only to the legacy projects.files JSON field. If the manifest is empty, use get_project_files and save_project_files for the legacy generated-file workspace. Do not call create_project for this existing workspace. Do not give the user code snippets or manual copy/paste instructions, and do not claim Read-Only Tool Mode. Preserve working features. Report only files actually persisted. Do not deploy unless the current user message explicitly requests deployment.'
       : '';
@@ -1210,7 +1210,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
       }).catch(() => console.warn('Bram execution completion event could not be persisted.'));
     }
     const safeReply = sanitizeBramOutput(
-      history.length === 0 && !/^(hello|hi|hey|welcome back|good morning|good afternoon|good evening)\b/i.test(reply.trim())
+      history.length === 0 && !/^(hello|hi|hey|welcome back|good morning|good afternoon|good evening)\\b/i.test(reply.trim())
         ? `${owner ? 'Welcome back Boss Leonard 👑' : 'Hello!'}\\n\\n${reply}`
         : reply,
       verifiedToolUrls,
