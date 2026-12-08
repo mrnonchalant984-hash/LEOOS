@@ -14,7 +14,7 @@ test('active projects keep workspace mutation and preview tools registered on fo
   assert.match(route, /activeProjectId = typeof project_id === 'string'.*sessionProjectId/);
   assert.match(route, /workspaceMutationIntent \|\| \(affirmativeFollowUp && assistantOfferedWorkspaceChange\)/);
   assert.match(route, /registerWorkspaceTools: workspaceToolsRequested/);
-  assert.match(route, /if \(buildMode \|\| \(hasActiveProject && workspaceMutationIntent\)\)/);
+  assert.match(route, /if \(buildMode\) \{/);
   assert.match(tools, /options\?\.allowBuildActions \|\| options\?\.registerWorkspaceTools/);
   assert.match(tools, /options\?\.allowBuildActions \|\| options\?\.registerWorkspaceTools \|\| options\?\.allowWorkspaceWrites/);
 });
