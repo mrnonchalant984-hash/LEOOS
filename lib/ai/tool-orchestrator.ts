@@ -1044,6 +1044,18 @@ export async function createUserAssistantTools(
           if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(sessionId)) {
             return { text: 'Files were not saved: the active chat session could not be verified, so a new project was not created.', isError: true };
           }
+          const { data: activeSession, error: activeSessionError } = await db.from('chats_v2')
+            .select('session_metadata').eq('id', sessionId).eq('user_id', userId).maybeSingle();
+          if (activeSessionError) return { text: 'The active chat session could not be read; no project or files were created.', isError: true };
+          const activeMetadata = activeSession?.session_metadata && typeof activeSession.session_metadata === 'object' ? activeSession.session_metadata as Record<string, unknown> : {};
+          const activeContext = activeMetadata.projectContext && typeof activeMetadata.projectContext === 'object' ? activeMetadata.projectContext as Record<string, unknown> : {};
+          if (typeof activeContext.projectId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(activeContext.projectId)) {
+            sourceId = await resolveSourceProjectId(activeContext.projectId);
+            const activeProject = await assertWorkspaceAccess(userId, sourceId, true);
+            projectName = activeProject.project_name;
+            const { data: activeWebsite } = await db.from('website_projects').select('id').eq('source_project_id', sourceId).eq('owner_user_id', userId).maybeSingle();
+            websiteProjectId = activeWebsite?.id;
+          } else {
           const { data: profile, error: profileError } = await db.from('profiles').select('role,email').eq('id', userId).maybeSingle();
           if (profileError || !profile) return { text: 'Your account profile could not be verified. No project was created.', isError: true };
           const owner = isPlatformOwner(profile);
@@ -1082,6 +1094,7 @@ export async function createUserAssistantTools(
             return { text: 'The project was created but could not be linked safely. Cleanup was attempted; no files were written.', isError: true };
           }
           websiteProjectId = websiteId;
+          }
         } else {
           sourceId = await resolveSourceProjectId(suppliedProjectId);
           const project = await assertWorkspaceAccess(userId, sourceId, true);
