@@ -273,6 +273,7 @@ type LeoBuildToolOptions = {
   allowProjectSave?: boolean;
   allowWorkspaceReads?: boolean;
   allowWorkspaceWrites?: boolean;
+  registerWorkspaceTools?: boolean;
   allowProjectExecution?: boolean;
   allowDeployment: boolean;
   allowRepositoryAccess?: boolean;
@@ -417,7 +418,7 @@ export async function createUserAssistantTools(
       references.set('supabase_apply_migration', { kind: 'supabase_apply_migration' });
     }
   }
-  if (options?.allowBuildActions) {
+  if (options?.allowBuildActions || options?.registerWorkspaceTools) {
     const buildTools: Array<{ name: string; description: string; inputSchema: Record<string, unknown> }> = [
       { name: 'create_project', description: 'Create a real, plan-authorized LeonardX website, web-app, SaaS, or browser-game project workspace. Only use this when the user explicitly asked to build or create a project. Returns the persisted source project ID.', inputSchema: { type: 'object', properties: { name: { type: 'string' }, project_type: { type: 'string', enum: ['website', 'web_app', 'saas', 'game'] }, brief: { type: 'string' } }, required: ['name', 'project_type'], additionalProperties: false } },
       { name: 'save_website_intake', description: 'Create and persist the user’s actual website, web app, or SaaS project workspace in Supabase. Supply projectName, description, pages, and architectureSummary from the user brief. The server authenticates the current Supabase user, creates the canonical project, reads it back, and returns its real UUID. Never invent an ID.', inputSchema: { type: 'object', properties: { projectName: { type: 'string', minLength: 2, maxLength: 160, description: 'User-provided or clearly inferred project/business name.' }, description: { type: 'string', minLength: 1, maxLength: 4000 }, pages: { type: 'array', minItems: 1, maxItems: 30, items: { type: 'string' } }, architectureSummary: { type: 'string', minLength: 1, maxLength: 4000 }, project_type: { type: 'string', enum: ['website','web_app','saas'] }, website_type: { type: 'string' }, features: { type: 'array', maxItems: 50, items: { type: 'string' } }, design_preferences: { type: 'string' }, chatbot_enabled: { type: 'boolean' }, payment_mode: { type: 'string', enum: ['manual_email','automatic_paystack'] }, intake_id: { type: 'string' } }, required: ['projectName','description','pages','architectureSummary'], additionalProperties: false } },
@@ -441,7 +442,7 @@ export async function createUserAssistantTools(
     }
   }
 
-  if (options?.allowBuildActions || options?.allowWorkspaceWrites) {
+  if (options?.allowBuildActions || options?.registerWorkspaceTools || options?.allowWorkspaceWrites) {
     const saveProjectFilesTool = {
       name: 'save_project_files',
       description: 'Save source files into the active owned project. For an existing project, provide its project_id. If project_id is omitted or "default", a new project is created only for an explicit build request. The tool binds the project to the active chat before saving and returns the canonical project ID plus the verified persistence result.',
@@ -606,7 +607,13 @@ export async function createUserAssistantTools(
         const result = await writeWorkspaceTextFile(userId, sourceId, args.path, args.content, args.expected_revision);
         const readBack = await readWorkspaceTextFile(userId, sourceId, args.path);
         if (readBack.content !== args.content || readBack.revision !== result.revision) throw new Error('Saved source did not match the requested content on read-back.');
-        return { text: JSON.stringify({ ...result, persisted: true, readback_verified: true, verified_path: args.path, restorable_revision_created: true, deployed: false }) };
+        let preview: Record<string, unknown>;
+        try {
+          preview = await postAsUser(options.request!, `/api/workspaces/${encodeURIComponent(sourceId)}/preview`, {});
+        } catch (previewError) {
+          preview = { queued: false, error: previewError instanceof Error ? previewError.message : 'Preview could not be queued.' };
+        }
+        return { text: JSON.stringify({ ...result, persisted: true, readback_verified: true, verified_path: args.path, restorable_revision_created: true, preview, deployed: false }) };
       } catch (error) {
         const status = error instanceof WorkspaceSourceError ? error.status : 500;
         return { text: error instanceof Error ? error.message : `Workspace source save failed (HTTP ${status}).`, isError: true };
@@ -793,7 +800,7 @@ export async function createUserAssistantTools(
       catch (error) { return { text: error instanceof Error ? error.message : 'Engineering workflow could not be cancelled.', isError: true }; }
     }
     if (reference.kind === 'create_project_preview') {
-      if (!options?.allowBuildActions || !options.request) return { text: 'Preview creation requires an authenticated chat build request.', isError: true };
+      if ((!options?.allowBuildActions && !options?.registerWorkspaceTools) || !options.request) return { text: 'Preview creation requires an authenticated active workspace.', isError: true };
       const projectId = typeof args.project_id === 'string' ? args.project_id : '';
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId)) return { text: 'Provide a valid project UUID.', isError: true };
       try {
@@ -802,7 +809,7 @@ export async function createUserAssistantTools(
       } catch (error) { return { text: error instanceof Error ? error.message : 'Isolated preview could not be queued.', isError: true }; }
     }
     if (reference.kind === 'get_project_preview_status') {
-      if (!options?.allowBuildActions || !options.request) return { text: 'Preview status requires an authenticated chat build request.', isError: true };
+      if ((!options?.allowBuildActions && !options?.registerWorkspaceTools) || !options.request) return { text: 'Preview status requires an authenticated active workspace.', isError: true };
       const projectId = typeof args.project_id === 'string' ? args.project_id : '';
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{12}$/i.test(projectId)) return { text: 'Provide a valid project UUID.', isError: true };
       try { return { text: JSON.stringify(await getAsUser(options.request, `/api/workspaces/${encodeURIComponent(projectId)}/preview`)) }; }
@@ -1145,7 +1152,13 @@ export async function createUserAssistantTools(
         }
 
         const saved = await mergeWorkspaceFiles(userId, sourceId, files);
-        return { text: JSON.stringify({ success: true, projectId: sourceId, projectName, projectContext, ...saved, source_project_id: sourceId, website_project_id: websiteProjectId || null, restorable_revision_created: true, deployed: false }) };
+        let preview: Record<string, unknown>;
+        try {
+          preview = await postAsUser(options.request!, `/api/workspaces/${encodeURIComponent(sourceId)}/preview`, {});
+        } catch (previewError) {
+          preview = { queued: false, error: previewError instanceof Error ? previewError.message : 'Preview could not be queued.' };
+        }
+        return { text: JSON.stringify({ success: true, projectId: sourceId, projectName, projectContext, ...saved, source_project_id: sourceId, website_project_id: websiteProjectId || null, preview, restorable_revision_created: true, deployed: false }) };
       } catch (error) {
         return { text: error instanceof Error ? error.message : 'Files could not be saved to the persistent workspace.', isError: true };
       }
