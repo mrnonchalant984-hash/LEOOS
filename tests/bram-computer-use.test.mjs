@@ -47,7 +47,8 @@ test('signed runtime callback removes the private task archive after persisting 
   assert.match(callback, /browser-artifacts/);
   assert.match(callback, /if \(screenshotPath\) await db\.storage\.from\('leo-files'\)\.remove/);
   const statusRoute = await read('app/api/runtime/jobs/[id]/route.ts');
-  assert.match(statusRoute, /\/api\/runtime\/jobs\/\$\{encodeURIComponent\(id\)\}\/screenshot/);\n  assert.doesNotMatch(statusRoute, /createSignedUrl/);
+  assert.match(statusRoute, /\/api\/runtime\/jobs\/\$\{encodeURIComponent\(id\)\}\/screenshot/);
+  assert.doesNotMatch(statusRoute, /createSignedUrl/);
   assert.match(statusRoute, /browser-artifacts/);
   assert.ok(callback.includes("storage.from('leo-files').remove"));
 });
