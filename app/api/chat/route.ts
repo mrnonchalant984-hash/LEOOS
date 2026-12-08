@@ -1066,7 +1066,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         selectedModel = `${response.provider}/${response.model}`;
       }
     }
-    if (buildMode || (hasActiveProject && workspaceMutationIntent)) {
+    const enforceVerifiedWorkspaceSave = () => {
       const persistedSource = toolExecutionState.toolResults.some(result =>
         result.success && ['save_project_files', 'write_workspace_source_file'].includes(result.tool_name)
       );
@@ -1078,6 +1078,11 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           ? "I couldn't complete the website build because the source files were not saved to your Braverton workspace. I won't send you raw code to copy and paste. The build is incomplete; please retry after the save issue is resolved."
           : "I couldn't verify that the website source files were saved to your Braverton workspace, so the build is incomplete. I won't present raw code as a finished website. Please retry the build.";
       }
+    };
+    if (buildMode) {
+      enforceVerifiedWorkspaceSave();
+    } else if (hasActiveProject && workspaceMutationIntent) {
+      enforceVerifiedWorkspaceSave();
     }
     } catch (error) {
       const providerStatus = error instanceof ModelProviderError
