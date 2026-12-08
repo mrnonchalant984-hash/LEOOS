@@ -15,8 +15,8 @@ test('Bram can invoke browser snapshot capture from an active project without re
   assert.match(tools, /activeProjectId\?: string/);
   assert.match(tools, /options\.activeProjectId \|\| ''/);
   assert.match(chat, /activeProjectId: typeof project_id === 'string'/);
-  assert.match(chat, /const explicitBrowserAction = \/\\\\b\(browser\|browse\|website/);
-  assert.doesNotMatch(chat, /\\\\\\\\b\(browser\|browse\|website/);
+  assert.match(chat, /const explicitBrowserAction = \/\\b\(browser\|browse\|website/);
+  assert.doesNotMatch(chat, /\\\\b\(browser\|browse\|website/);
   assert.match(tools, /read-only browser research task directly from this chat/);
   assert.match(tools, /waitForBrowserJobInChat/);
   assert.match(tools, /durable authenticated screenshot URL/);
