@@ -65,7 +65,7 @@ type ImageJobOptions = {
 
 function safeMessage(error: unknown) {
   const text = error instanceof Error ? error.message : '';
-  if (/credit|plan|entitled|subscription|configured model|image-capable|not configured|provider failed|returned no image|unsupported image|image model|billing project/i.test(text)) return text.slice(0, 240);
+  if (/credit|plan|entitled|subscription|configured model|image-capable|not configured|provider failed|returned no image|unsupported image|image model|billing project|Cloudflare image generation failed|Workers AI daily allocation|quota|rate limit/i.test(text)) return text.slice(0, 240);
   return 'Image generation failed. Any reserved credits were returned when possible. Please retry.';
 }
 
@@ -147,7 +147,7 @@ export async function generateAndPersistImage(options: ImageJobOptions) {
     model,
     status: 'queued',
     prompt: options.prompt,
-    metadata: { mode, quality: 'medium', size: '1024x1024' },
+    metadata: { mode, quality: useCloudflare ? 'fast' : 'medium', ...(useCloudflare ? {} : { size: '1024x1024' }) },
   }).select('id,status').single();
 
   if (jobError) {
@@ -224,7 +224,7 @@ export async function generateAndPersistImage(options: ImageJobOptions) {
       storage_path: storagePath,
       mime_type: mime,
       size_bytes: bytes.length,
-      metadata: { provider: generated.provider, model: generated.model, mode, width: 1024, height: 1024 },
+      metadata: { provider: generated.provider, model: generated.model, mode, ...(generated.provider === 'google' ? { width: 1024, height: 1024 } : {}) },
     }).select('id').single();
     if (assetError) {
       await db.storage.from(BUCKET).remove([storagePath]);
