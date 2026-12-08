@@ -321,6 +321,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
   const [memoryBusy, setMemoryBusy] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [previewCollapsed, setPreviewCollapsed] = useState(false);
   const [networkOnline, setNetworkOnline] = useState(true);
   const [offlineDraft, setOfflineDraft] = useState<OfflineDraft | null>(null);
   const [remoteOpen, setRemoteOpen] = useState(false);
@@ -2096,7 +2097,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           className="min-h-[76px] max-h-48 w-full resize-y overflow-y-auto bg-transparent px-2 py-2 text-sm leading-6 outline-none placeholder:text-zinc-500"
           placeholder={workspaceMode === "work" ? "Describe what you want Bram to do with your files…" : "Message Bram..."}
         />
-        <div className="px-1 pt-1">
+        <div className="flex items-center px-1 pt-1">
           <StylePresetSelector value={designPreset} onChange={setDesignPreset} disabled={loading} />
         </div>
         {(selectedTool || selectedAgent || workspaceMode === "work") && (
@@ -2383,7 +2384,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           key={i}
           className={
             m.role === "user"
-              ? "max-w-[85%] ml-auto rounded-2xl break-words bg-[var(--gold)] px-4 py-3 text-black"
+              ? "w-fit max-w-[80%] ml-auto rounded-2xl break-words bg-[var(--gold)] px-4 py-3 text-black"
               : "max-w-[92%] min-w-0 px-1 py-2 text-zinc-200"
           }
         >
@@ -2591,6 +2592,9 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
                 <button type="button" onClick={() => setWorkspaceMode("chat")} aria-pressed={workspaceMode === "chat"} className={`min-w-16 rounded-full px-4 py-2 text-xs font-semibold transition ${workspaceMode === "chat" ? "bg-white text-[#111] shadow" : "text-zinc-400 hover:text-white"}`}>Chat</button>
                 <button type="button" onClick={() => { setWorkspaceMode("work"); setMemoryOpen(false); if (!workProject) void (async () => { try { const response = await fetch("/api/workspaces", { cache: "no-store" }); const result = await response.json(); if (response.ok && result.data?.[0]) { const project = result.data[0]; setWorkProject({ id: project.id, name: project.project_name }); const manifestResponse = await fetch(`/api/workspaces/${encodeURIComponent(project.id)}/source`, { cache: "no-store" }); const manifest = await manifestResponse.json(); if (manifestResponse.ok) setWorkManifest(manifest.data); } } catch {} })(); }} aria-pressed={workspaceMode === "work"} className={`min-w-16 rounded-full px-4 py-2 text-xs font-semibold transition ${workspaceMode === "work" ? "bg-white text-[#111] shadow" : "text-zinc-400 hover:text-white"}`}>Work</button>
               </div>
+              <button type="button" onClick={() => setPreviewCollapsed(value => !value)} aria-label={previewCollapsed ? "Expand project preview" : "Collapse project preview"} aria-pressed={previewCollapsed} title={previewCollapsed ? "Expand preview" : "Collapse preview"} className="hidden md:inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 text-zinc-300 transition hover:bg-white/[.06]">
+                <ChevronRight size={16} className={previewCollapsed ? "" : "rotate-180"} />
+              </button>
               <button type="button" onClick={() => void startNewChat()} className="hidden shrink-0 items-center gap-2 rounded-lg px-2 py-2 text-xs text-zinc-400 hover:bg-white/5 hover:text-white sm:flex">
                 <PlusCircle size={15} /><span className="hidden sm:inline">New chat</span>
               </button>
@@ -2602,8 +2606,8 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
               <a href="/account" className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-300"><UserCircle size={14}/> Account</a>
               <a href="/pricing" className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-300"><CreditCard size={14}/> Upgrade</a>
             </div>
-            <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-            <div className="flex min-h-0 min-w-0 flex-[1_1_0%] flex-col lg:w-[54%] lg:flex-none">
+            <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+            <div className={`min-h-0 min-w-0 flex-[1_1_0%] flex-col ${previewCollapsed ? "md:w-full" : "md:w-[54%]"} md:flex-none ${workspaceMode === "chat" ? "flex" : "hidden"} md:flex`}>
             <div ref={chatScrollRef} onScroll={(event) => {
               const element = event.currentTarget;
               const atBottom = element.scrollHeight - element.scrollTop - element.clientHeight < 120;
@@ -2639,7 +2643,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
               {composer}
             </div></div>}
             </div>
-            {workProject ? <BramWorkspacePreview projectId={workProject.id} projectName={workProject.name} onSelectElement={setSelectedPreviewElement} onRequestEdit={(prompt, element) => { setSelectedPreviewElement(element); setInput(prompt); }} /> : <aside aria-label="Project preview" className="flex h-[34dvh] min-h-[220px] max-h-[42dvh] min-w-0 flex-none flex-col border-t border-white/10 bg-[#f1f3f7] text-slate-900 lg:h-auto lg:max-h-none lg:min-h-0 lg:w-[46%] lg:border-l lg:border-t-0"><header className="flex items-center justify-between border-b border-slate-200 bg-white px-3 py-3"><div><p className="text-[10px] font-semibold uppercase tracking-[.14em] text-indigo-500">Live workspace</p><h2 className="text-sm font-semibold">Project preview</h2></div><span className="rounded-full border border-slate-200 px-2.5 py-1 text-[10px] text-slate-500">Waiting for project</span></header><div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-4"><div className="max-w-sm text-center"><div className="mx-auto grid h-11 w-11 place-items-center rounded-2xl bg-indigo-100 text-indigo-600"><Monitor size={21}/></div><h3 className="mt-3 text-sm font-semibold">Your preview will appear here</h3><p className="mt-2 text-xs leading-5 text-slate-500">Keep chatting with Bram. Once a project is created or connected, its real preview will load in this panel.</p></div></div><footer className="border-t border-slate-200 bg-white px-3 py-2 text-[10px] text-slate-500">No project is connected yet · Nothing has been deployed</footer></aside>}
+            {workProject ? <div className={`min-h-0 min-w-0 flex-1 ${workspaceMode === "work" ? "flex" : "hidden"} ${previewCollapsed ? "md:hidden" : "md:flex"} md:w-[46%] md:flex-none`}><BramWorkspacePreview projectId={workProject.id} projectName={workProject.name} onSelectElement={setSelectedPreviewElement} onRequestEdit={(prompt, element) => { setSelectedPreviewElement(element); setInput(prompt); }} /></div> : <aside aria-label="Project preview" className={`min-h-0 min-w-0 flex-1 flex-col border-l border-white/10 bg-[#0E0E12] text-zinc-400 ${workspaceMode === "work" ? "flex" : "hidden"} ${previewCollapsed ? "md:hidden" : "md:flex"} md:w-[46%] md:flex-none`}><header className="flex items-center justify-between border-b border-white/10 bg-[#111116] px-3 py-3"><div><p className="text-[10px] font-semibold uppercase tracking-[.14em] text-violet-400">Live workspace</p><h2 className="text-sm font-semibold text-zinc-200">Project preview</h2></div><span className="rounded-full border border-white/10 px-2.5 py-1 text-[10px] text-zinc-500">Waiting for project</span></header><div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-4"><div className="max-w-sm text-center"><div className="mx-auto grid h-11 w-11 place-items-center rounded-2xl bg-white/[.06] text-zinc-400"><Monitor size={21}/></div><h3 className="mt-3 text-sm font-semibold text-zinc-200">Your preview will appear here</h3><p className="mt-2 text-xs leading-5 text-zinc-500">Keep chatting with Bram. Once a project is created or connected, its real preview will load in this panel.</p></div></div><footer className="border-t border-white/10 bg-[#111116] px-3 py-2 text-[10px] text-zinc-500">No project is connected yet · Nothing has been deployed</footer></aside>}
             </div>
             {voiceOpen && (
               <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xl">

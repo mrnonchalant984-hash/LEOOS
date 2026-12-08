@@ -93,7 +93,8 @@ export async function POST(req: NextRequest) {
     const websiteType = typeof body.website_type === 'string' ? body.website_type.trim() : '';
     if (!websiteTypes.has(websiteType)) return NextResponse.json({ error: 'Choose a valid website type.' }, { status: 400 });
     const provider = await getAccountBuilderAvailability(projectType, ctx.user.id);
-    if (provider.status !== 'ready') return NextResponse.json({ error: provider.message || 'Build provider is not configured.', provider: provider.id, requiredEnvironment: provider.requiredEnvironment }, { status: 503 });
+    // Project records and source workspaces can be created without connected deployment providers.
+    // The actual build/deploy routes enforce GitHub App and Vercel readiness when needed.
     if (typeof body.chatbot_enabled !== 'boolean') return NextResponse.json({ error: 'Choose whether to enable the chatbot.' }, { status: 400 });
     const paymentMode = typeof body.payment_mode === 'string' ? body.payment_mode : 'manual_email';
     if (!paymentModes.has(paymentMode)) return NextResponse.json({ error: 'Choose a valid payment option.' }, { status: 400 });
@@ -146,6 +147,11 @@ export async function POST(req: NextRequest) {
       project: data,
       sourceProject: verifiedSource,
       projectContext: { projectId: verifiedSource.id, projectName: verifiedSource.project_name || name, websiteProjectId: projectId },
+      buildSetupRequired: provider.status !== 'ready',
+      provider: provider.id,
+      providerStatus: provider.status,
+      missingRequirements: provider.requiredEnvironment,
+      providerMessage: provider.message || null,
     }, { status: 201 });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : 'Invalid project submission.' }, { status: 400 });

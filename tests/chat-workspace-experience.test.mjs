@@ -44,8 +44,8 @@ test('chat workspace has visible keyboard focus and mobile safe-area treatment',
 });
 
 test('project preview stays visible inside the Bram chat workspace beside the conversation', () => {
-  assert.match(widget, /className="flex min-h-0 flex-1 flex-col lg:flex-row"/);
-  assert.match(widget, /\{workProject \? <BramWorkspacePreview projectId=\{workProject\.id\}/);
+  assert.match(widget, /flex min-h-0 flex-1 flex-col md:flex-row/);
+  assert.match(widget, /BramWorkspacePreview projectId=\{workProject\.id\}/);
   assert.match(widget, /Your preview will appear here/);
   assert.match(widget, /Waiting for project/);
   assert.match(widget, /No project is connected yet · Nothing has been deployed/);

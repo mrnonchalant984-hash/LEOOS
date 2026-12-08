@@ -12,7 +12,7 @@ import { getAccountBuilderAvailability } from '@/lib/builders/account-availabili
 import { getLeoKnowledgeCacheStatus } from '@/lib/leo-knowledge';
 import { getPlanPriceNgn, oneTimeServices, type ProjectType } from '@/lib/pricing';
 import { getEffectiveUserPlan, planAllows } from '@/lib/plan-access';
-import { validateIdeFiles } from '@/lib/ide-files';
+import { normalizeIdePath, validateIdeFiles } from '@/lib/ide-files';
 import { POST as buildDeployPost } from '@/app/api/build-deploy/route';
 import { mcpToolGrantedToAgent } from '@/lib/agents/mcp-capabilities';
 import { recordBramExecutionEvent } from '@/lib/bram/execution-events';
@@ -407,7 +407,6 @@ export async function createUserAssistantTools(
       { name: 'create_website_from_intake', description: 'Create the actual plan-authorized website project from a saved Bram intake after the required business name, description, and pages have been collected. This calls the existing project-creation workflow and returns the real created project record.', inputSchema: { type: 'object', properties: { intake_id: { type: 'string' } }, required: ['intake_id'], additionalProperties: false } },
       { name: 'create_project_preview', description: 'Queue an isolated Cloudflare Worker preview for saved project files. Never deploy production. Poll get_project_preview_status for provider-confirmed status.', inputSchema: { type: 'object', properties: { project_id: { type: 'string' } }, required: ['project_id'], additionalProperties: false } },
       { name: 'get_project_preview_status', description: 'Read the latest isolated preview status for an owned project. Return a URL only after the provider confirms deployed status.', inputSchema: { type: 'object', properties: { project_id: { type: 'string' } }, required: ['project_id'], additionalProperties: false } },
-      { name: 'save_project_files', description: 'Persist generated source files into an owned LeonardX project. Supply complete file contents as an array of {path, content}; paths and total size are validated. This does not deploy the project.', inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, files: { type: 'array', items: { type: 'object', properties: { path: { type: 'string' }, content: { type: 'string' } }, required: ['path', 'content'], additionalProperties: false } } }, required: ['project_id', 'files'], additionalProperties: false } },
       { name: 'list_engineering_workflows', description: 'List this account’s persisted engineering workflows and their real stored stage states. Use this from the main Bram chat instead of sending users to a separate workflow screen.', inputSchema: { type: 'object', properties: {}, additionalProperties: false } },
       { name: 'create_engineering_workflow', description: 'Create a persisted engineering workflow for the current project. Set project_id to the canonical source project UUID when known; the backend resolves its linked website workspace. Set applicability from the actual project and requested work. This creates the workflow record, not a claim that any engineering stage has run.', inputSchema: { type: 'object', properties: { title: { type: 'string', minLength: 3, maxLength: 160 }, project_id: { type: 'string' }, mode: { type: 'string', enum: ['discovery','autonomous'] }, summary: { type: 'string' }, applicability: { type: 'object', properties: { hasRepository: { type: 'boolean' }, needsDatabase: { type: 'boolean' }, needsMigrations: { type: 'boolean' }, needsDeployment: { type: 'boolean' }, needsEnvironmentConfig: { type: 'boolean' }, needsIntegrations: { type: 'boolean' }, requiresUserApproval: { type: 'boolean' } }, additionalProperties: false }, strategy: { type: 'object' } }, required: ['title','mode','applicability'], additionalProperties: false } },
       { name: 'get_engineering_workflow', description: 'Read one account-owned engineering workflow and its persisted events/stages. Report only the returned statuses and artifacts.', inputSchema: { type: 'object', properties: { workflow_id: { type: 'string' } }, required: ['workflow_id'], additionalProperties: false } },
@@ -423,6 +422,26 @@ export async function createUserAssistantTools(
       tools.push(tool as AssistantTool);
       references.set(tool.name, { kind: tool.name } as LocalToolReference);
     }
+  }
+
+  if (options?.allowBuildActions || options?.allowWorkspaceWrites) {
+    const saveProjectFilesTool = {
+      name: 'save_project_files',
+      description: 'Save source files into the active owned project. For an existing project, provide its project_id. If project_id is omitted or "default", a new project is created only for an explicit build request. The tool binds the project to the active chat before saving and returns the canonical project ID plus the verified persistence result.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          project_id: { type: 'string' },
+          project_name: { type: 'string' },
+          project_type: { type: 'string', enum: ['website', 'web_app', 'saas'] },
+          files: { type: 'array', items: { type: 'object', properties: { path: { type: 'string' }, content: { type: 'string' } }, required: ['path', 'content'], additionalProperties: false } },
+        },
+        required: ['files'],
+        additionalProperties: false,
+      },
+    };
+    tools.push(saveProjectFilesTool as AssistantTool);
+    references.set('save_project_files', { kind: 'save_project_files' });
   }
 
   // Repository read tools are independent of project-builder/write capabilities.
@@ -896,7 +915,30 @@ export async function createUserAssistantTools(
         await db.from('website_projects').delete().eq('id', websiteId).eq('owner_user_id', userId);
         return { text: 'The project workspace was created but could not be linked safely; cleanup was attempted and deployment was not started.', isError: true };
       }
-      return { text: JSON.stringify({ ...project, project_id: project.id, source_project_id: project.id, website_project_id: websiteId, files_persisted: true, next_step: 'Use project_id or source_project_id for get_project_files, save_project_files and get_project_status. website_project_id is only for the website build record.' }) };
+      const projectContext = { projectId: project.id, projectName: name, websiteProjectId: websiteId };
+      const sessionId = options.sessionId || '';
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(sessionId)) {
+        await db.from('projects').delete().eq('id', project.id).eq('user_id', userId);
+        await db.from('website_projects').delete().eq('id', websiteId).eq('owner_user_id', userId);
+        return { text: 'The project was created but could not be bound to the active chat session; cleanup was attempted.', isError: true };
+      }
+      const { data: session, error: sessionError } = await db.from('chats_v2')
+        .select('session_metadata').eq('id', sessionId).eq('user_id', userId).maybeSingle();
+      if (sessionError) {
+        await db.from('projects').delete().eq('id', project.id).eq('user_id', userId);
+        await db.from('website_projects').delete().eq('id', websiteId).eq('owner_user_id', userId);
+        return { text: 'The active chat session could not be verified; project creation was rolled back.', isError: true };
+      }
+      const metadata = session?.session_metadata && typeof session.session_metadata === 'object' ? session.session_metadata as Record<string, unknown> : {};
+      const binding = session
+        ? await db.from('chats_v2').update({ session_metadata: { ...metadata, projectContext }, updated_at: new Date().toISOString() }).eq('id', sessionId).eq('user_id', userId)
+        : await db.from('chats_v2').insert({ id: sessionId, user_id: userId, title: options.userMessage.slice(0, 60) || name, messages: [], session_metadata: { ...metadata, projectContext }, updated_at: new Date().toISOString() });
+      if (binding.error) {
+        await db.from('projects').delete().eq('id', project.id).eq('user_id', userId);
+        await db.from('website_projects').delete().eq('id', websiteId).eq('owner_user_id', userId);
+        return { text: 'The new project could not be bound to the active chat session; cleanup was attempted.', isError: true };
+      }
+      return { text: JSON.stringify({ ...project, project_id: project.id, source_project_id: project.id, website_project_id: websiteId, projectContext, workspace_created: true, files_persisted: false, next_step: 'Use project_id or source_project_id for get_project_files, save_project_files and get_project_status. The workspace is created, but source files must still be saved. website_project_id is only for the website build record.' }) };
     }
     if (reference.kind === 'web_research') {
       if (!options?.request || !options.allowWebResearch) return { text: 'Website research is not enabled for this request.', isError: true };
@@ -970,15 +1012,116 @@ export async function createUserAssistantTools(
       }
     }
     if (reference.kind === 'save_project_files') {
-      if (!options?.allowBuildActions) return { text: 'File writes are not enabled for this request.', isError: true };
-      const projectId = typeof args.project_id === 'string' ? args.project_id : '';
+      if ((!options?.allowBuildActions && !options?.allowWorkspaceWrites) || !options.request) return { text: 'File writes require an authenticated build or authorized workspace-edit request.', isError: true };
       const fileEntries = Array.isArray(args.files) ? args.files.filter((file): file is { path: string; content: string } => Boolean(file && typeof file === 'object' && typeof (file as Record<string, unknown>).path === 'string' && typeof (file as Record<string, unknown>).content === 'string')) : [];
-      const files = Object.fromEntries(fileEntries.map(file => [file.path, file.content]));
-      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId) || !fileEntries.length || Object.keys(files).length !== fileEntries.length || !validateIdeFiles(files)) return { text: 'Files were not saved: provide an owned project ID and valid relative file paths within the workspace limits.', isError: true };
+      if (!fileEntries.length || fileEntries.length > 250) return { text: 'Files were not saved: provide between 1 and 250 source files.', isError: true };
+      const files: Record<string, string> = {};
+      for (const file of fileEntries) {
+        const rawPath = file.path.trim().replaceAll('\\', '/');
+        const projectRelativePath = rawPath
+          .replace(/^\/?(?:workspace|project|project-root|root)\//i, '')
+          .replace(/^\/+/, '')
+          .replace(/^(?:\.\/)+/, '');
+        const safePath = normalizeIdePath(projectRelativePath);
+        if (!safePath || Object.prototype.hasOwnProperty.call(files, safePath)) return { text: `Files were not saved: "${file.path}" is not a safe, unique project-relative path.`, isError: true };
+        files[safePath] = file.content;
+      }
+      if (!validateIdeFiles(files)) return { text: 'Files were not saved: one or more paths or file sizes exceed the workspace limits.', isError: true };
+
+      const suppliedProjectId = typeof args.project_id === 'string' ? args.project_id.trim() : '';
+      const needsProject = !suppliedProjectId || suppliedProjectId.toLowerCase() === 'default';
+      if (!needsProject && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(suppliedProjectId)) {
+        return { text: 'Files were not saved: project_id must be an owned project UUID, omitted, or "default".', isError: true };
+      }
+
       try {
-        const sourceId = await resolveSourceProjectId(projectId);
+        let sourceId = '';
+        let projectName = '';
+        let websiteProjectId: string | undefined;
+        if (needsProject) {
+          const sessionId = options.sessionId || '';
+          if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(sessionId)) {
+            return { text: 'Files were not saved: the active chat session could not be verified, so a new project was not created.', isError: true };
+          }
+          const { data: activeSession, error: activeSessionError } = await db.from('chats_v2')
+            .select('session_metadata').eq('id', sessionId).eq('user_id', userId).maybeSingle();
+          if (activeSessionError) return { text: 'The active chat session could not be read; no project or files were created.', isError: true };
+          const activeMetadata = activeSession?.session_metadata && typeof activeSession.session_metadata === 'object' ? activeSession.session_metadata as Record<string, unknown> : {};
+          const activeContext = activeMetadata.projectContext && typeof activeMetadata.projectContext === 'object' ? activeMetadata.projectContext as Record<string, unknown> : {};
+          if (typeof activeContext.projectId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(activeContext.projectId)) {
+            sourceId = await resolveSourceProjectId(activeContext.projectId);
+            const activeProject = await assertWorkspaceAccess(userId, sourceId, true);
+            projectName = activeProject.project_name;
+            const { data: activeWebsite } = await db.from('website_projects').select('id').eq('source_project_id', sourceId).eq('owner_user_id', userId).maybeSingle();
+            websiteProjectId = activeWebsite?.id;
+          } else {
+          if (!options?.allowBuildActions) return { text: 'Creating a new project requires an explicit build request. No project or files were created.', isError: true };
+          const { data: profile, error: profileError } = await db.from('profiles').select('role,email').eq('id', userId).maybeSingle();
+          if (profileError || !profile) return { text: 'Your account profile could not be verified. No project was created.', isError: true };
+          const owner = isPlatformOwner(profile);
+          const projectType = ['website', 'web_app', 'saas'].includes(String(args.project_type)) ? String(args.project_type) as ProjectType : 'website';
+          const plan = await getEffectiveUserPlan(userId, owner);
+          const feature = projectType === 'saas' ? 'saas-builder' : projectType === 'web_app' ? 'web-app-builder' : 'website-builder';
+          if (!owner && (!plan.projectTypes.includes(projectType) || !planAllows(plan, feature))) {
+            return { text: 'A new project was not created: this project type is not included in your current plan.', isError: true };
+          }
+          const inferredName = options.userMessage.split(/\r?\n/)[0].replace(/^\s*(?:please\s+)?(?:build|create|make|develop)\s+(?:me\s+)?/i, '').replace(/[.!?]+$/, '').trim();
+          projectName = (typeof args.project_name === 'string' ? args.project_name : inferredName).trim().slice(0, 120) || 'New Braverton Project';
+          const { data: websiteId, error: websiteCreateError } = await db.rpc('create_customer_project', {
+            p_owner_user_id: userId, p_project_type: projectType,
+            p_website_type: projectType === 'website' ? 'company' : projectType,
+            p_business_name: projectName, p_chatbot_enabled: false, p_payment_mode: 'manual_email',
+            p_requirements: { source: 'bram_file_write', session_id: sessionId },
+            p_project_limit: plan.limits.maxProjects,
+          });
+          if (websiteCreateError || !websiteId) return { text: websiteCreateError?.message || 'Project creation failed. No files were written.', isError: true };
+          const { data: rows, error: projectCreateError } = await db.rpc('create_project_with_limit_v2', {
+            p_actor_user_id: userId, p_organization_id: null, p_project_name: projectName,
+            p_project_type: projectType, p_files: {}, p_project_limit: owner ? 2_147_483_647 : plan.limits.maxProjects,
+          });
+          const created = Array.isArray(rows) ? rows[0] : rows;
+          if (projectCreateError || !created?.id) {
+            await db.from('website_projects').delete().eq('id', websiteId).eq('owner_user_id', userId);
+            return { text: String(projectCreateError?.message || 'The project workspace could not be created safely. No files were written.'), isError: true };
+          }
+          sourceId = created.id;
+          const { data: linked, error: linkError } = await db.from('website_projects')
+            .update({ source_project_id: sourceId }).eq('id', websiteId).eq('owner_user_id', userId)
+            .select('id,source_project_id').maybeSingle();
+          if (linkError || !linked || linked.source_project_id !== sourceId) {
+            await db.from('projects').delete().eq('id', sourceId).eq('user_id', userId);
+            await db.from('website_projects').delete().eq('id', websiteId).eq('owner_user_id', userId);
+            return { text: 'The project was created but could not be linked safely. Cleanup was attempted; no files were written.', isError: true };
+          }
+          websiteProjectId = websiteId;
+          }
+        } else {
+          sourceId = await resolveSourceProjectId(suppliedProjectId);
+          const project = await assertWorkspaceAccess(userId, sourceId, true);
+          projectName = project.project_name;
+          const { data: website } = await db.from('website_projects').select('id').eq('source_project_id', sourceId).eq('owner_user_id', userId).maybeSingle();
+          websiteProjectId = website?.id;
+        }
+
+        const projectContext = { projectId: sourceId, projectName, ...(websiteProjectId ? { websiteProjectId } : {}) };
+        const sessionId = options.sessionId || '';
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(sessionId)) {
+          throw new Error('The active chat session could not be verified; files were not written.');
+        }
+        {
+          const { data: session, error: sessionReadError } = await db.from('chats_v2')
+            .select('session_metadata,title').eq('id', sessionId).eq('user_id', userId).maybeSingle();
+          if (sessionReadError) throw new Error('The active chat session could not be read; files were not written.');
+          const existingMetadata = session?.session_metadata && typeof session.session_metadata === 'object' ? session.session_metadata as Record<string, unknown> : {};
+          const sessionMetadata = { ...existingMetadata, projectContext };
+          const binding = session
+            ? await db.from('chats_v2').update({ session_metadata: sessionMetadata, updated_at: new Date().toISOString() }).eq('id', sessionId).eq('user_id', userId)
+            : await db.from('chats_v2').insert({ id: sessionId, user_id: userId, title: options.userMessage.slice(0, 60) || projectName, messages: [], session_metadata: sessionMetadata, updated_at: new Date().toISOString() });
+          if (binding.error) throw new Error('The new project could not be bound to the active chat session; files were not written.');
+        }
+
         const saved = await mergeWorkspaceFiles(userId, sourceId, files);
-        return { text: JSON.stringify({ ...saved, source_project_id: sourceId, restorable_revision_created: true, deployed: false }) };
+        return { text: JSON.stringify({ success: true, projectId: sourceId, projectName, projectContext, ...saved, source_project_id: sourceId, website_project_id: websiteProjectId || null, restorable_revision_created: true, deployed: false }) };
       } catch (error) {
         return { text: error instanceof Error ? error.message : 'Files could not be saved to the persistent workspace.', isError: true };
       }

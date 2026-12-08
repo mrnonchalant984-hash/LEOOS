@@ -1,0 +1,21 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const researchRoute = await readFile(new URL('../app/api/research/route.ts', import.meta.url), 'utf8');
+const projectSetupRoute = await readFile(new URL('../app/api/setup/projects/route.ts', import.meta.url), 'utf8');
+const fallback = await readFile(new URL('../lib/ai/provider-fallback.ts', import.meta.url), 'utf8');
+
+test('research retries transient Gemini failures using the approved Gemini-only fallback', () => {
+  assert.match(researchRoute, /generateWithExplicitFallback/);
+  assert.match(researchRoute, /getSafeFallbackModel/);
+  assert.match(researchRoute, /const result = outcome\.result/);
+  assert.match(fallback, /fallback\.provider === 'google'/);
+  assert.match(fallback, /isRetryableProviderFailure/);
+});
+
+test('project workspace creation is not blocked by GitHub App or Vercel readiness', () => {
+  assert.match(projectSetupRoute, /buildSetupRequired: provider\.status !== 'ready'/);
+  assert.match(projectSetupRoute, /missingRequirements: provider\.requiredEnvironment/);
+  assert.doesNotMatch(projectSetupRoute, /if \(provider\.status !== 'ready'\) return NextResponse\.json/);
+});
