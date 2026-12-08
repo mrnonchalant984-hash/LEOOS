@@ -1013,7 +1013,11 @@ export async function createUserAssistantTools(
     }
     if (reference.kind === 'save_project_files') {
       if ((!options?.allowBuildActions && !options?.allowWorkspaceWrites) || !options.request) return { text: 'File writes require an authenticated build or authorized workspace-edit request.', isError: true };
-      const fileEntries = Array.isArray(args.files) ? args.files.filter((file): file is { path: string; content: string } => Boolean(file && typeof file === 'object' && typeof (file as Record<string, unknown>).path === 'string' && typeof (file as Record<string, unknown>).content === 'string')) : [];
+      const fileEntries = Array.isArray(args.files)
+        ? args.files.filter((file): file is { path: string; content: string } => Boolean(file && typeof file === 'object' && typeof (file as Record<string, unknown>).path === 'string' && typeof (file as Record<string, unknown>).content === 'string'))
+        : args.files && typeof args.files === 'object'
+          ? Object.entries(args.files as Record<string, unknown>).filter((entry): entry is [string, string] => typeof entry[1] === 'string').map(([path, content]) => ({ path, content }))
+          : [];
       if (!fileEntries.length || fileEntries.length > 250) return { text: 'Files were not saved: provide between 1 and 250 source files.', isError: true };
       const files: Record<string, string> = {};
       for (const file of fileEntries) {
