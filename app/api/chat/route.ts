@@ -81,7 +81,7 @@ function isRepositoryTask(message: string) {
 function isBrowserTaskIntent(message: string, hasProjectContext = false) {
   const explicitBrowserAction = /\b(browser|browse|website|webpage|navigate|click|interact|computer use|web snapshot|website snapshot|snapshot|screenshot|capture|inspect this site|analyze this site)\b/i.test(message);
   const hasPublicUrl = /https?:\/\//i.test(message);
-  return explicitBrowserAction && (hasPublicUrl || hasProjectContext);
+  return (hasPublicUrl && !isWebsiteWriteIntent(message)) || (explicitBrowserAction && hasProjectContext && !isWebsiteWriteIntent(message));
 }
 function isWebsiteResearchIntent(message: string) {
   const url = /https?:\/\/[^\s<>()]+/i.test(message);
