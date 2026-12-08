@@ -32,7 +32,7 @@ test('Bram sends browser date, time, timezone and only permission-approved coord
 });
 
 test('explicit web searches use the authenticated Tavily research tool instead of Gemini native grounding', () => {
-  assert.match(route, /explicitWebSearch/);
+  assert.match(route, /explicitResearchAction/);
   assert.match(route, /allowWebResearch: webResearchWorkflow/);
   assert.match(route, /!webResearchWorkflow && mode !== 'tools'/);
   assert.match(voiceRoute, /domain\|web\|internet\|online/);
@@ -41,6 +41,7 @@ test('explicit web searches use the authenticated Tavily research tool instead o
 test('website URLs and site-research requests bypass the tool-free streaming route', () => {
   assert.ok(widget.includes('const hasPublicUrl ='));
   assert.ok(widget.includes('const asksToInspectSite ='));
+  assert.ok(widget.includes('const asksToResearchTopic ='));
   assert.match(widget, /!isCurrentResearchRequest\(next\)/);
 });
 
