@@ -943,8 +943,8 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
   async function send(text = input, mode: "normal" | "deep" | "tools" = "normal", attachedTool = selectedTool, attachedAgent = selectedAgent, forceWebSearch = false) {
     if ((!text.trim() && !pendingImages.length && !pendingDocuments.length) || loading) return;
     const rawNext = text.trim() || (pendingImages.length ? 'Please analyse the attached image(s) and describe what you can see.' : 'Please inspect the attached project files and tell me what you can help with.');
-    const slashSkill = /^\\/([a-z0-9]+(?:-[a-z0-9]+)*)(?:\\s+([\\s\\S]*))?$/i.exec(rawNext);
-    const next = slashSkill ? 'Use the enabled Braverton skill "' + slashSkill[1] + '" for this task. First call load_skill with name "' + slashSkill[1] + '" and follow its instructions. If the skill is unavailable, say so clearly instead of pretending it was loaded.\\n\\n' + (slashSkill[2]?.trim() || 'Apply this skill to the current task.') : rawNext;
+    const slashSkill = /^\/([a-z0-9]+(?:-[a-z0-9]+)*)(?:\s+([\s\S]*))?$/i.exec(rawNext);
+    const next = slashSkill ? 'Use the enabled Braverton skill "' + slashSkill[1] + '" for this task. First call load_skill with name "' + slashSkill[1] + '" and follow its instructions. If the skill is unavailable, say so clearly instead of pretending it was loaded.\n\n' + (slashSkill[2]?.trim() || 'Apply this skill to the current task.') : rawNext;
     const previewElementForRequest = selectedPreviewElement;
     const attachedDocuments = pendingDocuments;
     const attachedImages = pendingImages;
@@ -2079,7 +2079,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           onChange={(event) => {
             const value = event.target.value;
             setInput(value);
-            const slash = /(?:^|\\s)\\/([a-z0-9-]*)$/i.exec(value);
+            const slash = /(?:^|\s)\/([a-z0-9-]*)$/i.exec(value);
             setSkillSlashOpen(Boolean(slash));
             setSkillSlashQuery(slash?.[1] || "");
             event.currentTarget.style.height = "auto";
