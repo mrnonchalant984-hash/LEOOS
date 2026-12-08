@@ -975,11 +975,11 @@ export async function createUserAssistantTools(
       if (!fileEntries.length || fileEntries.length > 250) return { text: 'Files were not saved: provide between 1 and 250 source files.', isError: true };
       const files: Record<string, string> = {};
       for (const file of fileEntries) {
-        const rawPath = file.path.trim().replaceAll('\\\\', '/');
+        const rawPath = file.path.trim().replaceAll('\\', '/');
         const projectRelativePath = rawPath
-          .replace(/^\\/?(?:workspace|project|project-root|root)\\//i, '')
-          .replace(/^\\/+/, '')
-          .replace(/^(?:\\.\\/)+/, '');
+          .replace(/^\/?(?:workspace|project|project-root|root)\//i, '')
+          .replace(/^\/+/, '')
+          .replace(/^(?:\.\/)+/, '')
         const safePath = normalizeIdePath(projectRelativePath);
         if (!safePath || Object.prototype.hasOwnProperty.call(files, safePath)) return { text: `Files were not saved: "${file.path}" is not a safe, unique project-relative path.`, isError: true };
         files[safePath] = file.content;
@@ -1010,7 +1010,7 @@ export async function createUserAssistantTools(
           if (!owner && (!plan.projectTypes.includes(projectType) || !planAllows(plan, feature))) {
             return { text: 'A new project was not created: this project type is not included in your current plan.', isError: true };
           }
-          const inferredName = options.userMessage.split(/\\r?\\n/)[0].replace(/^\\s*(?:please\\s+)?(?:build|create|make|develop)\\s+(?:me\\s+)?/i, '').replace(/[.!?]+$/, '').trim();
+          const inferredName = options.userMessage.split(/\r?\n/)[0].replace(/^\s*(?:please\s+)?(?:build|create|make|develop)\s+(?:me\s+)?/i, '').replace(/[.!?]+$/, '').trim();
           projectName = (typeof args.project_name === 'string' ? args.project_name : inferredName).trim().slice(0, 120) || 'New Braverton Project';
           const { data: websiteId, error: websiteCreateError } = await db.rpc('create_customer_project', {
             p_owner_user_id: userId, p_project_type: projectType,
