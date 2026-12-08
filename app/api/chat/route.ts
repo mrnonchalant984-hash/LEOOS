@@ -68,16 +68,17 @@ function isBrowserTaskIntent(message: string) {
 }
 
 function isWebsiteResearchIntent(message: string) {
-  const url = /https?:\/\/[^\s<>()]+/i.test(message);
+  const url = /https?:\\/\\/[^\\s<>()]+/i.test(message);
   // A bare public URL is an inspection request by default. Explicit website
   // write intents are classified separately and never enter this read-only path.
   if (url) return true;
-  const action = /\b(search|research|crawl|browse|read|fetch|inspect|summari[sz]e|analy[sz]e)\b/i.test(message);
-  const site = /\b(websites?|web\s?sites?|site|webpage|web\s?page|pages|domain)\b/i.test(message);
-  const explicitWebSearch = /\b(web|internet|online)\b/i.test(message);
-  return action && (site || explicitWebSearch);
+  const explicitResearchAction = /\\b(search|research|crawl|browse|read|fetch|inspect|summari[sz]e|analy[sz]e|compare|look up|find)\\b/i.test(message);
+  const negatesResearch = /\\b(?:do not|don't|never|not)\\b.{0,32}\\b(search|research|crawl|browse|read|fetch|inspect|look up|find)\\b/i.test(message);
+  const siteOrOnlineTarget = /\\b(websites?|web\\s?sites?|site|webpage|web\\s?page|pages|domain|url|link|web|internet|online|sources?)\\b/i.test(message);
+  // "Research X", "search for X", and "look up X" are explicit research
+  // requests even when the user does not say "website" or "internet".
+  return explicitResearchAction && !negatesResearch && (siteOrOnlineTarget || /\\b(search|research|look up)\\b/i.test(message));
 }
-
 function isWebsiteWriteIntent(message: string) {
   const action = /\b(create|write|publish|submit|fill|buy|purchase|shop|order|book|post|edit|update|send)\b/i.test(message);
   const target = /\b(website|web\s?site|site|webpage|web\s?page|form|content|online|store|shop|product|checkout|page|domain)\b/i.test(message) || /https?:\/\/[^\s<>()]+/i.test(message);
@@ -388,7 +389,7 @@ export async function POST(req: NextRequest) {
     const requireWebsiteIntakeTool = Boolean(buildMode && webProjectRequest && !project_id && !explicitDeploymentIntent);
     const repositoryWorkflow = Boolean(ctx && !customAgent && isRepositoryTask(message));
     const websiteWriteWorkflow = Boolean(ctx && !customAgent && isWebsiteWriteIntent(message));
-    const webResearchWorkflow = Boolean(ctx && !customAgent && (isWebsiteResearchIntent(message) || websiteWriteWorkflow));
+    const webResearchWorkflow = Boolean(ctx && !customAgent && (isWebsiteResearchIntent(message) || websiteWriteWorkflow || requestedWebSearch === true));
     const repositoryWriteWorkflow = Boolean(repositoryWorkflow && isRepositoryWriteIntent(message));
     // Enable approved remote MCP write tools for explicit platform operations,
     // not only website-content edits. The remote executor still rechecks the
@@ -410,13 +411,9 @@ export async function POST(req: NextRequest) {
     const productivityWorkflow = Boolean(ctx && !customAgent && (/\b(calendar|meeting|appointment|reminder|remind me)\b/i.test(message) || /\b(schedule|book|reschedule|cancel|move)\b.{0,48}\b(meeting|appointment|event|reminder)\b/i.test(message)));
     const pricingWorkflow = Boolean(ctx && !customAgent && /\b(pric(?:e|ing)|plan|subscription|billing|cost|how much|promo|promotion)\b/i.test(message));
     const browserWorkflow = Boolean(ctx && !customAgent && isBrowserTaskIntent(message));
-    if (requestedWebSearch === true && (mode === 'tools' || buildMode || repositoryWorkflow)) {
-      return NextResponse.json({
-        error: "Grounded Web Search is available in Chat mode only. Turn off Web Search or switch out of authorized tool, build, and repository workflows.",
-      }, { status: 400 });
-    }
-    // Explicit web research uses the authenticated Tavily-backed research tool,
-    // not Gemini's native Search grounding (which is unavailable on the free tier).
+    // Explicit research and the user's Web Search toggle use the authenticated
+    // Tavily tool even inside build/repository workflows; they are not rejected
+    // merely because the request also asks Bram to perform other work.
     const webSearchRequested = !webResearchWorkflow && mode !== 'tools' && (requestedWebSearch === true || shouldUseWebSearch(message));
     if (mode === "tools" || requestedCustomAgentId || buildMode || repositoryWorkflow || webResearchWorkflow || websiteWriteWorkflow || platformWriteWorkflow || platformOperationsWorkflow || integrationStatusWorkflow || pricingWorkflow) {
       if (!ctx) return NextResponse.json({ error: "Sign in to use account and approved MCP tools." }, { status: 401 });
