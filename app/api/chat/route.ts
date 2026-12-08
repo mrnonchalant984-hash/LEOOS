@@ -73,6 +73,13 @@ function isExplicitBuildIntent(message: string) {
   return asksToBuild && namesProject && !negatesAction && !explicitlyDeclinesBuild;
 }
 
+function isWorkspaceMutationIntent(message: string) {
+  const action = /\\b(create|build|write|edit|update|change|fix|repair|modify|add|remove|replace|refactor|implement|rewrite|save)\\b/i.test(message);
+  const target = /\\b(website|web\\s?site|web\\s?app|application|project|workspace|file|source|code|component|page|layout|style|stylesheet|preview)\\b/i.test(message);
+  const negatesAction = /\\b(?:do not|don't|never|not)\\b.{0,40}\\b(?:create|build|write|edit|update|change|fix|repair|modify|add|remove|replace|refactor|implement|rewrite|save)\\b/i.test(message);
+  return action && target && !negatesAction;
+}
+
 function isRepositoryTask(message: string) {
   return /\b(github|git\s?hub|git|repository|repo)\b/i.test(message) || (/\b(file|readme|source code)\b/i.test(message) && hasExplicitRepositoryWriteIntent(message));
 }
@@ -399,6 +406,12 @@ export async function POST(req: NextRequest) {
       (isExplicitBuildIntent(message) || shortBuildContinuation) && !explicitImageIntent) ||
       explicitDeploymentIntent || affirmativeBuildContinuation || projectSaveFollowUp);
     const buildMode = Boolean(ctx && explicitBuildIntent && !customAgent);
+    const workspaceMutationIntent = !customAgent && isWorkspaceMutationIntent(message);
+    const hasActiveProject = typeof project_id === 'string' && PROJECT_ID_RE.test(project_id);
+    // Register workspace capabilities for the lifetime of an active project and
+    // on build/edit requests, independently of whether this turn is a follow-up.
+    const workspaceToolsRequested = Boolean(ctx && !customAgent &&
+      (hasActiveProject || requestedWorkMode === true || workspaceMutationIntent || buildMode));
     // An explicit build request authorizes routine project creation and source persistence.
     // Keep deployment and irreversible external actions separately gated.
     const requireWebsiteIntakeTool = Boolean(buildMode && webProjectRequest && !project_id && !explicitDeploymentIntent);
@@ -889,7 +902,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           customAgentUsageId = usageId;
         }
       }
-      if (mode === "tools" || buildMode || requestedWorkMode === true || repositoryWorkflow || webResearchWorkflow || websiteWriteWorkflow || platformWriteWorkflow || platformOperationsWorkflow || integrationStatusWorkflow || accountReadWorkflow || browserWorkflow || agentOrchestrationWorkflow || productivityWorkflow || pricingWorkflow) {
+      if (mode === "tools" || buildMode || workspaceToolsRequested || requestedWorkMode === true || repositoryWorkflow || webResearchWorkflow || websiteWriteWorkflow || platformWriteWorkflow || platformOperationsWorkflow || integrationStatusWorkflow || accountReadWorkflow || browserWorkflow || agentOrchestrationWorkflow || productivityWorkflow || pricingWorkflow) {
         if (!ctx) return NextResponse.json({ error: "Sign in to use account and approved MCP tools." }, { status: 401 });
         let specialistDelegationCount = 0;
         const available = await createUserAssistantTools(ctx.user.id, {
@@ -899,8 +912,9 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           userMessage: message,
           allowBuildActions: buildMode,
           allowProjectSave: Boolean(projectSaveFollowUp || (buildMode && webProjectRequest && !project_id)),
-          allowWorkspaceReads: requestedWorkMode === true && typeof project_id === 'string' && PROJECT_ID_RE.test(project_id),
-          allowWorkspaceWrites: requestedWorkMode === true && typeof project_id === 'string' && PROJECT_ID_RE.test(project_id) && (workspaceEditIntent || Boolean(selectedElement) || buildMode),
+          registerWorkspaceTools: workspaceToolsRequested,
+          allowWorkspaceReads: workspaceToolsRequested && hasActiveProject,
+          allowWorkspaceWrites: Boolean(workspaceMutationIntent || workspaceEditIntent || selectedElement || buildMode || repairRequest),
           allowDeployment: explicitDeploymentIntent && Boolean(project_id),
           allowRepositoryAccess: repositoryWorkflow,
           allowRepositoryWrites: repositoryWriteWorkflow,
