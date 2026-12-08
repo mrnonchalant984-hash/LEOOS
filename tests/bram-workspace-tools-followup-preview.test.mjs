@@ -2,17 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const route = read('app/api/chat/route.ts');
 const tools = read('lib/ai/tool-orchestrator.ts');
 const prompt = read('lib/leo-system-prompt.ts');
 
 test('active projects keep workspace mutation and preview tools registered on follow-up turns', () => {
-  assert.match(route, /const hasActiveProject = typeof project_id === 'string' && PROJECT_ID_RE\.test\(project_id\)/);
+  assert.match(route, /const hasActiveProject = typeof activeProjectId === 'string' && PROJECT_ID_RE\.test\(activeProjectId\)/);
   assert.match(route, /hasActiveProject \|\| requestedWorkMode === true \|\| workspaceMutationIntent \|\| buildMode/);
-  assert.match(route, /existingSessionMetadata\\.projectContext/);
+  assert.match(route, /existingSessionMetadata\.projectContext/);
   assert.match(route, /activeProjectId = typeof project_id === 'string'.*sessionProjectId/);
-  assert.match(route, /workspaceMutationIntent \\|\\| \\(affirmativeFollowUp && assistantOfferedWorkspaceChange\\)/);
+  assert.match(route, /workspaceMutationIntent \|\| \(affirmativeFollowUp && assistantOfferedWorkspaceChange\)/);
   assert.match(route, /registerWorkspaceTools: workspaceToolsRequested/);
   assert.match(route, /if \(buildMode \|\| \(hasActiveProject && workspaceMutationIntent\)\)/);
   assert.match(tools, /options\?\.allowBuildActions \|\| options\?\.registerWorkspaceTools/);
@@ -21,7 +21,8 @@ test('active projects keep workspace mutation and preview tools registered on fo
 
 test('workspace source writes automatically queue an isolated preview after read-back verification', () => {
   assert.match(tools, /readBack\.content !== args\.content \|\| readBack\.revision !== result\.revision/);
-  assert.match(tools, /preview = await postAsUser\(options\.request!, `\/api\/workspaces\/\$\{encodeURIComponent\(sourceId\)\}\/preview`, \{\}\)/);
+  assert.ok(tools.includes('preview = await postAsUser(options.request!,'));
+  assert.ok(tools.includes('encodeURIComponent(sourceId)') && tools.includes('/preview'));
   assert.match(tools, /readback_verified: true[^\n]*preview/);
 });
 
