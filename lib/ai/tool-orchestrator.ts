@@ -202,7 +202,7 @@ const localTools: Array<{ name: string; description: string; inputSchema: Record
   },
   {
     name: 'write_workspace_source_file',
-    description: 'Persist one source-code file edit to the actual project ZIP archive. Requires the exact current revision from the manifest and confirm=true. This creates a restorable revision and does not deploy.',
+    description: 'Persist one source-code file edit to the actual project ZIP archive. Requires the exact current revision from the manifest and confirm=true. After verified persistence, the server automatically queues or refreshes the isolated live preview; this does not deploy to production.',
     inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, path: { type: 'string' }, content: { type: 'string' }, expected_revision: { type: 'integer' }, confirm: { type: 'boolean', const: true } }, required: ['project_id','path','content','expected_revision','confirm'], additionalProperties: false },
   },
   {
@@ -445,7 +445,7 @@ export async function createUserAssistantTools(
   if (options?.allowBuildActions || options?.registerWorkspaceTools || options?.allowWorkspaceWrites) {
     const saveProjectFilesTool = {
       name: 'save_project_files',
-      description: 'Save source files into the active owned project. For an existing project, provide its project_id. If project_id is omitted or "default", a new project is created only for an explicit build request. The tool binds the project to the active chat before saving and returns the canonical project ID plus the verified persistence result.',
+      description: 'Save source files into the active owned project. For an existing project, provide its project_id. If project_id is omitted or "default", a new project is created only for an explicit build request. The tool binds the project to the active chat, verifies persistence, and automatically queues or refreshes the isolated live preview after saving; it never deploys to production.',
       inputSchema: {
         type: 'object',
         properties: {
