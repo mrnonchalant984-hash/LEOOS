@@ -6,6 +6,11 @@ const toolSource = await readFile(new URL('../lib/ai/tool-orchestrator.ts', impo
 const chatRoute = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
 const widget = await readFile(new URL('../components/LEOWidget.tsx', import.meta.url), 'utf8');
 
+test('save_project_files is registered for existing Work-mode edits as well as builds', () => {
+  assert.match(toolSource, /options\?\.allowBuildActions \|\| options\?\.allowWorkspaceWrites/);
+  assert.match(chatRoute, /mode === "tools" \|\| buildMode \|\| requestedWorkMode === true/);
+});
+
 test('save_project_files accepts a missing/default project ID and creates an owned project first', () => {
   assert.match(toolSource, /name: 'save_project_files'.*required: \['files'\]/s);
   assert.match(toolSource, /const needsProject = !suppliedProjectId \|\| suppliedProjectId\.toLowerCase\(\) === 'default'/);
