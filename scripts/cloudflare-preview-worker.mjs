@@ -219,6 +219,23 @@ async function normalizeLegacyRobotsTextRoute(directory) {
 async function buildNextProject(directory, workerName, usesTypeScript) {
   const packagePath = path.join(directory, 'package.json');
   const packageJson = JSON.parse(await readFile(packagePath, 'utf8'));
+  const currentDependencies = packageJson.dependencies && typeof packageJson.dependencies === 'object'
+    ? packageJson.dependencies
+    : {};
+  const currentDevDependencies = packageJson.devDependencies && typeof packageJson.devDependencies === 'object'
+    ? packageJson.devDependencies
+    : {};
+  packageJson.dependencies = { ...currentDependencies };
+  // These libraries are part of the Braverton-generated Next.js preview runtime.
+  // Preserve project-pinned versions and only add defaults when not declared in
+  // either dependency section. npm install below resolves them inside the
+  // isolated preview project, not from the Braverton host application's node_modules.
+  if (!currentDependencies['framer-motion'] && !currentDevDependencies['framer-motion']) {
+    packageJson.dependencies['framer-motion'] = '^11.18.2';
+  }
+  if (!currentDependencies['lucide-react'] && !currentDevDependencies['lucide-react']) {
+    packageJson.dependencies['lucide-react'] = '^0.468.0';
+  }
   packageJson.scripts = packageJson.scripts && typeof packageJson.scripts === 'object' ? packageJson.scripts : {};
   if (!packageJson.scripts.build) packageJson.scripts.build = 'next build';
   if (usesTypeScript) {

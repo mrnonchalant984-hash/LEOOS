@@ -4,6 +4,7 @@ import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react
 import { createBrowserClient } from '@supabase/ssr';
 import { ArrowRight, Chrome, Eye, EyeOff, LoaderCircle, LockKeyhole, Mail, UserRound } from 'lucide-react';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { readApiResponse } from '@/lib/api-response';
 
 type Mode = 'login' | 'signup' | 'forgot' | 'reset';
 type StoreAccountType = 'buyer' | 'seller';
@@ -34,7 +35,7 @@ function getRequestedStoreAccountType(): StoreAccountType {
 }
 function getServerStoreAccountType(): StoreAccountType { return 'buyer'; }
 function safeInternalNext(value: string | null) {
-  return value?.startsWith('/') && !value.startsWith('//') && !value.includes('\\') ? value : null;
+  return value?.startsWith('/') && !value.startsWith('//') && !value.includes('\\') && !/^\/(?:api|_next|workers?)(?:\/|$)/i.test(value) && !/(?:^|\/)preview(?:\/|$)/i.test(value) ? value : null;
 }
 function storeDestination(accountType: StoreAccountType) {
   return accountType === 'seller' ? '/store/seller' : '/store/account';
@@ -69,15 +70,15 @@ export function AuthForm() {
           headers: { Authorization: 'Bearer ' + session.access_token },
           cache: 'no-store',
         });
-        const result = await response.json().catch(() => ({}));
+        const parsed = await readApiResponse<{ user?: { onboarding_completed?: boolean }; error?: string }>(response);
         if (!active) return;
-        if (!response.ok || !result.user) {
-          setStatus(result.error || 'Your account profile could not be checked. Please sign in again.');
+        if (!parsed.ok || !parsed.data?.user) {
+          setStatus(parsed.error || 'Your account profile could not be checked. Please retry.');
           setStatusError(true);
           return;
         }
         const next = safeInternalNext(new URLSearchParams(window.location.search).get('next')) || '/dashboard';
-        window.location.replace(result.user.onboarding_completed === true ? next : '/getting-started');
+        window.location.replace(parsed.data.user.onboarding_completed === true ? next : '/getting-started');
       } catch {
         if (active) {
           setStatus('Your existing session could not be checked. Please sign in again.');
@@ -119,8 +120,9 @@ export function AuthForm() {
         ? { email, password }
         : { email, password, full_name: fullName.trim(), ...(storeSignup ? { store_account_type: storeAccountType } : {}) };
       const response = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.error || 'Authentication failed. Please try again.');
+      const parsedAuth = await readApiResponse<{ session?: { access_token: string; refresh_token: string }; user?: { storeAccountType?: string }; message?: string; error?: string }>(response);
+      const result = parsedAuth.data;
+      if (!parsedAuth.ok || !result) throw new Error(parsedAuth.error || 'Authentication failed. Please try again.');
       if (result.session) {
         const { error } = await supabase.auth.setSession(result.session);
         if (error) throw error;
@@ -130,11 +132,11 @@ export function AuthForm() {
           ? storeDestination(storeAccountType)
           : requestedNext ?? (accountType === 'buyer' || accountType === 'seller' ? storeDestination(accountType) : '/dashboard');
         const profileResponse = await fetch('/api/auth/profile', { headers: { Authorization: `Bearer ${result.session.access_token}` }, cache: 'no-store' });
-        const profileResult = profileResponse.ok ? await profileResponse.json().catch(() => null) : null;
-        if (!profileResponse.ok || !profileResult?.user) {
-          throw new Error(profileResult?.error || 'Your account profile could not be checked. Please try again.');
+        const profileParsed = await readApiResponse<{ user?: { onboarding_completed?: boolean } }>(profileResponse);
+        if (!profileParsed.ok || !profileParsed.data?.user) {
+          throw new Error(profileParsed.error || 'Your account profile could not be checked. Please retry.');
         }
-        const destinationAfterProfile = profileResult.user.onboarding_completed !== true
+        const destinationAfterProfile = profileParsed.data.user.onboarding_completed !== true
           ? `/getting-started?next=${encodeURIComponent(next)}`
           : next;
         const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
@@ -202,6 +204,7 @@ export function AuthForm() {
         </>}
       </div>
       {status && <p role={statusError ? 'alert' : 'status'} className={`auth-status ${statusError ? 'error' : ''}`}>{status}</p>}
+      {statusError && /profile|temporarily unavailable|incomplete response/i.test(status) && <a href="/auth" className="mt-3 inline-flex text-sm font-semibold text-cyan-300 underline underline-offset-4">Retry profile check without signing in again</a>}
       <div className="auth-switch">{mode === 'login' ? <>New to Braverton? <button type="button" onClick={() => changeMode('signup')}>Create an account</button></> : mode === 'signup' ? <>Already have an account? <button type="button" onClick={() => changeMode('login')}>Sign in</button></> : <>Remembered your password? <button type="button" onClick={() => changeMode('login')}>Return to sign in</button></>}</div>
       <p className="auth-legal">By continuing, you agree to the <a href="/terms">Terms</a> and <a href="/privacy">Privacy Policy</a>.</p>
     </form>

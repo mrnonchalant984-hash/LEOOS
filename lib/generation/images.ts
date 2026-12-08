@@ -2,24 +2,33 @@ import { randomUUID } from 'node:crypto';
 import { adminSupabase } from '@/lib/auth';
 import { accountAccess, consumeCredit } from '@/lib/access';
 import { generateGeminiImage, isGeminiImageModel, resolveGeminiImageModel } from './gemini-image';
+import { generateCloudflareImage, getCloudflareImageConfig } from './cloudflare-image';
 
 const BUCKET = 'leo-files';
 const SIGNED_URL_SECONDS = 60 * 60;
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 
 async function generateImageWithProviderFallback(prompt: string, preferredModel: string) {
+  const cloudflare = getCloudflareImageConfig();
   const googleKey = process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim();
-  if (!googleKey) throw new Error('Gemini image generation is not configured.');
-  const primaryModel = preferredModel.replace(/^google\//, '').trim();
+  const primaryModel = preferredModel.trim();
 
   const generate = async (model: string) => {
-    if (isGeminiImageModel(model)) {
-      const generated = await generateGeminiImage(prompt, undefined, model);
+    if (model.startsWith('@cf/')) {
+      if (!cloudflare || cloudflare.model !== model) {
+        throw new Error('Cloudflare image generation is not configured. Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN on the server.');
+      }
+      return generateCloudflareImage(prompt, cloudflare);
+    }
+    if (!googleKey) throw new Error('Gemini image generation is not configured.');
+    const googleModel = model.replace(/^google\//, '').trim();
+    if (isGeminiImageModel(googleModel)) {
+      const generated = await generateGeminiImage(prompt, undefined, googleModel);
       return { image: generated.image, provider: 'google', model: generated.model };
     }
-    if (!model.startsWith('imagen-')) throw new Error('The configured Gemini image model is not image-capable.');
+    if (!googleModel.startsWith('imagen-')) throw new Error('The configured Gemini image model is not image-capable.');
 
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:predict`, {
+    const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(googleModel) + ':predict', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': googleKey },
       body: JSON.stringify({ instances: [{ prompt }], parameters: { sampleCount: 1, aspectRatio: '1:1' } }),
@@ -27,22 +36,21 @@ async function generateImageWithProviderFallback(prompt: string, preferredModel:
     });
     const payload = await response.json().catch(() => null) as any;
     if (!response.ok) {
-      const providerMessage = typeof payload?.error?.message === 'string' ? payload.error.message.slice(0, 300) : `HTTP ${response.status}`;
-      throw new Error(`Gemini image generation failed (${response.status}): ${providerMessage}`);
+      const providerMessage = typeof payload?.error?.message === 'string' ? payload.error.message.slice(0, 300) : 'HTTP ' + response.status;
+      throw new Error('Gemini image generation failed (' + response.status + '): ' + providerMessage);
     }
     const prediction = payload?.predictions?.[0];
     const base64 = prediction?.bytesBase64Encoded || prediction?.bytes_base64_encoded;
     if (typeof base64 !== 'string' || !base64) throw new Error('Gemini image generation returned no image data.');
-    return { image: { b64_json: base64, output_format: String(prediction.mimeType || prediction.mime_type || 'image/png').includes('jpeg') ? 'jpeg' : 'png' }, provider: 'google', model };
+    return { image: { b64_json: base64, output_format: String(prediction.mimeType || prediction.mime_type || 'image/png').includes('jpeg') ? 'jpeg' : 'png' }, provider: 'google', model: googleModel };
   };
 
   try {
     return await generate(primaryModel);
   } catch (primaryError) {
     const configuredFallback = process.env.LEO_GEMINI_IMAGE_FALLBACK_MODEL?.trim();
-    if (!configuredFallback) throw primaryError;
+    if (!configuredFallback || !googleKey || !primaryModel.startsWith('@cf/')) throw primaryError;
     const fallbackModel = resolveGeminiImageModel(configuredFallback);
-    if (fallbackModel === primaryModel) throw primaryError;
     return generate(fallbackModel);
   }
 }
@@ -57,7 +65,7 @@ type ImageJobOptions = {
 
 function safeMessage(error: unknown) {
   const text = error instanceof Error ? error.message : '';
-  if (/credit|plan|entitled|subscription|configured model|image-capable|not configured|provider failed|returned no image|unsupported image|image model|billing project/i.test(text)) return text.slice(0, 240);
+  if (/credit|plan|entitled|subscription|configured model|image-capable|not configured|provider failed|returned no image|unsupported image|image model|billing project|Cloudflare image generation failed|Workers AI daily allocation|quota|rate limit/i.test(text)) return text.slice(0, 240);
   return 'Image generation failed. Any reserved credits were returned when possible. Please retry.';
 }
 
@@ -116,8 +124,17 @@ export async function generateAndPersistImage(options: ImageJobOptions) {
   const db = adminSupabase();
   const access = await accountAccess(options.userId, 'image_generation');
   if (!access.owner && !access.entitled) throw new Error('Image generation is not included in your current plan.');
+  const preferredProvider = process.env.LEO_IMAGE_PROVIDER?.trim().toLowerCase();
+  if (preferredProvider && !['cloudflare', 'google'].includes(preferredProvider)) {
+    throw Object.assign(new Error('LEO_IMAGE_PROVIDER must be set to cloudflare or google.'), { statusCode: 503 });
+  }
+  const cloudflareConfig = preferredProvider === 'google' ? null : getCloudflareImageConfig();
+  const useCloudflare = preferredProvider === 'cloudflare' || (!preferredProvider && Boolean(cloudflareConfig));
+  if (preferredProvider === 'cloudflare' && !cloudflareConfig) {
+    throw Object.assign(new Error('Cloudflare image generation is not configured. Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN on the server.'), { statusCode: 503 });
+  }
   const configuredImageModel = process.env.LEO_GEMINI_IMAGE_MODEL?.trim();
-  const model = resolveGeminiImageModel(configuredImageModel);
+  const model = useCloudflare ? cloudflareConfig!.model : resolveGeminiImageModel(configuredImageModel);
   const requestKey = options.requestKey?.trim().slice(0, 128) || randomUUID();
   const mode = options.mode || 'image';
   const visualDirection = mode === '3d'
@@ -129,11 +146,11 @@ export async function generateAndPersistImage(options: ImageJobOptions) {
     user_id: options.userId,
     request_key: requestKey,
     job_type: 'image',
-    provider: 'google',
+    provider: useCloudflare ? 'cloudflare' : 'google',
     model,
     status: 'queued',
     prompt: options.prompt,
-    metadata: { mode, quality: 'medium', size: '1024x1024' },
+    metadata: { mode, quality: useCloudflare ? 'fast' : 'medium', ...(useCloudflare ? {} : { size: '1024x1024' }) },
   }).select('id,status').single();
 
   if (jobError) {
@@ -210,7 +227,7 @@ export async function generateAndPersistImage(options: ImageJobOptions) {
       storage_path: storagePath,
       mime_type: mime,
       size_bytes: bytes.length,
-      metadata: { provider: generated.provider, model: generated.model, mode, width: 1024, height: 1024 },
+      metadata: { provider: generated.provider, model: generated.model, mode, ...(generated.provider === 'google' ? { width: 1024, height: 1024 } : {}) },
     }).select('id').single();
     if (assetError) {
       await db.storage.from(BUCKET).remove([storagePath]);

@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createBrowserClient } from '@supabase/ssr';
-import { ExternalLink, History, Monitor, RefreshCw, Smartphone } from 'lucide-react';
+import { ExternalLink, FlaskConical, History, Monitor, RefreshCw, Smartphone } from 'lucide-react';
 
 type SelectedElement = { selector: string; tag: string; id: string; classes: string; text: string; color: string; backgroundColor: string; fontSize: string; fontFamily: string; margin: string; padding: string };
+type BrowserHistoryRow = { id: string; status: string; task_summary: string; created_at: string; result: { summary?: string; assertions?: { total: number; passed: number; failed: number }; diagnostics?: { console_errors?: unknown[]; page_errors?: unknown[]; http_errors?: unknown[] } } | null; screenshot: { url: string; created_at: string } | null; steps: Array<{ step: number; action: string; status: string; url: string; title?: string }>; project_id: string | null };
 type PreviewJob = {
   id: string;
   status: 'queued' | 'running' | 'deployed' | 'failed';
@@ -41,7 +42,11 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyBusy, setHistoryBusy] = useState(false);
   const [historyRows, setHistoryRows] = useState<Array<{ revision: number; created_at: string | null; current: boolean }>>([]);
+  const [browserHistoryOpen, setBrowserHistoryOpen] = useState(false);
+  const [browserHistoryBusy, setBrowserHistoryBusy] = useState(false);
+  const [browserHistoryRows, setBrowserHistoryRows] = useState<BrowserHistoryRow[]>([]);
   const [redoStack, setRedoStack] = useState<number[]>([]);
+  const [visualEditBusy, setVisualEditBusy] = useState(false);
   const [githubBusy, setGithubBusy] = useState(false);
   const [githubResult, setGithubResult] = useState<{ repository: string; url: string; branch: string; commit: string } | null>(null);
   const [githubConnection, setGithubConnection] = useState<{ repository_full_name: string; repository_url: string; default_branch: string; sync_branch?: string | null; last_synced_revision: number | null } | null>(null);
@@ -105,6 +110,35 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
   useEffect(() => {
     void sendPreviewDataCapability();
   }, [sendPreviewDataCapability]);
+
+  function previewStyle(property: string, value: string) {
+    if (!iframeRef.current?.contentWindow || !selectedElement) return;
+    iframeRef.current.contentWindow.postMessage({ type: 'braverton:preview-style', styles: { [property]: value } }, '*');
+  }
+
+  async function saveVisualStyle(property: string, value: string) {
+    if (!selectedElement || visualEditBusy) return;
+    setVisualEditBusy(true);
+    setError('');
+    try {
+      const accessToken = await getAccessToken();
+      const headers = { 'Content-Type': 'application/json', ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) };
+      const manifestResponse = await fetch(`/api/workspaces/${encodeURIComponent(projectId)}/source`, { headers, cache: 'no-store' });
+      const manifestData = await manifestResponse.json().catch(() => ({}));
+      if (!manifestResponse.ok || !Number.isInteger(manifestData.data?.revision)) throw new Error(manifestData.error || 'The current source revision could not be loaded.');
+      const response = await fetch(`/api/workspaces/${encodeURIComponent(projectId)}/visual-edits`, {
+        method: 'POST', headers,
+        body: JSON.stringify({ selector: selectedElement.selector, styles: { [property]: value }, expected_revision: manifestData.data.revision }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'The visual edit could not be saved.');
+      window.dispatchEvent(new CustomEvent('bram:workspace-saved', { detail: { projectId, savedAt: new Date().toISOString() } }));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'The visual edit could not be saved.');
+    } finally {
+      setVisualEditBusy(false);
+    }
+  }
 
   function askBram(prompt: string) {
     if (!selectedElement || !onRequestEdit) return;
@@ -297,6 +331,24 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
     return () => window.clearInterval(interval);
   }, [preview?.status, refresh]);
 
+  async function loadBrowserHistory() {
+    setBrowserHistoryBusy(true);
+    try {
+      const accessToken = await getAccessToken();
+      const response = await fetch(`/api/runtime/jobs?limit=30&project_id=${encodeURIComponent(projectId)}`, {
+        headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+        cache: 'no-store',
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Browser test history could not be loaded.');
+      setBrowserHistoryRows(Array.isArray(data.jobs) ? data.jobs as BrowserHistoryRow[] : []);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Browser test history could not be loaded.');
+    } finally {
+      setBrowserHistoryBusy(false);
+    }
+  }
+
   async function createShare() {
     if (shareBusy || !url) return;
     setShareBusy(true);
@@ -351,7 +403,7 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
   }, [autoCreateVersion, busy, pending, preview?.created_at, createPreview]);
 
   return (
-    <aside className="flex min-h-[380px] min-w-0 flex-col border-t border-white/10 bg-[#f1f3f7] text-slate-900 lg:min-h-0 lg:w-[46%] lg:border-l lg:border-t-0">
+    <aside className="flex h-full min-h-0 min-w-0 flex-col border-t border-white/10 bg-[#f1f3f7] text-slate-900 lg:w-[46%] lg:border-l lg:border-t-0">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 py-3">
         <div className="min-w-0">
           <p className="text-[10px] font-semibold uppercase tracking-[.14em] text-indigo-500">Live workspace</p>
@@ -362,6 +414,7 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
           <button type="button" onClick={() => setViewport('desktop')} aria-pressed={viewport === 'desktop'} aria-label="Desktop preview" className={'rounded-lg p-2 ' + (viewport === 'desktop' ? 'bg-slate-100' : 'text-slate-400')}><Monitor size={15}/></button>
           <button type="button" onClick={() => setViewport('mobile')} aria-pressed={viewport === 'mobile'} aria-label="Mobile preview" className={'rounded-lg p-2 ' + (viewport === 'mobile' ? 'bg-slate-100' : 'text-slate-400')}><Smartphone size={15}/></button>
           <button type="button" onClick={() => void loadHistory()} disabled={historyBusy} aria-label="Workspace version history" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 disabled:opacity-50"><History size={15}/></button>
+          <button type="button" onClick={() => { const next = !browserHistoryOpen; setBrowserHistoryOpen(next); if (next) void loadBrowserHistory(); }} disabled={browserHistoryBusy} aria-label="Browser test history" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 disabled:opacity-50"><FlaskConical size={15}/></button>
           <button type="button" onClick={() => void refresh().catch(cause => setError(cause instanceof Error ? cause.message : 'Preview status could not be loaded.'))} aria-label="Refresh preview status" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><RefreshCw size={15}/></button>
           {url && <a href={url} target="_blank" rel="noopener noreferrer" aria-label="Open preview in a new tab" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><ExternalLink size={15}/></a>}
           {url && <button type="button" onClick={() => void createShare()} disabled={shareBusy} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50">{shareBusy ? 'Sharing…' : 'Share preview'}</button>}
@@ -370,6 +423,19 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
 
         </div>
       </header>
+      {browserHistoryOpen && <section className="max-h-64 overflow-y-auto border-b border-slate-200 bg-slate-50 px-3 py-3">
+        <div className="mb-2 flex items-center justify-between">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Browser test history</p>
+          <button type="button" onClick={() => void loadBrowserHistory()} disabled={browserHistoryBusy} className="text-[10px] font-semibold text-indigo-600 disabled:opacity-50">{browserHistoryBusy ? 'Refreshing…' : 'Refresh'}</button>
+        </div>
+        {browserHistoryRows.length ? <div className="space-y-2">{browserHistoryRows.slice(0, 8).map(row => <article key={row.id} className="rounded-lg border border-slate-200 bg-white p-2">
+          <div className="flex items-center justify-between gap-2"><span className="truncate text-[11px] font-semibold text-slate-800">{row.task_summary || 'Browser test'}</span><span className={'shrink-0 text-[10px] font-semibold ' + (row.status === 'completed' ? 'text-emerald-700' : row.status === 'failed' ? 'text-rose-700' : 'text-amber-700')}>{row.status}</span></div>
+          <p className="mt-1 text-[10px] text-slate-500">{row.result?.assertions ? `${row.result.assertions.passed}/${row.result.assertions.total} assertions passed` : 'No explicit assertions'} · {new Date(row.created_at).toLocaleString()}</p>
+          {row.result?.summary && <p className="mt-1 text-[10px] text-slate-600">{row.result.summary}</p>}
+          {row.steps?.length > 0 && <p className="mt-1 line-clamp-2 text-[10px] text-slate-500">Steps: {row.steps.slice(0, 4).map(step => step.action).join(' · ')}{row.steps.length > 4 ? ' …' : ''}</p>}
+          {row.screenshot?.url && <a href={row.screenshot.url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-[10px] font-semibold text-indigo-600 underline">Open screenshot evidence</a>}
+        </article>)}</div> : <p className="text-[11px] text-slate-500">{browserHistoryBusy ? 'Loading browser test runs…' : 'No browser tests recorded for this project yet.'}</p>}
+      </section>}
       {historyOpen && <section className="border-b border-slate-200 bg-white px-3 py-3 text-slate-900"><div className="mb-2 flex items-center justify-between"><p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Workspace versions</p><button type="button" onClick={() => setHistoryOpen(false)} className="text-xs text-slate-500">Close</button></div><div className="mb-2 flex gap-2"><button type="button" onClick={undoHistoryRevision} disabled={historyBusy || historyRows.filter(row => !row.current).length === 0} className="rounded-md border border-slate-200 px-3 py-1.5 text-[10px] font-semibold disabled:opacity-40">Undo</button><button type="button" onClick={redoHistoryRevision} disabled={historyBusy || redoStack.length === 0} className="rounded-md border border-slate-200 px-3 py-1.5 text-[10px] font-semibold disabled:opacity-40">Redo</button></div>{historyRows.length ? <div className="max-h-32 space-y-1 overflow-auto">{historyRows.map(row => <div key={row.revision} className="flex items-center justify-between gap-2 rounded-md bg-slate-50 px-2 py-1.5 text-[11px]"><span className="text-slate-600">Revision {row.revision}{row.current ? ' · Current' : ''}</span>{!row.current && <button type="button" disabled={historyBusy} onClick={() => void restoreHistoryRevision(row.revision)} className="font-semibold text-indigo-600 disabled:opacity-50">Restore</button>}</div>)}</div> : <p className="text-xs text-slate-500">No saved revisions yet.</p>}</section>}
       {githubResult && <div className="border-b border-emerald-200 bg-emerald-50 px-3 py-2 text-[10px] text-emerald-900"><p className="font-semibold">GitHub sync verified</p><a href={githubResult.url} target="_blank" rel="noreferrer" className="underline">{githubResult.repository}</a><p>Branch: {githubResult.branch} · Commit: {githubResult.commit}</p></div>}
       {selectedElement && <section className="border-b border-violet-200 bg-violet-50 px-3 py-3 text-slate-900">
@@ -383,30 +449,30 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
             <button type="button" onClick={() => askBram(`Change the selected element's visible text to: ${editText}`)} className="mt-1 rounded-md bg-violet-700 px-2 py-1.5 text-[10px] font-semibold text-white">Apply text via Bram</button>
           </label>
           <label className="text-[10px] font-semibold text-slate-600">Text colour
-            <input type="color" value={editColor} onChange={e => setEditColor(e.target.value)} className="mt-1 h-9 w-full rounded-md border border-slate-200 bg-white p-1"/>
-            <button type="button" onClick={() => askBram(`Set the selected element's text color to ${editColor}`)} className="mt-1 rounded-md bg-violet-700 px-2 py-1.5 text-[10px] font-semibold text-white">Apply colour via Bram</button>
+            <input type="color" value={editColor} onChange={e => { setEditColor(e.target.value); previewStyle('color', e.target.value); }} className="mt-1 h-9 w-full rounded-md border border-slate-200 bg-white p-1"/>
+            <button type="button" onClick={() => void saveVisualStyle('color', editColor)} disabled={visualEditBusy} className="mt-1 rounded-md bg-violet-700 px-2 py-1.5 text-[10px] font-semibold text-white disabled:opacity-50">{visualEditBusy ? 'Saving…' : 'Save colour to source'}</button>
           </label>
           <label className="text-[10px] font-semibold text-slate-600">Padding / spacing
-            <input value={editPadding} onChange={e => setEditPadding(e.target.value)} placeholder="e.g. 16px 24px" className="mt-1 w-full rounded-md border border-slate-200 bg-white px-2 py-2 text-xs font-normal"/>
-            <button type="button" onClick={() => askBram(`Set the selected element's CSS padding to ${editPadding}`)} className="mt-1 rounded-md bg-violet-700 px-2 py-1.5 text-[10px] font-semibold text-white">Apply spacing via Bram</button>
+            <input value={editPadding} onChange={e => { setEditPadding(e.target.value); previewStyle('padding', e.target.value); }} placeholder="e.g. 16px 24px" className="mt-1 w-full rounded-md border border-slate-200 bg-white px-2 py-2 text-xs font-normal"/>
+            <button type="button" onClick={() => void saveVisualStyle('padding', editPadding)} disabled={visualEditBusy} className="mt-1 rounded-md bg-violet-700 px-2 py-1.5 text-[10px] font-semibold text-white disabled:opacity-50">{visualEditBusy ? 'Saving…' : 'Save spacing to source'}</button>
           </label>
           <label className="text-[10px] font-semibold text-slate-600">Font family
-            <input value={editFont} onChange={e => setEditFont(e.target.value)} placeholder="e.g. Inter, sans-serif" className="mt-1 w-full rounded-md border border-slate-200 bg-white px-2 py-2 text-xs font-normal"/>
-            <button type="button" onClick={() => askBram(`Set the selected element's font family to ${editFont}`)} className="mt-1 rounded-md bg-violet-700 px-2 py-1.5 text-[10px] font-semibold text-white">Apply font via Bram</button>
+            <input value={editFont} onChange={e => { setEditFont(e.target.value); previewStyle('font-family', e.target.value); }} placeholder="e.g. Inter, sans-serif" className="mt-1 w-full rounded-md border border-slate-200 bg-white px-2 py-2 text-xs font-normal"/>
+            <button type="button" onClick={() => void saveVisualStyle('font-family', editFont)} disabled={visualEditBusy} className="mt-1 rounded-md bg-violet-700 px-2 py-1.5 text-[10px] font-semibold text-white disabled:opacity-50">{visualEditBusy ? 'Saving…' : 'Save font to source'}</button>
           </label>
           <label className="col-span-2 text-[10px] font-semibold text-slate-600">Image replacement URL or description
             <input value={editImageUrl} onChange={e => setEditImageUrl(e.target.value)} placeholder="Paste an image URL or describe the image" className="mt-1 w-full rounded-md border border-slate-200 bg-white px-2 py-2 text-xs font-normal"/>
             <button type="button" onClick={() => askBram(`Update the selected image or image-bearing element using this source or description: ${editImageUrl}`)} className="mt-1 rounded-md bg-violet-700 px-2 py-1.5 text-[10px] font-semibold text-white">Apply image change via Bram</button>
           </label>
         </div>
-        <p className="mt-2 text-[10px] text-slate-500">Changes are sent to Bram to edit the project source; they are not applied to the preview until the source is saved and a new preview is built.</p>
+        <p className="mt-2 text-[10px] text-slate-500">Style changes preview immediately. Saving writes a revisioned CSS override into the project source and queues a fresh preview; text and image edits still go through Bram.</p>
       </section>}
       {error && <div role="alert" className="border-b border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">{error}</div>}
       {shareUrl && <div className="border-b border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-950"><span className="font-semibold">Share link created:</span> <a className="break-all underline" href={shareUrl} target="_blank" rel="noreferrer">{shareUrl}</a></div>}
-      <div className="flex min-h-[320px] flex-1 items-center justify-center overflow-auto p-3 sm:p-4">
+      <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-3 sm:p-4">
         {url ? (
-          <div className={'h-full min-h-[320px] overflow-hidden rounded-xl border border-slate-300 bg-white shadow-lg ' + (viewport === 'mobile' ? 'w-[390px] max-w-full' : 'w-full')}>
-            <iframe ref={iframeRef} title={projectName + ' live preview'} src={url} loading="lazy" onLoad={() => void sendPreviewDataCapability()} sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" className="h-full min-h-[320px] w-full bg-white"/>
+          <div className={'h-full min-h-[180px] overflow-hidden rounded-xl border border-slate-300 bg-white shadow-lg ' + (viewport === 'mobile' ? 'w-[390px] max-w-full' : 'w-full')}>
+            <iframe ref={iframeRef} title={projectName + ' live preview'} src={url} loading="lazy" onLoad={() => void sendPreviewDataCapability()} sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" className="h-full min-h-[180px] w-full bg-white"/>
           </div>
         ) : (
           <div className="max-w-sm text-center">
@@ -415,9 +481,9 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
             <p className="mt-2 text-xs leading-5 text-slate-500">
               {pending
                 ? 'The preview worker is processing your saved project. This panel will refresh automatically.'
-                : 'The current preview service publishes prebuilt static HTML, CSS and JavaScript. A dynamic Next.js/server runtime is not yet enabled.'}
+                : 'The preview service supports static projects and Next.js builds deployed as isolated Cloudflare Workers. Server-side routes and database integrations still depend on configured runtime bindings and staging verification.'}
             </p>
-            {!pending && <button type="button" onClick={() => void createPreview()} disabled={busy} className="mt-4 rounded-full bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50">{busy ? 'Queueing…' : 'Create static preview'}</button>}
+            {!pending && <button type="button" onClick={() => void createPreview()} disabled={busy} className="mt-4 rounded-full bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50">{busy ? 'Queueing…' : 'Create project preview'}</button>}
           </div>
         )}
       </div>

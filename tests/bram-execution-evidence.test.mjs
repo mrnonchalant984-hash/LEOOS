@@ -78,7 +78,7 @@ test('new website project saves require the real authenticated Supabase intake t
   assert.match(systemPrompt, /raw success JSON/);
   assert.match(systemPrompt, /fabricated IDs/);
   assert.match(chatRoute, /requireWebsiteIntakeTool/);
-  assert.match(chatRoute, /requiredToolName: selectedTool\?\.name \|\| \(requireWebsiteIntakeTool \? 'save_website_intake' : 'get_project_integrations'\)/);
+  assert.match(chatRoute, /webResearchWorkflow \? 'web_research' : requireWebsiteIntakeTool \? 'save_website_intake' : integrationStatusWorkflow \? 'get_project_integrations'/);
   assert.match(tools, /name: 'save_website_intake'/);
   assert.match(tools, /projectName: \{ type: 'string'/);
   assert.match(tools, /architectureSummary: \{ type: 'string'/);
@@ -101,7 +101,7 @@ test('Bram renders the integration card only after a real provider verification 
   const chatUi = await read('components/LEOWidget.tsx');
   const prompt = await read('lib/leo-system-prompt.ts');
   assert.match(route, /integrationStatusWorkflow/);
-  assert.match(route, /requiredToolName: selectedTool\?\.name \|\| \(requireWebsiteIntakeTool \? 'save_website_intake' : 'get_project_integrations'\)/);
+  assert.match(route, /webResearchWorkflow \? 'web_research' : requireWebsiteIntakeTool \? 'save_website_intake' : integrationStatusWorkflow \? 'get_project_integrations'/);
   assert.match(route, /payload\.needsConnectionCard === true/);
   assert.match(route, /integrationCard \? \{ integrationCard \} : \{\}/);
   assert.ok(route.includes("(?:[a-zA-Z0-9-]+\\.)*"));
@@ -140,15 +140,15 @@ test('OAuth connection callbacks return to Bram chat without exposing provider c
 });
 
 
-test('website architecture is drafted before project persistence and Save project is explicit', async () => {
+test('explicit website builds create the project workspace and persist source files without a separate save prompt', async () => {
   const route = await read('app/api/chat/route.ts');
   const tools = await read('lib/ai/tool-orchestrator.ts');
   const prompt = await read('lib/leo-system-prompt.ts');
-  assert.match(route, /const projectSaveFollowUp = \/\^\\s\*/);
-  assert.match(route, /requireWebsiteIntakeTool = Boolean\(buildMode && webProjectRequest && !project_id && !explicitDeploymentIntent && projectSaveFollowUp\)/);
-  assert.match(route, /allowProjectSave: projectSaveFollowUp/);
+  assert.match(route, /requireWebsiteIntakeTool = Boolean\(buildMode && webProjectRequest && !project_id && !explicitDeploymentIntent\)/);
+  assert.match(route, /allowProjectSave: Boolean\(projectSaveFollowUp \|\| \(buildMode && webProjectRequest && !project_id\)\)/);
   assert.match(tools, /if \(!options\.allowProjectSave && \['save_website_intake', 'create_website_from_intake'\]\.includes\(tool\.name\)\) continue/);
   assert.match(tools, /if \(!options\.allowProjectSave && !options\.allowBrowserGame && tool\.name === 'create_project'\) continue/);
-  assert.match(prompt, /Do not persist intake or create the account-scoped project during the initial architecture response/);
-  assert.match(prompt, /reply \*\*'Save project'\*\*/);
-});
+  assert.match(prompt, /When a user explicitly asks you to build a new website, web app, or SaaS, immediately create the authenticated, plan-authorized project workspace/);
+  assert.match(prompt, /then generate and persist the actual source files using the returned canonical project ID/);
+  assert.doesNotMatch(prompt, /Do not persist intake or create the account-scoped project during the initial architecture response/);
+});;

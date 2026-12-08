@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { createBrowserClient } from '@supabase/ssr';
 import { ArrowUp, Code2, ExternalLink, LoaderCircle, Monitor, Smartphone, Wrench } from 'lucide-react';
+import { StylePresetSelector } from '@/components/preview/StylePresetSelector';
+import type { DesignPresetId } from '@/lib/design-presets';
 
 type ChatLine = { role: 'user' | 'assistant'; content: string };
 export function WorkspaceBuilderSplit({ projectId, projectName, previewUrl, previewError, initialSessionId = '', onOpenCode, onCreatePreview }: {
@@ -15,6 +17,7 @@ export function WorkspaceBuilderSplit({ projectId, projectName, previewUrl, prev
   const [viewport, setViewport] = useState<'desktop'|'mobile'>('desktop');
   const [error, setError] = useState('');
   const [frameError, setFrameError] = useState('');
+  const [designPreset, setDesignPreset] = useState<DesignPresetId>('dark-obsidian');
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -44,7 +47,7 @@ export function WorkspaceBuilderSplit({ projectId, projectName, previewUrl, prev
       const response=await fetch('/api/chat',{
         method:'POST',
         headers:{'Content-Type':'application/json',Authorization:'Bearer '+auth.session.access_token,'Idempotency-Key':crypto.randomUUID()},
-        body:JSON.stringify({session_id:activeSessionId,message:text,project_id:projectId,mode:'normal',work_mode:true,request_type:requestType,request_id:crypto.randomUUID()}),
+        body:JSON.stringify({session_id:activeSessionId,message:text,project_id:projectId,mode:'normal',work_mode:true,request_type:requestType,request_id:crypto.randomUUID(),design_preset:designPreset}),
       });
       const body=await response.json().catch(()=>({}));
       if(!response.ok)throw new Error(body.error||'Bram could not process this workspace request.');
@@ -52,7 +55,7 @@ export function WorkspaceBuilderSplit({ projectId, projectName, previewUrl, prev
       setPrompt('');
     }catch(cause){setError(cause instanceof Error?cause.message:'Bram could not process this request.');}
     finally{setBusy(false);}
-  },[busy,projectId]);
+  },[busy,projectId,designPreset]);
 
   function submit(event:FormEvent<HTMLFormElement>){event.preventDefault();void send(prompt);}
   const effectivePreviewError=previewError||frameError;
@@ -68,6 +71,7 @@ export function WorkspaceBuilderSplit({ projectId, projectName, previewUrl, prev
       </div>
       {error&&<p role="alert" className="mx-3 mb-2 rounded-lg bg-red-950/50 p-2 text-xs text-red-200">{error}</p>}
       <div className="border-t border-white/10 p-3">
+        <div className="mb-3"><StylePresetSelector value={designPreset} onChange={setDesignPreset} disabled={busy} /></div>
         <div className="mb-2 flex flex-wrap gap-2"><button onClick={()=>void send('Build a polished, responsive Next.js application from this project brief. Inspect the existing files first, preserve working features, implement the requested product, and verify the result.', 'build')} disabled={busy} className="rounded-full border border-white/10 px-3 py-1.5 text-[10px] text-white/70 hover:bg-white/10">Continue building</button><button onClick={()=>void send('Implement a secure Paystack checkout flow for this project. Use server-only PAYSTACK_SECRET_KEY, a public NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY, server-side transaction verification and HMAC SHA-512 webhook verification. Do not request or expose secret values in chat; provide secure environment-variable setup instructions.', 'build')} disabled={busy} className="rounded-full border border-white/10 px-3 py-1.5 text-[10px] text-white/70 hover:bg-white/10">Monetize with Paystack</button></div>
         <form onSubmit={submit} className="rounded-xl border border-white/10 bg-black/25 p-2"><textarea value={prompt} onChange={event=>setPrompt(event.target.value)} rows={3} placeholder="Ask Bram to build or improve this project…" className="w-full resize-y bg-transparent px-2 py-1 text-sm outline-none placeholder:text-white/35"/><div className="flex justify-end"><button disabled={busy||!prompt.trim()} className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-semibold text-slate-900 disabled:opacity-40">{busy?<LoaderCircle size={14} className="animate-spin"/>:<ArrowUp size={14}/>} Send to Bram</button></div></form>
       </div>

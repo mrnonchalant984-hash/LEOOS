@@ -68,11 +68,6 @@
 	url = https://github.com/Anil-matcha/Open-Generative-AI.git
 	branch = main
 
-[submodule "third_party/upstream/VoiceStudio"]
-	path = third_party/upstream/VoiceStudio
-	url = https://github.com/debpalash/VoiceStudio.git
-	branch = main
-
 [submodule "third_party/upstream/AppFlowy"]
 	path = third_party/upstream/AppFlowy
 	url = https://github.com/AppFlowy-IO/AppFlowy.git

@@ -2,17 +2,6 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { NextRequest, NextResponse } from 'next/server';
 import { AUTH_COOKIE } from '@/lib/auth-cookies';
 
-function shouldRefresh(token: string) {
-  try {
-    const payload = token.split('.')[1]?.replace(/-/g, '+').replace(/_/g, '/');
-    if (!payload) return true;
-    const claims = JSON.parse(atob(payload.padEnd(Math.ceil(payload.length / 4) * 4, '='))) as { exp?: number };
-    return typeof claims.exp !== 'number' || claims.exp * 1000 < Date.now() + 90_000;
-  } catch {
-    return true;
-  }
-}
-
 function isMfaExemptPath(pathname: string) {
   return pathname === '/auth/mfa' || pathname === '/auth/callback' || pathname.startsWith('/api/auth/');
 }
@@ -50,6 +39,13 @@ async function enforceMfa(
 export const runtime = 'experimental-edge';
 
 export async function middleware(request: NextRequest) {
+  // Retire the legacy production worker hostname. Project preview workers use
+  // separate hostnames and are intentionally left untouched.
+  if (request.nextUrl.hostname === 'leonardx.leonardudoh5.workers.dev') {
+    const canonical = new URL(request.nextUrl.pathname + request.nextUrl.search, 'https://leoos-omega.vercel.app');
+    return NextResponse.redirect(canonical, 308);
+  }
+
   let response = NextResponse.next({ request });
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -65,7 +61,7 @@ export async function middleware(request: NextRequest) {
   if (accessToken) {
     const { error } = await supabase.auth.getUser(accessToken);
     validAccessToken = !error;
-    if (validAccessToken && (!refreshToken || !shouldRefresh(accessToken))) {
+    if (validAccessToken) {
       return (await enforceMfa(request, response, supabase, accessToken)) ?? response;
     }
   }
@@ -83,6 +79,9 @@ export async function middleware(request: NextRequest) {
 
   request.cookies.set('leo_access_token', data.session.access_token);
   request.cookies.set('leo_refresh_token', data.session.refresh_token);
+  // Keep downstream route handlers aligned with the rotated cookie session.
+  // A stale browser Authorization header must not override the refreshed token.
+  request.headers.set('authorization', 'Bearer ' + data.session.access_token);
   response = NextResponse.next({ request });
   response.cookies.set('leo_access_token', data.session.access_token, AUTH_COOKIE);
   response.cookies.set('leo_refresh_token', data.session.refresh_token, AUTH_COOKIE);

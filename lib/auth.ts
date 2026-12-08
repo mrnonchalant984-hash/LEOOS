@@ -72,13 +72,22 @@ export async function getProfile(req: NextRequest) {
   }, { onConflict: 'id', ignoreDuplicates: true });
   if (insertError) throw insertError;
 
-  const { data: restored, error: restoredReadError } = await db
-    .from('profiles')
-    .select('*')
-    .eq('id', user.id)
-    .maybeSingle();
-  if (restoredReadError) throw restoredReadError;
-  return restored ? { user, profile: restored } : null;
+  // Upsert is keyed by profiles.id (the exact auth.users.id), so concurrent
+  // first-login requests converge on one row without changing an existing role.
+  // Re-read briefly because replicas/connection timing can make the first read
+  // after a successful upsert temporarily return no row.
+  for (const delayMs of [0, 40, 120]) {
+    if (delayMs) await new Promise(resolve => setTimeout(resolve, delayMs));
+    const { data: restored, error: restoredReadError } = await db
+      .from('profiles')
+      .select('*')
+      .eq('id', user.id)
+      .maybeSingle();
+    if (restoredReadError) throw restoredReadError;
+    if (restored) return { user, profile: restored };
+  }
+  throw new Error('Authenticated profile row is still missing after idempotent initialization.');
+
 }
 
 export async function isTrustedAdminDevice(req: NextRequest, userId: string, db = adminSupabase()) {

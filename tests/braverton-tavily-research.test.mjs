@@ -7,7 +7,7 @@ const read = path => readFile(new URL(path, import.meta.url), 'utf8');
 test('Bram treats a supplied URL as a read-only research request without requiring extra words', async () => {
   const route = await read('../app/api/chat/route.ts');
   assert.match(route, /if \(url\) return true/);
-  assert.match(route, /const webResearchWorkflow = Boolean\(ctx && !customAgent && \(isWebsiteResearchIntent\(message\) \|\| websiteWriteWorkflow\)\)/);
+  assert.match(route, /const webResearchWorkflow = Boolean\(ctx && !customAgent && \(isWebsiteResearchIntent\(message\) \|\| websiteWriteWorkflow \|\| requestedWebSearch === true\)\)/);
 });
 
 test('URL-only research is accepted by the central web_research tool', async () => {

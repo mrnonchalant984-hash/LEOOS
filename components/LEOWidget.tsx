@@ -1,9 +1,13 @@
 "use client";
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { isValidElement, useEffect, useRef, useState, type ReactNode } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import rehypeHighlight from "rehype-highlight";
 import type { FormEvent } from "react";
 import { sharePrivateImage } from "@/lib/client/share-private-media";
+import { SkillSlashPicker } from "@/components/skills/SkillSlashPicker";
 import {
   Bot,
   Mic,
@@ -49,12 +53,16 @@ import {
   Plug,
   Palette,
   Puzzle,
+  Copy,
+  Monitor,
 } from "lucide-react";
 import { createBrowserClient } from "@supabase/ssr";
 import { GoogleGenAI, Modality } from "@google/genai";
 import type { LucideIcon } from "lucide-react";
 import { CodaAvatar } from "@/components/CodaAvatar";
 import { BramWorkspacePreview } from "@/components/BramWorkspacePreview";
+import { StylePresetSelector } from "@/components/preview/StylePresetSelector";
+import type { DesignPresetId } from "@/lib/design-presets";
 import { ProjectImportCard } from "@/components/bram/ProjectImportCard";
 import { IntegrationDeploymentCard, type IntegrationCardData } from "@/components/bram/IntegrationDeploymentCard";
 
@@ -119,10 +127,15 @@ function extractBramChecklist(content: string): BramChecklistItem[] {
 }
 
 function isCurrentResearchRequest(message: string) {
-  return /\b(search (the )?web|web search|look (it )?up online|google (it|search)|find (current|recent|latest|today'?s?) (news|information|price|updates?)|browse (the )?web|research (this|the|online)|sources? and citations?|latest|current|currently|today|tonight|this week|this month|recent|right now|as of \d{4}|202[5-9]|news|price|pricing today|availability|release notes|newly released|updated recently)\b/i.test(message);
-}
-
-function resampleTo16k(samples: Float32Array, sourceRate: number) {
+  // Any explicit public URL or research request must use the tool-enabled chat
+  // route; the lightweight streaming route does not expose execution tools.
+  const hasPublicUrl = /https?:\/\/[^\s<>()]+/i.test(message);
+  const asksToInspectSite = /\b(search|research|browse|inspect|read|fetch|crawl|summari[sz]e|analy[sz]e|look at)\b.{0,80}\b(this|that|the|a|an)?\s*(website|web site|site|webpage|web page|domain|url|link|page)\b/i.test(message);
+  const asksToSearchOnline = /\b(search|research|look up|find|check)\b.{0,60}\b(web|internet|online)\b/i.test(message);
+  const asksToResearchTopic = /\b(search|research|look up|browse|find)\b/i.test(message) && !/\b(?:do not|don't|never|not)\b.{0,32}\b(search|research|look up|browse|find)\b/i.test(message);
+  return hasPublicUrl || asksToInspectSite || asksToSearchOnline || asksToResearchTopic ||
+    /\b(search (the )?web|web search|look (it )?up online|google (it|search)|find (current|recent|latest|today'?s?) (news|information|price|updates?)|browse (the )?web|research (this|the|online)|sources? and citations?|latest|current|currently|today|tonight|this week|this month|recent|right now|as of \d{4}|202[5-9]|news|price|pricing today|availability|release notes|newly released|updated recently)\b/i.test(message);
+}function resampleTo16k(samples: Float32Array, sourceRate: number) {
   if (sourceRate === 16000) return samples;
   const ratio = sourceRate / 16000;
   const output = new Float32Array(Math.max(1, Math.floor(samples.length / ratio)));
@@ -190,6 +203,41 @@ function friendlyToolActivityLabel(name: string) {
   return 'Connected operation';
 }
 
+
+function MarkdownCodeBlock({ children }: { children: ReactNode }) {
+  const code = isValidElement<{ children?: ReactNode }>(children)
+    ? String(children.props.children ?? "")
+    : typeof children === "string" ? children : "";
+  return <div className="group relative my-3 min-w-0 max-w-full overflow-hidden rounded-xl border border-white/10 bg-[#09090d]">
+    <button type="button" onClick={() => { if (navigator.clipboard?.writeText) void navigator.clipboard.writeText(code); }} aria-label="Copy code" title="Copy code" className="absolute right-2 top-2 z-10 rounded-lg border border-white/10 bg-[#1b1b22] px-2.5 py-1.5 text-[10px] text-zinc-300"><Copy size={12}/> Copy</button>
+    <pre className="m-0 max-w-full overflow-x-auto p-4 pr-20 text-xs leading-6 text-zinc-200">{children}</pre>
+  </div>;
+}
+function BramMarkdown({ content }: { content: string }) {
+  return <div className="leo-markdown min-w-0 break-words text-sm leading-6">
+    <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[[rehypeHighlight, { detect: true, ignoreMissing: true }]]}
+      components={{
+        p: ({ children }) => <p className="mb-3 last:mb-0 whitespace-pre-wrap break-words">{children}</p>,
+        h1: ({ children }) => <h1 className="mb-3 mt-5 text-xl font-bold text-white">{children}</h1>,
+        h2: ({ children }) => <h2 className="mb-2 mt-5 text-lg font-bold text-white">{children}</h2>,
+        h3: ({ children }) => <h3 className="mb-2 mt-4 text-base font-semibold text-white">{children}</h3>,
+        ul: ({ children }) => <ul className="mb-3 ml-5 list-disc space-y-1">{children}</ul>,
+        ol: ({ children }) => <ol className="mb-3 ml-5 list-decimal space-y-1">{children}</ol>,
+        li: ({ children }) => <li className="pl-1">{children}</li>,
+        blockquote: ({ children }) => <blockquote className="my-3 border-l-2 border-violet-400/60 pl-4 text-zinc-400">{children}</blockquote>,
+        a: ({ href, children }) => href?.startsWith("internal:") ? <span className="text-zinc-400">{children}</span> : <a href={href} target="_blank" rel="noopener noreferrer" className="text-sky-300 underline decoration-sky-300/30 underline-offset-2 hover:text-sky-200">{children}</a>,
+        table: ({ children }) => <div className="overflow-x-auto w-full my-4 rounded-xl border border-white/10"><table className="min-w-[600px] w-full border-collapse text-left text-sm">{children}</table></div>,
+        th: ({ children }) => <th className="bg-white/5 px-3 py-2.5 border-b border-white/10 font-semibold">{children}</th>,
+        td: ({ children }) => <td className="px-3 py-2.5 border-b border-white/10 align-top">{children}</td>,
+        pre: ({ children }) => <MarkdownCodeBlock>{children}</MarkdownCodeBlock>,
+        code: ({ className, children }) => className ? <code className={className}>{children}</code> : <code className="bg-white/10 text-purple-200 px-1.5 py-0.5 rounded font-mono text-xs">{children}</code>,
+        hr: () => <hr className="my-4 border-white/10" />,
+      }}>
+      {content}
+    </ReactMarkdown>
+  </div>;
+}
+
 export function LEOWidget({ full = false, initialSessionId = "", embedded = false, initialProjectId = "", initialProjectName = "", initialPrompt = "" }: { full?: boolean; initialSessionId?: string; embedded?: boolean; initialProjectId?: string; initialProjectName?: string; initialPrompt?: string }) {
   const initialPromptApplied = useRef(false);
   useEffect(() => {
@@ -215,6 +263,8 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
     [workspaceRuntimeResult, setWorkspaceRuntimeResult] = useState<{ operation: string; ok?: boolean; exit_code?: number; stdout?: string; stderr?: string; status?: string; provider?: string; job_id?: string; message?: string } | null>(null),
     [messages, setMessages] = useState<Msg[]>([]),
     [input, setInput] = useState(""),
+    [skillSlashQuery, setSkillSlashQuery] = useState(""),
+    [skillSlashOpen, setSkillSlashOpen] = useState(false),
     [loading, setLoading] = useState(false),
     [pendingDocuments, setPendingDocuments] = useState<ChatDocument[]>([]),
     [pendingImages, setPendingImages] = useState<ChatImage[]>([]),
@@ -230,6 +280,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
     [muted, setMuted] = useState(false),
     [voiceLocked, setVoiceLocked] = useState(false),
     [voiceFallbackMode, setVoiceFallbackMode] = useState(false);
+  const [designPreset, setDesignPreset] = useState<DesignPresetId>("dark-obsidian");
   const [selectedPreviewElement, setSelectedPreviewElement] = useState<{ selector: string; tag: string; id: string; classes: string; text: string; color: string; backgroundColor: string; fontSize: string; fontFamily: string; margin: string; padding: string } | null>(null);
   const [platformCredits, setPlatformCredits] = useState<number | null>(null);
   const [activityLabel, setActivityLabel] = useState("Thinking");
@@ -891,7 +942,9 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
 
   async function send(text = input, mode: "normal" | "deep" | "tools" = "normal", attachedTool = selectedTool, attachedAgent = selectedAgent, forceWebSearch = false) {
     if ((!text.trim() && !pendingImages.length && !pendingDocuments.length) || loading) return;
-    const next = text.trim() || (pendingImages.length ? 'Please analyse the attached image(s) and describe what you can see.' : 'Please inspect the attached project files and tell me what you can help with.');
+    const rawNext = text.trim() || (pendingImages.length ? 'Please analyse the attached image(s) and describe what you can see.' : 'Please inspect the attached project files and tell me what you can help with.');
+    const slashSkill = /^\/([a-z0-9]+(?:-[a-z0-9]+)*)(?:\s+([\s\S]*))?$/i.exec(rawNext);
+    const next = slashSkill ? 'Use the enabled Braverton skill "' + slashSkill[1] + '" for this task. First call load_skill with name "' + slashSkill[1] + '" and follow its instructions. If the skill is unavailable, say so clearly instead of pretending it was loaded.\n\n' + (slashSkill[2]?.trim() || 'Apply this skill to the current task.') : rawNext;
     const previewElementForRequest = selectedPreviewElement;
     const attachedDocuments = pendingDocuments;
     const attachedImages = pendingImages;
@@ -954,7 +1007,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           method: "POST",
           signal: aborter.signal,
           headers: { "Content-Type": "application/json", ...(t ? { Authorization: `Bearer ${t}` } : {}) },
-          body: JSON.stringify({ session_id: sidRef.current, message: next, ...(selectedModel !== 'auto' && selectedModel !== 'unavailable' ? { model: selectedModel } : {}), local_context: { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", local_datetime: new Date().toString(), ...(localContextEnabled && localLocation ? { location: localLocation } : {}) } }),
+          body: JSON.stringify({ session_id: sidRef.current, message: next, design_preset: designPreset, ...(selectedModel !== 'auto' && selectedModel !== 'unavailable' ? { model: selectedModel } : {}), local_context: { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", local_datetime: new Date().toString(), ...(localContextEnabled && localLocation ? { location: localLocation } : {}) } }),
         });
         if (!response.ok) {
           const failure = await response.json().catch(() => ({}));
@@ -994,15 +1047,37 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         }
         if (!streamedText.trim() && !aborter.signal.aborted) throw new Error("Bram returned an empty response.");
       } else {
-        const chatRequestBody = { session_id: sidRef.current, message: next, work_mode: workspaceMode === "work", ...(workspaceMode === "work" && workProject ? { project_id: workProject.id } : {}), ...(previewElementForRequest && workProject ? { selected_element: previewElementForRequest } : {}), mode: effectiveMode, request_id: crypto.randomUUID(), ...(attachedTool ? { tool_name: attachedTool.name } : {}), ...(attachedAgent ? { custom_agent_id: attachedAgent.id } : {}), ...(selectedModel !== 'auto' && selectedModel !== 'unavailable' ? { model: selectedModel } : {}), ...(forceWebSearch ? { web_search: true } : {}), ...(attachedDocuments.length ? { document_asset_ids: attachedDocuments.map(document => document.assetId) } : {}), ...(attachedImages.length ? { image_asset_ids: attachedImages.map(image => image.assetId) } : {}), local_context: { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", local_datetime: new Date().toString(), ...(localContextEnabled && localLocation ? { location: localLocation } : {}) } };
+        const retryStorageKey = `bram:retry:${sidRef.current}`;
+        let retryRequestId = crypto.randomUUID();
+        try {
+          const previousRetry = JSON.parse(sessionStorage.getItem(retryStorageKey) || 'null') as { message?: unknown; request_id?: unknown } | null;
+          if (previousRetry?.message === next && typeof previousRetry.request_id === 'string') retryRequestId = previousRetry.request_id;
+          else sessionStorage.removeItem(retryStorageKey);
+        } catch { /* A fresh request ID is safe when session storage is unavailable. */ }
+        try { sessionStorage.setItem(retryStorageKey, JSON.stringify({ message: next, request_id: retryRequestId })); } catch { /* The server still accepts request IDs from the request body. */ }
+        const chatRequestBody = { session_id: sidRef.current, message: next, design_preset: designPreset, work_mode: workspaceMode === "work", ...(workspaceMode === "work" && workProject ? { project_id: workProject.id } : {}), ...(previewElementForRequest && workProject ? { selected_element: previewElementForRequest } : {}), mode: effectiveMode, request_id: retryRequestId, ...(attachedTool ? { tool_name: attachedTool.name } : {}), ...(attachedAgent ? { custom_agent_id: attachedAgent.id } : {}), ...(selectedModel !== 'auto' && selectedModel !== 'unavailable' ? { model: selectedModel } : {}), ...(forceWebSearch ? { web_search: true } : {}), ...(attachedDocuments.length ? { document_asset_ids: attachedDocuments.map(document => document.assetId) } : {}), ...(attachedImages.length ? { image_asset_ids: attachedImages.map(image => image.assetId) } : {}), local_context: { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", local_datetime: new Date().toString(), ...(localContextEnabled && localLocation ? { location: localLocation } : {}) } };
         const r = await fetch("/api/chat", {
           method: "POST",
-          headers: { "Content-Type": "application/json", ...(t ? { Authorization: `Bearer ${t}` } : {}) },
+          headers: { "Content-Type": "application/json", "Idempotency-Key": chatRequestBody.request_id, ...(t ? { Authorization: `Bearer ${t}` } : {}) },
           body: JSON.stringify(chatRequestBody),
         });
         const d = await r.json();
         if (!r.ok) {
-          if (/github app|github integration|connect github|install.*github/i.test(String(d.error || ''))) {
+            const partialResults: Array<{ tool_name: string; success: boolean; result: string }> = Array.isArray(d.partial_results)
+            ? d.partial_results.filter((item: unknown): item is { tool_name: string; success: boolean; result: string } =>
+                Boolean(item && typeof item === 'object' &&
+                  typeof (item as { tool_name?: unknown }).tool_name === 'string' &&
+                  typeof (item as { success?: unknown }).success === 'boolean' &&
+                  typeof (item as { result?: unknown }).result === 'string'))
+            : [];
+          if (partialResults.length) {
+            const preserved = [
+              "Bram couldn't finish the final response, but these tool results were preserved:",
+              ...partialResults.map((item: { tool_name: string; success: boolean; result: string }) => `\n\n[${item.success ? 'Completed' : 'Failed'}] ${item.tool_name}\n${item.result.slice(0, 2_500)}`),
+            ].join('');
+            setMessages(current => [...current, { role: 'assistant', content: preserved }]);
+          }
+        if (/github app|github integration|connect github|install.*github/i.test(String(d.error || ''))) {
             try {
               sessionStorage.setItem('bram:pending-oauth-request', JSON.stringify({
                 session_id: chatRequestBody.session_id,
@@ -1017,6 +1092,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           }
           throw new Error(d.error || "Bram is unavailable");
         }
+        try { sessionStorage.removeItem(retryStorageKey); } catch { /* Ignore unavailable session storage. */ }
         const citations = Array.isArray(d.citations) ? d.citations.filter((item: unknown): item is ChatCitation => {
           if (!item || typeof item !== 'object' || typeof (item as ChatCitation).url !== 'string') return false;
           try {
@@ -1987,69 +2063,72 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           if (response.ok) setWorkManifest(result.data);
         });
       }} />}
-      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-white/[.13] bg-[#151515] p-2 shadow-[0_12px_35px_rgba(0,0,0,.22)]">
-        <button
-          type="button"
-          onClick={() => setMenu((v) => !v)}
-          aria-label="Open Bram tools"
-          aria-expanded={menu}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/[.04] hover:bg-white/[.08]"
-        >
-          <Plus size={20} />
-        </button>
-        {(selectedTool || selectedAgent) && <button type="button" onClick={() => { setSelectedTool(null); setSelectedAgent(null); }} aria-label="Remove selected tool or agent" className="flex max-w-[35%] shrink-0 items-center gap-1 rounded-full border border-white/10 px-2 py-1 text-[10px] text-zinc-300"><Wrench size={11}/><span className="truncate">{selectedAgent ? `Agent: ${selectedAgent.name}` : selectedTool?.name}</span><X size={11}/></button>}
-        <label className="sr-only" htmlFor="leo-model-select">Bram model</label>
-        <select id="leo-model-select" value={selectedModel} onChange={(event) => setSelectedModel(event.target.value)} disabled={!modelOptions.some((item) => item.configured)} title={modelLoadError || (!modelOptions.some((item) => item.configured) ? 'No configured text model is available.' : 'Choose the model for this message')} className="order-3 max-w-[150px] shrink-0 rounded-xl border border-white/10 bg-white/[.04] px-2 py-2 text-[10px] text-zinc-300 outline-none focus:border-[var(--gold)] disabled:opacity-50 sm:order-none">
-          {modelOptions.some((item) => item.configured) ? <option value="auto">Auto</option> : <option value="unavailable">No model configured</option>}
-          {modelOptions.filter((item) => item.configured).map((item) => <option key={item.id} value={item.id}>{item.name} · {item.model}</option>)}
-        </select>
-        <label className="order-4 inline-flex h-10 items-center gap-1 rounded-xl border border-white/10 px-2 text-[10px] text-zinc-400 sm:order-none">
-          <span className="sr-only">Reasoning effort</span>
-          <select value={effort} onChange={(event) => setEffort(event.target.value as "standard" | "deep")} className="max-w-[64px] bg-transparent outline-none"><option value="standard">Fast</option><option value="deep">Deep</option></select>
-        </label>
-        {workspaceMode === "work" && <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-blue-500/10 px-2.5 py-1.5 text-[10px] font-semibold text-blue-300"><Wrench size={11}/> Work</span>}
-        <input
+
+      <div className="flex flex-col gap-2 rounded-2xl border border-white/[.13] bg-[#151515] p-2 sm:p-3 shadow-[0_12px_35px_rgba(0,0,0,.22)]">
+        <label className="sr-only" htmlFor="bram-message-input">Message Bram</label>
+        {skillSlashOpen && <SkillSlashPicker query={skillSlashQuery} onSelect={(skill) => {
+          const nextValue = input.replace(/(?:^|\s)\/[a-z0-9-]*$/i, (match) => (match.startsWith(" ") ? " " : "") + "/" + skill.name + " ");
+          setInput(nextValue);
+          setSkillSlashOpen(false);
+          setSkillSlashQuery("");
+        }} />}
+        <textarea
+          id="bram-message-input"
           value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") send();
+          rows={2}
+          onChange={(event) => {
+            const value = event.target.value;
+            setInput(value);
+            const slash = /(?:^|\s)\/([a-z0-9-]*)$/i.exec(value);
+            setSkillSlashOpen(Boolean(slash));
+            setSkillSlashQuery(slash?.[1] || "");
+            event.currentTarget.style.height = "auto";
+            event.currentTarget.style.height = Math.min(event.currentTarget.scrollHeight, 192) + "px";
           }}
-          className="min-w-0 flex-1 bg-transparent px-2 py-3 text-sm outline-none placeholder:text-zinc-600"
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && skillSlashOpen) { event.preventDefault(); setSkillSlashOpen(false); return; }
+            if (event.key === "Enter" && !event.shiftKey) {
+              if (skillSlashOpen) { event.preventDefault(); return; }
+              event.preventDefault();
+              send();
+            }
+          }}
+          className="min-h-[76px] max-h-48 w-full resize-y overflow-y-auto bg-transparent px-2 py-2 text-sm leading-6 outline-none placeholder:text-zinc-500"
           placeholder={workspaceMode === "work" ? "Describe what you want Bram to do with your files…" : "Message Bram..."}
         />
-        <div className="relative">
-        <button
-          type="button"
-          onClick={() => void openMicrophoneMenu()}
-          aria-label="Voice to text"
-          aria-expanded={microphoneMenuOpen}
-          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${recording ? "bg-red-500 text-white" : "hover:bg-white/[.06]"}`}
-        >
-          {recording ? (
-            <span className="text-xs font-bold">STOP</span>
-          ) : (
-            <Mic size={19} />
-          )}
-        </button>
-        {microphoneMenuOpen && <div className="absolute bottom-[calc(100%+8px)] right-0 z-50 w-64 rounded-xl border border-white/15 bg-[#191919] p-2 shadow-2xl"><p className="px-2 py-1 text-[10px] uppercase tracking-[.14em] text-zinc-600">Microphone</p><button type="button" onClick={() => { setMicrophoneMenuOpen(false); void startVoiceInput(); }} className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-xs text-zinc-300 hover:bg-white/5"><Mic size={14}/> Dictate into composer</button><button type="button" onClick={() => { setMicrophoneMenuOpen(false); void startVoiceChat(); }} className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-xs text-zinc-300 hover:bg-white/5"><Volume2 size={14}/> Bram Voice conversation</button><div className="my-1 border-t border-white/10"/><p className="px-2 py-1 text-[10px] text-zinc-600">Audio input</p>{audioDevices.length ? audioDevices.map((device, index) => <button key={device.deviceId} type="button" onClick={() => setSelectedAudioDevice(device.deviceId)} className={`block w-full truncate rounded-lg px-2 py-1.5 text-left text-[11px] ${selectedAudioDevice === device.deviceId ? "bg-white/10 text-white" : "text-zinc-500 hover:bg-white/5"}`}>{device.label || `Microphone ${index + 1}`}</button>) : <p className="px-2 py-1 text-[11px] text-zinc-600">Device names appear after permission is granted.</p>}</div>}
+        <div className="px-1 pt-1">
+          <StylePresetSelector value={designPreset} onChange={setDesignPreset} disabled={loading} />
         </div>
-        <button
-          type="button"
-          onClick={startVoiceChat}
-          aria-label="Start Bram voice chat"
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/10 hover:bg-white/[.06]"
-        >
-          <Volume2 size={19} />
-        </button>
-        <button
-          type="button"
-          disabled={(!input.trim() && !pendingImages.length && !pendingDocuments.length) || loading}
-          onClick={() => send()}
-          aria-label="Send message"
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--gold)] text-black disabled:opacity-30"
-        >
-          <Send size={18} />
-        </button>
+        {(selectedTool || selectedAgent || workspaceMode === "work") && (
+          <div className="mb-2 flex flex-wrap items-center gap-2 px-1">
+            {(selectedTool || selectedAgent) && <button type="button" onClick={() => { setSelectedTool(null); setSelectedAgent(null); }} aria-label="Remove selected tool or agent" className="inline-flex max-w-[60%] items-center gap-1 rounded-full border border-white/10 px-2 py-1 text-[10px] text-zinc-300"><Wrench size={11}/><span className="truncate">{selectedAgent ? "Agent: " + selectedAgent.name : selectedTool?.name}</span><X size={11}/></button>}
+            {workspaceMode === "work" && <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-blue-500/10 px-2.5 py-1.5 text-[10px] font-semibold text-blue-300"><Wrench size={11}/> Work</span>}
+          </div>
+        )}
+        <div className="flex w-full flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-2">
+          <div className="flex min-w-0 items-center gap-1">
+            <button type="button" onClick={() => setMenu((value) => !value)} aria-label="Open Bram tools" aria-expanded={menu} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[.04] hover:bg-white/[.08]"><Plus size={19}/></button>
+            <div className="relative">
+              <button type="button" onClick={() => void openMicrophoneMenu()} aria-label="Voice to text" aria-expanded={microphoneMenuOpen} className={"flex h-9 w-9 shrink-0 items-center justify-center rounded-xl " + (recording ? "bg-red-500 text-white" : "hover:bg-white/[.06]")}>
+                {recording ? <span className="text-[10px] font-bold">STOP</span> : <Mic size={18}/>}
+              </button>
+              {microphoneMenuOpen && <div className="absolute bottom-[calc(100%+8px)] left-0 z-50 w-64 rounded-xl border border-white/15 bg-[#191919] p-2 shadow-2xl"><p className="px-2 py-1 text-[10px] uppercase tracking-[.14em] text-zinc-600">Microphone</p><button type="button" onClick={() => { setMicrophoneMenuOpen(false); void startVoiceInput(); }} className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-xs text-zinc-300 hover:bg-white/5"><Mic size={14}/> Dictate into composer</button><button type="button" onClick={() => { setMicrophoneMenuOpen(false); void startVoiceChat(); }} className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-xs text-zinc-300 hover:bg-white/5"><Volume2 size={14}/> Bram Voice conversation</button><div className="my-1 border-t border-white/10"/><p className="px-2 py-1 text-[10px] text-zinc-600">Audio input</p>{audioDevices.length ? audioDevices.map((device, index) => <button key={device.deviceId} type="button" onClick={() => setSelectedAudioDevice(device.deviceId)} className={"block w-full truncate rounded-lg px-2 py-1.5 text-left text-[11px] " + (selectedAudioDevice === device.deviceId ? "bg-white/10 text-white" : "text-zinc-500 hover:bg-white/5")}>{device.label || "Microphone " + (index + 1)}</button>) : <p className="px-2 py-1 text-[11px] text-zinc-600">Device names appear after permission is granted.</p>}</div>}
+            </div>
+            <button type="button" onClick={startVoiceChat} aria-label="Start Bram voice chat" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 hover:bg-white/[.06]"><Volume2 size={18}/></button>
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
+            <label className="sr-only" htmlFor="leo-model-select">Bram model</label>
+            <select id="leo-model-select" value={selectedModel} onChange={(event) => setSelectedModel(event.target.value)} disabled={!modelOptions.some((item) => item.configured)} title={modelLoadError || (!modelOptions.some((item) => item.configured) ? "No configured text model is available." : "Choose the model for this message")} className="max-w-[76px] rounded-lg border border-white/10 bg-white/[.04] px-1.5 py-2.5 text-[10px] text-zinc-300 outline-none focus:border-[var(--gold)] disabled:opacity-50 sm:max-w-[150px] sm:px-2">
+              {modelOptions.some((item) => item.configured) ? <option value="auto">Auto</option> : <option value="unavailable">Unavailable</option>}
+              {modelOptions.filter((item) => item.configured).map((item) => <option key={item.id} value={item.id}>{item.name} · {item.model}</option>)}
+            </select>
+            <label className="inline-flex h-9 items-center gap-1 rounded-lg border border-white/10 px-1.5 text-[10px] text-zinc-400 sm:px-2">
+              <span className="sr-only">Reasoning effort</span>
+              <select value={effort} onChange={(event) => setEffort(event.target.value as "standard" | "deep")} className="max-w-[44px] bg-transparent outline-none sm:max-w-[64px]"><option value="standard">Fast</option><option value="deep">Deep</option></select>
+            </label>
+            <button type="button" disabled={(!input.trim() && !pendingImages.length && !pendingDocuments.length) || loading} onClick={() => send()} aria-label="Send message" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--gold)] text-black disabled:opacity-30"><Send size={17}/></button>
+          </div>
+        </div>
       </div>
       {menu && (
         <div className="absolute bottom-[calc(100%+10px)] left-0 z-50 w-[min(360px,calc(100vw-24px))] rounded-3xl border border-white/10 bg-[#101011]/98 p-2 shadow-2xl backdrop-blur-xl">
@@ -2304,14 +2383,14 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           key={i}
           className={
             m.role === "user"
-              ? "ml-auto max-w-[88%] rounded-3xl bg-[var(--gold)] px-4 py-3 text-black"
-              : "max-w-[92%] px-1 py-2 text-zinc-200"
+              ? "max-w-[85%] ml-auto rounded-2xl break-words bg-[var(--gold)] px-4 py-3 text-black"
+              : "max-w-[92%] min-w-0 px-1 py-2 text-zinc-200"
           }
         >
           {m.role === "user" && m.selectedToolLabel && <p className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-black/20 bg-black/10 px-2.5 py-1 text-[11px] font-semibold"><Wrench size={12}/> {m.selectedToolLabel}</p>}
-          <div className="whitespace-pre-wrap text-sm leading-6">
-            {m.content}
-          </div>
+          {m.role === "assistant"
+            ? <BramMarkdown content={m.content} />
+            : <div className="whitespace-pre-wrap break-words text-sm leading-6">{m.content}</div>}
           {m.role === "assistant" && m.integrationCard?.needsConnectionCard && <IntegrationDeploymentCard
             data={m.integrationCard}
             onUpdate={(next) => setMessages(current => current.map((item, itemIndex) => itemIndex === i ? { ...item, integrationCard: next } : item))}
@@ -2505,32 +2584,32 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
                   <Bot size={20} />
                 </div>
                 <div className="min-w-0">
-                  <b className="text-sm">{messages.length ? (chatHistory.find((chat) => chat.id === activeChatId)?.title || "Bram chat") : "Bram"}</b>
+                  <b className="block max-w-[140px] truncate text-sm sm:max-w-[260px]">{messages.length ? (chatHistory.find((chat) => chat.id === activeChatId)?.title || "Bram chat") : "Bram"}</b>
                 </div>
               </div>
               <div className="flex items-center gap-1 rounded-full border border-white/10 bg-white/[.06] p-1" role="group" aria-label="Workspace mode">
                 <button type="button" onClick={() => setWorkspaceMode("chat")} aria-pressed={workspaceMode === "chat"} className={`min-w-16 rounded-full px-4 py-2 text-xs font-semibold transition ${workspaceMode === "chat" ? "bg-white text-[#111] shadow" : "text-zinc-400 hover:text-white"}`}>Chat</button>
                 <button type="button" onClick={() => { setWorkspaceMode("work"); setMemoryOpen(false); if (!workProject) void (async () => { try { const response = await fetch("/api/workspaces", { cache: "no-store" }); const result = await response.json(); if (response.ok && result.data?.[0]) { const project = result.data[0]; setWorkProject({ id: project.id, name: project.project_name }); const manifestResponse = await fetch(`/api/workspaces/${encodeURIComponent(project.id)}/source`, { cache: "no-store" }); const manifest = await manifestResponse.json(); if (manifestResponse.ok) setWorkManifest(manifest.data); } } catch {} })(); }} aria-pressed={workspaceMode === "work"} className={`min-w-16 rounded-full px-4 py-2 text-xs font-semibold transition ${workspaceMode === "work" ? "bg-white text-[#111] shadow" : "text-zinc-400 hover:text-white"}`}>Work</button>
               </div>
-              <button type="button" onClick={() => void startNewChat()} className="flex shrink-0 items-center gap-2 rounded-lg px-2 py-2 text-xs text-zinc-400 hover:bg-white/5 hover:text-white">
+              <button type="button" onClick={() => void startNewChat()} className="hidden shrink-0 items-center gap-2 rounded-lg px-2 py-2 text-xs text-zinc-400 hover:bg-white/5 hover:text-white sm:flex">
                 <PlusCircle size={15} /><span className="hidden sm:inline">New chat</span>
               </button>
             </header>
-            <div className="flex gap-2 overflow-x-auto border-b border-white/10 px-3 py-2 md:hidden">
+            <div className="no-scrollbar flex gap-2 overflow-x-auto border-b border-white/10 px-3 pr-4 py-2 md:hidden">
               <button type="button" onClick={startNewChat} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[var(--gold)] px-3 py-2 text-xs font-bold text-black"><PlusCircle size={14}/> New chat</button>
               <button type="button" onClick={() => { setMemoryOpen(true); void loadMemories(); }} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-300"><Brain size={14}/> Memory</button>
               <button type="button" onClick={() => { setMemoryOpen(false); setMenu(true); }} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-300"><ImageIcon size={14}/> Images & tools</button>
               <a href="/account" className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-300"><UserCircle size={14}/> Account</a>
               <a href="/pricing" className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-300"><CreditCard size={14}/> Upgrade</a>
             </div>
-            <div className={workProject ? "flex min-h-0 flex-1 flex-col lg:flex-row" : "flex min-h-0 flex-1 flex-col"}>
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+            <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+            <div className="flex min-h-0 min-w-0 flex-[1_1_0%] flex-col lg:w-[54%] lg:flex-none">
             <div ref={chatScrollRef} onScroll={(event) => {
               const element = event.currentTarget;
               const atBottom = element.scrollHeight - element.scrollTop - element.clientHeight < 120;
               chatPinnedToBottom.current = atBottom;
               setShowJumpToLatest(!atBottom && messages.length > 0);
-            }} className="leo-chat-scroll relative min-h-0 flex-1 overflow-y-auto p-4 md:p-8">
+            }} className="leo-chat-scroll relative min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-6 md:px-8 md:pt-8 md:pb-8">
               {memoryOpen ? <div className="mx-auto max-w-2xl"><div className="mb-6 flex items-start gap-3"><div className="rounded-2xl bg-[var(--gold)]/10 p-3 text-[var(--gold)]"><Brain size={22}/></div><div><h1 className="text-2xl font-bold">Bram memory</h1><p className="mt-1 text-sm text-zinc-400">Saved notes help Bram retain useful context. Manage what is remembered.</p></div></div><form onSubmit={(event) => { event.preventDefault(); void addMemory(); }} className="mb-6 flex gap-2"><input value={memoryDraft} onChange={(event) => setMemoryDraft(event.target.value)} placeholder="Remember that I prefer…" maxLength={1000} className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/40 px-3 py-3 text-sm outline-none focus:border-[var(--gold)]"/><button disabled={memoryBusy || !memoryDraft.trim()} className="rounded-xl bg-[var(--gold)] px-4 py-3 text-sm font-bold text-black disabled:opacity-50">Save</button></form>{memoryBusy ? <p className="text-sm text-zinc-500">Loading memories…</p> : memories.length ? <div className="space-y-2">{memories.map((memory) => <article key={memory.id} className="flex items-start justify-between gap-3 rounded-2xl border border-white/10 bg-black/20 p-4"><div><p className="whitespace-pre-wrap text-sm text-zinc-200">{memory.memory}</p><p className="mt-2 text-[10px] uppercase tracking-wider text-zinc-600">{memory.source || "saved"}</p></div><button type="button" onClick={() => void deleteMemory(memory.id)} className="rounded-lg p-2 text-zinc-500 hover:bg-red-500/10 hover:text-red-300" aria-label="Delete memory"><Trash size={15}/></button></article>)}</div> : <div className="rounded-2xl border border-dashed border-white/10 p-8 text-center"><Bookmark className="mx-auto mb-3 text-zinc-500"/><p className="text-sm text-zinc-300">No saved memories yet</p><p className="mt-1 text-xs text-zinc-500">Add preferences, project context or instructions you want to keep.</p></div>}</div> : messages.length === 0 ? (
                 <div className="mx-auto flex min-h-[52vh] max-w-2xl flex-col justify-center py-10 text-center">
                   <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--gold)]/40 text-[var(--gold)]">
@@ -2560,7 +2639,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
               {composer}
             </div></div>}
             </div>
-            {workProject && <BramWorkspacePreview projectId={workProject.id} projectName={workProject.name} onSelectElement={setSelectedPreviewElement} onRequestEdit={(prompt, element) => { setSelectedPreviewElement(element); setInput(prompt); }} />}
+            {workProject ? <BramWorkspacePreview projectId={workProject.id} projectName={workProject.name} onSelectElement={setSelectedPreviewElement} onRequestEdit={(prompt, element) => { setSelectedPreviewElement(element); setInput(prompt); }} /> : <aside aria-label="Project preview" className="flex h-[34dvh] min-h-[220px] max-h-[42dvh] min-w-0 flex-none flex-col border-t border-white/10 bg-[#f1f3f7] text-slate-900 lg:h-auto lg:max-h-none lg:min-h-0 lg:w-[46%] lg:border-l lg:border-t-0"><header className="flex items-center justify-between border-b border-slate-200 bg-white px-3 py-3"><div><p className="text-[10px] font-semibold uppercase tracking-[.14em] text-indigo-500">Live workspace</p><h2 className="text-sm font-semibold">Project preview</h2></div><span className="rounded-full border border-slate-200 px-2.5 py-1 text-[10px] text-slate-500">Waiting for project</span></header><div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-4"><div className="max-w-sm text-center"><div className="mx-auto grid h-11 w-11 place-items-center rounded-2xl bg-indigo-100 text-indigo-600"><Monitor size={21}/></div><h3 className="mt-3 text-sm font-semibold">Your preview will appear here</h3><p className="mt-2 text-xs leading-5 text-slate-500">Keep chatting with Bram. Once a project is created or connected, its real preview will load in this panel.</p></div></div><footer className="border-t border-slate-200 bg-white px-3 py-2 text-[10px] text-slate-500">No project is connected yet · Nothing has been deployed</footer></aside>}
             </div>
             {voiceOpen && (
               <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xl">

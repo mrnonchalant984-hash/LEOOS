@@ -123,12 +123,13 @@ export async function getWorkspaceManifest(userId: string, projectId: string): P
   return { projectId, revision: Number(record.revision || 0), files, totalBytes: Number(record.total_bytes || 0), updatedAt: record.updated_at || null };
 }
 
-export async function mergeWorkspaceFiles(userId: string, projectId: string, incoming: Record<string, string>) {
+export async function mergeWorkspaceFiles(userId: string, projectId: string, incoming: Record<string, string>, expectedRevision?: unknown) {
   if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) throw new WorkspaceSourceError('Provide a path-to-text file map.', 400);
   const entries = Object.entries(incoming);
   if (!entries.length || entries.length > WORKSPACE_SOURCE_MAX_FILES) throw new WorkspaceSourceError('The file update is empty or exceeds the workspace file limit.', 413);
   const project = await loadProject(userId, projectId, true);
   const current = await ensureRecord(project.user_id, projectId);
+  if (expectedRevision !== undefined && Number(expectedRevision) !== Number(current.revision || 0)) throw new WorkspaceSourceError('The workspace changed since the visual edit was prepared. Reload before saving.', 409);
   const zip = await readArchive(current.storage_path);
   const { data: legacyProject, error: legacyReadError } = await adminSupabase()
     .from('projects').select('files').eq('id', projectId).eq('user_id', project.user_id).maybeSingle();

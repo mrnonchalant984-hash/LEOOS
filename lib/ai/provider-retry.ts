@@ -5,6 +5,7 @@ type RetryOptions = {
   maxDelayMs?: number;
   random?: () => number;
   sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
+  shouldRetry?: (error: unknown) => boolean;
 };
 
 function statusOf(error: unknown): number | null {
@@ -12,6 +13,18 @@ function statusOf(error: unknown): number | null {
   const value = error as { status?: unknown; statusCode?: unknown };
   const status = typeof value.status === 'number' ? value.status : value.statusCode;
   return typeof status === 'number' ? status : null;
+}
+
+function isRetryableTransient(error: unknown) {
+  const status = statusOf(error);
+  if (status === 408 || status === 409 || status === 429 || status === 500 || status === 502 || status === 503 || status === 504) return true;
+  if (status !== null || !(error instanceof Error)) return false;
+  const cause = 'cause' in error && error.cause && typeof error.cause === 'object'
+    ? error.cause as { code?: unknown }
+    : null;
+  const code = typeof cause?.code === 'string' ? cause.code : '';
+  return /^(?:ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|EHOSTUNREACH|UND_ERR_SOCKET)$/.test(code)
+    || (error instanceof TypeError && /fetch|network|socket/i.test(error.message));
 }
 
 function retryAfterMs(error: unknown): number | null {
@@ -61,7 +74,9 @@ export async function retryProviderRequest<T>(request: () => Promise<T>, options
       return await request();
     } catch (error) {
       const status = statusOf(error);
-      const retryable = status === 429 || status === 500 || status === 502 || status === 503 || status === 504;
+      const retryable = options.shouldRetry
+        ? options.shouldRetry(error)
+        : isRetryableTransient(error);
       if (!retryable || attempt >= attempts || options.signal?.aborted) throw error;
       const exponential = Math.min(cap, base * (2 ** (attempt - 1)));
       const jittered = Math.round(exponential * (0.5 + Math.max(0, Math.min(1, random()))));
@@ -71,4 +86,32 @@ export async function retryProviderRequest<T>(request: () => Promise<T>, options
       await sleep(delay, options.signal);
     }
   }
+}
+
+
+/**
+ * A stream may be retried only before any user-visible text was emitted.
+ * Once the first chunk reaches the caller, an interruption is surfaced and
+ * never replayed, preventing duplicated partial responses.
+ */
+export async function retryStreamBeforeFirstChunk<T>(
+  consume: (onChunk: (chunk: string) => void) => Promise<T>,
+  onChunk: (chunk: string) => void,
+  options: RetryOptions = {},
+): Promise<T> {
+  let emitted = false;
+  return retryProviderRequest(
+    () => consume(chunk => {
+      if (chunk) {
+        emitted = true;
+        onChunk(chunk);
+      }
+    }),
+    {
+      ...options,
+      shouldRetry: error => !emitted && (
+        options.shouldRetry ? options.shouldRetry(error) : isRetryableTransient(error)
+      ),
+    },
+  );
 }
