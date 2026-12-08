@@ -140,15 +140,15 @@ test('OAuth connection callbacks return to Bram chat without exposing provider c
 });
 
 
-test('website architecture is drafted before project persistence and Save project is explicit', async () => {
+test('explicit website builds create the project workspace and persist source files without a separate save prompt', async () => {
   const route = await read('app/api/chat/route.ts');
   const tools = await read('lib/ai/tool-orchestrator.ts');
   const prompt = await read('lib/leo-system-prompt.ts');
-  assert.match(route, /const projectSaveFollowUp = \/\^\\s\*/);
   assert.match(route, /requireWebsiteIntakeTool = Boolean\(buildMode && webProjectRequest && !project_id && !explicitDeploymentIntent\)/);
   assert.match(route, /allowProjectSave: Boolean\(projectSaveFollowUp \|\| \(buildMode && webProjectRequest && !project_id\)\)/);
   assert.match(tools, /if \(!options\.allowProjectSave && \['save_website_intake', 'create_website_from_intake'\]\.includes\(tool\.name\)\) continue/);
   assert.match(tools, /if \(!options\.allowProjectSave && !options\.allowBrowserGame && tool\.name === 'create_project'\) continue/);
-  assert.match(prompt, /Do not persist intake or create the account-scoped project during the initial architecture response/);
-  assert.match(prompt, /reply \*\*'Save project'\*\*/);
-});
+  assert.match(prompt, /When a user explicitly asks you to build a new website, web app, or SaaS, immediately create the authenticated, plan-authorized project workspace/);
+  assert.match(prompt, /then generate and persist the actual source files using the returned canonical project ID/);
+  assert.doesNotMatch(prompt, /Do not persist intake or create the account-scoped project during the initial architecture response/);
+});;
