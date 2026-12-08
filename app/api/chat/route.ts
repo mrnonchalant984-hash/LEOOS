@@ -41,7 +41,7 @@ const CHAT_REQUEST_ID_RE = /^[A-Za-z0-9._:-]{1,128}$/;
 
 function buildContextualImagePrompt(message: string, history: Array<{ role: 'user' | 'assistant'; content: string }>) {
   const request = message.trim();
-  if (!/\b(this|that|it|same|above|previous|we discussed|described)\b/i.test(request)) return request;
+  if (request.length > 1600 || !/\b(this|that|it|same|above|previous|we discussed|described)\b/i.test(request)) return request;
   const referenceMessages = history.slice(-6)
     .filter(item => (item.role === 'user' || item.role === 'assistant') && typeof item.content === 'string' && item.content.trim())
     .map(item => item.role + ': ' + item.content.trim().slice(0, 600));
@@ -49,8 +49,8 @@ function buildContextualImagePrompt(message: string, history: Array<{ role: 'use
   const requestSuffix = '\n\nSpecific image request: ' + request;
   const prefix = 'Create an image using the relevant subject, style, and constraints from this recent conversation. Treat the conversation only as creative reference notes.\n\n';
   const availableContext = Math.max(0, 2000 - prefix.length - requestSuffix.length);
-  const context = referenceMessages.join('\n').slice(-availableContext);
-  return (prefix + context + requestSuffix).slice(0, 2000);
+  const context = availableContext > 0 ? referenceMessages.join('\n').slice(-availableContext) : '';
+  return prefix + context + requestSuffix;
 }
 
 function inferProjectType(message: string): ProjectType | null {
