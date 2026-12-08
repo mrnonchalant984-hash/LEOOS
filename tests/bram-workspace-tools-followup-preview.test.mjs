@@ -36,3 +36,17 @@ test('Bram must use write tools and obey the exact Next.js client directive', ()
   assert.match(prompt, /NEVER dump full source code into chat when updating an active project/);
   assert.match(prompt, /exact directive 'use client';/);
 });
+
+
+test('older website-intake chats recover their owned project binding when session metadata is empty', () => {
+  assert.match(route, /from\('bram_website_intakes'\)/);
+  assert.match(route, /\.eq\('session_id', session_id\)/);
+  assert.match(route, /\.eq\('user_id', ctx\.user\.id\)/);
+  assert.match(route, /sessionProjectId \|\| intakeProjectId/);
+  assert.match(route, /existingSessionMetadata\.projectContext = \{ projectId: activeProjectId \}/);
+});
+
+test('ticket pricing edits and preview queue requests activate workspace write tools', () => {
+  assert.match(route, /queue\|refresh\|regenerate/);
+  assert.match(route, /price\|pricing\|ticket\|pass\|checkout\|registration/);
+});
