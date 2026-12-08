@@ -124,8 +124,11 @@ export async function generateAndPersistImage(options: ImageJobOptions) {
   const db = adminSupabase();
   const access = await accountAccess(options.userId, 'image_generation');
   if (!access.owner && !access.entitled) throw new Error('Image generation is not included in your current plan.');
-  const cloudflareConfig = getCloudflareImageConfig();
   const preferredProvider = process.env.LEO_IMAGE_PROVIDER?.trim().toLowerCase();
+  if (preferredProvider && !['cloudflare', 'google'].includes(preferredProvider)) {
+    throw Object.assign(new Error('LEO_IMAGE_PROVIDER must be set to cloudflare or google.'), { statusCode: 503 });
+  }
+  const cloudflareConfig = preferredProvider === 'google' ? null : getCloudflareImageConfig();
   const useCloudflare = preferredProvider === 'cloudflare' || (!preferredProvider && Boolean(cloudflareConfig));
   if (preferredProvider === 'cloudflare' && !cloudflareConfig) {
     throw Object.assign(new Error('Cloudflare image generation is not configured. Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN on the server.'), { statusCode: 503 });
