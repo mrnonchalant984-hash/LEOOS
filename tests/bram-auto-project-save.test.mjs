@@ -27,6 +27,13 @@ test('file paths are normalized and validated before workspace persistence', () 
   assert.match(toolSource, /Object\.prototype\.hasOwnProperty\.call\(files, safePath\)/);
 });
 
+test('create_project binds its workspace and never claims empty starter files were persisted', () => {
+  assert.match(toolSource, /const projectContext = \{ projectId: project\.id, projectName: name, websiteProjectId: websiteId \}/);
+  assert.match(toolSource, /files_persisted: false/);
+  assert.match(toolSource, /workspace_created: true/);
+  assert.match(toolSource, /activeContext\.projectId/);
+});
+
 test('the active chat session is bound before source files are merged', () => {
   const bindingIndex = toolSource.indexOf('sessionMetadata = { ...existingMetadata, projectContext }');
   const saveIndex = toolSource.indexOf('mergeWorkspaceFiles(userId, sourceId, files)', bindingIndex);
