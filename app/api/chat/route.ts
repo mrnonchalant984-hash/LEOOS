@@ -930,6 +930,11 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           return NextResponse.json({ error: "That tool is not available or approved for this account." }, { status: 403 });
         }
         const selectedTools = selectedTool ? [selectedTool] : agentTools;
+        // Ground the model in the exact request-scoped tool registry. A capability
+        // summary is descriptive; only these registered tools can actually execute.
+        if (messages[0]?.role === 'system') {
+          messages[0].content += `\\n\\nREQUEST-SCOPED EXECUTION TOOLS (authoritative for this turn):\\n${selectedTools.map(tool => `- ${tool.name}: ${tool.description.slice(0, 220)}`).join('\\n') || '- none'}\\nUse these registered tools to execute the user's request. Do not claim an absent tool is available. Do not tell the user to say the word or repeat an instruction. If a required tool is absent, explain the verified registration gap.`;
+        }
         if (customAgent) customAgentProviderStarted = true;
         const fallbackModel = customAgent && !owner
           ? undefined
@@ -983,7 +988,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
             }
             return toolResult;
           },
-          maxToolCalls: selectedTool ? 1 : 6,
+          maxToolCalls: selectedTool ? 1 : buildMode ? 10 : 8,
           ...((selectedTool?.name || (webResearchWorkflow ? 'web_research' : requireWebsiteIntakeTool ? 'save_website_intake' : integrationStatusWorkflow ? 'get_project_integrations' : undefined)) ? { requiredToolName: selectedTool?.name || (webResearchWorkflow ? 'web_research' : requireWebsiteIntakeTool ? 'save_website_intake' : 'get_project_integrations') } : {}),
         }), undefined, { shouldFallbackOnError: () => !request.signal?.aborted });
         const response = outcome.result;
