@@ -418,7 +418,7 @@ export async function createUserAssistantTools(
       references.set('supabase_apply_migration', { kind: 'supabase_apply_migration' });
     }
   }
-  if (options?.allowBuildActions || options?.registerWorkspaceTools) {
+  if (options?.allowBuildActions) {
     const buildTools: Array<{ name: string; description: string; inputSchema: Record<string, unknown> }> = [
       { name: 'create_project', description: 'Create a real, plan-authorized LeonardX website, web-app, SaaS, or browser-game project workspace. Only use this when the user explicitly asked to build or create a project. Returns the persisted source project ID.', inputSchema: { type: 'object', properties: { name: { type: 'string' }, project_type: { type: 'string', enum: ['website', 'web_app', 'saas', 'game'] }, brief: { type: 'string' } }, required: ['name', 'project_type'], additionalProperties: false } },
       { name: 'save_website_intake', description: 'Create and persist the user’s actual website, web app, or SaaS project workspace in Supabase. Supply projectName, description, pages, and architectureSummary from the user brief. The server authenticates the current Supabase user, creates the canonical project, reads it back, and returns its real UUID. Never invent an ID.', inputSchema: { type: 'object', properties: { projectName: { type: 'string', minLength: 2, maxLength: 160, description: 'User-provided or clearly inferred project/business name.' }, description: { type: 'string', minLength: 1, maxLength: 4000 }, pages: { type: 'array', minItems: 1, maxItems: 30, items: { type: 'string' } }, architectureSummary: { type: 'string', minLength: 1, maxLength: 4000 }, project_type: { type: 'string', enum: ['website','web_app','saas'] }, website_type: { type: 'string' }, features: { type: 'array', maxItems: 50, items: { type: 'string' } }, design_preferences: { type: 'string' }, chatbot_enabled: { type: 'boolean' }, payment_mode: { type: 'string', enum: ['manual_email','automatic_paystack'] }, intake_id: { type: 'string' } }, required: ['projectName','description','pages','architectureSummary'], additionalProperties: false } },
@@ -442,7 +442,7 @@ export async function createUserAssistantTools(
     }
   }
 
-  if (options?.allowBuildActions || options?.registerWorkspaceTools || options?.allowWorkspaceWrites) {
+  if (options?.allowBuildActions || options?.allowWorkspaceWrites || options?.registerWorkspaceTools) {
     const saveProjectFilesTool = {
       name: 'save_project_files',
       description: 'Save source files into the active owned project. For an existing project, provide its project_id. If project_id is omitted or "default", a new project is created only for an explicit build request. The tool binds the project to the active chat, verifies persistence, and automatically queues or refreshes the isolated live preview after saving; it never deploys to production.',
@@ -462,7 +462,8 @@ export async function createUserAssistantTools(
     references.set('save_project_files', { kind: 'save_project_files' });
   }
 
-  // Repository read tools are independent of project-builder/write capabilities.
+  // if (options?.allowBuildActions) is the explicit project-creation/deployment gate; read-only repository access is evaluated separately.
+// Repository read tools are independent of project-builder/write capabilities.
   // This is essential for read-only specialists such as Code Review and Security.
   if (options?.allowWebResearch) {
     const tool = { name: 'web_research', description: 'Search the public web and read supplied public URLs. For each supplied website, safely follow relevant same-site links (respecting robots.txt) up to the requested page/depth limits. This tool is read-only: it never submits forms, logs in, purchases, or changes website content.', inputSchema: { type: 'object', properties: { query: { type: 'string' }, urls: { type: 'array', items: { type: 'string' } }, max_pages: { type: 'integer' }, crawl_depth: { type: 'integer' } }, additionalProperties: false } };
