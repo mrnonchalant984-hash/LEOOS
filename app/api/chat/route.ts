@@ -74,9 +74,9 @@ function isExplicitBuildIntent(message: string) {
 }
 
 function isWorkspaceMutationIntent(message: string) {
-  const action = /\b(create|build|write|edit|update|change|fix|repair|modify|add|remove|replace|refactor|implement|rewrite|save)\b/i.test(message);
-  const target = /\b(website|web\s?site|web\s?app|application|project|workspace|file|source|code|component|page|layout|style|stylesheet|preview)\b/i.test(message);
-  const negatesAction = /\b(?:do not|don't|never|not)\b.{0,40}\b(?:create|build|write|edit|update|change|fix|repair|modify|add|remove|replace|refactor|implement|rewrite|save)\b/i.test(message);
+  const action = /\b(create|build|write|edit|update|change|fix|repair|modify|add|remove|replace|refactor|implement|rewrite|save|queue|refresh|regenerate)\b/i.test(message);
+  const target = /\b(website|web\s?site|web\s?app|application|project|workspace|file|source|code|component|page|layout|style|stylesheet|preview|price|pricing|ticket|pass|checkout|registration)\b/i.test(message);
+  const negatesAction = /\b(?:do not|don't|never|not)\b.{0,40}\b(?:create|build|write|edit|update|change|fix|repair|modify|add|remove|replace|refactor|implement|rewrite|save|queue|refresh|regenerate)\b/i.test(message);
   return action && target && !negatesAction;
 }
 
@@ -333,9 +333,33 @@ export async function POST(req: NextRequest) {
       const sessionProjectId = typeof savedProjectContext.projectId === 'string' && PROJECT_ID_RE.test(savedProjectContext.projectId)
         ? savedProjectContext.projectId
         : null;
-      // Prefer an explicitly selected project, otherwise restore the canonical project
-      // binding persisted with this chat session so follow-up turns keep workspace tools.
-      activeProjectId = typeof project_id === 'string' && PROJECT_ID_RE.test(project_id) ? project_id : sessionProjectId;
+      // Older chats may have created a website intake without persisting projectContext.
+      // Recover the project only from an intake owned by this user and attached to this chat.
+      let intakeProjectId: string | null = null;
+      if (!project_id && !sessionProjectId) {
+        const { data: intake, error: intakeError } = await db
+          .from('bram_website_intakes')
+          .select('project_id')
+          .eq('session_id', session_id)
+          .eq('user_id', ctx.user.id)
+          .eq('status', 'created')
+          .not('project_id', 'is', null)
+          .order('updated_at', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (intakeError) throw intakeError;
+        intakeProjectId = typeof intake?.project_id === 'string' && PROJECT_ID_RE.test(intake.project_id)
+          ? intake.project_id
+          : null;
+      }
+      // Prefer an explicitly selected project, then saved chat context, then the
+      // owner-scoped intake binding. This restores tools for older active-project chats.
+      activeProjectId = typeof project_id === 'string' && PROJECT_ID_RE.test(project_id)
+        ? project_id
+        : sessionProjectId || intakeProjectId;
+      if (activeProjectId && !existingSessionMetadata.projectContext) {
+        existingSessionMetadata.projectContext = { projectId: activeProjectId };
+      }
       // Checkpoint rows reference chats_v2, so create the owner-scoped chat shell before model work.
       if (!data) {
         const created = await db.from("chats_v2").insert({
