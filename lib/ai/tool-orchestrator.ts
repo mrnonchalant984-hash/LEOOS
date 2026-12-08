@@ -915,7 +915,30 @@ export async function createUserAssistantTools(
         await db.from('website_projects').delete().eq('id', websiteId).eq('owner_user_id', userId);
         return { text: 'The project workspace was created but could not be linked safely; cleanup was attempted and deployment was not started.', isError: true };
       }
-      return { text: JSON.stringify({ ...project, project_id: project.id, source_project_id: project.id, website_project_id: websiteId, files_persisted: true, next_step: 'Use project_id or source_project_id for get_project_files, save_project_files and get_project_status. website_project_id is only for the website build record.' }) };
+      const projectContext = { projectId: project.id, projectName: name, websiteProjectId: websiteId };
+      const sessionId = options.sessionId || '';
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(sessionId)) {
+        await db.from('projects').delete().eq('id', project.id).eq('user_id', userId);
+        await db.from('website_projects').delete().eq('id', websiteId).eq('owner_user_id', userId);
+        return { text: 'The project was created but could not be bound to the active chat session; cleanup was attempted.', isError: true };
+      }
+      const { data: session, error: sessionError } = await db.from('chats_v2')
+        .select('session_metadata').eq('id', sessionId).eq('user_id', userId).maybeSingle();
+      if (sessionError) {
+        await db.from('projects').delete().eq('id', project.id).eq('user_id', userId);
+        await db.from('website_projects').delete().eq('id', websiteId).eq('owner_user_id', userId);
+        return { text: 'The active chat session could not be verified; project creation was rolled back.', isError: true };
+      }
+      const metadata = session?.session_metadata && typeof session.session_metadata === 'object' ? session.session_metadata as Record<string, unknown> : {};
+      const binding = session
+        ? await db.from('chats_v2').update({ session_metadata: { ...metadata, projectContext }, updated_at: new Date().toISOString() }).eq('id', sessionId).eq('user_id', userId)
+        : await db.from('chats_v2').insert({ id: sessionId, user_id: userId, title: options.userMessage.slice(0, 60) || name, messages: [], session_metadata: { ...metadata, projectContext }, updated_at: new Date().toISOString() });
+      if (binding.error) {
+        await db.from('projects').delete().eq('id', project.id).eq('user_id', userId);
+        await db.from('website_projects').delete().eq('id', websiteId).eq('owner_user_id', userId);
+        return { text: 'The new project could not be bound to the active chat session; cleanup was attempted.', isError: true };
+      }
+      return { text: JSON.stringify({ ...project, project_id: project.id, source_project_id: project.id, website_project_id: websiteId, projectContext, workspace_created: true, files_persisted: false, next_step: 'Use project_id or source_project_id for get_project_files, save_project_files and get_project_status. The workspace is created, but source files must still be saved. website_project_id is only for the website build record.' }) };
     }
     if (reference.kind === 'web_research') {
       if (!options?.request || !options.allowWebResearch) return { text: 'Website research is not enabled for this request.', isError: true };
