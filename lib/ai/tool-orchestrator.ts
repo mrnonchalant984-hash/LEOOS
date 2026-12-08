@@ -418,7 +418,7 @@ export async function createUserAssistantTools(
       references.set('supabase_apply_migration', { kind: 'supabase_apply_migration' });
     }
   }
-  if (options?.allowBuildActions) {
+  if (options?.allowBuildActions || options?.registerWorkspaceTools) {
     const buildTools: Array<{ name: string; description: string; inputSchema: Record<string, unknown> }> = [
       { name: 'create_project', description: 'Create a real, plan-authorized LeonardX website, web-app, SaaS, or browser-game project workspace. Only use this when the user explicitly asked to build or create a project. Returns the persisted source project ID.', inputSchema: { type: 'object', properties: { name: { type: 'string' }, project_type: { type: 'string', enum: ['website', 'web_app', 'saas', 'game'] }, brief: { type: 'string' } }, required: ['name', 'project_type'], additionalProperties: false } },
       { name: 'save_website_intake', description: 'Create and persist the user’s actual website, web app, or SaaS project workspace in Supabase. Supply projectName, description, pages, and architectureSummary from the user brief. The server authenticates the current Supabase user, creates the canonical project, reads it back, and returns its real UUID. Never invent an ID.', inputSchema: { type: 'object', properties: { projectName: { type: 'string', minLength: 2, maxLength: 160, description: 'User-provided or clearly inferred project/business name.' }, description: { type: 'string', minLength: 1, maxLength: 4000 }, pages: { type: 'array', minItems: 1, maxItems: 30, items: { type: 'string' } }, architectureSummary: { type: 'string', minLength: 1, maxLength: 4000 }, project_type: { type: 'string', enum: ['website','web_app','saas'] }, website_type: { type: 'string' }, features: { type: 'array', maxItems: 50, items: { type: 'string' } }, design_preferences: { type: 'string' }, chatbot_enabled: { type: 'boolean' }, payment_mode: { type: 'string', enum: ['manual_email','automatic_paystack'] }, intake_id: { type: 'string' } }, required: ['projectName','description','pages','architectureSummary'], additionalProperties: false } },
@@ -435,8 +435,16 @@ export async function createUserAssistantTools(
     if (options.allowDeployment && !options.allowBrowserGame) buildTools.push({ name: 'build_and_deploy_project', description: 'Deploy the supplied generated website files through the existing GitHub/Vercel integration. Available only for an explicit deployment request in the current user message. Requires confirm=true in addition to the request-intent gate, and enforces plan, ownership, provider, idempotency, and verified deployment checks. Never claim success unless confirmed deployed status and a verified liveUrl are returned.', inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, brief: { type: 'string' }, files: { type: 'array', items: { type: 'object', properties: { path: { type: 'string' }, content: { type: 'string' } }, required: ['path', 'content'], additionalProperties: false } }, confirm: { type: 'boolean', const: true, description: 'Set true only after the user explicitly approved this deployment.' } }, required: ['project_id', 'brief', 'files', 'confirm'], additionalProperties: false } });
     if (options.allowDeployment && options.allowBrowserGame) buildTools.push({ name: 'publish_browser_game', description: 'Publish an owned browser-game project through the connected GitHub and Vercel accounts. Available only for an explicit publish/deploy request in the user message; the server rechecks ownership, game type, connected credentials, file safety, and verified deployment state.', inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, confirm: { type: 'boolean', const: true } }, required: ['project_id', 'confirm'], additionalProperties: false } });
     for (const tool of buildTools) {
-      if (!options.allowProjectSave && ['save_website_intake', 'create_website_from_intake'].includes(tool.name)) continue;
-      if (!options.allowProjectSave && !options.allowBrowserGame && tool.name === 'create_project') continue;
+      if (options?.allowBuildActions) {
+        if (!options.allowProjectSave && ['save_website_intake', 'create_website_from_intake'].includes(tool.name)) continue;
+        if (!options.allowProjectSave && !options.allowBrowserGame && tool.name === 'create_project') continue;
+      } else if (!options?.registerWorkspaceTools || ![
+        'create_project_preview', 'get_project_preview_status',
+        'list_engineering_workflows', 'create_engineering_workflow', 'get_engineering_workflow',
+        'advance_engineering_workflow', 'cancel_engineering_workflow',
+      ].includes(tool.name)) {
+        continue;
+      }
       tools.push(tool as AssistantTool);
       references.set(tool.name, { kind: tool.name } as LocalToolReference);
     }
