@@ -37,7 +37,7 @@ test('Cloudflare prompt enhancement preserves the user brief and respects provid
 test('Cloudflare image generation calls Workers AI and returns a persistable JPEG payload', async () => {
   const config = { accountId: 'b'.repeat(32), apiToken: 'private-token', model: '@cf/black-forest-labs/flux-1-schnell' };
   let capturedUrl = '';
-  let capturedInit: RequestInit | undefined;
+  let capturedInit;
   const image = 'A'.repeat(160);
   const result = await generateCloudflareImage('A cinematic portrait of a friendly robot', config, async (input, init) => {
     capturedUrl = String(input);
