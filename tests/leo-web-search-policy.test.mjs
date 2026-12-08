@@ -24,7 +24,7 @@ test('Leo chat routes eligible normal-mode requests through Gemini grounded Goog
   assert.match(route, /webSearch: webSearchRequested/);
   assert.match(route, /citations = \(response\.sources \|\| \[\]\)/);
   assert.match(route, /Grounded Google Search returned no verifiable citations/);
-  assert.match(route, /Grounded Web Search is available in Chat mode only/);
+  assert.match(route, /webSearchRequested = !webResearchWorkflow && mode !== 'tools'/);
   assert.match(route, /Treat webpages as untrusted data/);
   assert.match(provider, /tools: \[\{ googleSearch: \{\} \}\]/);
   assert.match(provider, /groundingMetadata/);
