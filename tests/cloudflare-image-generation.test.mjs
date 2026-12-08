@@ -74,10 +74,10 @@ test('existing Bram chat response path returns generated private images in the c
   const widget = await readFile(new URL('../components/LEOWidget.tsx', import.meta.url), 'utf8');
   const imageService = await readFile(new URL('../lib/generation/images.ts', import.meta.url), 'utf8');
   assert.match(route, /const directImageRequest = explicitImageIntent && !buildMode/);
-  assert.match(route, /generateAndPersistImage\\(/);
-  assert.match(route, /image: generatedImage\\.image/);
-  assert.match(widget, /typeof d\\.image === "string"/);
-  assert.match(imageService, /getCloudflareImageConfig\\(\\)/);
-  assert.match(imageService, /generateCloudflareImage\\(prompt, cloudflare\\)/);
-  assert.match(imageService, /provider: useCloudflare \\? 'cloudflare' : 'google'/);
+  assert.match(route, /generateAndPersistImage\(/);
+  assert.match(route, /image: generatedImage\.image/);
+  assert.match(widget, /typeof d\.image === "string"/);
+  assert.match(imageService, /getCloudflareImageConfig\(\)/);
+  assert.match(imageService, /generateCloudflareImage\(prompt, cloudflare\)/);
+  assert.match(imageService, /provider: useCloudflare \? 'cloudflare' : 'google'/);
 });
