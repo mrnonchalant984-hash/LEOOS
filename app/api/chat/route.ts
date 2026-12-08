@@ -315,6 +315,7 @@ export async function POST(req: NextRequest) {
     let history: Array<{ role: "user" | "assistant"; content: string; image?: string; assetId?: string; document_asset_ids?: string[] }> = [];
     let existingChat = false;
     let existingSessionMetadata: Record<string, unknown> = {};
+    let activeProjectId: string | null = null;
     if (ctx && db) {
       const { data, error } = await db
         .from("chats_v2")
@@ -334,7 +335,7 @@ export async function POST(req: NextRequest) {
         : null;
       // Prefer an explicitly selected project, otherwise restore the canonical project
       // binding persisted with this chat session so follow-up turns keep workspace tools.
-      const activeProjectId = typeof project_id === 'string' && PROJECT_ID_RE.test(project_id) ? project_id : sessionProjectId;
+      activeProjectId = typeof project_id === 'string' && PROJECT_ID_RE.test(project_id) ? project_id : sessionProjectId;
       // Checkpoint rows reference chats_v2, so create the owner-scoped chat shell before model work.
       if (!data) {
         const created = await db.from("chats_v2").insert({
