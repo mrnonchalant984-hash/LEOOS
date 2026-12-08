@@ -12,6 +12,9 @@ test('Bram can invoke browser snapshot capture from an active project without re
   assert.match(chat, /isBrowserTaskIntent\(message, typeof project_id === 'string' && PROJECT_ID_RE\.test\(project_id\)\)/);
   assert.match(chat, /pricingWorkflow \|\| browserWorkflow/);
   assert.match(chat, /allowComputerUse: browserWorkflow/);
+  assert.match(tools, /activeProjectId\?: string/);
+  assert.match(tools, /options\.activeProjectId \|\| ''/);
+  assert.match(chat, /activeProjectId: typeof project_id === 'string'/);
   assert.match(tools, /capturing a visual website snapshot/);
   assert.match(tools, /durable, authenticated screenshot URL/);
 });
