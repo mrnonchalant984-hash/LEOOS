@@ -10,6 +10,9 @@ const prompt = read('lib/leo-system-prompt.ts');
 test('active projects keep workspace mutation and preview tools registered on follow-up turns', () => {
   assert.match(route, /const hasActiveProject = typeof project_id === 'string' && PROJECT_ID_RE\.test\(project_id\)/);
   assert.match(route, /hasActiveProject \|\| requestedWorkMode === true \|\| workspaceMutationIntent \|\| buildMode/);
+  assert.match(route, /existingSessionMetadata\\.projectContext/);
+  assert.match(route, /activeProjectId = typeof project_id === 'string'.*sessionProjectId/);
+  assert.match(route, /workspaceMutationIntent \\|\\| \\(affirmativeFollowUp && assistantOfferedWorkspaceChange\\)/);
   assert.match(route, /registerWorkspaceTools: workspaceToolsRequested/);
   assert.match(route, /if \(buildMode \|\| \(hasActiveProject && workspaceMutationIntent\)\)/);
   assert.match(tools, /options\?\.allowBuildActions \|\| options\?\.registerWorkspaceTools/);
