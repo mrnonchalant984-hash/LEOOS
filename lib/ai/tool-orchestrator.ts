@@ -158,6 +158,22 @@ async function getAsUser(request: Request, path: string) {
   return data;
 }
 
+async function waitForBrowserJobInChat(request: Request, jobId: string, maxWaitMs = 64_000) {
+  const deadline = Date.now() + maxWaitMs;
+  let latest: Record<string, unknown> = {};
+  while (Date.now() < deadline) {
+    latest = await getAsUser(request, `/api/runtime/jobs/${encodeURIComponent(jobId)}`);
+    const job = latest.job && typeof latest.job === 'object' ? latest.job as Record<string, unknown> : {};
+    const status = typeof job.status === 'string' ? job.status.toLowerCase() : '';
+    if (['completed', 'succeeded', 'failed', 'cancelled', 'canceled'].includes(status)) {
+      return { ...latest, waited_in_chat: true, terminal: true };
+    }
+    await new Promise(resolve => setTimeout(resolve, 4000));
+  }
+  latest = await getAsUser(request, `/api/runtime/jobs/${encodeURIComponent(jobId)}`);
+  return { ...latest, waited_in_chat: true, terminal: false, message: 'The browser run is still processing. Its job remains attached to this chat; check its status again rather than starting a duplicate run.' };
+}
+
 const localTools: Array<{ name: string; description: string; inputSchema: Record<string, unknown> }> = [
   {
     name: 'list_projects',
@@ -329,7 +345,7 @@ export async function createUserAssistantTools(
     references.set('list_braverton_prices', { kind: 'list_braverton_prices' } as LocalToolReference);
   }
   if (options?.allowComputerUse) {
-    const tool = { name: "bram_computer_use", description: "Run a bounded read-only browser task on a temporary isolated runner, including capturing a visual website snapshot. For the active Braverton project, provide project_id to inspect its latest successful preview; otherwise provide url for a public website. Project-preview tasks are restricted to the saved preview hostname. After queueing, poll bram_computer_use_status until complete; the result includes a durable, authenticated screenshot URL that can be shown to the user. Sensitive actions are blocked; interactive approval and resume are not available.", inputSchema: { type: "object", properties: { task: { type: "string" }, project_id: { type: "string" }, url: { type: "string" }, allowed_domains: { type: "array", items: { type: "string" } }, assertions: { type: "array", description: "Up to 20 deterministic checks: url_contains, title_contains, text_visible, text_not_visible, selector_visible, selector_count_min. Each check uses value; selector_count_min also uses min (0–100).", items: { type: "object", properties: { type: { type: "string" }, value: { type: "string" }, min: { type: "integer" } } } }, viewport: { type: "object", properties: { width: { type: "integer" }, height: { type: "integer" } } } }, required: ["task"], additionalProperties: false } };
+    const tool = { name: "bram_computer_use", description: "Run a complete read-only browser research task directly from this chat. Open the supplied public URL or active project preview, inspect visible content and layout, navigate pages, scroll, open menus, and click ordinary non-submitting controls; capture screenshots and return page findings. The chat waits for the isolated browser job for up to about one minute and returns its completed result and durable authenticated screenshot URL when ready. If still running, report that honestly and continue polling the same job; never start a duplicate. Stay on the starting host unless the user explicitly allows additional public hosts. Never log in, enter credentials, submit forms, create accounts, post, purchase, pay, delete, publish, or perform other consequential actions.", inputSchema: { type: "object", properties: { task: { type: "string" }, project_id: { type: "string" }, url: { type: "string" }, allowed_domains: { type: "array", items: { type: "string" } }, assertions: { type: "array", description: "Up to 20 deterministic checks: url_contains, title_contains, text_visible, text_not_visible, selector_visible, selector_count_min. Each check uses value; selector_count_min also uses min (0–100).", items: { type: "object", properties: { type: { type: "string" }, value: { type: "string" }, min: { type: "integer" } } } }, viewport: { type: "object", properties: { width: { type: "integer" }, height: { type: "integer" } } } }, required: ["task"], additionalProperties: false } };
     tools.push(tool as AssistantTool);
     references.set('bram_computer_use', { kind: 'bram_computer_use' });
     const status = { name: 'bram_computer_use_status', description: "Check the signed-in user’s own status and result for a previously queued Bram browser job. A completed result is only available after GitHub Actions returns it.", inputSchema: { type: 'object', properties: { job_id: { type: 'string' } }, required: ['job_id'], additionalProperties: false } };
@@ -995,7 +1011,10 @@ export async function createUserAssistantTools(
       const viewport = args.viewport && typeof args.viewport === 'object' ? args.viewport : undefined;
       if (!task || (!projectId && !(url.startsWith('https://') || url.startsWith('http://')))) return { text: 'Provide a browser task and either a project_id for its saved preview or a valid public starting URL.', isError: true };
       try {
-        const result = await postAsUser(options.request, '/api/agents/computer-use', { task, url, projectId, allowedDomains, assertions, viewport });
+        const queued = await postAsUser(options.request, '/api/agents/computer-use', { task, url, projectId, allowedDomains, assertions, viewport });
+        const jobId = typeof queued.job_id === 'string' ? queued.job_id : typeof queued.id === 'string' ? queued.id : '';
+        if (!jobId) return { text: JSON.stringify({ ...queued, message: 'The browser task was accepted, but no job identifier was returned. Do not claim the inspection is complete.' }) };
+        const result = await waitForBrowserJobInChat(options.request, jobId);
         return { text: JSON.stringify(result) };
       } catch (error) {
         return { text: error instanceof Error ? error.message : 'Gemini computer use failed.', isError: true };
