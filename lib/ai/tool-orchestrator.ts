@@ -451,7 +451,7 @@ export async function createUserAssistantTools(
   }
 
   const registerProjectFileSave = options?.allowBuildActions || options?.registerWorkspaceTools || options?.allowWorkspaceWrites;
-  if (options?.allowBuildActions || options?.allowWorkspaceWrites || options?.registerWorkspaceTools) {
+  if (registerProjectFileSave && (options?.allowBuildActions || options?.allowWorkspaceWrites || options?.registerWorkspaceTools)) {
     const saveProjectFilesTool = {
       name: 'save_project_files',
       description: 'Save source files into the active owned project. For an existing project, provide its project_id. If project_id is omitted or "default", a new project is created only for an explicit build request. The tool binds the project to the active chat, verifies persistence, and automatically queues or refreshes the isolated live preview after saving; it never deploys to production.',
