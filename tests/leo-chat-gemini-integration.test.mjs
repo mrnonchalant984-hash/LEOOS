@@ -9,6 +9,8 @@ const envExample = await readFile(new URL('../.env.example', import.meta.url), '
 const provider = await readFile(new URL('../lib/ai/provider-registry.ts', import.meta.url), 'utf8');
 const fallback = await readFile(new URL('../lib/ai/provider-fallback.ts', import.meta.url), 'utf8');
 const knowledge = await readFile(new URL('../lib/leo-knowledge.ts', import.meta.url), 'utf8');
+const systemPrompt = await readFile(new URL('../lib/leo-system-prompt.ts', import.meta.url), 'utf8');
+const toolOrchestrator = await readFile(new URL('../lib/ai/tool-orchestrator.ts', import.meta.url), 'utf8');
 
 test('Leo chat sends its server-generated system prompt and bounded conversation history to the selected provider', () => {
   assert.match(route, /getLeoSystemPrompt\(/);
@@ -33,6 +35,20 @@ test('explicit web searches use the authenticated Tavily research tool instead o
   assert.match(route, /allowWebResearch: webResearchWorkflow/);
   assert.match(route, /!webResearchWorkflow && mode !== 'tools'/);
   assert.match(voiceRoute, /domain\|web\|internet\|online/);
+});
+
+test('Bram autonomously executes explicit research and website-build requests without permission loops', () => {
+  assert.match(systemPrompt, /Do not say \\"say the word\\"/);
+  assert.match(systemPrompt, /A direct request is the instruction to act/);
+  assert.match(systemPrompt, /Invoke save_website_intake in the same request/);
+  assert.match(systemPrompt, /call the registered web_research tool before answering/);
+  assert.match(route, /const requireWebsiteIntakeTool = Boolean\(buildMode && webProjectRequest && !project_id && !explicitDeploymentIntent\)/);
+  assert.match(route, /allowProjectSave: Boolean\(projectSaveFollowUp \|\| \(buildMode && webProjectRequest && !project_id\)\)/);
+  assert.match(route, /webResearchWorkflow \? 'web_research' : requireWebsiteIntakeTool \? 'save_website_intake'/);
+  assert.match(route, /REQUEST-SCOPED EXECUTION TOOLS \(authoritative for this turn\)/);
+  assert.match(route, /maxToolCalls: selectedTool \? 1 : buildMode \? 10 : 8/);
+  assert.match(toolOrchestrator, /if \(options\?\.allowWebResearch\)/);
+  assert.match(toolOrchestrator, /name: 'web_research'/);
 });
 
 test('legacy Gemini 2.5 model selections are normalized before catalog validation', () => {
