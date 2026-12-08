@@ -450,6 +450,7 @@ export async function createUserAssistantTools(
     }
   }
 
+  const registerProjectFileSave = options?.allowBuildActions || options?.registerWorkspaceTools || options?.allowWorkspaceWrites;
   if (options?.allowBuildActions || options?.allowWorkspaceWrites || options?.registerWorkspaceTools) {
     const saveProjectFilesTool = {
       name: 'save_project_files',
