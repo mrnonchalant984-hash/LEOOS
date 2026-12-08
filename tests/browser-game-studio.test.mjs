@@ -60,5 +60,5 @@ test('Leo chat tool mode can read and save owner-scoped workspace source without
   assert.match(tools, /options\?\.allowBuildActions/);
   assert.match(tools, /options\.allowDeployment/);
   assert.match(tools, /validateIdeFiles\(files\)/);
-  assert.match(tools, /Files were not saved: provide an owned project ID/);
+  assert.match(tools, /project_id must be an owned project UUID/);
 });
