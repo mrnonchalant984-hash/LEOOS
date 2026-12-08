@@ -354,9 +354,7 @@ export async function POST(req: NextRequest) {
       }
       // Prefer an explicitly selected project, then saved chat context, then the
       // owner-scoped intake binding. This restores tools for older active-project chats.
-      activeProjectId = typeof project_id === 'string' && PROJECT_ID_RE.test(project_id)
-        ? project_id
-        : sessionProjectId || intakeProjectId;
+      activeProjectId = typeof project_id === 'string' && PROJECT_ID_RE.test(project_id) ? project_id : sessionProjectId || intakeProjectId;
       if (activeProjectId && !existingSessionMetadata.projectContext) {
         existingSessionMetadata.projectContext = { projectId: activeProjectId };
       }
@@ -472,12 +470,13 @@ export async function POST(req: NextRequest) {
     const accountReadWorkflow = Boolean(ctx && !customAgent && /\b(my account|my subscription|subscription status|billing history|payment history|my payments|my plan|what plan am i on|transaction history|renewal status)\b/i.test(message));
     const productivityWorkflow = Boolean(ctx && !customAgent && (/\b(calendar|meeting|appointment|reminder|remind me)\b/i.test(message) || /\b(schedule|book|reschedule|cancel|move)\b.{0,48}\b(meeting|appointment|event|reminder)\b/i.test(message)));
     const pricingWorkflow = Boolean(ctx && !customAgent && /\b(pric(?:e|ing)|plan|subscription|billing|cost|how much|promo|promotion)\b/i.test(message));
-    const browserWorkflow = Boolean(ctx && !customAgent && isBrowserTaskIntent(message, typeof project_id === 'string' && PROJECT_ID_RE.test(project_id) || hasActiveProject));
+    const browserWorkflow = Boolean(ctx && !customAgent && isBrowserTaskIntent(message, typeof project_id === 'string' && PROJECT_ID_RE.test(project_id)));
+    const recoveredProjectBrowserWorkflow = Boolean(ctx && !customAgent && hasActiveProject && isBrowserTaskIntent(message, true));
     // Explicit research and the user's Web Search toggle use the authenticated
     // Tavily tool even inside build/repository workflows; they are not rejected
     // merely because the request also asks Bram to perform other work.
     const webSearchRequested = !webResearchWorkflow && mode !== 'tools' && (requestedWebSearch === true || shouldUseWebSearch(message));
-    if (mode === "tools" || requestedCustomAgentId || buildMode || repositoryWorkflow || webResearchWorkflow || websiteWriteWorkflow || platformWriteWorkflow || platformOperationsWorkflow || integrationStatusWorkflow || pricingWorkflow || browserWorkflow) {
+    if (mode === "tools" || requestedCustomAgentId || buildMode || repositoryWorkflow || webResearchWorkflow || websiteWriteWorkflow || platformWriteWorkflow || platformOperationsWorkflow || integrationStatusWorkflow || pricingWorkflow || browserWorkflow || recoveredProjectBrowserWorkflow) {
       if (!ctx) return NextResponse.json({ error: "Sign in to use account and approved MCP tools." }, { status: 401 });
       const limited = await enforceUserRateLimit(ctx.user.id, requestedCustomAgentId ? 'leo-custom-agent-run' : buildMode ? 'leo-chat-build' : repositoryWorkflow ? 'leo-chat-repository' : 'leo-chat-tools', 10, 60);
       if (limited) return limited;
@@ -936,7 +935,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           customAgentUsageId = usageId;
         }
       }
-      if (mode === "tools" || buildMode || workspaceToolsRequested || requestedWorkMode === true || repositoryWorkflow || webResearchWorkflow || websiteWriteWorkflow || platformWriteWorkflow || platformOperationsWorkflow || integrationStatusWorkflow || accountReadWorkflow || browserWorkflow || agentOrchestrationWorkflow || productivityWorkflow || pricingWorkflow) {
+      if (mode === "tools" || buildMode || workspaceToolsRequested || requestedWorkMode === true || repositoryWorkflow || webResearchWorkflow || websiteWriteWorkflow || platformWriteWorkflow || platformOperationsWorkflow || integrationStatusWorkflow || accountReadWorkflow || browserWorkflow || recoveredProjectBrowserWorkflow || agentOrchestrationWorkflow || productivityWorkflow || pricingWorkflow) {
         if (!ctx) return NextResponse.json({ error: "Sign in to use account and approved MCP tools." }, { status: 401 });
         let specialistDelegationCount = 0;
         const available = await createUserAssistantTools(ctx.user.id, {
@@ -946,7 +945,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           userMessage: message,
           allowBuildActions: buildMode,
           allowProjectSave: Boolean(projectSaveFollowUp || (buildMode && webProjectRequest && !project_id)),
-          registerWorkspaceTools: workspaceToolsRequested,
+          registerWorkspaceTools: Boolean(mode === "tools" || buildMode || requestedWorkMode === true || workspaceToolsRequested),
           allowWorkspaceReads: workspaceToolsRequested && hasActiveProject,
           allowWorkspaceWrites: Boolean(workspaceMutationIntent || workspaceEditIntent || selectedElement || buildMode || repairRequest),
           allowDeployment: explicitDeploymentIntent && Boolean(project_id),
@@ -962,7 +961,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           allowPlatformOperations: platformOperationsWorkflow,
           allowPlatformWrites: platformWriteWorkflow,
           approvedPlatformProposal: platformWriteWorkflow ? lastAssistantMessage : undefined,
-          allowComputerUse: browserWorkflow,
+          allowComputerUse: browserWorkflow || recoveredProjectBrowserWorkflow,
           activeProjectId: typeof project_id === 'string' && PROJECT_ID_RE.test(project_id) ? project_id : typeof activeProjectId === 'string' && PROJECT_ID_RE.test(activeProjectId) ? activeProjectId : undefined,
           allowSpecialistExecution: agentOrchestrationWorkflow,
           runSpecialists: agentOrchestrationWorkflow ? (specialistTask, agentIds) => {
