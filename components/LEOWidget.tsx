@@ -319,8 +319,9 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
   const [memories, setMemories] = useState<MemoryItem[]>([]);
   const [memoryDraft, setMemoryDraft] = useState("");
   const [memoryBusy, setMemoryBusy] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);\n  const [previewCollapsed, setPreviewCollapsed] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [previewCollapsed, setPreviewCollapsed] = useState(false);
   const [networkOnline, setNetworkOnline] = useState(true);
   const [offlineDraft, setOfflineDraft] = useState<OfflineDraft | null>(null);
   const [remoteOpen, setRemoteOpen] = useState(false);
