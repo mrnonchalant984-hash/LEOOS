@@ -7,7 +7,7 @@ test('Bram Work mode keeps the chat and sandboxed project preview in one respons
   const preview = await readFile(new URL('../components/BramWorkspacePreview.tsx', import.meta.url), 'utf8');
 
   assert.match(widget, /BramWorkspacePreview projectId=\{workProject\.id\}/);
-  assert.match(widget, /lg:flex-row/);
+  assert.match(widget, /md:flex-row/);
   assert.match(preview, /sandbox="allow-scripts allow-forms"/);
   assert.doesNotMatch(preview, /sandbox=["'][^"']*allow-same-origin/);
   assert.match(preview, /Next\.js builds deployed as isolated Cloudflare Workers/);
