@@ -818,8 +818,9 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         const messageText = error instanceof Error ? error.message : '';
         const isCreditError = /credit|plan|subscription|entitled/i.test(messageText);
         const isConfigurationError = /not configured|configured model|text-capable|migration|accounting|hosted providers are disabled/i.test(messageText);
-        const statusCode = errorStatusCode || (isCreditError ? 402 : isConfigurationError ? 503 : 502);
-        const safeMessage = statusCode === 400 || statusCode === 409 || isCreditError ||
+        const isCloudflareCapacityError = /Cloudflare image generation failed \\(429\\)|Workers AI daily allocation|quota|rate limit/i.test(messageText);
+        const statusCode = errorStatusCode || (isCreditError ? 402 : isConfigurationError || isCloudflareCapacityError ? 503 : 502);
+        const safeMessage = statusCode === 400 || statusCode === 409 || isCreditError || isCloudflareCapacityError ||
           /refund could not be confirmed|recovery could not be confirmed|already being processed|not configured|configured model|text-capable|migration|accounting|hosted providers are disabled/i.test(messageText)
           ? messageText
           : "Image generation is temporarily unavailable. Check your saved assets before retrying.";
