@@ -2067,7 +2067,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       <div className="flex flex-col gap-2 rounded-2xl border border-white/[.13] bg-[#151515] p-2 sm:p-3 shadow-[0_12px_35px_rgba(0,0,0,.22)]">
         <label className="sr-only" htmlFor="bram-message-input">Message Bram</label>
         {skillSlashOpen && <SkillSlashPicker query={skillSlashQuery} onSelect={(skill) => {
-          const nextValue = input.replace(/(?:^|\\s)\\/[a-z0-9-]*$/i, (match) => (match.startsWith(" ") ? " " : "") + "/" + skill.name + " ");
+          const nextValue = input.replace(/(?:^|\s)\/[a-z0-9-]*$/i, (match) => (match.startsWith(" ") ? " " : "") + "/" + skill.name + " ");
           setInput(nextValue);
           setSkillSlashOpen(false);
           setSkillSlashQuery("");
