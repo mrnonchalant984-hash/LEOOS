@@ -84,6 +84,7 @@ test('existing Bram chat response path returns generated private images in the c
   const route = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
   const widget = await readFile(new URL('../components/LEOWidget.tsx', import.meta.url), 'utf8');
   const imageService = await readFile(new URL('../lib/generation/images.ts', import.meta.url), 'utf8');
+  const envExample = await readFile(new URL('../.env.example', import.meta.url), 'utf8');
   assert.match(route, /const directImageRequest = explicitImageIntent && !buildMode/);
   assert.match(route, /buildContextualImagePrompt\(message, history\)/);
   assert.match(route, /const referenceMessages = history\.slice\(-6\)/);
@@ -95,4 +96,7 @@ test('existing Bram chat response path returns generated private images in the c
   assert.match(imageService, /getCloudflareImageConfig\(\)/);
   assert.match(imageService, /generateCloudflareImage\(prompt, cloudflare\)/);
   assert.match(imageService, /provider: useCloudflare \? 'cloudflare' : 'google'/);
+  assert.match(envExample, /CLOUDFLARE_ACCOUNT_ID=/);
+  assert.match(envExample, /LEO_CLOUDFLARE_IMAGE_MODEL=@cf\/black-forest-labs\/flux-1-schnell/);
+  assert.match(envExample, /Workers AI - Read and Workers AI - Edit/);
 });
