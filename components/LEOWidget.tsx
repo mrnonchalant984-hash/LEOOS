@@ -7,6 +7,7 @@ import remarkGfm from "remark-gfm";
 import rehypeHighlight from "rehype-highlight";
 import type { FormEvent } from "react";
 import { sharePrivateImage } from "@/lib/client/share-private-media";
+import { SkillSlashPicker } from "@/components/skills/SkillSlashPicker";
 import {
   Bot,
   Mic,
@@ -262,6 +263,8 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
     [workspaceRuntimeResult, setWorkspaceRuntimeResult] = useState<{ operation: string; ok?: boolean; exit_code?: number; stdout?: string; stderr?: string; status?: string; provider?: string; job_id?: string; message?: string } | null>(null),
     [messages, setMessages] = useState<Msg[]>([]),
     [input, setInput] = useState(""),
+    [skillSlashQuery, setSkillSlashQuery] = useState(""),
+    [skillSlashOpen, setSkillSlashOpen] = useState(false),
     [loading, setLoading] = useState(false),
     [pendingDocuments, setPendingDocuments] = useState<ChatDocument[]>([]),
     [pendingImages, setPendingImages] = useState<ChatImage[]>([]),
@@ -939,7 +942,9 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
 
   async function send(text = input, mode: "normal" | "deep" | "tools" = "normal", attachedTool = selectedTool, attachedAgent = selectedAgent, forceWebSearch = false) {
     if ((!text.trim() && !pendingImages.length && !pendingDocuments.length) || loading) return;
-    const next = text.trim() || (pendingImages.length ? 'Please analyse the attached image(s) and describe what you can see.' : 'Please inspect the attached project files and tell me what you can help with.');
+    const rawNext = text.trim() || (pendingImages.length ? 'Please analyse the attached image(s) and describe what you can see.' : 'Please inspect the attached project files and tell me what you can help with.');
+    const slashSkill = /^\\/([a-z0-9]+(?:-[a-z0-9]+)*)(?:\\s+([\\s\\S]*))?$/i.exec(rawNext);
+    const next = slashSkill ? 'Use the enabled Braverton skill "' + slashSkill[1] + '" for this task. First call load_skill with name "' + slashSkill[1] + '" and follow its instructions. If the skill is unavailable, say so clearly instead of pretending it was loaded.\\n\\n' + (slashSkill[2]?.trim() || 'Apply this skill to the current task.') : rawNext;
     const previewElementForRequest = selectedPreviewElement;
     const attachedDocuments = pendingDocuments;
     const attachedImages = pendingImages;
@@ -2061,17 +2066,29 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
 
       <div className="flex flex-col gap-2 rounded-2xl border border-white/[.13] bg-[#151515] p-2 sm:p-3 shadow-[0_12px_35px_rgba(0,0,0,.22)]">
         <label className="sr-only" htmlFor="bram-message-input">Message Bram</label>
+        {skillSlashOpen && <SkillSlashPicker query={skillSlashQuery} onSelect={(skill) => {
+          const nextValue = input.replace(/(?:^|\\s)\\/[a-z0-9-]*$/i, (match) => (match.startsWith(" ") ? " " : "") + "/" + skill.name + " ");
+          setInput(nextValue);
+          setSkillSlashOpen(false);
+          setSkillSlashQuery("");
+        }} />}
         <textarea
           id="bram-message-input"
           value={input}
           rows={2}
           onChange={(event) => {
-            setInput(event.target.value);
+            const value = event.target.value;
+            setInput(value);
+            const slash = /(?:^|\\s)\\/([a-z0-9-]*)$/i.exec(value);
+            setSkillSlashOpen(Boolean(slash));
+            setSkillSlashQuery(slash?.[1] || "");
             event.currentTarget.style.height = "auto";
             event.currentTarget.style.height = Math.min(event.currentTarget.scrollHeight, 192) + "px";
           }}
           onKeyDown={(event) => {
+            if (event.key === "Escape" && skillSlashOpen) { event.preventDefault(); setSkillSlashOpen(false); return; }
             if (event.key === "Enter" && !event.shiftKey) {
+              if (skillSlashOpen) { event.preventDefault(); return; }
               event.preventDefault();
               send();
             }
