@@ -11,7 +11,7 @@ const fallback = await readFile(new URL('../lib/ai/provider-fallback.ts', import
 const knowledge = await readFile(new URL('../lib/leo-knowledge.ts', import.meta.url), 'utf8');
 
 test('Leo chat sends its server-generated system prompt and bounded conversation history to the selected provider', () => {
-  assert.match(route, /getLeoSystemPrompt\(\)/);
+  assert.match(route, /getLeoSystemPrompt\(/);
   assert.match(route, /history\.slice\(-20\)/);
   assert.match(route, /generateText\(\{ \.\.\.request, model, webSearch: webSearchRequested \}\)/);
   assert.match(route, /requestedWebSearch === true \|\| shouldUseWebSearch\(message\)/);
