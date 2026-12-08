@@ -68,18 +68,17 @@ function isBrowserTaskIntent(message: string) {
 }
 
 function isWebsiteResearchIntent(message: string) {
-  const url = /https?:\\/\\/[^\\s<>()]+/i.test(message);
+  const url = /https?:\/\/[^\s<>()]+/i.test(message);
   // A bare public URL is an inspection request by default. Explicit website
   // write intents are classified separately and never enter this read-only path.
   if (url) return true;
-  const explicitResearchAction = /\\b(search|research|crawl|browse|read|fetch|inspect|summari[sz]e|analy[sz]e|compare|look up|find)\\b/i.test(message);
-  const negatesResearch = /\\b(?:do not|don't|never|not)\\b.{0,32}\\b(search|research|crawl|browse|read|fetch|inspect|look up|find)\\b/i.test(message);
-  const siteOrOnlineTarget = /\\b(websites?|web\\s?sites?|site|webpage|web\\s?page|pages|domain|url|link|web|internet|online|sources?)\\b/i.test(message);
+  const explicitResearchAction = /\b(search|research|crawl|browse|read|fetch|inspect|summari[sz]e|analy[sz]e|compare|look up|find)\b/i.test(message);
+  const negatesResearch = /\b(?:do not|don't|never|not)\b.{0,32}\b(search|research|crawl|browse|read|fetch|inspect|look up|find)\b/i.test(message);
+  const siteOrOnlineTarget = /\b(websites?|web\s?sites?|site|webpage|web\s?page|pages|domain|url|link|web|internet|online|sources?)\b/i.test(message);
   // "Research X", "search for X", and "look up X" are explicit research
   // requests even when the user does not say "website" or "internet".
-  return explicitResearchAction && !negatesResearch && (siteOrOnlineTarget || /\\b(search|research|look up)\\b/i.test(message));
-}
-function isWebsiteWriteIntent(message: string) {
+  return explicitResearchAction && !negatesResearch && (siteOrOnlineTarget || /\b(search|research|look up)\b/i.test(message));
+}function isWebsiteWriteIntent(message: string) {
   const action = /\b(create|write|publish|submit|fill|buy|purchase|shop|order|book|post|edit|update|send)\b/i.test(message);
   const target = /\b(website|web\s?site|site|webpage|web\s?page|form|content|online|store|shop|product|checkout|page|domain)\b/i.test(message) || /https?:\/\/[^\s<>()]+/i.test(message);
   const negatesAction = /\b(?:do not|don't|never|not)\b.{0,32}\b(create|write|publish|submit|fill|buy|purchase|shop|order|book|post|edit|update|send)\b/i.test(message);
