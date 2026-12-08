@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { generateCloudflareImage, getCloudflareImageConfig } from '../lib/generation/cloudflare-image.ts';
+import { buildCloudflareImagePrompt, generateCloudflareImage, getCloudflareImageConfig } from '../lib/generation/cloudflare-image.ts';
 import { requestsImageGeneration } from '../lib/ai/chat-image-intent.ts';
 
 test('Cloudflare image configuration defaults to the hosted FLUX Schnell model', () => {
@@ -26,6 +26,14 @@ test('Cloudflare image configuration rejects partial credentials and untrusted m
   assert.equal(getCloudflareImageConfig({}), null);
 });
 
+test('Cloudflare prompt enhancement preserves the user brief and respects provider limits', () => {
+  const enhanced = buildCloudflareImagePrompt('A blue glass lighthouse at sunset');
+  assert.ok(enhanced.startsWith('A blue glass lighthouse at sunset'));
+  assert.match(enhanced, /clear focal point/);
+  const longBrief = 'x'.repeat(2048);
+  assert.equal(buildCloudflareImagePrompt(longBrief), longBrief);
+});
+
 test('Cloudflare image generation calls Workers AI and returns a persistable JPEG payload', async () => {
   const config = { accountId: 'b'.repeat(32), apiToken: 'private-token', model: '@cf/black-forest-labs/flux-1-schnell' };
   let capturedUrl = '';
@@ -41,7 +49,10 @@ test('Cloudflare image generation calls Workers AI and returns a persistable JPE
   });
   assert.equal(capturedUrl, 'https://api.cloudflare.com/client/v4/accounts/' + config.accountId + '/ai/run/' + config.model);
   assert.equal((capturedInit?.headers as Record<string, string>).Authorization, 'Bearer private-token');
-  assert.deepEqual(JSON.parse(String(capturedInit?.body)), { prompt: 'A cinematic portrait of a friendly robot', steps: 8 });
+  const requestBody = JSON.parse(String(capturedInit?.body));
+  assert.equal(requestBody.steps, 8);
+  assert.ok(requestBody.prompt.startsWith('A cinematic portrait of a friendly robot'));
+  assert.match(requestBody.prompt, /professionally art-directed image/);
   assert.deepEqual(result, {
     image: { b64_json: image, output_format: 'jpeg' },
     provider: 'cloudflare',
