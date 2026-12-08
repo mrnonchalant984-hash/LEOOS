@@ -998,9 +998,6 @@ export async function createUserAssistantTools(
         let websiteProjectId: string | undefined;
         if (needsProject) {
           const sessionId = options.sessionId || '';
-        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(sessionId)) {
-          throw new Error('The active chat session could not be verified; files were not written.');
-        }
           if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(sessionId)) {
             return { text: 'Files were not saved: the active chat session could not be verified, so a new project was not created.', isError: true };
           }
@@ -1052,7 +1049,10 @@ export async function createUserAssistantTools(
 
         const projectContext = { projectId: sourceId, projectName, ...(websiteProjectId ? { websiteProjectId } : {}) };
         const sessionId = options.sessionId || '';
-        if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(sessionId)) {
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(sessionId)) {
+          throw new Error('The active chat session could not be verified; files were not written.');
+        }
+        {
           const { data: session, error: sessionReadError } = await db.from('chats_v2')
             .select('session_metadata,title').eq('id', sessionId).eq('user_id', userId).maybeSingle();
           if (sessionReadError) throw new Error('The active chat session could not be read; files were not written.');
