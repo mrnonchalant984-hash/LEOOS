@@ -38,7 +38,7 @@ test('explicit web searches use the authenticated Tavily research tool instead o
 });
 
 test('Bram autonomously executes explicit research and website-build requests without permission loops', () => {
-  assert.match(systemPrompt, /Do not say \\"say the word\\"/);
+  assert.match(systemPrompt, /Do not say "say the word"/);
   assert.match(systemPrompt, /A direct request is the instruction to act/);
   assert.match(systemPrompt, /Invoke save_website_intake in the same request/);
   assert.match(systemPrompt, /call the registered web_research tool before answering/);
