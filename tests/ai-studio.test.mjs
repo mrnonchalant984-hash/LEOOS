@@ -31,7 +31,7 @@ test('studio image edit is authenticated, rate limited, persists private assets,
   assert.match(edit, /reserve_platform_credits/);
   assert.match(edit, /refund_platform_credits/);
   assert.match(history, /\.eq\('user_id', ctx\.user\.id\)/);
-  assert.match(history, /createSignedUrl/);
+  assert.match(history, /url: `\\/api\\/media\\/\\$\\{encodeURIComponent\\(asset\\.id\\)\\}\\?view=1`/);\n  assert.doesNotMatch(history, /createSignedUrl/);
 });
 
 test('studio UI exposes only implemented creative modes', async () => {
