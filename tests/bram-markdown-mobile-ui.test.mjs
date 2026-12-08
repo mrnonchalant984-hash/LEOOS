@@ -24,7 +24,7 @@ test('Bram assistant renders Markdown, GFM, highlighted code and copy controls',
 });
 
 test('Bram mobile chat layout constrains bubbles, feed, header and shortcut strip', () => {
-  assert.match(widget, /max-w-\[85%\] ml-auto rounded-2xl break-words/);
+  assert.match(widget, /w-fit max-w-\[80%\] ml-auto rounded-2xl break-words/);
   assert.match(widget, /px-4 pt-4 pb-6 md:px-8/);
   assert.match(widget, /max-w-\[140px\] truncate text-sm sm:max-w-\[260px\]/);
   assert.match(widget, /hidden shrink-0 items-center gap-2 rounded-lg[\s\S]*?sm:flex/);
@@ -49,13 +49,15 @@ test('landing service links are distinct and the preview count has no inserted w
   assert.doesNotMatch(avatar, />Zz<\/text>/);
 });
 
-test('Bram preview stays visible in chat mode even before a project is linked', () => {
-  assert.match(widget, /className="flex min-h-0 flex-1 flex-col lg:flex-row"/);
+test('Bram preview remains available on desktop while mobile Chat/Work switches one active panel', () => {
+  assert.match(widget, /flex min-h-0 flex-1 flex-col md:flex-row/);
+  assert.match(widget, /workspaceMode === "work" \? "flex" : "hidden"/);
+  assert.match(widget, /previewCollapsed \? "md:hidden" : "md:flex"/);
   assert.match(widget, /aria-label="Project preview"/);
   assert.match(widget, /Your preview will appear here/);
+  assert.match(widget, /bg-\[#0E0E12\]/);
   assert.match(widget, /No project is connected yet · Nothing has been deployed/);
-  assert.match(widget, /workProject \? <BramWorkspacePreview/);
-  assert.match(widget, /h-\[34dvh\] min-h-\[220px\] max-h-\[42dvh\]/);
+  assert.match(widget, /workProject \? <div className=/);
 });
 
 test('real project preview fills its panel without forcing a clipped 380px mobile minimum', () => {
