@@ -1030,7 +1030,6 @@ export async function createUserAssistantTools(
 
       const suppliedProjectId = typeof args.project_id === 'string' ? args.project_id.trim() : '';
       const needsProject = !suppliedProjectId || suppliedProjectId.toLowerCase() === 'default';
-      if (needsProject && !options?.allowBuildActions) return { text: 'Creating a new project requires an explicit build request. Existing-project writes must include the owned project ID.', isError: true };
       if (!needsProject && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(suppliedProjectId)) {
         return { text: 'Files were not saved: project_id must be an owned project UUID, omitted, or "default".', isError: true };
       }
@@ -1056,6 +1055,7 @@ export async function createUserAssistantTools(
             const { data: activeWebsite } = await db.from('website_projects').select('id').eq('source_project_id', sourceId).eq('owner_user_id', userId).maybeSingle();
             websiteProjectId = activeWebsite?.id;
           } else {
+          if (!options?.allowBuildActions) return { text: 'Creating a new project requires an explicit build request. No project or files were created.', isError: true };
           const { data: profile, error: profileError } = await db.from('profiles').select('role,email').eq('id', userId).maybeSingle();
           if (profileError || !profile) return { text: 'Your account profile could not be verified. No project was created.', isError: true };
           const owner = isPlatformOwner(profile);
