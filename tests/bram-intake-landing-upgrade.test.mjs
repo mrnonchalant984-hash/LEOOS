@@ -13,9 +13,9 @@ const landing = read('../app/page.tsx');
 const hero = read('../components/BravertonLandingHero.tsx');
 
 test('Bram prompt supports inferred intake defaults and bypasses intake for direct engineering help', () => {
-  assert.match(prompt, /two-line draft summary/i);
-  assert.match(prompt, /Use defaults/i);
-  assert.match(prompt, /bypass project intake/i);
+  assert.match(prompt, /An architecture or plan is not a substitute for execution/i);
+  assert.match(prompt, /Do not make the user fill out a form or repeat information already supplied/i);
+  assert.match(prompt, /For a direct technical, coding, debugging, API, webhook, database, or infrastructure question, bypass project intake entirely/i);
   assert.match(prompt, /Never expose internal tool\/function names/i);
   assert.match(prompt, /CREATE TABLE/i);
   assert.match(manager, /Never reveal internal tool\/function identifiers/i);
