@@ -1,7 +1,7 @@
 export function requestsImageGeneration(message: string) {
   const text = message.trim();
   if (!text || /^(how|what|why|when|where)\b/i.test(text)) return false;
-  const image = '(?:image|picture|photo|illustration|artwork|graphic|logo|wallpaper|poster|thumbnail|banner|cover art)';
+  const isWebsiteBuildWithImageFeature = /\\b(?:create|build|make|develop)\\b.{0,60}\\b(?:website|web\\s?site|web\\s?app|web\\s?application)\\b.{0,50}\\b(?:with|including|containing)\\b.{0,24}\\b(?:image|images|photo|photos|picture|pictures|gallery)\\b/i.test(text);\n  if (isWebsiteBuildWithImageFeature) return false;\n  const image = '(?:image|picture|photo|illustration|artwork|graphic|logo|wallpaper|poster|thumbnail|banner|cover art)';
   const action = '(?:generate|draw|illustrate|design|create|make|paint|render)';
   const directImageRequest =
     new RegExp('\\b' + action + '\\b.{0,70}\\b' + image + '\\b', 'i').test(text) ||
