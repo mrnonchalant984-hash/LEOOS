@@ -79,10 +79,10 @@ function isRepositoryTask(message: string) {
 
 
 function isBrowserTaskIntent(message: string, hasProjectContext = false) {
-  const explicitBrowserAction = /\\b(browser|browse|website|webpage|navigate|click|interact|computer use|web snapshot|website snapshot|snapshot|screenshot|capture)\\b/i.test(message);
-  return explicitBrowserAction && (/https?:\\/\\//i.test(message) || hasProjectContext);
+  const explicitBrowserAction = /\\b(browser|browse|website|webpage|navigate|click|interact|computer use|web snapshot|website snapshot|snapshot|screenshot|capture|inspect this site|analyze this site)\\b/i.test(message);
+  const hasPublicUrl = /https?:\\/\\//i.test(message);
+  return explicitBrowserAction && (hasPublicUrl || hasProjectContext);
 }
-
 function isWebsiteResearchIntent(message: string) {
   const url = /https?:\/\/[^\s<>()]+/i.test(message);
   // A bare public URL is an inspection request by default. Explicit website
