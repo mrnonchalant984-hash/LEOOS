@@ -20,6 +20,8 @@ test('memory extraction rejects secrets and sensitive or ephemeral details', () 
   assert.deepEqual(extractDurableMemoryCandidates("I prefer TypeScript. My password is abc123."), []);
   assert.deepEqual(extractDurableMemoryCandidates("I am 16 years old."), []);
   assert.deepEqual(extractDurableMemoryCandidates("I live at 14 Example Street."), []);
+  assert.deepEqual(extractDurableMemoryCandidates("I am based in Eket."), []);
+  assert.deepEqual(extractDurableMemoryCandidates("My name is Alex Example."), []);
 });
 
 test('automatic memory writes require the signed-in account opt-in and remain user-scoped', async () => {
@@ -52,6 +54,27 @@ test('automatic memory writes require the signed-in account opt-in and remain us
   assert.equal(inserted[0].user_id, 'user-123');
   assert.equal(inserted[0].source, 'voice');
   assert.equal(inserted[0].project_id, null);
+});
+
+test('automatic memory capture stays off until the account opts in', async () => {
+  let inserts = 0;
+  const db = {
+    from() {
+      const builder: any = {
+        select() { return builder; },
+        eq() { return builder; },
+        is() { return builder; },
+        order() { return builder; },
+        limit() { return builder; },
+        maybeSingle: async () => ({ data: { memory_auto_capture_enabled: false }, error: null }),
+        then(resolve: (value: unknown) => unknown) { resolve({ data: [], error: null }); },
+        insert: async () => { inserts += 1; return { error: null }; },
+      };
+      return builder;
+    },
+  };
+  assert.equal(await captureConversationMemories(db, 'user-456', "I prefer concise explanations.", 'chat'), 0);
+  assert.equal(inserts, 0);
 });
 
 test('main chat and voice both use the same opt-in memory capture pipeline', () => {
