@@ -53,6 +53,14 @@ export default function Pricing() {
   const [authChecked, setAuthChecked] = useState(false);
   const [loading, setLoading] = useState<PublicPaidPlanKey | "free" | "">("");
   const [purchaseError, setPurchaseError] = useState("");
+  const [studentLoading, setStudentLoading] = useState(false);
+  const [studentMessage, setStudentMessage] = useState("");
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("student") === "verified") {
+      setStudentMessage("Your university status is verified. The 40% discount will be applied automatically to your first eligible Standard or Pro checkout.");
+    }
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -111,6 +119,41 @@ export default function Pricing() {
         : "Payment could not be started. Please try again.");
     } finally {
       setLoading("");
+    }
+  }
+
+  async function verifyStudent() {
+    setStudentLoading(true);
+    setStudentMessage("");
+    try {
+      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+      const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+      if (!supabaseUrl || !supabaseAnonKey) throw new Error("Your account session could not be checked.");
+      const supabase = createBrowserClient(supabaseUrl, supabaseAnonKey);
+      const { data, error } = await supabase.auth.getSession();
+      if (error) throw error;
+      if (!data.session) {
+        router.push(`/auth?next=${encodeURIComponent("/pricing")}`);
+        return;
+      }
+      const response = await fetch("/api/student-verification/start", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${data.session.access_token}` },
+        cache: "no-store",
+      });
+      const result = await response.json().catch(() => ({}));
+      if (response.status === 401) {
+        router.push(`/auth?next=${encodeURIComponent("/pricing")}`);
+        return;
+      }
+      if (!response.ok || typeof result.link !== "string") {
+        throw new Error(result.error || "University verification could not be started.");
+      }
+      window.location.assign(result.link);
+    } catch (error) {
+      setStudentMessage(error instanceof Error ? error.message : "University verification could not be started.");
+    } finally {
+      setStudentLoading(false);
     }
   }
 
@@ -271,6 +314,28 @@ export default function Pricing() {
           );
         })}
       </div>
+
+      <section className="mx-auto mt-8 max-w-6xl rounded-2xl border border-sky-400/20 bg-sky-400/[.04] p-5 sm:flex sm:items-center sm:justify-between sm:gap-8 sm:p-6">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-[.16em] text-sky-200">University student discount</p>
+          <h2 className="mt-2 text-xl font-bold text-white">Get 40% off Standard or Pro</h2>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-300">
+            Verify through Studid using your university’s sign-in. The discount is available once per Braverton account after Studid confirms your institution and student affiliation. Institution availability depends on Studid’s supported network.
+          </p>
+          <p className="mt-2 text-xs leading-5 text-zinc-400">
+            No email-domain or manual-document fallback. Business and Team plans are not eligible.
+          </p>
+          {studentMessage && <p className="mt-3 text-sm text-sky-100" role="status" aria-live="polite">{studentMessage}</p>}
+        </div>
+        <button
+          type="button"
+          onClick={() => void verifyStudent()}
+          disabled={studentLoading}
+          className="mt-5 inline-flex min-h-12 w-full shrink-0 items-center justify-center gap-2 rounded-xl border border-sky-200/30 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-sky-200/10 disabled:cursor-not-allowed disabled:opacity-50 sm:mt-0 sm:w-auto"
+        >
+          {studentLoading ? "Opening university verification…" : "Verify with your university"}
+        </button>
+      </section>
 
       <section className="mx-auto mt-8 max-w-6xl rounded-2xl border border-white/10 bg-white/[.025] p-5 sm:flex sm:items-center sm:justify-between sm:gap-8 sm:p-6">
         <div>
