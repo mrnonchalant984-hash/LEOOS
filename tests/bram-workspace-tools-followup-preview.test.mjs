@@ -66,3 +66,12 @@ test('explicit preview status requests force the registered status tool', () => 
   assert.ok(route.includes("previewStatusWorkflow ? 'get_project_preview_status'"));
   assert.ok(tools.includes("name: 'get_project_preview_status'"));
 });
+
+
+test('preview tools dispatch authenticated POST and GET calls to the workspace preview route', () => {
+  assert.ok(tools.includes("Invalid workspace preview path."));
+  assert.ok(tools.includes("import('@/app/api/workspaces/[id]/preview/route')"));
+  assert.ok(tools.includes('response = await POST(internalRequest, { params: Promise.resolve({ id: match[1] }) })'));
+  assert.ok(tools.includes('const previewMatch = url.pathname.match'));
+  assert.ok(tools.includes('response = await GET(internalRequest, { params: Promise.resolve({ id: previewMatch[1] }) })'));
+});
