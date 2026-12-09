@@ -4,7 +4,7 @@ import fs from 'node:fs';
 
 const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
 const widget = read('../components/LEOWidget.tsx');
-const landing = read('../app/page.tsx');
+const landing = read('../components/BravertonLandingExperience.tsx');
 const preview = read('../components/BravertonWorkspacePreview.tsx');
 const avatar = read('../components/CodaAvatar.tsx');
 const pkg = JSON.parse(read('../package.json'));
