@@ -27,7 +27,7 @@ type RuntimeJob = {
 };
 
 function terminalStatus(status: string) {
-  return ['succeeded', 'failed', 'cancelled'].includes(status);
+  return ['succeeded', 'completed', 'failed', 'cancelled'].includes(status);
 }
 
 function outputText(result: unknown) {
@@ -110,7 +110,7 @@ export function WorkspaceRuntimePanel({ workspaceId }: { workspaceId: string }) 
     } finally { setBusy(false); }
   }
 
-  const succeeded = job?.status === 'succeeded';
+  const succeeded = job?.status === 'succeeded' || job?.status === 'completed';
   const output = job ? outputText(job.result) : '';
 
   return (
