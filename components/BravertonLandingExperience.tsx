@@ -44,6 +44,7 @@ function runtimeLabel(mode: string) {
   if (mode === "hosted_node_build_check") return "Build & checks";
   if (mode === "vercel_deployment") return "Vercel deployment";
   if (mode === "expo_native_build") return "Native workflow";
+  if (mode === "ephemeral_language_build_check") return "Language build & tests";
   return "Source generation";
 }
 
@@ -160,7 +161,7 @@ export default function BravertonLandingExperience() {
 
       <section id="frameworks" className="border-y border-white/10 bg-gradient-to-b from-[#101a31] to-[#0a1020] px-5 py-24 sm:px-8 lg:px-12 lg:py-32"><div className="mx-auto max-w-[1440px]">
         <div className="max-w-3xl"><p className="text-[10px] font-bold uppercase tracking-[.22em] text-sky-200">Frameworks & project types</p><h2 className="mt-5 text-4xl font-semibold tracking-[-.055em] sm:text-5xl lg:text-6xl">Choose the stack. Know the support level.</h2><p className="mt-5 text-sm leading-7 text-slate-400 sm:text-base">Bram can help create projects across multiple ecosystems. Build checks, instant previews, native workflows, and source generation are shown separately so the product never promises a runtime that is not connected.</p></div>
-        <div className="mt-12 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">{FRAMEWORK_SUPPORT.map(framework => <article key={framework.id} className="rounded-2xl border border-white/10 bg-[#080e1b]/65 p-4 transition hover:border-sky-200/25 hover:bg-[#111b30]"><div className="flex items-center justify-between gap-3"><span className="text-sm font-semibold text-slate-100">{framework.name}</span><Braces size={15} className="shrink-0 text-sky-200" /></div><span className={"mt-3 inline-flex rounded-full px-2.5 py-1 text-[9px] font-bold " + (framework.runtimeMode === "source_generation_only" ? "bg-amber-300/10 text-amber-200" : "bg-emerald-300/10 text-emerald-200")}>{runtimeLabel(framework.runtimeMode)}</span><p className="mt-3 text-[10px] leading-5 text-slate-500">{framework.note}</p></article>)}</div>
+        <div className="mt-12 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">{FRAMEWORK_SUPPORT.map(framework => <article key={framework.id} className="rounded-2xl border border-white/10 bg-[#080e1b]/65 p-4 transition hover:border-sky-200/25 hover:bg-[#111b30]"><div className="flex items-center justify-between gap-3"><span className="text-sm font-semibold text-slate-100">{framework.name}</span><Braces size={15} className="shrink-0 text-sky-200" /></div><span className={"mt-3 inline-flex rounded-full px-2.5 py-1 text-[9px] font-bold " + (!framework.executionAvailable ? "bg-amber-300/10 text-amber-200" : "bg-emerald-300/10 text-emerald-200")}>{runtimeLabel(framework.runtimeMode)}</span><p className="mt-3 text-[10px] leading-5 text-slate-500">{framework.note}</p></article>)}</div>
       </div></section>
 
       <section className="mx-auto max-w-[1440px] px-5 py-24 sm:px-8 lg:px-12 lg:py-32"><div className="grid gap-5 lg:grid-cols-2">
