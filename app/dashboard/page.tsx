@@ -208,7 +208,7 @@ export default function Dashboard() {
           <div className="mt-3 space-y-2">
             {data?.notifications?.length ? data.notifications.slice(0,4).map(item=><article key={item.id} className="rounded-xl border border-white/[.07] bg-white/[.025] p-3">
               <div className="flex items-start gap-2"><span className={"mt-1 h-2 w-2 shrink-0 rounded-full "+(item.read?"bg-slate-600":"bg-cyan-300")}/><div className="min-w-0"><p className="text-xs font-semibold text-slate-100">{item.title}</p><p className="mt-1 line-clamp-2 text-[10px] leading-5 text-slate-500">{item.body}</p></div></div>
-            </article>) : <p className="py-4 text-xs text-slate-500">You're all caught up.</p>}
+            </article>) : <p className="py-4 text-xs text-slate-500">You&apos;re all caught up.</p>}
           </div>
           <Link href="/notifications" className="mt-3 inline-flex items-center gap-2 text-xs font-semibold text-cyan-200">Open notifications <ArrowRight size={13}/></Link>
         </section>
