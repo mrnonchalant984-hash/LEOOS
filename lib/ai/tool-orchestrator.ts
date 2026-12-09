@@ -102,7 +102,7 @@ async function postAsUser(request: Request, path: string, body: Record<string, u
     if (!match) throw new Error('Invalid workspace preview path.');
     const { POST } = await import('@/app/api/workspaces/[id]/preview/route');
     response = await POST(internalRequest, { params: Promise.resolve({ id: match[1] }) });
-  } else if (/^\\/api\\/workspaces\\/[0-9a-f-]+\\/runtime$/i.test(url.pathname)) {
+  } else if (/^\/api\/workspaces\/[0-9a-f-]+\/runtime$/i.test(url.pathname)) {
     const match = url.pathname.match(/^\/api\/workspaces\/([0-9a-f-]+)\/runtime$/i);
     if (!match) throw new Error('Invalid workspace runtime path.');
     const { POST } = await import('@/app/api/workspaces/[id]/runtime/route');
