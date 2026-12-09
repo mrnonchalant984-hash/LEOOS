@@ -22,6 +22,7 @@ test('memory extraction rejects secrets and sensitive or ephemeral details', () 
   assert.deepEqual(extractDurableMemoryCandidates("I live at 14 Example Street."), []);
   assert.deepEqual(extractDurableMemoryCandidates("I am based in Eket."), []);
   assert.deepEqual(extractDurableMemoryCandidates("My name is Alex Example."), []);
+  assert.deepEqual(extractDurableMemoryCandidates("My friend said I prefer concise answers."), []);
 });
 
 test('automatic memory writes require the signed-in account opt-in and remain user-scoped', async () => {
