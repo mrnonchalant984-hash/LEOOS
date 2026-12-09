@@ -57,10 +57,13 @@ test('robots exposes the canonical sitemap and blocks API endpoints while noinde
 
 test('homepage and Bram landing page have visible FAQ content and FAQ schema', () => {
   const home = read('../app/page.tsx');
+  const homeExperience = read('../components/BravertonLandingExperience.tsx');
   const coda = read('../app/leo-ai/page.tsx');
   const codaRoute = read('../app/coda/page.tsx');
   assert.match(home, /FAQPage/);
-  assert.match(home, /COMMON QUESTIONS/);
+  assert.match(homeExperience, /COMMON QUESTIONS/);
+  assert.match(homeExperience, /What is Braverton\?/);
+  assert.match(homeExperience, /What does Bram do\?/);
   assert.match(codaRoute, /BramPage/);
   assert.match(coda, /FAQPage/);
   assert.match(coda, /Frequently asked questions/);
