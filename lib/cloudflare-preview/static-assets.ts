@@ -218,30 +218,14 @@ export function validateCloudflareWorkerPreviewFiles(value: unknown): Cloudflare
     files[filePath] = content;
   }
 
-  if (Object.hasOwn(files, 'index.html')) {
-    const scriptPath = 'braverton-preview-bridge.js';
-    const scriptTag = '<script src="/braverton-preview-bridge.js" defer></script>';
-    files[scriptPath] = PREVIEW_BRIDGE_SCRIPT;
-    let html = files['index.html'];
-    if (!html.includes(scriptTag)) {
-      const bodyIndex = html.toLowerCase().lastIndexOf('</body');
-      html = bodyIndex >= 0 ? html.slice(0, bodyIndex) + scriptTag + html.slice(bodyIndex) : html + scriptTag;
-    }
-    files['index.html'] = html;
-    const injectedTotal = Object.values(files).reduce((sum, content) => sum + new TextEncoder().encode(content).byteLength, 0);
-    if (Object.keys(files).length > MAX_CLOUDFLARE_PREVIEW_FILES || injectedTotal > MAX_CLOUDFLARE_PREVIEW_TOTAL_BYTES
-      || new TextEncoder().encode(html).byteLength > MAX_CLOUDFLARE_PREVIEW_FILE_BYTES) {
-      return { ok: false, code: 'file_too_large' };
-    }
-    return { ok: true, files, totalBytes: injectedTotal, framework: 'static' };
-  }
-
+  // Prefer a valid Next.js app over a leftover root index.html from an older
+  // static export. Otherwise the static fallback can silently publish stale HTML.
   let packageJson: Record<string, unknown> | null = null;
   try {
     const parsed: unknown = JSON.parse(files['package.json'] || '');
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) packageJson = parsed as Record<string, unknown>;
   } catch {
-    return { ok: false, code: 'invalid_files' };
+    packageJson = null;
   }
   const dependencies = {
     ...(packageJson?.dependencies && typeof packageJson.dependencies === 'object' ? packageJson.dependencies as Record<string, unknown> : {}),
@@ -259,9 +243,26 @@ export function validateCloudflareWorkerPreviewFiles(value: unknown): Cloudflare
     }
     return { ok: true, files, totalBytes: injectedTotal, framework: 'nextjs' };
   }
+
+  if (Object.hasOwn(files, 'index.html')) {
+    const scriptPath = 'braverton-preview-bridge.js';
+    const scriptTag = '<script src="/braverton-preview-bridge.js" defer></script>';
+    files[scriptPath] = PREVIEW_BRIDGE_SCRIPT;
+    let html = files['index.html'];
+    if (!html.includes(scriptTag)) {
+      const bodyIndex = html.toLowerCase().lastIndexOf('</body');
+      html = bodyIndex >= 0 ? html.slice(0, bodyIndex) + scriptTag + html.slice(bodyIndex) : html + scriptTag;
+    }
+    files['index.html'] = html;
+    const injectedTotal = Object.values(files).reduce((sum, content) => sum + new TextEncoder().encode(content).byteLength, 0);
+    if (Object.keys(files).length > MAX_CLOUDFLARE_PREVIEW_FILES || injectedTotal > MAX_CLOUDFLARE_PREVIEW_TOTAL_BYTES
+      || new TextEncoder().encode(html).byteLength > MAX_CLOUDFLARE_PREVIEW_FILE_BYTES) {
+      return { ok: false, code: 'file_too_large' };
+    }
+    return { ok: true, files, totalBytes: injectedTotal, framework: 'static' };
+  }
   return { ok: false, code: 'missing_index' };
 }
-
 export function getCloudflarePreviewWorkerName(prefix: string, projectId: string) {
   const safePrefix = prefix.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'braverton-preview';
   const suffix = projectId.replaceAll('-', '').toLowerCase().slice(0, 16);
