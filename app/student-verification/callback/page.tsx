@@ -54,7 +54,7 @@ export default function StudentVerificationCallback() {
           {success ? "Verification complete" : "Checking student status"}
         </h1>
         <p className="mt-4 text-sm leading-7 text-zinc-300" role="status" aria-live="polite">{message}</p>
-        <Link href="/pricing?student=verified" className="mt-7 inline-flex min-h-11 items-center justify-center rounded-xl bg-white px-5 py-3 text-sm font-bold text-black hover:bg-zinc-200">
+        <Link href="/pricing" className="mt-7 inline-flex min-h-11 items-center justify-center rounded-xl bg-white px-5 py-3 text-sm font-bold text-black hover:bg-zinc-200">
           Return to pricing
         </Link>
       </div>
