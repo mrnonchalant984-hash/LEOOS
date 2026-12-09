@@ -78,7 +78,7 @@ test('new website project saves require the real authenticated Supabase intake t
   assert.match(systemPrompt, /raw success JSON/);
   assert.match(systemPrompt, /fabricated IDs/);
   assert.match(chatRoute, /requireWebsiteIntakeTool/);
-  assert.match(chatRoute, /webResearchWorkflow \? 'web_research' : requireWebsiteIntakeTool \? 'save_website_intake' : integrationStatusWorkflow \? 'get_project_integrations'/);
+  assert.match(chatRoute, /webResearchWorkflow \? 'web_research' : requireWebsiteIntakeTool \? 'save_website_intake' : previewCreateWorkflow \? 'create_project_preview' : previewStatusWorkflow \? 'get_project_preview_status' : integrationStatusWorkflow \? 'get_project_integrations'/);
   assert.match(tools, /name: 'save_website_intake'/);
   assert.match(tools, /projectName: \{ type: 'string'/);
   assert.match(tools, /architectureSummary: \{ type: 'string'/);
@@ -101,7 +101,7 @@ test('Bram renders the integration card only after a real provider verification 
   const chatUi = await read('components/LEOWidget.tsx');
   const prompt = await read('lib/leo-system-prompt.ts');
   assert.match(route, /integrationStatusWorkflow/);
-  assert.match(route, /webResearchWorkflow \? 'web_research' : requireWebsiteIntakeTool \? 'save_website_intake' : integrationStatusWorkflow \? 'get_project_integrations'/);
+  assert.match(route, /webResearchWorkflow \? 'web_research' : requireWebsiteIntakeTool \? 'save_website_intake' : previewCreateWorkflow \? 'create_project_preview' : previewStatusWorkflow \? 'get_project_preview_status' : integrationStatusWorkflow \? 'get_project_integrations'/);
   assert.match(route, /payload\.needsConnectionCard === true/);
   assert.match(route, /integrationCard \? \{ integrationCard \} : \{\}/);
   assert.ok(route.includes("(?:[a-zA-Z0-9-]+\\.)*"));
