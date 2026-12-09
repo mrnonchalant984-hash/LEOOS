@@ -10,7 +10,7 @@ import { listSkills, loadSkill, readSkillFile } from '@/lib/skills/registry';
 import { getModelProviderStatus } from '@/lib/ai/model-catalog';
 import { getAccountBuilderAvailability } from '@/lib/builders/account-availability';
 import { getLeoKnowledgeCacheStatus } from '@/lib/leo-knowledge';
-import { getPlanPriceNgn, oneTimeServices, type ProjectType } from '@/lib/pricing';
+import { getPlanPriceNgn, type ProjectType } from '@/lib/pricing';
 import { getEffectiveUserPlan, planAllows } from '@/lib/plan-access';
 import { normalizeIdePath, validateIdeFiles } from '@/lib/ide-files';
 import { POST as buildDeployPost } from '@/app/api/build-deploy/route';
@@ -350,7 +350,7 @@ export async function createUserAssistantTools(
     references.set('get_my_account_billing', { kind: 'get_my_account_billing' } as LocalToolReference);
   }
   if (options?.allowPriceRead) {
-    const tool = { name: 'list_braverton_prices', description: 'Read the canonical Braverton plan prices in NGN for monthly, quarterly and yearly prepaid access, plus published one-time service prices. These plan purchases do not automatically renew. Use this for Braverton platform pricing; do not invent marketplace seller product prices.', inputSchema: { type: 'object', properties: {}, additionalProperties: false } };
+    const tool = { name: 'list_braverton_prices', description: 'Read the canonical Braverton plan prices in NGN for monthly, quarterly and yearly prepaid access. AI mockups, code review and other platform capabilities are included within each plan usage limits, not separate one-time service purchases. Plans are prepaid and do not automatically renew.', inputSchema: { type: 'object', properties: {}, additionalProperties: false } };
     tools.push(tool as AssistantTool);
     references.set('list_braverton_prices', { kind: 'list_braverton_prices' } as LocalToolReference);
   }
@@ -1211,17 +1211,14 @@ export async function createUserAssistantTools(
     }
     if (reference.kind === 'list_braverton_prices') {
       if (!options?.allowPriceRead) return { text: 'Braverton pricing lookup is not enabled for this request.', isError: true };
-      const plans = (['standard', 'pro', 'business'] as const).map(plan => ({
+      const plans = (['standard', 'pro', 'business', 'team'] as const).map(plan => ({
         plan,
         currency: 'NGN',
         monthly: getPlanPriceNgn(plan, 'monthly'),
         quarterly: getPlanPriceNgn(plan, 'quarterly'),
         yearly: getPlanPriceNgn(plan, 'yearly'),
       }));
-      const services = Object.entries(oneTimeServices).map(([key, service]) => ({
-        key, name: service.name, currency: 'NGN', price: service.priceKobo / 100,
-      }));
-      return { text: JSON.stringify({ source: 'lib/pricing.ts', currency: 'NGN', billing_model: 'prepaid_plan_access', auto_renew: false, payment_provider: 'Paystack one-time transaction', plans, one_time_services: services, note: 'Plan prices are for a selected access period and are paid once at checkout. They do not automatically renew. One-time services are separate purchases. These are Braverton platform prices from the current code configuration, not marketplace seller product prices.' }) };
+      return { text: JSON.stringify({ source: 'lib/pricing.ts', currency: 'NGN', billing_model: 'prepaid_plan_access', auto_renew: false, payment_provider: 'Paystack one-time transaction', plans, included_capabilities: ['AI mockups', 'code review', 'voice', 'browser research', 'project building', 'integrations'], note: 'Plan prices are for a selected access period and are paid once at checkout. They do not automatically renew. AI mockups, code review and other platform capabilities are included within each plan usage allowance, not sold as separate one-time service purchases.' }) };
     }
     if (reference.kind === 'get_my_account_billing') {
       if (!options?.allowAccountRead || agentPolicy?.agentId && agentPolicy.agentId !== 'bram') return { text: 'Read-only account billing access is available only to Bram for the authenticated account.', isError: true };

@@ -7,7 +7,7 @@ test('Free plan exposes the intended bounded entitlements', () => {
   assert.equal(freePlan.limits.maxProjects, 1);
   assert.equal(freePlan.limits.monthlyMessages, 30);
   assert.equal(freePlan.limits.dailyMessages, 5);
-  assert.equal(freePlan.limits.monthlyBuilds, 1);
+  assert.equal(freePlan.limits.monthlyBuilds, 3);
   assert.equal(freePlan.limits.seats, 1);
 });
 
@@ -16,9 +16,9 @@ test('Team plan is priced and capped for five total seats', () => {
   assert.equal(planConfig.team.limits.monthlyMessages, 300);
 });
 
-test('Hosting uses the approved 90-day trial and NGN 10,000 renewal price', () => {
+test('Hosting uses the approved 90-day trial and NGN 5,000 Standard renewal price', () => {
   assert.equal(FREE_HOSTING_TRIAL_DAYS, 90);
-  assert.equal(HOSTING_RENEWAL_PRICE_NGN, 10000);
+  assert.equal(HOSTING_RENEWAL_PRICE_NGN, 5000);
 });
 
 test('Free chat requires a verified email and consumes daily and monthly shared limits', async () => {

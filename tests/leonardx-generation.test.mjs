@@ -32,8 +32,8 @@ test('owner registry access remains separate from customer entitlements', () => 
 
 test('verified subscription prices remain unchanged', () => {
   assert.equal(getPlanPriceNgn('standard', 'monthly'), 12500);
-  assert.equal(getPlanPriceNgn('pro', 'monthly'), 31500);
-  assert.equal(getPlanPriceNgn('business', 'monthly'), 63000);
+  assert.equal(getPlanPriceNgn('pro', 'monthly'), 24900);
+  assert.equal(getPlanPriceNgn('business', 'monthly'), 52000);
 });
 
 test('signup bonus is one-time and recorded in an auditable ledger', () => {

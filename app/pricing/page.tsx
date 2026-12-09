@@ -30,6 +30,8 @@ const featureLabels: Record<string, string> = {
   "video-generation": "AI video generation",
   "browser-automation": "Browser automation",
   "advertising-studio": "Advertising Studio",
+  "team-projects": "Shared team projects",
+  "team-roles": "Role-based access",
 };
 
 const periodLabels: Record<BillingPeriod, string> = {
@@ -51,6 +53,8 @@ export default function Pricing() {
   const [authChecked, setAuthChecked] = useState(false);
   const [loading, setLoading] = useState<PublicPaidPlanKey | "free" | "">("");
   const [purchaseError, setPurchaseError] = useState("");
+  const [studentLoading, setStudentLoading] = useState(false);
+  const [studentMessage, setStudentMessage] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -112,6 +116,41 @@ export default function Pricing() {
     }
   }
 
+  async function verifyStudent() {
+    setStudentLoading(true);
+    setStudentMessage("");
+    try {
+      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+      const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+      if (!supabaseUrl || !supabaseAnonKey) throw new Error("Your account session could not be checked.");
+      const supabase = createBrowserClient(supabaseUrl, supabaseAnonKey);
+      const { data, error } = await supabase.auth.getSession();
+      if (error) throw error;
+      if (!data.session) {
+        router.push(`/auth?next=${encodeURIComponent("/pricing")}`);
+        return;
+      }
+      const response = await fetch("/api/student-verification/start", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${data.session.access_token}` },
+        cache: "no-store",
+      });
+      const result = await response.json().catch(() => ({}));
+      if (response.status === 401) {
+        router.push(`/auth?next=${encodeURIComponent("/pricing")}`);
+        return;
+      }
+      if (!response.ok || typeof result.link !== "string") {
+        throw new Error(result.error || "University verification could not be started.");
+      }
+      window.location.assign(result.link);
+    } catch (error) {
+      setStudentMessage(error instanceof Error ? error.message : "University verification could not be started.");
+    } finally {
+      setStudentLoading(false);
+    }
+  }
+
   const displayedPeriod = period === "monthly"
     ? "Billed monthly"
     : period === "quarterly" ? "Billed every 3 months" : "Billed yearly";
@@ -127,6 +166,9 @@ export default function Pricing() {
         </h1>
         <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-zinc-300 sm:text-lg">
           Choose the project capacity and tools that fit your work. Each plan is prepaid for the selected period and does not automatically renew.
+        </p>
+        <p className="mx-auto mt-4 max-w-2xl text-sm leading-6 text-zinc-400">
+          Every plan includes Bram&apos;s core AI capabilities, including AI mockups, code review, voice, research and project building, within the usage allowances shown below. These are not separate one-time service purchases.
         </p>
         <div className="mt-6 inline-flex items-center gap-2 text-sm text-zinc-400">
           <ShieldCheck aria-hidden="true" size={16} />
@@ -199,6 +241,11 @@ export default function Pricing() {
               </div>
               <h2 className="mt-3 text-2xl font-bold tracking-tight">{plan.name}</h2>
               <p className="mt-2 min-h-14 text-sm leading-6 text-zinc-400">{plan.description}</p>
+              <p className="mt-2 text-xs leading-5 text-zinc-500">
+                {publicKey === "standard"
+                  ? "After the 90-day trial, hosting is ₦5,000/month."
+                  : "After the 90-day trial, hosting is included with this plan."}
+              </p>
 
               <div className="mt-6">
                 <p className="text-4xl font-black tracking-tight text-white">
@@ -265,12 +312,34 @@ export default function Pricing() {
         })}
       </div>
 
+      <section className="mx-auto mt-8 max-w-6xl rounded-2xl border border-sky-400/20 bg-sky-400/[.04] p-5 sm:flex sm:items-center sm:justify-between sm:gap-8 sm:p-6">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-[.16em] text-sky-200">University student discount</p>
+          <h2 className="mt-2 text-xl font-bold text-white">Get 40% off Standard or Pro</h2>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-300">
+            Verify through Studid using your university’s sign-in. The discount is available once per Braverton account after Studid confirms your institution and student affiliation. Institution availability depends on Studid’s supported network.
+          </p>
+          <p className="mt-2 text-xs leading-5 text-zinc-400">
+            No email-domain or manual-document fallback. Business and Team plans are not eligible.
+          </p>
+          {studentMessage && <p className="mt-3 text-sm text-sky-100" role="status" aria-live="polite">{studentMessage}</p>}
+        </div>
+        <button
+          type="button"
+          onClick={() => void verifyStudent()}
+          disabled={studentLoading}
+          className="mt-5 inline-flex min-h-12 w-full shrink-0 items-center justify-center gap-2 rounded-xl border border-sky-200/30 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-sky-200/10 disabled:cursor-not-allowed disabled:opacity-50 sm:mt-0 sm:w-auto"
+        >
+          {studentLoading ? "Opening university verification…" : "Verify with your university"}
+        </button>
+      </section>
+
       <section className="mx-auto mt-8 max-w-6xl rounded-2xl border border-white/10 bg-white/[.025] p-5 sm:flex sm:items-center sm:justify-between sm:gap-8 sm:p-6">
         <div>
           <p className="text-xs font-bold uppercase tracking-[.16em] text-zinc-400">Start free</p>
           <h2 className="mt-2 text-xl font-bold">{freePlan.name} plan</h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-400">
-            {freePlan.description} Includes {freePlan.limits.maxProjects} project, {freePlan.limits.monthlyMessages} messages per month (up to {freePlan.limits.dailyMessages} per day), {freePlan.limits.monthlyBuilds} successful build per month, and {freePlan.limits.monthlyImageCredits} image credit per month.
+            {freePlan.description} Includes {freePlan.limits.maxProjects} project, {freePlan.limits.monthlyMessages} messages per month (up to {freePlan.limits.dailyMessages} per day), {freePlan.limits.monthlyBuilds} successful builds per month, and {freePlan.limits.monthlyImageCredits} image credit per month.
           </p>
         </div>
         <Link
@@ -285,7 +354,7 @@ export default function Pricing() {
         <div>
           <p className="text-sm font-semibold text-white">Developer API billing is separate</p>
           <p className="mt-1 max-w-3xl text-sm leading-6 text-zinc-400">
-            These prices cover Leo AI and project-building subscriptions. API keys and API usage are managed separately.
+            These prices cover Bram AI and project-building subscriptions. API keys and API usage are managed separately.
           </p>
         </div>
         <Link
@@ -296,7 +365,7 @@ export default function Pricing() {
         </Link>
       </div>
       <p className="mx-auto mt-5 max-w-6xl text-xs leading-5 text-zinc-500">
-        Quarterly and yearly totals are calculated from the configured monthly prices. These are prepaid, time-limited plan purchases—not automatic recurring Paystack subscriptions. You can choose another period and pay again when you want to extend access. Plan access unlocks only after Paystack confirms payment. Eligible projects include a 90-day hosting trial. Hosting after the trial is ₦10,000 per month, billed separately from the plan.
+        Save 5% when you pay quarterly and get 2 months free when you pay yearly. These are prepaid, time-limited plan purchases—not automatic recurring Paystack subscriptions. No credit surprises. Prepaid in naira, no auto-charges. You can choose another period and pay again when you want to extend access. Plan access unlocks only after Paystack confirms payment. Eligible projects include a 90-day hosting trial. After the trial, hosting is included with Pro, Business and Team; Standard hosting is ₦5,000 per month.
       </p>
     </main>
   );
