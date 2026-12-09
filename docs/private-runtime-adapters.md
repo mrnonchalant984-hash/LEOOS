@@ -33,3 +33,19 @@ The result callback only finalizes queued/running jobs and treats the process ex
 ## Browser runtime scope
 
 Browser jobs are limited to healthcheck and Gemini Computer Use with public-host allowlisting, DNS checks, blocked credential/payment/destructive actions, bounded steps/actions, and short-lived ephemeral runners. Browser automation is not a persistent logged-in browser, does not support arbitrary owner-approved write workflows, and does not replace the project preview runtime.
+
+
+## Multi-language workspace build and test adapters
+
+The workspace endpoint also accepts three explicit operations: `framework_build`, `framework_test`, and `framework_check`. They use the existing `workspace` job kind, signed ticket, one-time archive, private job record, and owner-scoped result polling. The private workflow detects the project manifest and installs the matching toolchain on a fresh runner.
+
+Supported finite checks:
+- Python / FastAPI: Python syntax compilation and detected pytest suites; binary-wheel dependencies may be installed from `requirements.txt`.
+- Python / Django: `manage.py check`, deployment check, and Django tests when `manage.py` is present.
+- PHP / Laravel: Composer validation/install with Composer scripts and plugins disabled; Laravel tests and environment checks when `artisan` is present.
+- Java / Spring Boot: Maven validation/test/package or Gradle tasks/test/build.
+- Go: `go vet ./...`, `go test ./...`, and `go build ./...`.
+- Rust: `cargo check`, `cargo test`, and `cargo build`.
+- .NET / ASP.NET Core: `dotnet build` and `dotnet test`.
+
+These operations execute build/test code on a temporary runner and return bounded output. They do not expose a public preview URL, keep an application server alive, or provide persistent hosting. Deployment adapters must be designed and verified separately. Keep the runtime repository private and preserve `contents: read`; never pass application, GitHub App, deployment, or customer secrets into the user-project execution step.
