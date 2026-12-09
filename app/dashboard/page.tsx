@@ -159,8 +159,8 @@ export default function Dashboard() {
           <div className="flex items-center gap-2"><Zap size={16} className="text-cyan-200"/><h3 className="text-sm font-semibold text-white">Plan usage</h3></div>
           <p className="mt-1 text-xs text-slate-500">Current usage windows returned by your account.</p>
           {data ? <div className="mt-4 space-y-3">
-            <LimitBar label="Monthly messages" {...data.usageLimits.messages}/>
-            <LimitBar label="Daily messages" {...data.usageLimits.dailyMessages}/>
+            <LimitBar label="Chat requests this month" {...data.usageLimits.messages}/>
+            <LimitBar label="Chat requests today" {...data.usageLimits.dailyMessages}/>
             <LimitBar label="Builds this month" {...data.usageLimits.builds}/>
             <LimitBar label="Projects" {...data.usageLimits.projects}/>
           </div> : <div className="mt-4 space-y-3">{[1,2,3,4].map(x=><div key={x} className="h-14 animate-pulse rounded-xl bg-white/[.04]"/>)}</div>}
