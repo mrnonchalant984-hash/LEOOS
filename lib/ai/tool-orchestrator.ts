@@ -97,8 +97,8 @@ async function postAsUser(request: Request, path: string, body: Record<string, u
   } else if (url.pathname === '/api/agents/run') {
     const { POST } = await import('@/app/api/agents/run/route');
     response = await POST(internalRequest);
-  } else if (/^\\/api\\/workspaces\\/[0-9a-f-]+\\/preview$/i.test(url.pathname)) {
-    const match = url.pathname.match(/^\\/api\\/workspaces\\/([0-9a-f-]+)\\/preview$/i);
+  } else if (/^\/api\/workspaces\/[0-9a-f-]+\/preview$/i.test(url.pathname)) {
+    const match = url.pathname.match(/^\/api\/workspaces\/([0-9a-f-]+)\/preview$/i);
     if (!match) throw new Error('Invalid workspace preview path.');
     const { POST } = await import('@/app/api/workspaces/[id]/preview/route');
     response = await POST(internalRequest, { params: Promise.resolve({ id: match[1] }) });
@@ -136,7 +136,7 @@ async function getAsUser(request: Request, path: string) {
   const url = new URL(path, request.url);
   const internalRequest = new NextRequest(url, { method: 'GET', headers });
   let response: Response;
-  const previewMatch = url.pathname.match(/^\\/api\\/workspaces\\/([0-9a-f-]+)\\/preview$/i);
+  const previewMatch = url.pathname.match(/^\/api\/workspaces\/([0-9a-f-]+)\/preview$/i);
   if (previewMatch) {
     const { GET } = await import('@/app/api/workspaces/[id]/preview/route');
     response = await GET(internalRequest, { params: Promise.resolve({ id: previewMatch[1] }) });
