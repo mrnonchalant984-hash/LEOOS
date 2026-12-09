@@ -44,6 +44,8 @@ begin
 end;
 $$;
 
+revoke all on function public.sync_student_discount_claim_status() from public, anon, authenticated;
+
 drop trigger if exists payments_student_discount_claim_status on public.payments;
 create trigger payments_student_discount_claim_status
   after update of status on public.payments
