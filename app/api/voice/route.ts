@@ -146,7 +146,7 @@ export async function POST(req: NextRequest) {
       let memoryContext = '';
       const { data: memories, error: memoryError } = await db.from('leo_memories')
         .select('memory').eq('user_id', ctx.user.id).eq('active', true)
-        .is('project_id', null).order('updated_at', { ascending: false }).limit(20);
+        .is('project_id', null).order('updated_at', { ascending: false }).limit(50);
       if (memoryError) throw new Error('Leo memory is temporarily unavailable.');
       if (memories?.length) memoryContext = `\nSaved account context (user-manageable):\n${memories.map((item: { memory: string }) => `- ${item.memory}`).join('\n')}`;
       let knowledgeContext = '';
