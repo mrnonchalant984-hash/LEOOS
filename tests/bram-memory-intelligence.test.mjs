@@ -25,22 +25,22 @@ test('memory extraction rejects secrets and sensitive or ephemeral details', () 
 });
 
 test('automatic memory writes require the signed-in account opt-in and remain user-scoped', async () => {
-  const inserted: Array<Record<string, unknown>> = [];
+  const inserted = [];
   const profileEnabled = true;
   const db = {
-    from(table: string) {
-      const filters: Record<string, unknown> = {};
-      const builder: any = {
+    from(table) {
+      const filters = {};
+      const builder = {
         select() { return builder; },
-        eq(key: string, value: unknown) { filters[key] = value; return builder; },
-        is(key: string, value: unknown) { filters[key] = value; return builder; },
+        eq(key, value) { filters[key] = value; return builder; },
+        is(key, value) { filters[key] = value; return builder; },
         order() { return builder; },
         limit() { return builder; },
         maybeSingle: async () => ({ data: { memory_auto_capture_enabled: profileEnabled }, error: null }),
-        then(resolve: (value: unknown) => unknown) {
+        then(resolve: (value) => unknown) {
           resolve({ data: [], error: null });
         },
-        insert: async (row: Record<string, unknown>) => {
+        insert: async (row) => {
           inserted.push({ table, ...row });
           return { error: null };
         },
@@ -60,14 +60,14 @@ test('automatic memory capture stays off until the account opts in', async () =>
   let inserts = 0;
   const db = {
     from() {
-      const builder: any = {
+      const builder = {
         select() { return builder; },
         eq() { return builder; },
         is() { return builder; },
         order() { return builder; },
         limit() { return builder; },
         maybeSingle: async () => ({ data: { memory_auto_capture_enabled: false }, error: null }),
-        then(resolve: (value: unknown) => unknown) { resolve({ data: [], error: null }); },
+        then(resolve: (value) => unknown) { resolve({ data: [], error: null }); },
         insert: async () => { inserts += 1; return { error: null }; },
       };
       return builder;
