@@ -69,8 +69,9 @@ test('explicit preview status requests force the registered status tool', () => 
 
 
 test('preview tools dispatch authenticated POST and GET calls to the workspace preview route', () => {
-  assert.match(tools, /url\.pathname\.match\(\/\^\\\\\/api\\\\\/workspaces\\\\\/\(\[0-9a-f-\]\+\)\\\\\/preview\$\/i\)/);
-  assert.match(tools, /import\('@\/app\/api\/workspaces\/\[id\]\/preview\/route'\)/);
-  assert.match(tools, /response = await POST\(internalRequest, \{ params: Promise\.resolve\(\{ id: match\[1\] \}\) \}\)/);
-  assert.match(tools, /response = await GET\(internalRequest, \{ params: Promise\.resolve\(\{ id: previewMatch\[1\] \}\) \}\)/);
+  assert.ok(tools.includes("Invalid workspace preview path."));
+  assert.ok(tools.includes("import('@/app/api/workspaces/[id]/preview/route')"));
+  assert.ok(tools.includes('response = await POST(internalRequest, { params: Promise.resolve({ id: match[1] }) })'));
+  assert.ok(tools.includes('const previewMatch = url.pathname.match'));
+  assert.ok(tools.includes('response = await GET(internalRequest, { params: Promise.resolve({ id: previewMatch[1] }) })'));
 });
