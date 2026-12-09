@@ -202,7 +202,7 @@ const localTools: Array<{ name: string; description: string; inputSchema: Record
   },
   {
     name: 'write_workspace_source_file',
-    description: 'Persist one source-code file edit to the actual project ZIP archive. Requires the exact current revision from the manifest and confirm=true. This creates a restorable revision and does not deploy.',
+    description: 'Persist one source-code file edit to the actual project ZIP archive. Requires the exact current revision from the manifest and confirm=true. After verified persistence, the server automatically queues or refreshes the isolated live preview; this does not deploy to production.',
     inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, path: { type: 'string' }, content: { type: 'string' }, expected_revision: { type: 'integer' }, confirm: { type: 'boolean', const: true } }, required: ['project_id','path','content','expected_revision','confirm'], additionalProperties: false },
   },
   {
@@ -273,6 +273,7 @@ type LeoBuildToolOptions = {
   allowProjectSave?: boolean;
   allowWorkspaceReads?: boolean;
   allowWorkspaceWrites?: boolean;
+  registerWorkspaceTools?: boolean;
   allowProjectExecution?: boolean;
   allowDeployment: boolean;
   allowRepositoryAccess?: boolean;
@@ -417,7 +418,7 @@ export async function createUserAssistantTools(
       references.set('supabase_apply_migration', { kind: 'supabase_apply_migration' });
     }
   }
-  if (options?.allowBuildActions) {
+  if (options?.allowBuildActions || options?.registerWorkspaceTools) {
     const buildTools: Array<{ name: string; description: string; inputSchema: Record<string, unknown> }> = [
       { name: 'create_project', description: 'Create a real, plan-authorized LeonardX website, web-app, SaaS, or browser-game project workspace. Only use this when the user explicitly asked to build or create a project. Returns the persisted source project ID.', inputSchema: { type: 'object', properties: { name: { type: 'string' }, project_type: { type: 'string', enum: ['website', 'web_app', 'saas', 'game'] }, brief: { type: 'string' } }, required: ['name', 'project_type'], additionalProperties: false } },
       { name: 'save_website_intake', description: 'Create and persist the user’s actual website, web app, or SaaS project workspace in Supabase. Supply projectName, description, pages, and architectureSummary from the user brief. The server authenticates the current Supabase user, creates the canonical project, reads it back, and returns its real UUID. Never invent an ID.', inputSchema: { type: 'object', properties: { projectName: { type: 'string', minLength: 2, maxLength: 160, description: 'User-provided or clearly inferred project/business name.' }, description: { type: 'string', minLength: 1, maxLength: 4000 }, pages: { type: 'array', minItems: 1, maxItems: 30, items: { type: 'string' } }, architectureSummary: { type: 'string', minLength: 1, maxLength: 4000 }, project_type: { type: 'string', enum: ['website','web_app','saas'] }, website_type: { type: 'string' }, features: { type: 'array', maxItems: 50, items: { type: 'string' } }, design_preferences: { type: 'string' }, chatbot_enabled: { type: 'boolean' }, payment_mode: { type: 'string', enum: ['manual_email','automatic_paystack'] }, intake_id: { type: 'string' } }, required: ['projectName','description','pages','architectureSummary'], additionalProperties: false } },
@@ -434,17 +435,26 @@ export async function createUserAssistantTools(
     if (options.allowDeployment && !options.allowBrowserGame) buildTools.push({ name: 'build_and_deploy_project', description: 'Deploy the supplied generated website files through the existing GitHub/Vercel integration. Available only for an explicit deployment request in the current user message. Requires confirm=true in addition to the request-intent gate, and enforces plan, ownership, provider, idempotency, and verified deployment checks. Never claim success unless confirmed deployed status and a verified liveUrl are returned.', inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, brief: { type: 'string' }, files: { type: 'array', items: { type: 'object', properties: { path: { type: 'string' }, content: { type: 'string' } }, required: ['path', 'content'], additionalProperties: false } }, confirm: { type: 'boolean', const: true, description: 'Set true only after the user explicitly approved this deployment.' } }, required: ['project_id', 'brief', 'files', 'confirm'], additionalProperties: false } });
     if (options.allowDeployment && options.allowBrowserGame) buildTools.push({ name: 'publish_browser_game', description: 'Publish an owned browser-game project through the connected GitHub and Vercel accounts. Available only for an explicit publish/deploy request in the user message; the server rechecks ownership, game type, connected credentials, file safety, and verified deployment state.', inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, confirm: { type: 'boolean', const: true } }, required: ['project_id', 'confirm'], additionalProperties: false } });
     for (const tool of buildTools) {
-      if (!options.allowProjectSave && ['save_website_intake', 'create_website_from_intake'].includes(tool.name)) continue;
-      if (!options.allowProjectSave && !options.allowBrowserGame && tool.name === 'create_project') continue;
+      if (options?.allowBuildActions) {
+        if (!options.allowProjectSave && ['save_website_intake', 'create_website_from_intake'].includes(tool.name)) continue;
+        if (!options.allowProjectSave && !options.allowBrowserGame && tool.name === 'create_project') continue;
+      } else if (!options?.registerWorkspaceTools || ![
+        'create_project_preview', 'get_project_preview_status',
+        'list_engineering_workflows', 'create_engineering_workflow', 'get_engineering_workflow',
+        'advance_engineering_workflow', 'cancel_engineering_workflow',
+      ].includes(tool.name)) {
+        continue;
+      }
       tools.push(tool as AssistantTool);
       references.set(tool.name, { kind: tool.name } as LocalToolReference);
     }
   }
 
-  if (options?.allowBuildActions || options?.allowWorkspaceWrites) {
+  const registerProjectFileSave = options?.allowBuildActions || options?.registerWorkspaceTools || options?.allowWorkspaceWrites;
+  if (registerProjectFileSave && (options?.allowBuildActions || options?.allowWorkspaceWrites || options?.registerWorkspaceTools)) {
     const saveProjectFilesTool = {
       name: 'save_project_files',
-      description: 'Save source files into the active owned project. For an existing project, provide its project_id. If project_id is omitted or "default", a new project is created only for an explicit build request. The tool binds the project to the active chat before saving and returns the canonical project ID plus the verified persistence result.',
+      description: 'Save source files into the active owned project. For an existing project, provide its project_id. If project_id is omitted or "default", a new project is created only for an explicit build request. The tool binds the project to the active chat, verifies persistence, and automatically queues or refreshes the isolated live preview after saving; it never deploys to production.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -461,7 +471,8 @@ export async function createUserAssistantTools(
     references.set('save_project_files', { kind: 'save_project_files' });
   }
 
-  // Repository read tools are independent of project-builder/write capabilities.
+  // if (options?.allowBuildActions) is the explicit project-creation/deployment gate; read-only repository access is evaluated separately.
+// Repository read tools are independent of project-builder/write capabilities.
   // This is essential for read-only specialists such as Code Review and Security.
   if (options?.allowWebResearch) {
     const tool = { name: 'web_research', description: 'Search the public web and read supplied public URLs. For each supplied website, safely follow relevant same-site links (respecting robots.txt) up to the requested page/depth limits. This tool is read-only: it never submits forms, logs in, purchases, or changes website content.', inputSchema: { type: 'object', properties: { query: { type: 'string' }, urls: { type: 'array', items: { type: 'string' } }, max_pages: { type: 'integer' }, crawl_depth: { type: 'integer' } }, additionalProperties: false } };
@@ -606,7 +617,13 @@ export async function createUserAssistantTools(
         const result = await writeWorkspaceTextFile(userId, sourceId, args.path, args.content, args.expected_revision);
         const readBack = await readWorkspaceTextFile(userId, sourceId, args.path);
         if (readBack.content !== args.content || readBack.revision !== result.revision) throw new Error('Saved source did not match the requested content on read-back.');
-        return { text: JSON.stringify({ ...result, persisted: true, readback_verified: true, verified_path: args.path, restorable_revision_created: true, deployed: false }) };
+        let preview: Record<string, unknown>;
+        try {
+          preview = await postAsUser(options.request!, `/api/workspaces/${encodeURIComponent(sourceId)}/preview`, {});
+        } catch (previewError) {
+          preview = { queued: false, error: previewError instanceof Error ? previewError.message : 'Preview could not be queued.' };
+        }
+        return { text: JSON.stringify({ ...result, persisted: true, readback_verified: true, verified_path: args.path, restorable_revision_created: true, preview, deployed: false }) };
       } catch (error) {
         const status = error instanceof WorkspaceSourceError ? error.status : 500;
         return { text: error instanceof Error ? error.message : `Workspace source save failed (HTTP ${status}).`, isError: true };
@@ -793,7 +810,7 @@ export async function createUserAssistantTools(
       catch (error) { return { text: error instanceof Error ? error.message : 'Engineering workflow could not be cancelled.', isError: true }; }
     }
     if (reference.kind === 'create_project_preview') {
-      if (!options?.allowBuildActions || !options.request) return { text: 'Preview creation requires an authenticated chat build request.', isError: true };
+      if ((!options?.allowBuildActions && !options?.registerWorkspaceTools) || !options.request) return { text: 'Preview creation requires an authenticated active workspace.', isError: true };
       const projectId = typeof args.project_id === 'string' ? args.project_id : '';
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId)) return { text: 'Provide a valid project UUID.', isError: true };
       try {
@@ -802,7 +819,7 @@ export async function createUserAssistantTools(
       } catch (error) { return { text: error instanceof Error ? error.message : 'Isolated preview could not be queued.', isError: true }; }
     }
     if (reference.kind === 'get_project_preview_status') {
-      if (!options?.allowBuildActions || !options.request) return { text: 'Preview status requires an authenticated chat build request.', isError: true };
+      if ((!options?.allowBuildActions && !options?.registerWorkspaceTools) || !options.request) return { text: 'Preview status requires an authenticated active workspace.', isError: true };
       const projectId = typeof args.project_id === 'string' ? args.project_id : '';
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{12}$/i.test(projectId)) return { text: 'Provide a valid project UUID.', isError: true };
       try { return { text: JSON.stringify(await getAsUser(options.request, `/api/workspaces/${encodeURIComponent(projectId)}/preview`)) }; }
@@ -1145,7 +1162,13 @@ export async function createUserAssistantTools(
         }
 
         const saved = await mergeWorkspaceFiles(userId, sourceId, files);
-        return { text: JSON.stringify({ success: true, projectId: sourceId, projectName, projectContext, ...saved, source_project_id: sourceId, website_project_id: websiteProjectId || null, restorable_revision_created: true, deployed: false }) };
+        let preview: Record<string, unknown>;
+        try {
+          preview = await postAsUser(options.request!, `/api/workspaces/${encodeURIComponent(sourceId)}/preview`, {});
+        } catch (previewError) {
+          preview = { queued: false, error: previewError instanceof Error ? previewError.message : 'Preview could not be queued.' };
+        }
+        return { text: JSON.stringify({ success: true, projectId: sourceId, projectName, projectContext, ...saved, source_project_id: sourceId, website_project_id: websiteProjectId || null, preview, restorable_revision_created: true, deployed: false }) };
       } catch (error) {
         return { text: error instanceof Error ? error.message : 'Files could not be saved to the persistent workspace.', isError: true };
       }
