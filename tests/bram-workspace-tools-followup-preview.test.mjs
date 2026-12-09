@@ -50,3 +50,19 @@ test('ticket pricing edits and preview queue requests activate workspace write t
   assert.match(route, /queue\|refresh\|regenerate/);
   assert.match(route, /price\|pricing\|ticket\|pass\|checkout\|registration/);
 });
+
+
+
+test('explicit Cloudflare preview trigger requests force the registered preview creation tool', () => {
+  assert.ok(route.includes("const previewCreateWorkflow = Boolean(ctx && !customAgent && hasActiveProject"));
+  assert.ok(route.includes("trigger|start|run|refresh|regenerate|build"));
+  assert.ok(route.includes("previewCreateWorkflow ? 'create_project_preview'"));
+  assert.ok(route.includes("requiredToolName: selectedTool?.name || (webResearchWorkflow ? 'web_research' : requireWebsiteIntakeTool ? 'save_website_intake' : previewCreateWorkflow ? 'create_project_preview'"));
+  assert.ok(tools.includes("name: 'create_project_preview'"));
+});
+
+test('explicit preview status requests force the registered status tool', () => {
+  assert.ok(route.includes("const previewStatusWorkflow = Boolean(ctx && !customAgent && hasActiveProject"));
+  assert.ok(route.includes("previewStatusWorkflow ? 'get_project_preview_status'"));
+  assert.ok(tools.includes("name: 'get_project_preview_status'"));
+});
