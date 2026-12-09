@@ -5,8 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createBrowserClient } from "@supabase/ssr";
 import {
-  Activity, ArrowRight, Bell, Bot, CheckCircle2, Coins, FolderKanban,
-  Globe2, MessageSquare, Rocket, Sparkles, Zap,
+  Activity, ArrowRight, Bell, Bot, Coins, FolderKanban,
+  Globe2, MessageSquare, Sparkles, Zap,
 } from "lucide-react";
 import { LEOAppShell } from "@/components/LEOAppShell";
 
