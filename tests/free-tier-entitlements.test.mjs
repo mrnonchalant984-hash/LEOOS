@@ -7,7 +7,7 @@ test('Free plan exposes the intended bounded entitlements', () => {
   assert.equal(freePlan.limits.maxProjects, 1);
   assert.equal(freePlan.limits.monthlyMessages, 30);
   assert.equal(freePlan.limits.dailyMessages, 5);
-  assert.equal(freePlan.limits.monthlyBuilds, 1);
+  assert.equal(freePlan.limits.monthlyBuilds, 3);
   assert.equal(freePlan.limits.seats, 1);
 });
 
