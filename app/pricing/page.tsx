@@ -167,6 +167,9 @@ export default function Pricing() {
         <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-zinc-300 sm:text-lg">
           Choose the project capacity and tools that fit your work. Each plan is prepaid for the selected period and does not automatically renew.
         </p>
+        <p className="mx-auto mt-4 max-w-2xl text-sm leading-6 text-zinc-400">
+          Every plan includes Bram&apos;s core AI capabilities, including AI mockups, code review, voice, research and project building, within the usage allowances shown below. These are not separate one-time service purchases.
+        </p>
         <div className="mt-6 inline-flex items-center gap-2 text-sm text-zinc-400">
           <ShieldCheck aria-hidden="true" size={16} />
           Secure checkout with Paystack. One payment covers the selected period; access follows verified payment.
