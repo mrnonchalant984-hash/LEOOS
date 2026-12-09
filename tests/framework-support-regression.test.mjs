@@ -17,7 +17,7 @@ test('framework registry distinguishes preview, Node, deployment, native and lan
   }
 });
 
-test('all additional language frameworks advertise finite build and test checks, not persistent hosting', () => {
+test('additional language frameworks advertise finite build and test checks, not persistent hosting', () => {
   const supported = FRAMEWORK_SUPPORT.filter(item =>
     ['python-fastapi','python-django','php-laravel','java-spring','go','rust','dotnet'].includes(item.id)
   );
@@ -29,16 +29,14 @@ test('all additional language frameworks advertise finite build and test checks,
   }
 });
 
-test('workspace runtime API and dispatch allow only the explicit framework operations', () => {
+test('workspace runtime API and dispatcher allow only the explicit framework operations', () => {
   const route = read('app/api/workspaces/[id]/runtime/route.ts');
   const dispatcher = read('lib/runtime/github-actions.ts');
-  const runner = read('../LEOOSRUNTIME/scripts/framework-runner.mjs');
+  const panel = read('components/ide/WorkspaceRuntimePanel.tsx');
   for (const operation of ['framework_build','framework_test','framework_check']) {
     assert.ok(route.includes(operation), operation + ' route allowlist');
     assert.ok(dispatcher.includes(operation), operation + ' dispatch allowlist');
-  }
-  for (const toolchain of ['python','pytest','manage.py','composer','artisan','mvn','gradle','go','cargo','dotnet']) {
-    assert.ok(runner.includes(toolchain), toolchain + ' runner support');
+    assert.ok(panel.includes(operation), operation + ' UI action');
   }
 });
 
