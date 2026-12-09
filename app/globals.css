@@ -479,3 +479,39 @@ body {
     box-shadow: 0 20px 70px rgba(0,0,0,.2),0 0 30px rgba(99,102,241,.06);
   }
 }
+
+
+/* Owner dashboard surfaces follow the same Braverton visual language. */
+.braverton-admin-shell {
+  min-height: 100vh;
+  color: #edf2ff;
+  background:
+    radial-gradient(ellipse at 8% 0%,rgba(99,102,241,.14),transparent 34%),
+    radial-gradient(ellipse at 92% 4%,rgba(34,211,238,.09),transparent 30%),
+    #080b18;
+}
+.braverton-admin-shell aside {
+  border-color: rgba(148,163,255,.18) !important;
+  background: linear-gradient(165deg,rgba(18,27,54,.96),rgba(8,12,27,.97)) !important;
+  box-shadow: 0 22px 70px rgba(0,0,0,.2);
+}
+.braverton-admin-shell .text-orange-300 { color: #a5f3fc !important; }
+.braverton-admin-shell .bg-orange-500 {
+  background: linear-gradient(115deg,#a5f3fc,#8b7bff 56%,#d8b4fe) !important;
+  color: #080b18 !important;
+}
+.braverton-admin-shell .border-white\/10 { border-color: rgba(148,163,255,.17) !important; }
+.braverton-admin-shell .bg-zinc-950 { background: rgba(12,19,39,.82) !important; }
+.braverton-admin-auth {
+  min-height: 100vh;
+  color: #edf2ff;
+  background:
+    radial-gradient(ellipse at 10% 12%,rgba(99,102,241,.2),transparent 36%),
+    radial-gradient(ellipse at 90% 12%,rgba(34,211,238,.14),transparent 32%),
+    #080b18;
+}
+.braverton-admin-auth > * {
+  border-color: rgba(148,163,255,.2) !important;
+  background: linear-gradient(145deg,rgba(22,32,62,.86),rgba(11,17,37,.94)) !important;
+  box-shadow: 0 28px 90px rgba(0,0,0,.28);
+}
