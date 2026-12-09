@@ -198,14 +198,14 @@ export function validateCloudflareWorkerPreviewFiles(value: unknown): Cloudflare
   const normalizedPaths = new Set<string>();
   for (const [filePath, content] of entries) {
     const parts = filePath.split('/');
-    if (!filePath || filePath.length > 240 || filePath.replaceAll('\\\\', '/').replace(/^\\.\\//, '') !== filePath
+    if (!filePath || filePath.length > 240 || filePath.replaceAll('\\', '/').replace(/^\.\//, '') !== filePath
       || filePath.startsWith('/') || /^[a-zA-Z]:/.test(filePath)
       || parts.some(part => !part || part === '.' || part === '..' || part.startsWith('.')
         || part === '__proto__' || part === 'constructor' || part === 'prototype')
-      || /[\\u0000-\\u001f]/.test(filePath) || typeof content !== 'string') {
+      || /[\u0000-\u001f]/.test(filePath) || typeof content !== 'string') {
       return { ok: false, code: 'invalid_files' };
     }
-    const extension = filePath.slice(filePath.lastIndexOf('/') + 1).toLowerCase().match(/\\.[^.]+$/)?.[0] || '';
+    const extension = filePath.slice(filePath.lastIndexOf('/') + 1).toLowerCase().match(/\.[^.]+$/)?.[0] || '';
     if (!WORKER_SOURCE_EXTENSIONS.has(extension)) return { ok: false, code: 'unsupported_file' };
     const normalizedKey = filePath.toLowerCase();
     if (normalizedPaths.has(normalizedKey)) return { ok: false, code: 'invalid_files' };
