@@ -270,7 +270,7 @@ export default function Pricing() {
           <p className="text-xs font-bold uppercase tracking-[.16em] text-zinc-400">Start free</p>
           <h2 className="mt-2 text-xl font-bold">{freePlan.name} plan</h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-400">
-            {freePlan.description} Includes {freePlan.limits.maxProjects} project, {freePlan.limits.monthlyMessages} messages per month (up to {freePlan.limits.dailyMessages} per day), {freePlan.limits.monthlyBuilds} successful build per month, and {freePlan.limits.monthlyImageCredits} image credit per month.
+            {freePlan.description} Includes {freePlan.limits.maxProjects} project, {freePlan.limits.monthlyMessages} messages per month (up to {freePlan.limits.dailyMessages} per day), {freePlan.limits.monthlyBuilds} successful builds per month, and {freePlan.limits.monthlyImageCredits} image credit per month.
           </p>
         </div>
         <Link
@@ -285,7 +285,7 @@ export default function Pricing() {
         <div>
           <p className="text-sm font-semibold text-white">Developer API billing is separate</p>
           <p className="mt-1 max-w-3xl text-sm leading-6 text-zinc-400">
-            These prices cover Leo AI and project-building subscriptions. API keys and API usage are managed separately.
+            These prices cover Bram AI and project-building subscriptions. API keys and API usage are managed separately.
           </p>
         </div>
         <Link
@@ -296,7 +296,7 @@ export default function Pricing() {
         </Link>
       </div>
       <p className="mx-auto mt-5 max-w-6xl text-xs leading-5 text-zinc-500">
-        Quarterly and yearly totals are calculated from the configured monthly prices. These are prepaid, time-limited plan purchases—not automatic recurring Paystack subscriptions. You can choose another period and pay again when you want to extend access. Plan access unlocks only after Paystack confirms payment. Eligible projects include a 90-day hosting trial. Hosting after the trial is ₦10,000 per month, billed separately from the plan.
+        Save 5% when you pay quarterly and get 2 months free when you pay yearly. These are prepaid, time-limited plan purchases—not automatic recurring Paystack subscriptions. No credit surprises. Prepaid in naira, no auto-charges. You can choose another period and pay again when you want to extend access. Plan access unlocks only after Paystack confirms payment. Eligible projects include a 90-day hosting trial. After the trial, hosting is included with Pro, Business and Team; Standard hosting is ₦5,000 per month.
       </p>
     </main>
   );
