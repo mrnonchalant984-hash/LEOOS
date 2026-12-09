@@ -40,7 +40,7 @@ test('public pricing advertises the five-seat Team plan and post-trial hosting r
 });
 
 test('pricing makes AI mockups and code review included plan capabilities, not one-time service purchases', async () => {
-  const page = await read('../app/pricing/page.tsx');
+  const page = await readFile(new URL('../app/pricing/page.tsx', import.meta.url), 'utf8');
   assert.match(page, /Every plan includes Bram&apos;s core AI capabilities/);
   assert.match(page, /AI mockups, code review, voice, research and project building/);
   assert.match(page, /not separate one-time service purchases/);
