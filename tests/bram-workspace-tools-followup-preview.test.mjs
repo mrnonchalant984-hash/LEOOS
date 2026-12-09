@@ -50,3 +50,18 @@ test('ticket pricing edits and preview queue requests activate workspace write t
   assert.match(route, /queue\|refresh\|regenerate/);
   assert.match(route, /price\|pricing\|ticket\|pass\|checkout\|registration/);
 });
+
+
+test('explicit Cloudflare preview trigger requests force the registered preview creation tool', () => {
+  assert.match(route, /const previewCreateWorkflow = Boolean\\(ctx && !customAgent && hasActiveProject/);
+  assert.match(route, /trigger\\|start\\|run\\|refresh\\|regenerate\\|build/);
+  assert.match(route, /previewCreateWorkflow \\? 'create_project_preview'/);
+  assert.match(tools, /name: 'create_project_preview'/);
+  assert.match(tools, /create_project_preview': \{ kind: tool\.name \}/);
+});
+
+test('explicit preview status requests force the registered status tool', () => {
+  assert.match(route, /const previewStatusWorkflow = Boolean\\(ctx && !customAgent && hasActiveProject/);
+  assert.match(route, /previewStatusWorkflow \\? 'get_project_preview_status'/);
+  assert.match(tools, /name: 'get_project_preview_status'/);
+});
