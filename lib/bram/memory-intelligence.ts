@@ -14,7 +14,7 @@ function normalizeMemory(value: string) {
  * to invent facts or infer sensitive attributes.
  */
 export function extractDurableMemoryCandidates(input: string): string[] {
-  if (typeof input !== 'string' || !input.trim() || input.length > 12_000 || SENSITIVE_OR_EPHEMERAL.test(input)) return [];
+  if (typeof input !== 'string' || !input.trim() || input.length > 12_000 || input.includes('@') || SENSITIVE_OR_EPHEMERAL.test(input)) return [];
   const sentences = input
     .replace(/\s+/g, ' ')
     .split(/(?<=[.!?])\s+|\n+/)
