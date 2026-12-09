@@ -594,7 +594,7 @@ export async function POST(req: NextRequest) {
         .eq("user_id", ctx.user.id)
         .eq("active", true)
         .order("updated_at", { ascending: false })
-        .limit(20);
+        .limit(50);
       memoryQuery = project_id
         ? memoryQuery.or(`project_id.is.null,project_id.eq.${project_id}`)
         : memoryQuery.is("project_id", null);
