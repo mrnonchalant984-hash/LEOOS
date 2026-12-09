@@ -2,7 +2,7 @@ const MAX_CANDIDATES = 2;
 const MAX_MEMORY_LENGTH = 240;
 
 const SENSITIVE_OR_EPHEMERAL = /\b(password|passcode|one[- ]time code|verification code|otp|secret key|api key|access token|bank account|account number|card number|cvv|medical|health condition|diagnosis|medication|religion|political party|sexual orientation|home address|street address|phone number|email address|date of birth|birthday|my age|i am \d{1,2}|i live at|my school is|my exact location|my address|my phone|my email|i live in|i am based in|i'm based in|i am located in|i study at|i'm studying at|i am studying at|i am from|i'm from|i was born|my family|my child|my parent)\b/i;
-const DURABLE_STATEMENT = /\b(i am|i'm|i work as|i study|i'm studying|i am studying|i build|i'm building|my company is|my business is|i prefer|i usually prefer|i like to work|i use|my goal is|i'm working on|i am working on|i want to become|i plan to|i run|i founded)\b/i;
+const DURABLE_STATEMENT = /^(?:(?:actually|personally|for me|in my case|also)\s*,?\s*)?(?:i am|i'm|i work as|i study|i'm studying|i am studying|i build|i'm building|my company is|my business is|i prefer|i usually prefer|i like to work|i use|my goal is|i'm working on|i am working on|i want to become|i plan to|i run|i founded)\b/i;
 
 function normalizeMemory(value: string) {
   return value.toLocaleLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
