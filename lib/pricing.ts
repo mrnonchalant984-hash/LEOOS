@@ -117,7 +117,4 @@ export function formatNairaKobo(amountKobo: number): string {
   return `₦${whole}${kobo ? `.${String(kobo).padStart(2, '0')}` : ''}`;
 }
 
-export const oneTimeServices = {
-  'ai-mockup': { name:'AI Mockup', priceKobo: 5_000_000, featureKey:'image-generation' },
-  'code-review': { name:'Code Review', priceKobo: 2_000_000, featureKey:'code-review' },
-} as const;
+
