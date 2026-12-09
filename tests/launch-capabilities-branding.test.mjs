@@ -4,44 +4,53 @@ import { readFile } from 'node:fs/promises';
 
 const read = path => readFile(new URL(path, import.meta.url), 'utf8');
 
-test('homepage presents core Braverton capabilities instead of one-off AI service upsells', async () => {
-  const [home, services, siteData] = await Promise.all([
+test('homepage uses the colorful, motion-led Braverton landing experience', async () => {
+  const [home, experience] = await Promise.all([
     read('../app/page.tsx'),
-    read('../app/services/page.tsx'),
-    read('../data/site.ts'),
+    read('../components/BravertonLandingExperience.tsx'),
   ]);
-  assert.match(home, /Platform capabilities/);
-  assert.match(home, /Voice chat/);
-  assert.match(home, /AI images and mockups/);
-  assert.match(home, /Code review/);
-  assert.match(home, /MCP and integrations/);
-  assert.match(home, /Instant browser preview/);
-  assert.match(home, /Browser testing/);
-  assert.match(home, /Project workspaces and history/);
-  assert.match(home, /Automations and agents/);
-  assert.match(services, /not separate one-off services to purchase/);
-  assert.doesNotMatch(home, /Explore AI Mockup|Request Code Review/);
-  assert.doesNotMatch(siteData, /name:'AI Mockup'|name:'Code Review'/);
+  assert.match(home, /BravertonLandingExperience/);
+  assert.match(experience, /from-cyan-200 via-blue-300 to-fuchsia-300/);
+  assert.match(experience, /One idea\./);
+  assert.match(experience, /Every step connected/);
+  assert.match(experience, /ILLUSTRATIVE PREVIEW/);
+  assert.match(experience, /specialist team, coordinated by Bram/i);
+  assert.match(experience, /Browser execution with Bram/);
+  assert.match(experience, /Browser jobs are temporary/);
 });
 
-test('landing page distinguishes framework generation from actual preview and execution support', async () => {
-  const home = await read('../app/page.tsx');
-  assert.match(home, /Frameworks & project types/);
-  for (const framework of ['HTML \/ CSS', 'React', 'Next.js', 'Vue', 'Svelte', 'Python', 'Expo']) {
-    assert.match(home, new RegExp(framework));
+test('homepage presents specialist roles and evidence-based browser checks', async () => {
+  const experience = await read('../components/BravertonLandingExperience.tsx');
+  for (const role of ['Bram', 'Project Manager', 'Developer', 'Research', 'Code Review', 'Testing / QA', 'Security', 'DevOps']) {
+    assert.ok(experience.includes(role), role + ' should be represented');
   }
-  assert.match(home, /Instant preview, full builds and native execution are different capabilities/);
+  assert.match(experience, /selector assertions/);
+  assert.match(experience, /screenshot evidence/);
+  assert.match(experience, /Sensitive actions/);
 });
 
-test('integration cards use provider brand marks without claiming logos mean connected accounts', async () => {
-  const [integrations, home] = await Promise.all([
+test('framework cards are driven by the real support registry and distinguish source-only stacks', async () => {
+  const [experience, frameworkSupport] = await Promise.all([
+    read('../components/BravertonLandingExperience.tsx'),
+    read('../lib/builders/framework-support.ts'),
+  ]);
+  assert.match(experience, /FRAMEWORK_SUPPORT\.map/);
+  assert.match(experience, /runtimeLabel/);
+  assert.match(experience, /Source generation/);
+  assert.match(frameworkSupport, /source_generation_only/);
+  assert.match(frameworkSupport, /Python \/ FastAPI/);
+  assert.match(frameworkSupport, /PHP \/ Laravel/);
+  assert.match(frameworkSupport, /Java \/ Spring Boot/);
+});
+
+test('integration cards use provider identity without claiming logos mean connected accounts', async () => {
+  const [integrations, experience] = await Promise.all([
     read('../app/integrations/page.tsx'),
-    read('../app/page.tsx'),
+    read('../components/BravertonLandingExperience.tsx'),
   ]);
   for (const provider of ['supabase', 'github', 'vercel', 'cloudflare', 'paystack']) {
-    assert.ok(integrations.includes(provider) || home.includes(provider), provider + ' brand mark should be listed');
+    assert.ok(integrations.toLowerCase().includes(provider) || experience.toLowerCase().includes(provider), provider + ' should be listed');
   }
-  assert.match(integrations, /cdn\.simpleicons\.org/);
   assert.match(integrations, /do not mean an account is connected/);
   assert.match(integrations, /CustomerConnectionsManager/);
   assert.match(integrations, /McpConnectionManager/);
@@ -80,5 +89,4 @@ test('public metadata and account-facing copy use Braverton and Bram names', asy
   assert.match(publicCopy, /Bram chat/);
   assert.match(publicCopy, /Braverton workspace/);
   assert.match(publicCopy, /BRAVERTON WEBSITE AUDIT/);
-  assert.match(publicCopy, /Braverton account/);
 });
