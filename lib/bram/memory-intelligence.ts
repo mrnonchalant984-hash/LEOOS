@@ -1,7 +1,7 @@
 const MAX_CANDIDATES = 2;
 const MAX_MEMORY_LENGTH = 240;
 
-const SENSITIVE_OR_EPHEMERAL = /\b(password|passcode|one[- ]time code|verification code|otp|secret key|api key|access token|bank account|account number|card number|cvv|medical|health condition|diagnosis|medication|religion|political party|sexual orientation|home address|street address|phone number|email address|date of birth|birthday|my age|i am \d{1,2}|i live at|my school is|my exact location)\b/i;
+const SENSITIVE_OR_EPHEMERAL = /\b(password|passcode|one[- ]time code|verification code|otp|secret key|api key|access token|bank account|account number|card number|cvv|medical|health condition|diagnosis|medication|religion|political party|sexual orientation|home address|street address|phone number|email address|date of birth|birthday|my age|i am \d{1,2}|i live at|my school is|my exact location|my address|my phone|my email|i live in|i am based in|i'm based in|i am located in|i study at|i'm studying at|i am studying at)\b/i;
 const DURABLE_STATEMENT = /\b(i am|i'm|my name is|i work as|i study|i'm studying|i am studying|i build|i'm building|my company is|my business is|i prefer|i usually prefer|i like to work|i use|my goal is|i'm working on|i am working on|i want to become|i plan to|i run|i founded|i own)\b/i;
 
 function normalizeMemory(value: string) {
