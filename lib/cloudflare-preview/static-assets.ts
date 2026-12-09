@@ -198,14 +198,14 @@ export function validateCloudflareWorkerPreviewFiles(value: unknown): Cloudflare
   const normalizedPaths = new Set<string>();
   for (const [filePath, content] of entries) {
     const parts = filePath.split('/');
-    if (!filePath || filePath.length > 240 || filePath.replaceAll('\\', '/').replace(/^\.\//, '') !== filePath
+    if (!filePath || filePath.length > 240 || filePath.replaceAll('\\\\', '/').replace(/^\\.\\//, '') !== filePath
       || filePath.startsWith('/') || /^[a-zA-Z]:/.test(filePath)
       || parts.some(part => !part || part === '.' || part === '..' || part.startsWith('.')
         || part === '__proto__' || part === 'constructor' || part === 'prototype')
-      || /[\u0000-\u001f]/.test(filePath) || typeof content !== 'string') {
+      || /[\\u0000-\\u001f]/.test(filePath) || typeof content !== 'string') {
       return { ok: false, code: 'invalid_files' };
     }
-    const extension = filePath.slice(filePath.lastIndexOf('/') + 1).toLowerCase().match(/\.[^.]+$/)?.[0] || '';
+    const extension = filePath.slice(filePath.lastIndexOf('/') + 1).toLowerCase().match(/\\.[^.]+$/)?.[0] || '';
     if (!WORKER_SOURCE_EXTENSIONS.has(extension)) return { ok: false, code: 'unsupported_file' };
     const normalizedKey = filePath.toLowerCase();
     if (normalizedPaths.has(normalizedKey)) return { ok: false, code: 'invalid_files' };
@@ -216,6 +216,32 @@ export function validateCloudflareWorkerPreviewFiles(value: unknown): Cloudflare
     totalBytes += bytes;
     if (totalBytes > MAX_CLOUDFLARE_PREVIEW_TOTAL_BYTES) return { ok: false, code: 'file_too_large' };
     files[filePath] = content;
+  }
+
+  // Prefer a valid Next.js app over a leftover root index.html from an older
+  // static export. Otherwise the static fallback can silently publish stale HTML.
+  let packageJson: Record<string, unknown> | null = null;
+  try {
+    const parsed: unknown = JSON.parse(files['package.json'] || '');
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) packageJson = parsed as Record<string, unknown>;
+  } catch {
+    packageJson = null;
+  }
+  const dependencies = {
+    ...(packageJson?.dependencies && typeof packageJson.dependencies === 'object' ? packageJson.dependencies as Record<string, unknown> : {}),
+    ...(packageJson?.devDependencies && typeof packageJson.devDependencies === 'object' ? packageJson.devDependencies as Record<string, unknown> : {}),
+  };
+  const hasNext = typeof dependencies.next === 'string' && dependencies.next.length > 0;
+  const hasAppPage = ['app/page.tsx', 'app/page.jsx', 'app/page.js', 'src/app/page.tsx', 'src/app/page.jsx', 'src/app/page.js'].some(path => Object.hasOwn(files, path));
+  const hasAppLayout = ['app/layout.tsx', 'app/layout.jsx', 'app/layout.js', 'src/app/layout.tsx', 'src/app/layout.jsx', 'src/app/layout.js'].some(path => Object.hasOwn(files, path));
+  const hasPagesIndex = ['pages/index.tsx', 'pages/index.jsx', 'pages/index.js', 'src/pages/index.tsx', 'src/pages/index.jsx', 'src/pages/index.js'].some(path => Object.hasOwn(files, path));
+  if (hasNext && ((hasAppPage && hasAppLayout) || hasPagesIndex)) {
+    if (!injectNextPreviewBridge(files)) return { ok: false, code: 'invalid_files' };
+    const injectedTotal = Object.values(files).reduce((sum, content) => sum + new TextEncoder().encode(content).byteLength, 0);
+    if (Object.keys(files).length > MAX_CLOUDFLARE_PREVIEW_FILES || injectedTotal > MAX_CLOUDFLARE_PREVIEW_TOTAL_BYTES) {
+      return { ok: false, code: 'file_too_large' };
+    }
+    return { ok: true, files, totalBytes: injectedTotal, framework: 'nextjs' };
   }
 
   if (Object.hasOwn(files, 'index.html')) {
@@ -235,33 +261,8 @@ export function validateCloudflareWorkerPreviewFiles(value: unknown): Cloudflare
     }
     return { ok: true, files, totalBytes: injectedTotal, framework: 'static' };
   }
-
-  let packageJson: Record<string, unknown> | null = null;
-  try {
-    const parsed: unknown = JSON.parse(files['package.json'] || '');
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) packageJson = parsed as Record<string, unknown>;
-  } catch {
-    return { ok: false, code: 'invalid_files' };
-  }
-  const dependencies = {
-    ...(packageJson?.dependencies && typeof packageJson.dependencies === 'object' ? packageJson.dependencies as Record<string, unknown> : {}),
-    ...(packageJson?.devDependencies && typeof packageJson.devDependencies === 'object' ? packageJson.devDependencies as Record<string, unknown> : {}),
-  };
-  const hasNext = typeof dependencies.next === 'string' && dependencies.next.length > 0;
-  const hasAppPage = ['app/page.tsx', 'app/page.jsx', 'app/page.js', 'src/app/page.tsx', 'src/app/page.jsx', 'src/app/page.js'].some(path => Object.hasOwn(files, path));
-  const hasAppLayout = ['app/layout.tsx', 'app/layout.jsx', 'app/layout.js', 'src/app/layout.tsx', 'src/app/layout.jsx', 'src/app/layout.js'].some(path => Object.hasOwn(files, path));
-  const hasPagesIndex = ['pages/index.tsx', 'pages/index.jsx', 'pages/index.js', 'src/pages/index.tsx', 'src/pages/index.jsx', 'src/pages/index.js'].some(path => Object.hasOwn(files, path));
-  if (hasNext && ((hasAppPage && hasAppLayout) || hasPagesIndex)) {
-    if (!injectNextPreviewBridge(files)) return { ok: false, code: 'invalid_files' };
-    const injectedTotal = Object.values(files).reduce((sum, content) => sum + new TextEncoder().encode(content).byteLength, 0);
-    if (Object.keys(files).length > MAX_CLOUDFLARE_PREVIEW_FILES || injectedTotal > MAX_CLOUDFLARE_PREVIEW_TOTAL_BYTES) {
-      return { ok: false, code: 'file_too_large' };
-    }
-    return { ok: true, files, totalBytes: injectedTotal, framework: 'nextjs' };
-  }
   return { ok: false, code: 'missing_index' };
 }
-
 export function getCloudflarePreviewWorkerName(prefix: string, projectId: string) {
   const safePrefix = prefix.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'braverton-preview';
   const suffix = projectId.replaceAll('-', '').toLowerCase().slice(0, 16);

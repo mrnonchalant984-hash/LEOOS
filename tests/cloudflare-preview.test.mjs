@@ -14,6 +14,7 @@ import {
   isCloudflarePagesProjectName,
   isVerifiedCloudflarePreviewUrl,
   validateStaticPreviewFiles,
+  validateCloudflareWorkerPreviewFiles,
 } from '../lib/cloudflare-preview/static-assets.ts';
 
 const source = async (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -24,6 +25,23 @@ test('Cloudflare preview attempts use preview caps and never consume production 
   assert.match(migration, /preview_account_monthly_limit/);
   assert.match(migration, /Preview jobs are not production builds/);
   assert.doesNotMatch(migration, /user_build_count|preview_user_monthly_limit|from public\.project_builds/);
+});
+
+test('Cloudflare Worker preview prefers a valid Next.js app over a stale root index.html', () => {
+  const result = validateCloudflareWorkerPreviewFiles({
+    'index.html': '<main>Old static export</main>',
+    'package.json': JSON.stringify({ dependencies: { next: '15.5.7', react: '19.1.0' }, scripts: { build: 'next build' } }),
+    'app/page.tsx': 'export default function Page() { return <main>Current app</main>; }',
+    'app/layout.tsx': 'export default function Layout({ children }) { return <html><body>{children}</body></html>; }',
+  });
+  assert.equal(result.ok, true);
+  if (result.ok) assert.equal(result.framework, 'nextjs');
+
+  const staticResult = validateCloudflareWorkerPreviewFiles({
+    'index.html': '<main>Static site</main>',
+  });
+  assert.equal(staticResult.ok, true);
+  if (staticResult.ok) assert.equal(staticResult.framework, 'static');
 });
 
 test('static preview accepts bounded prebuilt HTML assets only', () => {

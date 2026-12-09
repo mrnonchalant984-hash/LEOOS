@@ -78,23 +78,23 @@ function validateJob(value, expectedPrefix) {
     if (totalBytes > MAX_TOTAL_BYTES) throw new Error('Preview source exceeds the total size limit.');
   }
 
+  // Prefer a valid Next.js app even when an old static index.html remains at
+  // the workspace root; otherwise the worker can publish stale HTML instead
+  // of building the current application source.
   let framework = 'static';
-  if (!Object.hasOwn(files, 'index.html')) {
-    let packageJson;
-    try { packageJson = JSON.parse(files['package.json'] || ''); }
-    catch { throw new Error('A valid package.json or root index.html is required.'); }
-    const dependencies = {
-      ...(packageJson?.dependencies && typeof packageJson.dependencies === 'object' ? packageJson.dependencies : {}),
-      ...(packageJson?.devDependencies && typeof packageJson.devDependencies === 'object' ? packageJson.devDependencies : {}),
-    };
-    const hasNext = typeof dependencies.next === 'string' && dependencies.next.length > 0;
-    const hasAppPage = ['app/page.tsx', 'app/page.jsx', 'app/page.js', 'src/app/page.tsx', 'src/app/page.jsx', 'src/app/page.js'].some(file => Object.hasOwn(files, file));
-    const hasAppLayout = ['app/layout.tsx', 'app/layout.jsx', 'app/layout.js', 'src/app/layout.tsx', 'src/app/layout.jsx', 'src/app/layout.js'].some(file => Object.hasOwn(files, file));
-    const hasPagesIndex = ['pages/index.tsx', 'pages/index.jsx', 'pages/index.js', 'src/pages/index.tsx', 'src/pages/index.jsx', 'src/pages/index.js'].some(file => Object.hasOwn(files, file));
-    if (!hasNext || !((hasAppPage && hasAppLayout) || hasPagesIndex)) {
-      throw new Error('A root index.html or supported Next.js application entry is required.');
-    }
-    framework = 'nextjs';
+  let packageJson = null;
+  try { packageJson = JSON.parse(files['package.json'] || ''); } catch { packageJson = null; }
+  const dependencies = {
+    ...(packageJson?.dependencies && typeof packageJson.dependencies === 'object' ? packageJson.dependencies : {}),
+    ...(packageJson?.devDependencies && typeof packageJson.devDependencies === 'object' ? packageJson.devDependencies : {}),
+  };
+  const hasNext = typeof dependencies.next === 'string' && dependencies.next.length > 0;
+  const hasAppPage = ['app/page.tsx', 'app/page.jsx', 'app/page.js', 'src/app/page.tsx', 'src/app/page.jsx', 'src/app/page.js'].some(file => Object.hasOwn(files, file));
+  const hasAppLayout = ['app/layout.tsx', 'app/layout.jsx', 'app/layout.js', 'src/app/layout.tsx', 'src/app/layout.jsx', 'src/app/layout.js'].some(file => Object.hasOwn(files, file));
+  const hasPagesIndex = ['pages/index.tsx', 'pages/index.jsx', 'pages/index.js', 'src/pages/index.tsx', 'src/pages/index.jsx', 'src/pages/index.js'].some(file => Object.hasOwn(files, file));
+  if (hasNext && ((hasAppPage && hasAppLayout) || hasPagesIndex)) framework = 'nextjs';
+  else if (!Object.hasOwn(files, 'index.html')) {
+    throw new Error('A root index.html or supported Next.js application entry is required.');
   }
 
   return { id, workerId, branchName, projectId, projectName, workerName: getWorkerName(projectName, projectId), framework, files };
