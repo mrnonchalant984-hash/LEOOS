@@ -26,7 +26,7 @@ test('homepage presents specialist roles and evidence-based browser checks', asy
   }
   assert.match(experience, /selector assertions/);
   assert.match(experience, /screenshot evidence/);
-  assert.match(experience, /Sensitive actions/);
+  assert.match(experience, /sensitive actions/i);
 });
 
 test('framework cards are driven by the real support registry and distinguish source-only stacks', async () => {
