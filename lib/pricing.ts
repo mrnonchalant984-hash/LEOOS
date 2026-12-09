@@ -7,7 +7,7 @@ export const PUBLIC_PAID_PLAN_KEYS = ['standard', 'pro', 'business', 'team'] as 
 export const BILLING_PERIODS = ['monthly', 'quarterly', 'yearly'] as const satisfies readonly BillingPeriod[];
 export const PLAN_CURRENCY = 'NGN' as const;
 export const FREE_HOSTING_TRIAL_DAYS = 90;
-export const HOSTING_RENEWAL_PRICE_NGN = 10_000;
+export const HOSTING_RENEWAL_PRICE_NGN = 5_000;
 export const HOSTING_RENEWAL_PRICE_KOBO = HOSTING_RENEWAL_PRICE_NGN * 100;
 export type PlanDefinition = {
   key: PlanKey;
