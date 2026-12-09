@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Activity, BarChart3, Bot, Coins, FolderKanban, Globe2, Sparkles } from "lucide-react";
+import { Activity, Bot, Coins, FolderKanban, Globe2, Sparkles } from "lucide-react";
 import { LEOAppShell } from "@/components/LEOAppShell";
 
 type AnalyticsData = {
