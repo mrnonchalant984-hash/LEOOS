@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Activity, Bot, CheckCircle2, Play, ShieldCheck, Timer, Wrench, XCircle, RotateCw } from 'lucide-react';
+import { Bot, CheckCircle2, Play, ShieldCheck, Timer, Wrench, XCircle, RotateCw } from 'lucide-react';
 import { LEOAppShell, Panel, StatusPill } from '@/components/LEOAppShell';
 
 type Agent = { id: string; name: string; description: string; ownerOnly: boolean; approvalRequired: boolean };
