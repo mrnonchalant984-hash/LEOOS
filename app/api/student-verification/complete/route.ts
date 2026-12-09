@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
       authIdentifier?: unknown;
       affiliations?: unknown;
     };
-    if (session.test === true) {
+    if (session.test !== false) {
       return NextResponse.json({ error: 'Test verifications cannot qualify for the Braverton student discount.' }, { status: 403 });
     }
     if (typeof session.entityId !== 'string' || !session.entityId.trim()) {
