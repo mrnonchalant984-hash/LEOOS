@@ -9,7 +9,7 @@ const intake = read('../app/api/bram/website-intake/route.ts');
 const chat = read('../app/api/chat/route.ts');
 const widget = read('../components/LEOWidget.tsx');
 const entry = read('../components/AppWorkspaceEntry.tsx');
-const landing = read('../app/page.tsx');
+const landing = read('../components/BravertonLandingExperience.tsx');
 const hero = read('../components/BravertonLandingHero.tsx');
 
 test('Bram prompt supports inferred intake defaults and bypasses intake for direct engineering help', () => {
