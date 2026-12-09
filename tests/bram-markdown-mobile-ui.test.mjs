@@ -4,7 +4,7 @@ import fs from 'node:fs';
 
 const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
 const widget = read('../components/LEOWidget.tsx');
-const landing = read('../app/page.tsx');
+const landing = read('../components/BravertonLandingExperience.tsx');
 const preview = read('../components/BravertonWorkspacePreview.tsx');
 const avatar = read('../components/CodaAvatar.tsx');
 const pkg = JSON.parse(read('../package.json'));
@@ -43,8 +43,9 @@ test('Bram composer uses a stacked expanding textarea with utility and model con
   assert.match(widget, /aria-label="Send message"/);
 });
 
-test('landing service links are distinct and the preview count has no inserted whitespace', () => {
-  for (const label of ['Explore AI Mockup', 'Start with Builder', 'Request Code Review']) assert.ok(landing.includes(label));
+test('landing page presents shared platform capabilities instead of one-off AI service links', () => {
+  for (const label of ['AI images and mockups', 'Code review', 'Hosting and custom domains']) assert.ok(landing.includes(label));
+  for (const label of ['Explore AI Mockup', 'Start with Builder', 'Request Code Review']) assert.equal(landing.includes(label), false);
   assert.match(preview, /\$\{done\.length\}\/\$\{checklist\.length\}/);
   assert.doesNotMatch(avatar, />Zz<\/text>/);
 });

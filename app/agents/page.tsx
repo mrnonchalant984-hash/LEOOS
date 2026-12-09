@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Bot, Play, ShieldCheck, Timer, Wrench, XCircle, RotateCw } from 'lucide-react';
+import { Bot, CheckCircle2, Play, ShieldCheck, Timer, Wrench, XCircle, RotateCw } from 'lucide-react';
 import { LEOAppShell, Panel, StatusPill } from '@/components/LEOAppShell';
 
 type Agent = { id: string; name: string; description: string; ownerOnly: boolean; approvalRequired: boolean };
@@ -104,16 +104,22 @@ export default function Agents() {
     }
   }
 
-  return <LEOAppShell title="Agents" subtitle="Specialized execution with server-side permissions.">
+  return <LEOAppShell title="Specialist agents" subtitle="Bram coordinates focused agents with server-side permissions.">
     <div className="page-hero agent-control-hero">
       <span className="mini-label">Agent control plane</span>
-      <h2>Give Leo a job, not just a question.</h2>
-      <p>Tasks are routed to authorized specialists. High-impact agents can require confirmation and owner-only capabilities remain server protected.</p>
+      <h2>Give Bram a job, not just a question.</h2>
+      <p>Bram routes tasks to authorized specialists. High-impact agents can require confirmation and owner-only capabilities remain server protected.</p>
       <div className="hero-actions">
         <textarea value={task} onChange={event => setTask(event.target.value)} placeholder="Describe a task for an agent…" aria-label="Task for an agent" className="min-h-20 w-full max-w-2xl rounded-xl border border-white/10 bg-black/30 p-3 text-xs outline-none focus:border-violet-300/50" />
         <button className="primary-button self-end" onClick={runTask} disabled={busy || !task.trim()}>{busy ? <Timer size={14} className="animate-spin" /> : <Play size={14} />} {busy ? 'Submitting' : 'Run task'}</button>
       </div>
       {message && <p className="mt-3 text-[10px] text-zinc-400" role="status">{message}</p>}
+    </div>
+    <div className="metric-grid mt-3">
+      <div className="metric"><Bot size={16}/><strong>{agents.length}</strong><small>Configured agents</small></div>
+      <div className="metric"><Timer size={16}/><strong>{runs.length}</strong><small>Recent runs</small></div>
+      <div className="metric"><ShieldCheck size={16}/><strong>{approvals.length}</strong><small>Pending approvals</small></div>
+      <div className="metric"><CheckCircle2 size={16}/><strong>{runs.filter(run => ['completed','succeeded'].includes(run.status)).length}</strong><small>Recorded completions</small></div>
     </div>
     {loadError && <div className="agent-load-error" role="alert"><span>{loadError}</span><button className="secondary-button" onClick={() => void load()}><RotateCw size={13}/> Retry</button></div>}
     <div className="section-grid">

@@ -30,6 +30,6 @@ export async function GET(request: NextRequest) {
     client_name: client?.client_name,
     scope: data.scope,
     permissions: scopes,
-    account_name: ctx.profile.full_name || ctx.user.email || 'your LeonardX account',
+    account_name: ctx.profile.full_name || ctx.user.email || 'your Braverton account',
   }, { headers: { 'Cache-Control': 'private, no-store' } });
 }

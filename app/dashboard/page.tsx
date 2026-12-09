@@ -1,43 +1,218 @@
 "use client";
-import { useEffect, useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import Link from 'next/link';
-import { createBrowserClient } from '@supabase/ssr';
-import { Activity, ArrowRight, Bell, Bot, ChevronRight, FolderKanban, Globe2, LayoutDashboard, LogOut, Menu, MessageSquare , Settings, Sparkles, X, Zap } from 'lucide-react';
 
-type Data = { user:{name:string;email:string}; owner:boolean; plan:string; status:string; billingPeriod:string|null; endsAt:string|null; credits:number|string; counts:{conversations:number;memories:number;projects:number;websites:number;unreadNotifications:number}; conversations:{id:string;title:string|null;updated_at:string}[]; projects:{id:string;project_name:string;type:string|null;status:string|null;progress:number|null;created_at:string}[]; websites:{id:string;source_project_id:string|null;business_name:string|null;website_type:string;status:string;live_url:string|null;updated_at:string;requirements:{template_name?:string}|null}[]; notifications:{id:string;title:string;body:string;created_at:string;read:boolean}[]; activity:{id:string;kind:string;title:string;created_at:string}[]; usageTrend:{date:string;tokens:number}[]; usageLimits:{messages:{used:number;limit:number};dailyMessages:{used:number;limit:number};builds:{used:number;limit:number};projects:{used:number;limit:number}} };
-const nav=[['Overview','/dashboard',LayoutDashboard],['Bram','/app',Bot],['Projects','/projects',FolderKanban],['Agents','/agents',Bot],['Deployments','/deployments',Activity],['Integrations','/integrations',Globe2],['Analytics','/analytics',Zap],['Settings','/account',Settings]] as const;
-function Card({children,className='',id }:{children:React.ReactNode;className?:string;id?:string}){return <section id={id} className={`rounded-3xl border border-white/[.08] bg-white/[.035] p-5 shadow-[0_20px_70px_rgba(0,0,0,.18)] backdrop-blur-xl ${className}`}>{children}</section>}
-function initials(name:string){return name.split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase()||'L'}
-function ago(date:string){const s=Math.max(0,Math.floor((Date.now()-new Date(date).getTime())/1000));if(s<60)return 'just now';if(s<3600)return `${Math.floor(s/60)}m ago`;if(s<86400)return `${Math.floor(s/3600)}h ago`;return `${Math.floor(s/86400)}d ago`}
-function UsageChart({values}:{values:{date:string;tokens:number}[]}){const max=Math.max(...values.map(v=>v.tokens),1);return <div className="mt-5 flex h-36 items-end gap-2">{values.map(v=><div key={v.date} className="group flex h-full flex-1 flex-col justify-end"><div title={`${v.tokens.toLocaleString()} tokens`} style={{height:`${Math.max(5,(v.tokens/max)*100)}%`}} className="rounded-t-xl bg-[var(--gold)]/80 transition-all group-hover:bg-[var(--gold)]"/><span className="mt-2 text-center text-[10px] text-zinc-600">{new Date(v.date+'T00:00:00').toLocaleDateString(undefined,{weekday:'short'}).slice(0,2)}</span></div>)}</div>}
-export default function Dashboard(){
- const router=useRouter();
- const [data,setData]=useState<Data|null>(null); const [error,setError]=useState(''); const [drawer,setDrawer]=useState(false); const [showWelcome,setShowWelcome]=useState(false);
- useEffect(()=>{let alive=true;(async()=>{const s=createBrowserClient(process.env.NEXT_PUBLIC_SUPABASE_URL!,process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);const session=(await s.auth.getSession()).data.session;if(!session){router.push('/auth');return}const r=await fetch('/api/dashboard',{headers:{Authorization:`Bearer ${session.access_token}`},cache:'no-store'});const d=await r.json();if(!r.ok)throw new Error(d.error||'Dashboard could not be loaded.');if(alive)setData(d)})().catch(e=>alive&&setError(e.message));return()=>{alive=false}},[router]);
- const greeting=useMemo(()=>{const h=new Date().getHours();return h<12?'Good morning':h<18?'Good afternoon':'Good evening'},[]);
- useEffect(()=>{if(new URLSearchParams(window.location.search).get('welcome')!=='true')return;const timer=window.setTimeout(()=>setShowWelcome(true),0);return()=>window.clearTimeout(timer)},[]);
- if(error)return <main className="mx-auto max-w-7xl px-4 py-12"><Card><p role="alert" className="text-red-200">{error}</p></Card></main>;
- if(!data)return <main className="mx-auto max-w-7xl px-4 py-12"><div className="h-10 w-64 animate-pulse rounded-xl bg-white/10"/><div className="mt-8 grid gap-4 md:grid-cols-4">{[1,2,3,4].map(i=><div key={i} className="h-32 animate-pulse rounded-3xl bg-white/5"/>)}</div></main>;
- const metric=[['AI conversations',data.counts.conversations,MessageSquare],['Credits',data.credits,Zap],['Projects',data.counts.projects,FolderKanban]] as const;
- return <main className="min-h-[calc(100vh-64px)]">{showWelcome&&<div className="fixed inset-0 z-[100] grid place-items-center bg-black/75 p-4 backdrop-blur-sm"><section role="dialog" aria-modal="true" aria-labelledby="welcome-title" className="w-full max-w-lg rounded-3xl border border-white/10 bg-[#141414] p-7 shadow-2xl sm:p-9"><p className="text-xs font-semibold uppercase tracking-[.2em] text-[var(--gold)]">Setup complete</p><h2 id="welcome-title" className="mt-3 text-3xl font-black text-white">Welcome to Braverton.</h2><p className="mt-3 text-sm leading-6 text-zinc-400">Your profile and workspace preferences are saved. Choose a template to start a project, or ask Bram to help with your existing work.</p><div className="mt-6 flex flex-wrap gap-3"><Link href="/app" onClick={()=>setShowWelcome(false)} className="rounded-xl bg-[var(--gold)] px-4 py-3 text-sm font-bold text-black">Start with Bram</Link><button type="button" onClick={()=>{setShowWelcome(false);router.replace('/dashboard')}} className="rounded-xl border border-white/15 px-4 py-3 text-sm text-white/75">Go to dashboard</button></div></section></div>}<div className="mx-auto flex max-w-[1600px] gap-4 px-3 py-3 sm:px-5 lg:px-6">
-  <aside className={`fixed inset-y-[65px] left-0 z-50 w-72 transform border-r border-white/10 bg-[#090909]/95 p-4 backdrop-blur-2xl transition-transform lg:sticky lg:top-[76px] lg:z-20 lg:h-[calc(100vh-88px)] lg:translate-x-0 lg:rounded-3xl lg:border ${drawer?'translate-x-0':'-translate-x-full'}`}>
-   <div className="flex items-center justify-between px-2 py-2 lg:hidden"><b>Braverton</b><button onClick={()=>setDrawer(false)} aria-label="Close sidebar"><X/></button></div>
-   <div className="mb-7 hidden items-center gap-3 px-2 lg:flex"><div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--gold)] font-black text-black">B</div><div><b className="tracking-tight">Braverton</b><p className="text-[11px] text-zinc-500">AI workspace</p></div></div>
-   <nav className="space-y-1">{nav.map(([label,href,Icon])=><Link onClick={()=>setDrawer(false)} key={label} href={href} className={`flex items-center gap-3 rounded-2xl px-3 py-3 text-sm ${label==='Overview'?'bg-white/[.08] text-white':'text-zinc-400 hover:bg-white/[.05] hover:text-white'}`}><Icon size={18}/><span>{label}</span>{label==='Overview'&&<ChevronRight size={15} className="ml-auto text-zinc-600"/>}</Link>)}</nav>
-   <div className="mt-auto hidden lg:block"><div className="my-5 h-px bg-white/10"/><div className="flex items-center gap-3 rounded-2xl bg-white/[.04] p-3"><div className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-xs font-bold">{initials(data.user.name)}</div><div className="min-w-0"><p className="truncate text-sm font-semibold">{data.user.name}</p><p className="truncate text-xs text-zinc-500">{data.plan}</p></div></div><Link href="/api/auth/logout" className="mt-2 flex items-center gap-2 px-3 py-2 text-xs text-zinc-500 hover:text-white"><LogOut size={14}/> Logout</Link></div>
-  </aside>
-  {drawer&&<button aria-label="Close sidebar" className="fixed inset-0 z-40 bg-black/60 lg:hidden" onClick={()=>setDrawer(false)}/>} 
-  <div className="min-w-0 flex-1 py-1 sm:py-3">
-   <div className="mb-5 flex items-center justify-between gap-3"><button className="rounded-xl border border-white/10 p-2 lg:hidden" onClick={()=>setDrawer(true)} aria-label="Open dashboard navigation"><Menu size={20}/></button><div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-[.18em] text-[var(--gold)]">BRAVERTON WORKSPACE</p><h1 className="mt-1 truncate text-2xl font-black sm:text-3xl">{data.owner?'Welcome back, Boss Leonard 👑':`${greeting}, ${data.user.name}`}</h1><p className="mt-1 hidden text-sm text-zinc-500 sm:block">Your AI workspace is ready.</p></div><div className="flex items-center gap-2"><Link href="/notifications" className="relative rounded-xl border border-white/10 p-2.5" aria-label="Notifications"><Bell size={18}/>{data.counts.unreadNotifications>0&&<span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-[var(--gold)]"/>}</Link><Link href="/app" className="hidden rounded-xl bg-[var(--gold)] px-4 py-2.5 text-sm font-bold text-black sm:inline-flex"><Bot size={16} className="mr-2"/> Ask Bram</Link></div></div>
-   <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{metric.map(([label,value,Icon])=><Card key={label} className="relative overflow-hidden"><div className="flex items-center justify-between"><span className="text-sm text-zinc-500">{label}</span><Icon size={18} className="text-[var(--gold)]"/></div><p className="mt-5 text-3xl font-black">{typeof value==='number'?value.toLocaleString():value}</p><p className="mt-1 text-xs text-zinc-600">Live account data</p></Card>)}</div>
-  <div className="mt-3 grid gap-3 xl:grid-cols-[1.35fr_.65fr]" id="usage"><Card><div className="flex items-start justify-between gap-4"><div><p className="text-sm font-semibold">AI usage</p><p className="mt-1 text-xs text-zinc-500">Real token activity from the last 7 days</p></div><span className="rounded-full border border-white/10 px-2.5 py-1 text-[11px] text-zinc-400">{data.plan}</span></div><UsageChart values={data.usageTrend}/><div className="mt-5 grid gap-3 sm:grid-cols-2">{([["Chat requests this month",data.usageLimits.messages],["Chat requests today",data.usageLimits.dailyMessages],["Successful builds",data.usageLimits.builds],["Projects",data.usageLimits.projects]] as const).map(([label,usage])=><div key={label}><div className="flex items-center justify-between gap-2 text-xs"><span className="text-zinc-400">{label}</span><span className="tabular-nums text-zinc-200">{usage.used}/{usage.limit}</span></div><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-[var(--gold)]" style={{width:String(usage.limit>0?Math.min(100,usage.used/usage.limit*100):0)+"%"}}/></div></div>)}</div></Card><Card><p className="text-sm font-semibold">Workspace access</p><p className="mt-5 text-2xl font-black">{data.plan}</p><p className="mt-1 text-sm text-zinc-500">{data.status==='owner'?'Owner access':data.status==='expired'?'Plan expired':'Current account plan'}</p><div className="mt-6 flex items-center justify-between border-t border-white/10 pt-4 text-sm"><span className="text-zinc-500">{data.status==='expired'?'Expired on':'Access through'}</span><span>{data.endsAt?new Date(data.endsAt).toLocaleDateString():'—'}</span></div><Link href="/pricing" className="mt-5 inline-flex items-center text-sm font-semibold text-[var(--gold)]">Manage plan <ArrowRight size={15} className="ml-1"/></Link></Card></div>
-  <div className="mt-3"><Card><div className="flex items-center justify-between"><div><p className="text-sm font-semibold">Your projects</p><p className="mt-1 text-xs text-zinc-500">Open and continue all your work from Bram</p></div><Link href="/app?intent=projects" className="text-xs text-[var(--gold)]">Open in Bram</Link></div>
-  {data.projects.length===0&&data.websites.length===0?<div className="mt-5 rounded-2xl border border-dashed border-white/10 p-6 text-center"><p className="text-sm text-zinc-400">You have no projects yet.</p><Link href="/templates" className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-[var(--gold)]">Choose a template <ArrowRight size={14}/></Link></div>:<div className="mt-4 space-y-2">
-  {data.projects.map(p=><Link href={`/app?project_id=${encodeURIComponent(p.id)}`} key={p.id} className="flex items-center gap-3 rounded-2xl border border-white/[.07] p-3 hover:bg-white/[.04]"><div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/[.06]"><FolderKanban size={16}/></div><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{p.project_name}</p><p className="text-xs text-zinc-600">{p.type||'Project'} · {p.status||'draft'}</p></div><span className="shrink-0 text-xs font-semibold text-[var(--gold)]">Open in Bram <ArrowRight size={12} className="ml-1 inline"/></span></Link>)}
-  {data.websites.map(w=><Link href={w.source_project_id?`/app?project_id=${encodeURIComponent(w.source_project_id)}`:'/app?intent=projects'} key={`website-${w.id}`} className="flex items-center gap-3 rounded-2xl border border-white/[.07] p-3 hover:bg-white/[.04]"><div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/[.06]"><FolderKanban size={16}/></div><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{w.business_name||w.website_type}</p><p className="text-xs text-zinc-600">{w.website_type} · {w.requirements?.template_name||w.status}</p></div><span className="shrink-0 text-xs font-semibold text-[var(--gold)]">Open in Bram <ArrowRight size={12} className="ml-1 inline"/></span></Link>)}
-  </div>}</Card></div>
-   <Card className="mt-3" id="activity"><div className="flex items-center justify-between"><div><p className="text-sm font-semibold">Recent activity</p><p className="mt-1 text-xs text-zinc-500">Events recorded by Braverton</p></div><Link href="/notifications" className="text-xs text-[var(--gold)]">Notifications</Link></div>{data.activity.length?<div className="mt-4 divide-y divide-white/[.07]">{data.activity.map(a=><div key={a.id} className="flex items-center gap-3 py-3"><div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/[.05]"><Activity size={14} className="text-zinc-400"/></div><p className="min-w-0 flex-1 truncate text-sm">{a.title}</p><time className="shrink-0 text-xs text-zinc-600">{ago(a.created_at)}</time></div>)}</div>:<div className="mt-5 rounded-2xl border border-dashed border-white/10 p-6 text-center text-sm text-zinc-500">No activity yet.</div>}</Card>
-  <div className="mt-3"><Link href="/templates" className="group flex items-center gap-3 rounded-2xl border border-white/[.08] bg-white/[.025] p-4 hover:bg-white/[.05]"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--gold)]/10 text-[var(--gold)]"><FolderKanban size={18}/></span><span className="flex-1 text-sm font-semibold">Choose a project template</span><ArrowRight size={15} className="text-zinc-600 transition-transform group-hover:translate-x-1"/></Link></div>
-  </div></div></main>
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { createBrowserClient } from "@supabase/ssr";
+import {
+  Activity, ArrowRight, Bell, Bot, Coins, FolderKanban,
+  Globe2, MessageSquare, Sparkles, Zap,
+} from "lucide-react";
+import { LEOAppShell } from "@/components/LEOAppShell";
+
+type DashboardData = {
+  user: { name: string; email: string };
+  owner: boolean;
+  plan: string;
+  status: string;
+  billingPeriod: string | null;
+  endsAt: string | null;
+  credits: number | string;
+  counts: { conversations: number; memories: number; projects: number; websites: number; unreadNotifications: number };
+  conversations: { id: string; title: string | null; updated_at: string }[];
+  projects: { id: string; project_name: string; type: string | null; status: string | null; progress: number | null; created_at: string }[];
+  websites: { id: string; source_project_id: string | null; business_name: string | null; website_type: string; status: string; live_url: string | null; updated_at: string; requirements: { template_name?: string } | null }[];
+  notifications: { id: string; title: string; body: string; created_at: string; read: boolean }[];
+  activity: { id: string; kind: string; title: string; created_at: string }[];
+  usageTrend: { date: string; tokens: number }[];
+  usageLimits: {
+    messages: { used: number; limit: number };
+    dailyMessages: { used: number; limit: number };
+    builds: { used: number; limit: number };
+    projects: { used: number; limit: number };
+  };
+};
+
+function timeAgo(value: string) {
+  const seconds = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 1000));
+  if (seconds < 60) return "Just now";
+  if (seconds < 3600) return Math.floor(seconds / 60) + "m ago";
+  if (seconds < 86400) return Math.floor(seconds / 3600) + "h ago";
+  return Math.floor(seconds / 86400) + "d ago";
+}
+
+function MetricCard({ label, value, hint, icon: Icon, tone }: {
+  label: string; value: string | number; hint: string; icon: typeof Activity; tone: string;
+}) {
+  return <section className="metric rounded-2xl p-4 sm:p-5">
+    <div className="flex items-center justify-between gap-3">
+      <p className="text-xs font-medium text-slate-400">{label}</p>
+      <span className={"grid h-9 w-9 place-items-center rounded-xl " + tone}><Icon size={17}/></span>
+    </div>
+    <p className="mt-5 text-3xl font-semibold tracking-tight text-white">{typeof value === "number" ? value.toLocaleString() : value}</p>
+    <p className="mt-1 text-[11px] text-slate-500">{hint}</p>
+  </section>;
+}
+
+function UsageBars({ values }: { values: DashboardData["usageTrend"] }) {
+  const max = Math.max(1, ...values.map(item => item.tokens));
+  return <div className="mt-5 flex h-44 items-end gap-2 sm:gap-3">
+    {values.map(item => <div key={item.date} className="group flex h-full min-w-0 flex-1 flex-col justify-end">
+      <div className="relative flex h-full items-end">
+        <div title={item.tokens.toLocaleString() + " tokens"} style={{ height: Math.max(4, item.tokens / max * 100) + "%" }}
+          className="w-full rounded-t-lg bg-gradient-to-t from-violet-600/65 via-indigo-400 to-cyan-300 shadow-[0_0_18px_rgba(103,232,249,.12)] transition-all group-hover:brightness-125"/>
+      </div>
+      <span className="mt-2 truncate text-center text-[9px] text-slate-500">{new Date(item.date + "T00:00:00").toLocaleDateString(undefined, { weekday: "short" })}</span>
+    </div>)}
+  </div>;
+}
+
+function LimitBar({ label, used, limit }: { label: string; used: number; limit: number }) {
+  const percent = limit > 0 ? Math.min(100, Math.max(0, used / limit * 100)) : 0;
+  return <div className="rounded-xl border border-white/[.07] bg-black/15 p-3">
+    <div className="flex items-center justify-between gap-3 text-xs">
+      <span className="text-slate-300">{label}</span>
+      <span className="tabular-nums text-slate-400">{used.toLocaleString()} / {limit > 0 ? limit.toLocaleString() : "—"}</span>
+    </div>
+    <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/[.07]">
+      <div className="h-full rounded-full bg-gradient-to-r from-violet-400 via-indigo-400 to-cyan-300" style={{ width: percent + "%" }}/>
+    </div>
+  </div>;
+}
+
+export default function Dashboard() {
+  const router = useRouter();
+  const [data, setData] = useState<DashboardData | null>(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const greeting = useMemo(() => {
+    const hour = new Date().getHours();
+    return hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const supabase = createBrowserClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
+      const session = (await supabase.auth.getSession()).data.session;
+      if (!session) { router.push("/auth"); return; }
+      const response = await fetch("/api/dashboard", {
+        headers: { Authorization: "Bearer " + session.access_token },
+        cache: "no-store",
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error || "Dashboard data could not be loaded.");
+      if (active) setData(body as DashboardData);
+    })().catch(cause => { if (active) setError(cause instanceof Error ? cause.message : "Dashboard data could not be loaded."); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [router]);
+
+  const totalTokens = (data?.usageTrend || []).reduce((sum, day) => sum + day.tokens, 0);
+  const projects = data?.projects || [];
+  const conversations = data?.conversations || [];
+  const activity = data?.activity || [];
+
+  return <LEOAppShell title="Overview" subtitle="Your projects, usage and recent work at a glance.">
+    <main className="space-y-4 pb-8">
+      <section className="relative overflow-hidden rounded-[26px] border border-violet-300/20 bg-gradient-to-br from-[#25245a] via-[#172a55] to-[#102b3c] p-5 shadow-[0_25px_90px_rgba(0,0,0,.22)] sm:p-7 lg:p-8">
+        <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-28 h-80 w-80 rounded-full bg-cyan-300/15 blur-3xl"/>
+        <div aria-hidden="true" className="pointer-events-none absolute -bottom-32 left-1/3 h-64 w-64 rounded-full bg-fuchsia-400/10 blur-3xl"/>
+        <div className="relative flex flex-wrap items-end justify-between gap-5">
+          <div className="max-w-2xl">
+            <div className="inline-flex items-center gap-2 rounded-full border border-cyan-200/20 bg-cyan-200/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[.18em] text-cyan-100"><Sparkles size={12}/> Braverton workspace</div>
+            <h2 className="mt-4 text-3xl font-semibold tracking-[-.045em] text-white sm:text-4xl">{greeting}{data?.user.name ? ", " + data.user.name.split(" ")[0] : ""}.</h2>
+            <p className="mt-2 max-w-xl text-sm leading-6 text-slate-200/70">Your next product starts here. Ask Bram to plan a new build, continue a project, or review the work already in your workspace.</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/app" className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-3 text-xs font-bold text-slate-950 shadow-lg shadow-white/10 transition hover:-translate-y-0.5"><Bot size={15}/> Open Bram <ArrowRight size={14}/></Link>
+            <Link href="/projects" className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/[.06] px-4 py-3 text-xs font-semibold text-white transition hover:bg-white/10"><FolderKanban size={15}/> Projects</Link>
+          </div>
+        </div>
+        {data && <div className="relative mt-6 flex flex-wrap items-center gap-3 border-t border-white/10 pt-4 text-[11px] text-slate-300/70">
+          <span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-emerald-300"/> Account active</span>
+          <span className="hidden h-3 w-px bg-white/15 sm:block"/>
+          <span>Plan: {data.plan}</span>
+          <span className="hidden h-3 w-px bg-white/15 sm:block"/>
+          <span>{data.counts.memories.toLocaleString()} saved memory records</span>
+        </div>}
+      </section>
+
+      {error && <div role="alert" className="rounded-2xl border border-rose-300/20 bg-rose-400/[.07] p-4 text-sm text-rose-100">{error}</div>}
+
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <MetricCard label="Projects" value={loading ? "—" : data?.counts.projects ?? 0} hint="Your connected project work" icon={FolderKanban} tone="bg-violet-400/10 text-violet-200"/>
+        <MetricCard label="AI conversations" value={loading ? "—" : data?.counts.conversations ?? 0} hint="Saved Bram conversations" icon={MessageSquare} tone="bg-sky-400/10 text-sky-200"/>
+        <MetricCard label="Available credits" value={loading ? "—" : data?.credits ?? 0} hint={data?.plan || "Account balance"} icon={Coins} tone="bg-cyan-400/10 text-cyan-100"/>
+        <MetricCard label="Websites" value={loading ? "—" : data?.counts.websites ?? 0} hint="Website projects in your account" icon={Globe2} tone="bg-fuchsia-400/10 text-fuchsia-200"/>
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-[1.2fr_.8fr]">
+        <section className="leo-panel">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div><h3 className="text-sm font-semibold text-white">AI activity</h3><p className="mt-1 text-xs text-slate-500">Recorded token usage across the last seven days.</p></div>
+            <span className="rounded-full border border-cyan-200/15 bg-cyan-200/[.06] px-3 py-1.5 text-[10px] font-semibold text-cyan-100">{totalTokens.toLocaleString()} tokens</span>
+          </div>
+          {loading ? <div className="mt-5 h-44 animate-pulse rounded-xl bg-white/[.04]"/> : data?.usageTrend?.length ? <UsageBars values={data.usageTrend}/> : <div className="mt-5 grid h-44 place-items-center rounded-xl border border-dashed border-white/10 text-xs text-slate-500">No usage recorded in this period.</div>}
+        </section>
+        <section className="leo-panel">
+          <div className="flex items-center gap-2"><Zap size={16} className="text-cyan-200"/><h3 className="text-sm font-semibold text-white">Plan usage</h3></div>
+          <p className="mt-1 text-xs text-slate-500">Current usage windows returned by your account.</p>
+          {data ? <div className="mt-4 space-y-3">
+            <LimitBar label="Chat requests this month" {...data.usageLimits.messages}/>
+            <LimitBar label="Chat requests today" {...data.usageLimits.dailyMessages}/>
+            <LimitBar label="Builds this month" {...data.usageLimits.builds}/>
+            <LimitBar label="Projects" {...data.usageLimits.projects}/>
+          </div> : <div className="mt-4 space-y-3">{[1,2,3,4].map(x=><div key={x} className="h-14 animate-pulse rounded-xl bg-white/[.04]"/>)}</div>}
+          <Link href="/pricing" className="mt-4 inline-flex items-center gap-2 text-xs font-semibold text-cyan-200 hover:text-white">Explore plans <ArrowRight size={13}/></Link>
+        </section>
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-2">
+        <section className="leo-panel">
+          <div className="flex items-center justify-between gap-3"><div><h3 className="text-sm font-semibold text-white">Recent projects</h3><p className="mt-1 text-xs text-slate-500">Continue where you left off.</p></div><Link href="/projects" className="text-xs font-semibold text-cyan-200">All projects <ArrowRight size={13} className="inline"/></Link></div>
+          <div className="mt-4 space-y-2">
+            {loading ? [1,2,3].map(x=><div key={x} className="h-16 animate-pulse rounded-xl bg-white/[.04]"/>) : projects.length ? projects.map(project=><Link key={project.id} href={"/app?intent=ide&project_id="+encodeURIComponent(project.id)} className="group flex items-center gap-3 rounded-xl border border-white/[.07] bg-white/[.025] p-3 transition hover:border-cyan-200/25 hover:bg-white/[.05]">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-violet-400/20 to-cyan-400/15 text-cyan-100"><FolderKanban size={17}/></span>
+              <span className="min-w-0 flex-1"><strong className="block truncate text-xs font-semibold text-slate-100">{project.project_name}</strong><small className="mt-1 block text-[10px] text-slate-500">{project.type || "Software project"} · {project.status || "In progress"}</small></span>
+              <ArrowRight size={15} className="text-slate-600 transition group-hover:translate-x-1 group-hover:text-cyan-200"/>
+            </Link>) : <p className="rounded-xl border border-dashed border-white/10 p-5 text-xs text-slate-500">No projects yet. Start with Bram and create your first workspace.</p>}
+          </div>
+        </section>
+
+        <section className="leo-panel">
+          <div className="flex items-center justify-between gap-3"><div><h3 className="text-sm font-semibold text-white">Recent conversations</h3><p className="mt-1 text-xs text-slate-500">Your saved discussions with Bram.</p></div><Link href="/app" className="text-xs font-semibold text-cyan-200">Open Bram <ArrowRight size={13} className="inline"/></Link></div>
+          <div className="mt-4 space-y-2">
+            {loading ? [1,2,3].map(x=><div key={x} className="h-14 animate-pulse rounded-xl bg-white/[.04]"/>) : conversations.length ? conversations.map(chat=><Link key={chat.id} href={"/app?session_id="+encodeURIComponent(chat.id)} className="flex items-center gap-3 rounded-xl border border-white/[.07] bg-white/[.025] p-3 transition hover:border-violet-200/25 hover:bg-white/[.05]">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-violet-400/10 text-violet-200"><MessageSquare size={15}/></span>
+              <span className="min-w-0 flex-1"><strong className="block truncate text-xs font-semibold text-slate-100">{chat.title || "New Bram conversation"}</strong><small className="mt-1 block text-[10px] text-slate-500">{timeAgo(chat.updated_at)}</small></span>
+              <ArrowRight size={14} className="text-slate-600"/>
+            </Link>) : <p className="rounded-xl border border-dashed border-white/10 p-5 text-xs text-slate-500">Your saved Bram conversations will appear here.</p>}
+          </div>
+        </section>
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-[1.1fr_.9fr]">
+        <section className="leo-panel">
+          <div className="flex items-center gap-2"><Activity size={16} className="text-violet-200"/><h3 className="text-sm font-semibold text-white">Workspace activity</h3></div>
+          <div className="mt-3 space-y-1">
+            {activity.length ? activity.slice(0,6).map(item=><div key={item.id} className="flex items-center gap-3 border-b border-white/[.06] py-3 last:border-0">
+              <span className="h-2 w-2 shrink-0 rounded-full bg-gradient-to-r from-violet-300 to-cyan-300"/>
+              <span className="min-w-0 flex-1 truncate text-xs text-slate-300">{item.title}</span>
+              <span className="shrink-0 text-[10px] text-slate-600">{timeAgo(item.created_at)}</span>
+            </div>) : <p className="py-4 text-xs text-slate-500">No recent activity has been recorded yet.</p>}
+          </div>
+        </section>
+        <section className="leo-panel">
+          <div className="flex items-center gap-2"><Bell size={16} className="text-cyan-200"/><h3 className="text-sm font-semibold text-white">Notifications</h3><span className="ml-auto rounded-full bg-cyan-300/10 px-2 py-1 text-[10px] text-cyan-100">{data?.counts.unreadNotifications ?? 0} unread</span></div>
+          <div className="mt-3 space-y-2">
+            {data?.notifications?.length ? data.notifications.slice(0,4).map(item=><article key={item.id} className="rounded-xl border border-white/[.07] bg-white/[.025] p-3">
+              <div className="flex items-start gap-2"><span className={"mt-1 h-2 w-2 shrink-0 rounded-full "+(item.read?"bg-slate-600":"bg-cyan-300")}/><div className="min-w-0"><p className="text-xs font-semibold text-slate-100">{item.title}</p><p className="mt-1 line-clamp-2 text-[10px] leading-5 text-slate-500">{item.body}</p></div></div>
+            </article>) : <p className="py-4 text-xs text-slate-500">You&apos;re all caught up.</p>}
+          </div>
+          <Link href="/notifications" className="mt-3 inline-flex items-center gap-2 text-xs font-semibold text-cyan-200">Open notifications <ArrowRight size={13}/></Link>
+        </section>
+      </div>
+    </main>
+  </LEOAppShell>;
 }

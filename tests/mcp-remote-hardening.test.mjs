@@ -56,13 +56,13 @@ test('manual MCP execution rejects arguments that do not match the discovered sc
   assert.match(orchestrator, /validateMcpToolArguments\(remoteTool\.inputSchema, remoteArgs\)/);
 });
 
-test('BramChat exposes TinyFish as an explicitly user-connected MCP browser provider', () => {
+test('Bram exposes its private ephemeral browser runner and keeps TinyFish optional', () => {
   const manager = read('components/McpConnectionManager.tsx');
-  assert.match(manager, /https:\/\/agent\.tinyfish\.ai\/mcp/);
-  assert.match(manager, /Browser automation provider/);
-  assert.match(manager, /Account connection required/);
-  assert.match(manager, /Hosted computer-use browser sessions are disabled/);
-  assert.match(manager, /Set up TinyFish connection/);
-  assert.match(manager, /discover its tools/);
-  assert.match(manager, /Write-capable website actions require explicit confirmation/);
+  assert.match(manager, /agent\.tinyfish\.ai\/mcp/);
+  assert.match(manager, /Browser automation/);
+  assert.match(manager, /Bram has a built-in, read-only browser runner/);
+  assert.match(manager, /private, temporary GitHub Actions runtime/);
+  assert.match(manager, /TinyFish is an optional external MCP provider/);
+  assert.match(manager, /persistent sessions, logins, credential entry, form submissions/);
+  assert.match(manager, /Any approved external MCP write tool still requires explicit confirmation/);
 });

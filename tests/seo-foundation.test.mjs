@@ -9,7 +9,7 @@ test('global and homepage metadata use the production origin, social image, and 
   const home = read('../app/page.tsx');
   assert.match(read('../lib/seo.ts'), /SITE_ORIGIN = 'https:\/\/leoos-omega\.vercel\.app'/);
   assert.match(layout, /metadataBase: new URL\(SITE_ORIGIN\)/);
-  assert.match(home, /title:\{absolute:'Braverton — AI Software Creation & Developer Workspace'\}/);
+  assert.match(home, /title:\s*\{\s*absolute:\s*'Braverton — AI Software Creation & Developer Workspace'\s*\}/);
   assert.match(layout, /googleBot:[\s\S]*index: true[\s\S]*follow: true/);
   assert.match(layout, /openGraph:[\s\S]*type: 'website'/);
   assert.match(layout, /twitter:[\s\S]*summary_large_image/);
@@ -57,10 +57,13 @@ test('robots exposes the canonical sitemap and blocks API endpoints while noinde
 
 test('homepage and Bram landing page have visible FAQ content and FAQ schema', () => {
   const home = read('../app/page.tsx');
+  const homeExperience = read('../components/BravertonLandingExperience.tsx');
   const coda = read('../app/leo-ai/page.tsx');
   const codaRoute = read('../app/coda/page.tsx');
   assert.match(home, /FAQPage/);
-  assert.match(home, /COMMON QUESTIONS/);
+  assert.match(homeExperience, /COMMON QUESTIONS/);
+  assert.match(homeExperience, /What is Braverton\?/);
+  assert.match(homeExperience, /What does Bram do\?/);
   assert.match(codaRoute, /BramPage/);
   assert.match(coda, /FAQPage/);
   assert.match(coda, /Frequently asked questions/);

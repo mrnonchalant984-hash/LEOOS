@@ -3,19 +3,19 @@
 ## Repository split
 
 - `LEOOS` stays public and contains the LeonardX application, UI, API, and ordinary CI/CD/background workflows.
-- `LEOOS-RUNTIME` is a separate **private** repository containing only the dedicated Work workspace execution workflow. Its repository is maintained and pushed separately; it is not part of the public `LEOOS` source tree.
+- `LEOOSRUNTIME` is a separate **private** repository containing only the dedicated Work workspace execution workflow. Its repository is maintained and pushed separately; it is not part of the public `LEOOS` source tree.
 - Do not put the Work runtime workflow in the public application repository.
 
 ## Configure the private runtime repository
 
-1. Create a private repository named `LEOOS-RUNTIME` under the configured GitHub owner.
-2. Push the workflow and README from the separate `LEOOS-RUNTIME` folder to the private repository's `main` branch.
+1. Create a private repository named `LEOOSRUNTIME` under the configured GitHub owner.
+2. Push the workflow and README from the separate `LEOOSRUNTIME` folder to the private repository's `main` branch.
 3. Install the LeonardX GitHub App on the private repository with Metadata: read and Actions: write permissions.
 4. Add repository Actions secrets: `LEONARDX_BASE_URL=https://leoos-omega.vercel.app` and `CRON_SECRET` (same random 32+ character value configured on the LeonardX server).
 5. Configure LeonardX server environment:
    - `LEO_WORKSPACE_RUNTIME_PROVIDER=github_actions`
    - `LEO_WORKSPACE_GITHUB_OWNER=<GitHub owner>`
-   - `LEO_WORKSPACE_GITHUB_REPOSITORY=LEOOS-RUNTIME`
+   - `LEO_WORKSPACE_GITHUB_REPOSITORY=LEOOSRUNTIME`
    - `LEO_WORKSPACE_GITHUB_WORKFLOW=workspace-runtime.yml`
    - `LEO_WORKSPACE_GITHUB_REF=<private repo default branch>`
    - `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_APP_INSTALLATION_ID`

@@ -31,6 +31,6 @@ export async function GET() {
     mobileApp: { eligiblePlans: entitledPlans('LEONARDX_MOBILE_APP_PLANS'), provider: 'Expo/EAS', configured: Boolean(process.env.EXPO_TOKEN?.trim()), projectLinkRequired: true },
     game: { eligiblePlans: entitledPlans('LEONARDX_GAME_PLANS'), provider: 'Godot', configured: godotReady, presets: godotReady ? presets : [] },
     standardMonthlyExcluded: true,
-    creditPolicy: 'Cloud builds consume the existing monthly build allowance. No separate LeonardX credit prices are configured.',
+    creditPolicy: 'Cloud builds consume the existing monthly build allowance. No separate Braverton credit prices are configured.',
   }, { headers: { 'Cache-Control': 'no-store, max-age=0' } });
 }

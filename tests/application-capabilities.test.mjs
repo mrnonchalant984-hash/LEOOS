@@ -29,7 +29,7 @@ test('capability configuration is boolean and never contains configured secret v
     GITHUB_TOKEN: 'private-github-token-value',
     VERCEL_TOKEN: 'private-vercel-token-value',
     LEO_WORKSPACE_GITHUB_OWNER: 'example-owner',
-    LEO_WORKSPACE_GITHUB_REPOSITORY: 'LEOOS-RUNTIME',
+    LEO_WORKSPACE_GITHUB_REPOSITORY: 'LEOOSRUNTIME',
   });
   const serialized = JSON.stringify(catalog);
   for (const secret of ['private-expo-token-value', 'private-godot-token-value', 'private-github-token-value', 'private-vercel-token-value']) {

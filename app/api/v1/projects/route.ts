@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
     const type = typeof body.type === 'string' ? body.type.trim() : 'web_app';
     const allowedTypes: ProjectType[] = ['website', 'web_app', 'saas', 'mobile_app', 'game'];
     if (!allowedTypes.includes(type as ProjectType)) {
-      return apiResponse({ error: { code: 'VALIDATION_ERROR', message: 'type must be a supported LeonardX project type.' }, request_id: auth.requestId }, 400, auth.requestId);
+      return apiResponse({ error: { code: 'VALIDATION_ERROR', message: 'type must be a supported Braverton project type.' }, request_id: auth.requestId }, 400, auth.requestId);
     }
     const db = adminSupabase();
     const { data: profile, error: profileError } = await db.from('profiles').select('role,email').eq('id', auth.userId).maybeSingle();

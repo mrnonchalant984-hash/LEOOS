@@ -1,7 +1,7 @@
 import { createPublicMetadata } from '@/lib/seo';
 export const metadata = createPublicMetadata({
-  title: "LeonardX Tutorials",
-  description: "Browse walkthroughs for using LeonardX across website projects, AI-assisted development, templates and developer tools.",
+  title: "Braverton Tutorials",
+  description: "Browse walkthroughs for using Braverton across website projects, AI-assisted development, templates and developer tools.",
   path: "/tutorials",
   type: "website",
 });

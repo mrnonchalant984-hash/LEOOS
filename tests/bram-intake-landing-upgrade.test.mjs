@@ -9,7 +9,7 @@ const intake = read('../app/api/bram/website-intake/route.ts');
 const chat = read('../app/api/chat/route.ts');
 const widget = read('../components/LEOWidget.tsx');
 const entry = read('../components/AppWorkspaceEntry.tsx');
-const landing = read('../app/page.tsx');
+const landing = read('../components/BravertonLandingExperience.tsx');
 const hero = read('../components/BravertonLandingHero.tsx');
 
 test('Bram prompt supports inferred intake defaults and bypasses intake for direct engineering help', () => {
@@ -50,7 +50,7 @@ test('workspace client binds created project into state and URL, and persists th
 });
 
 test('landing page has clear product positioning, interactive starter prompts and six consolidated sections', () => {
-  assert.match(landing, /Braverton — AI Software Creation & Developer Workspace/);
+  assert.match(read('../app/page.tsx'), /Braverton — AI Software Creation & Developer Workspace/);
   assert.match(landing, /From a clear brief to software you can keep improving/);
   assert.match(landing, /Interactive preview/);
   assert.match(landing, /Hands-on services/);

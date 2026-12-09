@@ -14,7 +14,7 @@ export async function dispatchPrivateRuntimeJob(input: {
   const maxBytes = input.maxBytes ?? 4 * 1024 * 1024;
   if (!input.archive.length || input.archive.length > maxBytes) throw new Error(`Runtime payload must be between 1 byte and ${maxBytes} bytes.`);
   const owner = (process.env.LEO_WORKSPACE_GITHUB_OWNER || 'mrnonchalant984-hash').trim();
-  const repository = (process.env.LEO_WORKSPACE_GITHUB_REPOSITORY || 'LEOOS-RUNTIME').trim();
+  const repository = (process.env.LEO_WORKSPACE_GITHUB_REPOSITORY || 'LEOOSRUNTIME').trim();
   const workflow = (process.env.LEO_WORKSPACE_GITHUB_WORKFLOW || 'workspace-runtime.yml').trim();
   const ref = (process.env.LEO_WORKSPACE_GITHUB_REF || 'main').trim();
   const secret = process.env.CRON_SECRET || '';

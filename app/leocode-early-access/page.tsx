@@ -59,7 +59,7 @@ export default function LeoCodeEarlyAccessPage() {
       <header className="max-w-3xl">
         <p className="text-xs font-bold uppercase tracking-[.2em] text-[var(--gold)]">Founders programme</p>
         <h1 className="mt-4 text-4xl font-black leading-tight sm:text-6xl">LeoCode Founders Early Access</h1>
-        <p className="mt-5 text-base leading-7 text-zinc-400">Connect LeoCode with your existing LeonardX account and redeem an official invitation for 60 days of eligible access.</p>
+        <p className="mt-5 text-base leading-7 text-zinc-400">Connect LeoCode with your existing Braverton account and redeem an official invitation for 60 days of eligible access.</p>
       </header>
       <div className="mt-10 grid gap-5 md:grid-cols-3">
         <article className="rounded-2xl border border-white/10 bg-white/[.035] p-5"><Clock3 className="text-[var(--gold)]"/><h2 className="mt-4 font-bold">60 days</h2><p className="mt-2 text-sm leading-6 text-zinc-400">Starts when your invitation is successfully redeemed; expiry is enforced server-side.</p></article>
@@ -70,8 +70,8 @@ export default function LeoCodeEarlyAccessPage() {
         {!signedIn ? (
           <div>
             <h2 className="text-xl font-bold">Sign in to continue</h2>
-            <p className="mt-2 text-sm leading-6 text-zinc-400">Registration is linked to your verified LeonardX account. We do not create a second account or ask for your password here.</p>
-            <Link href="/auth?next=%2Fleocode-early-access" className="mt-5 inline-flex rounded-xl bg-[var(--gold)] px-5 py-3 font-bold text-black">Sign in to LeonardX</Link>
+            <p className="mt-2 text-sm leading-6 text-zinc-400">Registration is linked to your verified Braverton account. We do not create a second account or ask for your password here.</p>
+            <Link href="/auth?next=%2Fleocode-early-access" className="mt-5 inline-flex rounded-xl bg-[var(--gold)] px-5 py-3 font-bold text-black">Sign in to Braverton</Link>
           </div>
         ) : status?.access?.active ? (
           <div role="status">
@@ -82,7 +82,7 @@ export default function LeoCodeEarlyAccessPage() {
         ) : status?.registered ? (
           <div role="status">
             <h2 className="text-xl font-bold">Registration status: {status.registrationStatus}</h2>
-            <p className="mt-2 text-sm text-zinc-400">This account has already redeemed or registered. If access should still be active, contact LeonardX support.</p>
+            <p className="mt-2 text-sm text-zinc-400">This account has already redeemed or registered. If access should still be active, contact Braverton support.</p>
           </div>
         ) : (
           <form onSubmit={redeem}>

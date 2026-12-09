@@ -73,7 +73,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Request origin is invalid.' }, { status: 403 });
   }
   const auth = await getProfile(request);
-  if (!auth) return NextResponse.json({ error: 'Sign in to add a document to Leo Chat.' }, { status: 401 });
+  if (!auth) return NextResponse.json({ error: 'Sign in to add a document to Bram chat.' }, { status: 401 });
   const limited = await enforceUserRateLimit(auth.user.id, 'leo-chat-document-upload', 10, 60);
   if (limited) return limited;
   try {
@@ -97,7 +97,7 @@ export async function POST(request: NextRequest) {
     }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'The document could not be read.';
-    console.error('Leo Chat document upload failed', { userId: auth.user.id, message });
+    console.error('Bram chat document upload failed', { userId: auth.user.id, message });
     const status = /private storage|asset record/i.test(message) ? 502 : 422;
     return NextResponse.json({ error: message }, { status });
   }
@@ -181,7 +181,7 @@ export async function PUT(request: NextRequest) {
       if (cleanup.error) console.error('Generated chat document cleanup failed', { userId: auth.user.id, assetId: uploaded.id, error: cleanup.error.message });
     }
     const message = error instanceof Error ? error.message : 'The document could not be created.';
-    console.error('Leo Chat document creation failed', { userId: auth.user.id, message });
+    console.error('Bram chat document creation failed', { userId: auth.user.id, message });
     return NextResponse.json({ error: 'The downloadable document could not be created. Try again.' }, { status: 500 });
   }
 }

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getMissingGeneratedSiteFiles } from '@/lib/builders/site-validation';
 import { getProfile, adminSupabase, isPlatformOwner } from '@/lib/auth';
 import { authenticateApiKey } from '@/lib/api-auth';
 import { getDefaultTextModel } from '@/lib/ai/model-catalog';
@@ -27,13 +28,8 @@ type GeneratedFile = { path: string; content: string };
 type GeneratedSite = { files: GeneratedFile[]; missingRequirements?: string[] };
 
 function validateGeneratedSite(site: GeneratedSite, chatbot: boolean) {
-  const paths = new Set((site.files || []).map(f => f.path.replace(/^\//, '')));
-  const required = ['package.json', 'app/layout.tsx', 'app/page.tsx', 'app/admin/page.tsx', 'app/sitemap.ts', 'app/robots.ts'];
-  if (chatbot) required.push('app/api/chat/route.ts');
-  return required.filter(p => !paths.has(p));
-}
-
-  async function waitForVercelDeployment(id: string, token: string | undefined, timeoutMs = 180000, onState?: (state: string) => Promise<void>) {
+  return getMissingGeneratedSiteFiles(site.files || [], chatbot);
+}  async function waitForVercelDeployment(id: string, token: string | undefined, timeoutMs = 180000, onState?: (state: string) => Promise<void>) {
   const started = Date.now();
     let previousState = '';
   while (Date.now() - started < timeoutMs) {
@@ -425,7 +421,7 @@ export async function POST(req: NextRequest) {
     } else {
       const primaryModel = process.env.LEO_BUILD_MODEL?.trim() || getDefaultTextModel('chat');
       const fallbackModel = getSafeFallbackModel(primaryModel, process.env.LEO_FALLBACK_MODEL?.trim());
-      const baseSystem = 'Generate a coherent, tailored, production-oriented Next.js App Router website from the user’s requirements. Do not use a generic one-page template when the brief calls for a real multi-page product. Return ONLY JSON: {"files":[{"path":"...","content":"..."}],"missingRequirements":["..."]}. Follow the requested brand, design system, navigation, pages, content hierarchy, responsive behavior and accessibility requirements. Do not invent client facts. Use clearly marked placeholders only where the client has not supplied required assets, and list every missing asset in missingRequirements. The output MUST include package.json, app/layout.tsx, app/page.tsx, app/admin/page.tsx, app/sitemap.ts, app/robots.ts, secure server-side environment handling, a client-friendly admin area relevant to the selected website type, SEO metadata, and real error states. If chatbot is enabled, include app/api/chat/route.ts using only the client-owned AI credential. Never put secrets in NEXT_PUBLIC_* or source files.';
+      const baseSystem = 'Generate a coherent, tailored, production-oriented Next.js App Router website from the user’s requirements. Do not use a generic one-page template when the brief calls for a real multi-page product. Return ONLY JSON: {"files":[{"path":"...","content":"..."}],"missingRequirements":["..."]}. Follow the requested brand, design system, navigation, pages, content hierarchy, responsive behavior and accessibility requirements. Do not invent client facts. Use clearly marked placeholders only where the client has not supplied required assets, and list every missing asset in missingRequirements. The output MUST include package.json, app/layout.tsx, and app/page.tsx, with secure server-side environment handling, SEO metadata, responsive accessibility, and real error states. Add an admin area, sitemap route, robots route, or API routes only when the requested product actually needs them; do not generate unnecessary admin or API surfaces for a simple website. If chatbot is enabled, include app/api/chat/route.ts using only the client-owned AI credential. Never put secrets in NEXT_PUBLIC_* or source files.';
       const generateSite = async (userPrompt: string) => {
         const messages = [{ role: 'system' as const, content: baseSystem }, { role: 'user' as const, content: userPrompt }];
         let outcome = await generateWithExplicitFallback(primaryModel, fallbackModel, model => generateText({ model, messages, maxOutputTokens: 16000, temperature: 0.2 }));

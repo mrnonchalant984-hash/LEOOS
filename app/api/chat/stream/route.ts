@@ -49,7 +49,7 @@ const sanitizeBramOutput = (text: string, verifiedToolUrls: string[] = []) =>
 
 export async function POST(req: NextRequest) {
   const ctx = await getProfile(req);
-  if (!ctx) return NextResponse.json({ error: 'Sign in to use streamed Leo chat.' }, { status: 401 });
+  if (!ctx) return NextResponse.json({ error: 'Sign in to use streamed Bram chat.' }, { status: 401 });
   try {
     const quota = await enforceLeoCodeDailyQuota(ctx.user.id);
     if (quota.response) return quota.response;

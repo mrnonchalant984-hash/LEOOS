@@ -81,7 +81,7 @@ Then perform interactive VS Code acceptance:
 
 ## 5. LeonardX Work GitHub Actions runtime verification
 
-Create the private `LEOOS-RUNTIME` repository and copy its workflow from `LEOOS-RUNTIME/.github/workflows/workspace-runtime.yml`. Install the LeonardX GitHub App with Metadata: read and Actions: write. Configure `LEONARDX_BASE_URL` and `CRON_SECRET` as repository secrets and configure the matching server-side environment variables. Verify the repository is private, dispatch a harmless test workspace, confirm the run executes on a fresh GitHub-hosted runner, and confirm the job cannot access production secrets. Review logs for accidental project output disclosure. Do not enable Cloudflare until its replacement runtime is implemented and independently verified.
+Create the private `LEOOSRUNTIME` repository and copy its workflow from `LEOOSRUNTIME/.github/workflows/workspace-runtime.yml`. Install the LeonardX GitHub App with Metadata: read and Actions: write. Configure `LEONARDX_BASE_URL` and `CRON_SECRET` as repository secrets and configure the matching server-side environment variables. Verify the repository is private, dispatch a harmless test workspace, confirm the run executes on a fresh GitHub-hosted runner, and confirm the job cannot access production secrets. Review logs for accidental project output disclosure. Do not enable Cloudflare until its replacement runtime is implemented and independently verified.
 
 ## 6. Remote Supabase / RLS verification
 

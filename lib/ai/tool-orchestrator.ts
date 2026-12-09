@@ -10,6 +10,8 @@ import { listSkills, loadSkill, readSkillFile } from '@/lib/skills/registry';
 import { getModelProviderStatus } from '@/lib/ai/model-catalog';
 import { getAccountBuilderAvailability } from '@/lib/builders/account-availability';
 import { getLeoKnowledgeCacheStatus } from '@/lib/leo-knowledge';
+import { fetchPublicText } from '@/lib/public-site-fetch';
+import { extractHtmlTitle, publicResourceToMarkdown } from '@/lib/public-site-markdown';
 import { getPlanPriceNgn, type ProjectType } from '@/lib/pricing';
 import { getEffectiveUserPlan, planAllows } from '@/lib/plan-access';
 import { normalizeIdePath, validateIdeFiles } from '@/lib/ide-files';
@@ -27,7 +29,7 @@ type RemoteToolReference = {
   accessLevel: 'read' | 'write';
 };
 
-type LocalToolReference = { kind: 'run_agent' } | { kind: 'run_specialist_team' } | { kind: 'gmail_list_messages' } | { kind: 'gmail_get_message' } | { kind: 'gmail_send_message' } | { kind: 'list_projects' } | { kind: 'get_project_status' } | { kind: 'get_project_files' } | { kind: 'get_workspace_source_manifest' } | { kind: 'read_workspace_source_file' } | { kind: 'write_workspace_source_file' } | { kind: 'load_skill' } | { kind: 'read_skill_file' } | { kind: 'get_observability_events' } | { kind: 'get_provider_readiness' } | { kind: 'get_model_router_status' } | { kind: 'get_knowledge_cache_status' } | { kind: 'get_build_status' } | { kind: 'create_project_preview' } | { kind: 'get_project_preview_status' } | { kind: 'run_project_operation' } | { kind: 'get_project_operation_status' } | { kind: 'list_engineering_workflows' } | { kind: 'create_engineering_workflow' } | { kind: 'get_engineering_workflow' } | { kind: 'advance_engineering_workflow' } | { kind: 'cancel_engineering_workflow' } | { kind: 'create_project' } | { kind: 'save_website_intake' } | { kind: 'create_website_from_intake' } | { kind: 'save_project_files' } | { kind: 'build_and_deploy_project' } | { kind: 'github_repository_tree' } | { kind: 'github_read_file' } | { kind: 'github_commit_status' } | { kind: 'github_commit_files' } | { kind: 'github_create_repository' } | { kind: 'github_create_branch' } | { kind: 'github_create_file' } | { kind: 'github_compare_refs' } | { kind: 'github_pull_request_details' } | { kind: 'github_pull_request_files' } | { kind: 'github_actions_runs' } | { kind: 'web_research' } | { kind: 'publish_browser_game' } | { kind: 'bram_computer_use' } | { kind: 'bram_computer_use_status' } | { kind: 'bram_computer_use_history' } | { kind: 'get_my_account_billing' } | { kind: 'list_braverton_prices' } | { kind: 'get_platform_status' } | { kind: 'vercel_deployment_status' } | { kind: 'vercel_deployment_logs' } | { kind: 'vercel_project_settings' } | { kind: 'vercel_update_project_settings' } | { kind: 'vercel_promote_deployment' } | { kind: 'vercel_rollback_deployment' } | { kind: 'vercel_create_project' } | { kind: 'vercel_deploy_git_repo' } | { kind: 'vercel_delete_deployment' } | { kind: 'supabase_inspect_schema' } | { kind: 'supabase_list_migrations' } | { kind: 'supabase_apply_migration' } | { kind: 'bram_calendar_list_events' } | { kind: 'bram_calendar_create_event' } | { kind: 'bram_calendar_update_event' } | { kind: 'bram_calendar_delete_event' } | { kind: 'bram_reminder_list' } | { kind: 'bram_reminder_create' } | { kind: 'bram_reminder_cancel' } | { kind: 'get_project_integrations' };
+type LocalToolReference = { kind: 'fetch_public_url' } | { kind: 'report_execution_plan' } | { kind: 'run_agent' } | { kind: 'run_specialist_team' } | { kind: 'gmail_list_messages' } | { kind: 'gmail_get_message' } | { kind: 'gmail_send_message' } | { kind: 'list_projects' } | { kind: 'get_project_status' } | { kind: 'get_project_files' } | { kind: 'get_workspace_source_manifest' } | { kind: 'read_workspace_source_file' } | { kind: 'write_workspace_source_file' } | { kind: 'load_skill' } | { kind: 'read_skill_file' } | { kind: 'get_observability_events' } | { kind: 'get_provider_readiness' } | { kind: 'get_model_router_status' } | { kind: 'get_knowledge_cache_status' } | { kind: 'get_build_status' } | { kind: 'create_project_preview' } | { kind: 'get_project_preview_status' } | { kind: 'run_project_operation' } | { kind: 'get_project_operation_status' } | { kind: 'list_engineering_workflows' } | { kind: 'create_engineering_workflow' } | { kind: 'get_engineering_workflow' } | { kind: 'advance_engineering_workflow' } | { kind: 'cancel_engineering_workflow' } | { kind: 'create_project' } | { kind: 'save_website_intake' } | { kind: 'create_website_from_intake' } | { kind: 'save_project_files' } | { kind: 'build_and_deploy_project' } | { kind: 'github_repository_tree' } | { kind: 'github_read_file' } | { kind: 'github_commit_status' } | { kind: 'github_commit_files' } | { kind: 'github_create_repository' } | { kind: 'github_create_branch' } | { kind: 'github_create_file' } | { kind: 'github_compare_refs' } | { kind: 'github_pull_request_details' } | { kind: 'github_pull_request_files' } | { kind: 'github_actions_runs' } | { kind: 'web_research' } | { kind: 'publish_browser_game' } | { kind: 'bram_computer_use' } | { kind: 'bram_computer_use_status' } | { kind: 'bram_computer_use_history' } | { kind: 'get_my_account_billing' } | { kind: 'list_braverton_prices' } | { kind: 'get_platform_status' } | { kind: 'vercel_deployment_status' } | { kind: 'vercel_deployment_logs' } | { kind: 'vercel_project_settings' } | { kind: 'vercel_update_project_settings' } | { kind: 'vercel_promote_deployment' } | { kind: 'vercel_rollback_deployment' } | { kind: 'vercel_create_project' } | { kind: 'vercel_deploy_git_repo' } | { kind: 'vercel_delete_deployment' } | { kind: 'supabase_inspect_schema' } | { kind: 'supabase_list_migrations' } | { kind: 'supabase_apply_migration' } | { kind: 'bram_calendar_list_events' } | { kind: 'bram_calendar_create_event' } | { kind: 'bram_calendar_update_event' } | { kind: 'bram_calendar_delete_event' } | { kind: 'bram_reminder_list' } | { kind: 'bram_reminder_create' } | { kind: 'bram_reminder_cancel' } | { kind: 'get_project_integrations' };
 type ToolReference = RemoteToolReference | LocalToolReference;
 
 function schemaObject(input: unknown, depth = 0): Record<string, unknown> | null {
@@ -184,6 +186,16 @@ async function waitForBrowserJobInChat(request: Request, jobId: string, maxWaitM
 }
 
 const localTools: Array<{ name: string; description: string; inputSchema: Record<string, unknown> }> = [
+  {
+    name: 'fetch_public_url',
+    description: 'Safely fetch and extract readable text from a public HTTP(S) webpage or text resource for URL research. Uses Braverton DNS-pinned fetching with private-network, redirect, size and timeout protections. Use before answering research questions about a pasted URL; this is read-only and does not click or submit forms.',
+    inputSchema: { type: 'object', properties: { url: { type: 'string', minLength: 8, maxLength: 2048 } }, required: ['url'], additionalProperties: false },
+  },
+  {
+    name: 'report_execution_plan',
+    description: 'For a workspace or build task, report a concise ordered plan before any file writes or build operations. This displays the actual plan in the user’s live execution feed; it does not claim work has started or completed.',
+    inputSchema: { type: 'object', properties: { summary: { type: 'string', minLength: 3, maxLength: 320 }, steps: { type: 'array', maxItems: 6, items: { type: 'string', minLength: 2, maxLength: 140 } } }, required: ['summary', 'steps'], additionalProperties: false },
+  },
   {
     name: 'list_projects',
     description: 'Read project names, types, statuses, and progress belonging to this account.',
@@ -566,6 +578,29 @@ export async function createUserAssistantTools(
     const reference = references.get(name);
     if (!reference) return { text: 'That tool is not available for this account.', isError: true };
     if (signal?.aborted) return { text: 'Agent execution timed out or was cancelled. No tool call was started.', isError: true };
+    if (reference.kind === 'fetch_public_url') {
+      const rawUrl = typeof args.url === 'string' ? args.url.trim() : '';
+      if (!rawUrl) return { text: 'Provide a public HTTP(S) URL to research.', isError: true };
+      try {
+        const fetched = await fetchPublicText(rawUrl);
+        const contentType = String(fetched.headers['content-type'] || '');
+        const markdown = publicResourceToMarkdown(fetched.html, contentType);
+        const isHtml = contentType.toLowerCase().includes('text/html') || contentType.toLowerCase().includes('application/xhtml+xml');
+        const title = isHtml ? extractHtmlTitle(fetched.html) : '';
+        if (!markdown) return { text: 'The public page loaded but contained no readable text.', isError: true };
+        return { text: JSON.stringify({ status: fetched.status, url: fetched.url, title, content_type: contentType, markdown }) };
+      } catch (error) {
+        return { text: error instanceof Error ? error.message : 'The public URL could not be fetched safely.', isError: true };
+      }
+    }
+    if (reference.kind === 'report_execution_plan') {
+      const summary = typeof args.summary === 'string' ? args.summary.trim().slice(0, 320) : '';
+      const steps = Array.isArray(args.steps)
+        ? args.steps.filter((value): value is string => typeof value === 'string').map(value => value.trim().slice(0, 140)).filter(Boolean).slice(0, 6)
+        : [];
+      if (summary.length < 3 || steps.length === 0) return { text: 'Provide a concise plan summary and at least one ordered implementation step.', isError: true };
+      return { text: JSON.stringify({ status: 'plan_recorded', summary, steps, message: 'Execution plan displayed to the user. Continue with the approved task and report actual tool results.' }) };
+    }
     if (reference.kind === 'run_agent') {
       if (!options?.request || !options.allowAgentExecution) return { text: 'Agent execution is not enabled for this request.', isError: true };
       const task = typeof args.task === 'string' ? args.task.trim().slice(0, 12_000) : '';

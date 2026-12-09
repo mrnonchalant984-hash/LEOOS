@@ -4,8 +4,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ChevronRight, Download, FileCode2, FolderDown, Play, Save, TerminalSquare, Upload } from 'lucide-react';
 import CloudBuildPanel from '@/components/ide/CloudBuildPanel';
+import { WorkspaceRuntimePanel } from '@/components/ide/WorkspaceRuntimePanel';
 import { LivePreviewFrame } from '@/components/engineering/LivePreviewFrame';
 import { WorkspaceBuilderSplit } from '@/components/ide/WorkspaceBuilderSplit';
+import { WorkspaceRevisionHistory } from '@/components/ide/WorkspaceRevisionHistory';
+import { WorkspaceGitHubSync } from '@/components/ide/WorkspaceGitHubSync';
 import { PaystackIntegrationGenerator } from '@/components/ide/PaystackIntegrationGenerator';
 import { GitHubRepositoryImporter } from '@/components/ide/GitHubRepositoryImporter';
 import { LEOWidget } from '@/components/LEOWidget';
@@ -33,7 +36,7 @@ export default function WebIde({ workspaceId, initialSessionId = '' }: { workspa
   const [selected, setSelected] = useState('');
   const [fileSearch, setFileSearch] = useState('');
   const [terminalInput, setTerminalInput] = useState('help');
-  const [terminal, setTerminal] = useState<TerminalLine[]>([{ kind: 'output', text: 'LEO workspace console · safe preview mode\nType "help" to see available commands.' }]);
+  const [terminal, setTerminal] = useState<TerminalLine[]>([{ kind: 'output', text: 'Braverton preview console · safe, non-executing mode\nType "help" to inspect saved project files. Real build and test jobs are available above.' }]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -274,7 +277,7 @@ export default function WebIde({ workspaceId, initialSessionId = '' }: { workspa
     const [verb, ...args] = command.split(/\s+/);
     let output = '';
     let kind: TerminalLine['kind'] = 'output';
-    if (verb === 'help') output = 'Workspace commands: help, ls, find <filename-fragment>, cat <path>, clear\nEdit and save files here. Arbitrary shell commands are disabled for workspace safety.';
+    if (verb === 'help') output = 'Preview-console commands: help, ls, find <filename-fragment>, cat <path>, clear\nThis is not a system shell. Use Real execution runtime above for actual install, test, typecheck, lint and build jobs.';
     else if (verb === 'ls') output = filePaths.length ? filePaths.join('\n') : 'No project files yet.';
     else if (verb === 'find') {
       const needle = args.join(' ').toLowerCase();
@@ -298,12 +301,14 @@ export default function WebIde({ workspaceId, initialSessionId = '' }: { workspa
   return <main className="min-h-[calc(100vh-140px)] bg-[#090a0c] px-3 py-5 text-white sm:px-6">
     <header className="mx-auto mb-4 flex max-w-[1600px] flex-wrap items-center justify-between gap-3">
       <div><div className="flex items-center gap-2 text-xs text-white/45"><Link href="/dashboard" className="hover:text-white">Dashboard</Link><ChevronRight size={13}/><span>Web IDE</span></div><h1 className="mt-1 text-xl font-semibold">{workspace?.project_name || 'Workspace'}</h1></div>
-      <div className="flex flex-wrap items-center gap-2"><span className="rounded border border-white/10 px-2 py-1 text-xs text-white/55">{workspace?.status || 'Workspace'}</span><select aria-label="Import source" value={importSource} onChange={event => setImportSource(event.target.value as 'zip' | 'github')} className="rounded-md border border-white/15 bg-[#101114] px-2 py-2 text-xs text-white"><option value="zip">ZIP archive</option><option value="github">GitHub repository</option></select>{importSource === 'zip' ? <><input ref={importInputRef} type="file" accept=".zip,application/zip,application/x-zip-compressed" className="sr-only" aria-label="Choose a ZIP archive to import" onChange={event => { const file = event.target.files?.[0]; if (file) void importWorkspaceArchive(file); }} /><button type="button" onClick={() => importInputRef.current?.click()} disabled={importing || isDirty || saving} className="inline-flex items-center gap-2 rounded-md border border-white/15 px-3 py-2 text-sm text-white hover:bg-white/5 disabled:opacity-50"><Upload size={15}/>{importing ? 'Importing…' : 'Import ZIP'}</button></> : <><input aria-label="Public GitHub repository URL" value={githubRepositoryUrl} onChange={event => setGithubRepositoryUrl(event.target.value)} placeholder="https://github.com/owner/repo" className="w-44 rounded-md border border-white/15 bg-black/20 px-2 py-2 text-xs text-white outline-none focus:border-[#d7aa70]/60" /><button type="button" onClick={() => void importGitHubRepository()} disabled={importing || !githubRepositoryUrl.trim()} className="inline-flex items-center gap-2 rounded-md border border-white/15 px-3 py-2 text-sm text-white hover:bg-white/5 disabled:opacity-50">{importing ? 'Importing…' : 'Import repo'}</button></>}<span className={`text-xs ${isDirty ? 'text-amber-300' : 'text-emerald-300'}`}>{isDirty ? 'Unsaved changes' : 'All changes saved'}</span><GitHubRepositoryImporter workspaceId={workspaceId} disabled={isDirty || saving || importing} /><a href={exportUrl()} onClick={blockUnsavedExport} aria-disabled={isDirty} className={`inline-flex items-center gap-2 rounded-md border border-white/15 px-3 py-2 text-sm text-white hover:bg-white/5 ${isDirty ? 'cursor-not-allowed opacity-45' : ''}`}><Download size={15}/>Download project ZIP</a><button onClick={() => void saveFiles()} disabled={saving || !isDirty} className="inline-flex items-center gap-2 rounded-md bg-[#d7aa70] px-3 py-2 text-sm font-medium text-black disabled:opacity-60"><Save size={15}/>{saving ? 'Saving…' : 'Save files'}</button></div>
+      <div className="flex flex-wrap items-center gap-2"><span className="rounded border border-white/10 px-2 py-1 text-xs text-white/55">{workspace?.status || 'Workspace'}</span><select aria-label="Import source" value={importSource} onChange={event => setImportSource(event.target.value as 'zip' | 'github')} className="rounded-md border border-white/15 bg-[#101114] px-2 py-2 text-xs text-white"><option value="zip">ZIP archive</option><option value="github">GitHub repository</option></select>{importSource === 'zip' ? <><input ref={importInputRef} type="file" accept=".zip,application/zip,application/x-zip-compressed" className="sr-only" aria-label="Choose a ZIP archive to import" onChange={event => { const file = event.target.files?.[0]; if (file) void importWorkspaceArchive(file); }} /><button type="button" onClick={() => importInputRef.current?.click()} disabled={importing || isDirty || saving} className="inline-flex items-center gap-2 rounded-md border border-white/15 px-3 py-2 text-sm text-white hover:bg-white/5 disabled:opacity-50"><Upload size={15}/>{importing ? 'Importing…' : 'Import ZIP'}</button></> : <><input aria-label="Public GitHub repository URL" value={githubRepositoryUrl} onChange={event => setGithubRepositoryUrl(event.target.value)} placeholder="https://github.com/owner/repo" className="w-44 rounded-md border border-white/15 bg-black/20 px-2 py-2 text-xs text-white outline-none focus:border-[#d7aa70]/60" /><button type="button" onClick={() => void importGitHubRepository()} disabled={importing || !githubRepositoryUrl.trim()} className="inline-flex items-center gap-2 rounded-md border border-white/15 px-3 py-2 text-sm text-white hover:bg-white/5 disabled:opacity-50">{importing ? 'Importing…' : 'Import repo'}</button></>}<span className={`text-xs ${isDirty ? 'text-amber-300' : 'text-emerald-300'}`}>{isDirty ? 'Unsaved changes' : 'All changes saved'}</span><GitHubRepositoryImporter workspaceId={workspaceId} disabled={isDirty || saving || importing} /><WorkspaceGitHubSync workspaceId={workspaceId} disabled={isDirty || saving || importing} /><WorkspaceRevisionHistory workspaceId={workspaceId} onRestored={async () => { await loadWorkspace(); setTerminal(lines => [...lines, { kind: 'output', text: 'Workspace restored from saved history.' }]); }} /><a href={exportUrl()} onClick={blockUnsavedExport} aria-disabled={isDirty} className={`inline-flex items-center gap-2 rounded-md border border-white/15 px-3 py-2 text-sm text-white hover:bg-white/5 ${isDirty ? 'cursor-not-allowed opacity-45' : ''}`}><Download size={15}/>Download project ZIP</a><button onClick={() => void saveFiles()} disabled={saving || !isDirty} className="inline-flex items-center gap-2 rounded-md bg-[#d7aa70] px-3 py-2 text-sm font-medium text-black disabled:opacity-60"><Save size={15}/>{saving ? 'Saving…' : 'Save files'}</button></div>
     </header>
+    <WorkspaceRuntimePanel workspaceId={workspaceId} />
     <CloudBuildPanel projectId={workspaceId} projectType={workspace?.type || null} />
     <WorkspaceBuilderSplit
       projectId={workspaceId}
       projectName={workspace?.project_name || 'Workspace'}
+      workspaceFiles={files}
       previewUrl={preview?.status === 'deployed' ? preview.deployment_url : null}
       previewError={previewError || (preview?.status === 'failed' ? 'The latest preview build failed. Review the build status and ask Bram to repair the project.' : '')}
       initialSessionId={initialSessionId}
@@ -362,10 +367,10 @@ export default function WebIde({ workspaceId, initialSessionId = '' }: { workspa
           <div className="flex min-h-[50vh] min-w-0 flex-col"><div className="flex h-10 items-center gap-2 border-b border-white/10 px-4 font-mono text-xs text-white/55"><span className="truncate">{selected || 'No file selected'}</span>{selected && /\.json$/i.test(selected) && <button onClick={formatSelectedFile} className="ml-auto rounded px-2 py-1 hover:bg-white/10">Format JSON</button>}</div>{selected ? <textarea aria-label={`Edit ${selected}`} spellCheck={false} value={files[selected] || ''} onChange={event => setFiles(previous => ({ ...previous, [selected]: event.target.value }))} className="min-h-[48vh] flex-1 resize-y bg-transparent p-4 font-mono text-[13px] leading-6 text-[#e6e7e9] outline-none focus:ring-1 focus:ring-inset focus:ring-[#d7aa70]/40" /> : <div className="grid flex-1 place-items-center p-8 text-center text-sm text-white/40">Choose a project file to start editing.</div>}</div>
         </div>
       </div>
-      <aside aria-label="Leo chat and workspace terminal" className="flex min-h-[45vh] min-w-0 flex-col overflow-hidden bg-[#0b0c0e]">
+      <aside aria-label="Bram chat and workspace preview console" className="flex min-h-[45vh] min-w-0 flex-col overflow-hidden bg-[#0b0c0e]">
         <div className="flex h-11 shrink-0 items-center gap-2 border-b border-white/10 px-3 text-xs text-white/60">
-          <button type="button" onClick={() => setRightPanel('leo')} aria-pressed={rightPanel === 'leo'} className={`rounded-md px-3 py-2 font-semibold ${rightPanel === 'leo' ? 'bg-white/10 text-white' : 'text-white/45 hover:text-white'}`}>Leo chat</button>
-          <button type="button" onClick={() => setRightPanel('terminal')} aria-pressed={rightPanel === 'terminal'} className={`rounded-md px-3 py-2 font-semibold ${rightPanel === 'terminal' ? 'bg-white/10 text-white' : 'text-white/45 hover:text-white'}`}>Terminal</button>
+          <button type="button" onClick={() => setRightPanel('leo')} aria-pressed={rightPanel === 'leo'} className={`rounded-md px-3 py-2 font-semibold ${rightPanel === 'leo' ? 'bg-white/10 text-white' : 'text-white/45 hover:text-white'}`}>Bram chat</button>
+          <button type="button" onClick={() => setRightPanel('terminal')} aria-pressed={rightPanel === 'terminal'} className={`rounded-md px-3 py-2 font-semibold ${rightPanel === 'terminal' ? 'bg-white/10 text-white' : 'text-white/45 hover:text-white'}`}>Preview console</button>
           <span className="ml-auto rounded bg-white/5 px-2 py-1 text-[10px] uppercase tracking-wide">{rightPanel === 'leo' ? '35% assistant' : 'Safe mode'}</span>
         </div>
         {rightPanel === 'leo' ? (

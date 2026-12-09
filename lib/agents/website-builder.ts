@@ -138,6 +138,9 @@ PHASE 6 — TEST AND REPAIR
   application server.
 - Inspect actual command output. Fix actionable source errors, save the fixes,
   rerun the failed checks, and refresh the preview after source changes.
+- Allow at most two automatic repair attempts for one failed build/check cycle.
+  After the second failed repair, stop, preserve the latest diagnostics, and show
+  a clear error with a user-triggered Fix with Bram action. Never loop indefinitely.
 - Test route/link integrity, form validation, responsive layouts, accessibility
   basics, and runtime errors where supported by the tools.
 - Distinguish passed, failed, skipped, and unavailable checks. Never fabricate
