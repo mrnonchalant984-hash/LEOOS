@@ -8,7 +8,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 type Context = { params: Promise<{ id: string }> };
-const allowed = new Set(['inspect', 'install', 'test', 'typecheck', 'lint', 'build', 'git_status', 'git_diff']);
+const allowed = new Set(['inspect', 'install', 'test', 'typecheck', 'lint', 'build', 'framework_build', 'framework_test', 'framework_check', 'git_status', 'git_diff']);
 
 export async function POST(req: NextRequest, { params }: Context) {
   const auth = await getProfile(req);
