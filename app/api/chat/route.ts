@@ -1,4 +1,5 @@
 import { recordAiUsageFinancials } from '@/lib/ai/usage-financials';
+import { captureConversationMemories } from '@/lib/bram/memory-intelligence';
 import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from "next/server";
 import { getLeoSystemPrompt, LEO_PLAN_TERMINOLOGY } from "@/lib/leo-system-prompt";
@@ -126,10 +127,28 @@ function isPlatformWriteIntent(message: string) {
 
 export async function GET(req: NextRequest) {
   const sid = req.nextUrl.searchParams.get("session_id");
-  if (!sid) return NextResponse.json({ messages: [] });
+  const listRequested = req.nextUrl.searchParams.get("list") === "1";
   const ctx = await getProfile(req);
-  if (!ctx) return NextResponse.json({ messages: [] });
+  if (!ctx) return listRequested
+    ? NextResponse.json({ error: "Sign in required." }, { status: 401 })
+    : NextResponse.json({ messages: [] });
   const db = adminSupabase();
+  if (listRequested) {
+    const { data: chats, error } = await db.from("chats_v2")
+      .select("id,title,updated_at")
+      .eq("user_id", ctx.user.id)
+      .order("updated_at", { ascending: false })
+      .limit(50);
+    if (error) return NextResponse.json({ error: "Conversation history is temporarily unavailable." }, { status: 503 });
+    return NextResponse.json({
+      chats: (chats || []).map(chat => ({
+        id: chat.id,
+        title: chat.title || "New chat",
+        updatedAt: chat.updated_at ? new Date(chat.updated_at).getTime() : 0,
+      })),
+    }, { headers: { "Cache-Control": "private, no-store" } });
+  }
+  if (!sid || !/^[0-9a-f-]{36}$/i.test(sid)) return NextResponse.json({ messages: [] });
   const { data } = await db
     .from("chats_v2")
     .select("messages,session_metadata")
@@ -676,7 +695,7 @@ export async function POST(req: NextRequest) {
       }) +
       "\n";
     const memoryContext = memories.length
-      ? "\nUser-approved persistent memories:\n" +
+      ? "\nSaved account and project context (user-manageable):\n" +
         memories.map((m: any) => "- " + m.memory).join("\n")
       : "";
     // Reuse the existing curated knowledge base as lightweight lexical RAG.
@@ -1211,6 +1230,8 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
             .from("leo_memories")
             .insert({ user_id: ctx.user.id, memory, source: project_id ? "project" : "chat", project_id });
       }
+      await captureConversationMemories(db, ctx.user.id, message, "chat")
+        .catch(() => console.warn("Bram chat memory capture was skipped."));
       const persistedHistory = integrationCard && hasPriorIntegrationCard
         ? (history as Array<Record<string, unknown>>).map(item => item.role === 'assistant' && item.integrationCard ? { ...item, integrationCard } : item)
         : history;
