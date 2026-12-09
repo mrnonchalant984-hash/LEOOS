@@ -169,6 +169,38 @@ export default function BravertonLandingExperience() {
         <div className="rounded-[30px] border border-cyan-300/15 bg-gradient-to-br from-cyan-500/15 via-emerald-500/10 to-transparent p-8 sm:p-10"><span className="grid h-12 w-12 place-items-center rounded-2xl bg-cyan-300/15 text-cyan-100"><Zap size={22} /></span><h2 className="mt-7 text-3xl font-semibold tracking-tight">Built around real engineering.</h2><p className="mt-4 max-w-lg text-sm leading-7 text-slate-300/70">Plans, file changes, checks, browser evidence, integrations, and deployments stay grounded in actual project state—not simulated progress.</p><Link href="/pricing" className="mt-7 inline-flex items-center gap-2 text-sm font-semibold text-cyan-100">View plans <ArrowRight size={15} /></Link></div>
       </div></section>
 
+      <section id="capabilities" className="border-y border-white/10 bg-[#0d1427] px-5 py-20 sm:px-8 lg:px-12">
+        <div className="mx-auto max-w-[1440px]">
+          <div className="max-w-3xl">
+            <p className="text-[10px] font-bold uppercase tracking-[.22em] text-cyan-200">The connected platform</p>
+            <h2 className="mt-5 text-4xl font-semibold tracking-[-.055em] sm:text-5xl">From a clear brief to software you can keep improving.</h2>
+            <p className="mt-5 text-sm leading-7 text-slate-400 sm:text-base">Braverton brings creation, quality and delivery into one workspace, with tools that support the full software lifecycle.</p>
+          </div>
+          <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {[
+              ["AI images and mockups", "Explore visual directions and product concepts alongside your software work."],
+              ["Code review", "Review implementation quality, maintainability and potential risks."],
+              ["Hosting and custom domains", "Connect supported deployment and domain providers for delivery."],
+            ].map(([title, copy]) => <article key={title} className="rounded-2xl border border-white/10 bg-white/[.035] p-5"><h3 className="text-sm font-semibold text-white">{title}</h3><p className="mt-2 text-xs leading-6 text-slate-400">{copy}</p></article>)}
+          </div>
+          <div className="mt-10 grid gap-4 lg:grid-cols-2">
+            <article className="rounded-2xl border border-violet-300/15 bg-violet-300/[.05] p-6"><p className="text-[10px] font-bold uppercase tracking-[.2em] text-violet-200">Interactive preview</p><h3 className="mt-3 text-xl font-semibold text-white">See the work in context.</h3><p className="mt-2 text-sm leading-6 text-slate-400">The workspace keeps source files and preview surfaces connected while making clear that a preview is not a deployment.</p></article>
+            <article className="rounded-2xl border border-cyan-300/15 bg-cyan-300/[.05] p-6"><p className="text-[10px] font-bold uppercase tracking-[.2em] text-cyan-200">Hands-on services</p><h3 className="mt-3 text-xl font-semibold text-white">Additional engineering support.</h3><p className="mt-2 text-sm leading-6 text-slate-400">Bring in expert support for defined implementation, review or delivery needs when appropriate.</p></article>
+          </div>
+          <div className="mt-10 rounded-2xl border border-white/10 bg-white/[.025] p-6"><p className="text-[10px] font-bold uppercase tracking-[.2em] text-slate-400">Founder note</p><p className="mt-3 max-w-4xl text-sm leading-7 text-slate-300">Braverton is being built around a simple principle: software work should be understandable, connected and verifiable—from the first brief through ongoing improvement.</p></div>
+        </div>
+      </section>
+
+      <section id="common-questions" className="mx-auto max-w-[1100px] px-5 py-20 sm:px-8 lg:px-12">
+        <div className="max-w-2xl"><p className="text-[10px] font-bold uppercase tracking-[.22em] text-cyan-200">COMMON QUESTIONS</p><h2 className="mt-4 text-3xl font-semibold tracking-tight text-white sm:text-4xl">A few things to know about Braverton.</h2></div>
+        <div className="mt-8 grid gap-4 md:grid-cols-2">
+          <article className="rounded-2xl border border-white/10 bg-white/[.025] p-5"><h3 className="font-semibold text-white">What is Braverton?</h3><p className="mt-2 text-sm leading-6 text-slate-400">Braverton is an AI-assisted software creation workspace for planning, building, testing and managing projects.</p></article>
+          <article className="rounded-2xl border border-white/10 bg-white/[.025] p-5"><h3 className="font-semibold text-white">What does Bram do?</h3><p className="mt-2 text-sm leading-6 text-slate-400">Bram is the AI Software Architect that helps coordinate project planning and authorized engineering tasks.</p></article>
+          <article className="rounded-2xl border border-white/10 bg-white/[.025] p-5"><h3 className="font-semibold text-white">Can I connect my own tools?</h3><p className="mt-2 text-sm leading-6 text-slate-400">Yes. Supported integrations can connect source control, data, hosting, preview and payment workflows.</p></article>
+          <article className="rounded-2xl border border-white/10 bg-white/[.025] p-5"><h3 className="font-semibold text-white">Does a preview mean my app is live?</h3><p className="mt-2 text-sm leading-6 text-slate-400">No. Preview, build verification and production deployment are distinct steps with separate evidence.</p></article>
+        </div>
+      </section>
+
       <section className="px-5 pb-24 sm:px-8 lg:px-12 lg:pb-32"><div className="relative mx-auto max-w-[1440px] overflow-hidden rounded-[34px] border border-white/15 bg-gradient-to-br from-[#15516a] via-[#243a83] to-[#5c267d] p-8 shadow-[0_35px_120px_rgba(42,87,190,.2)] sm:p-12 lg:p-16"><div aria-hidden="true" className="absolute -right-20 -top-32 h-96 w-96 rounded-full border border-white/15 bg-white/[.04] blur-sm" /><div aria-hidden="true" className="absolute -bottom-48 left-1/3 h-96 w-96 rounded-full bg-fuchsia-400/20 blur-[90px]" /><div className="relative max-w-3xl"><p className="text-[10px] font-bold uppercase tracking-[.22em] text-cyan-100">Build what you imagine</p><h2 className="mt-5 text-4xl font-semibold tracking-[-.055em] sm:text-5xl lg:text-6xl">Your next product starts with one good idea.</h2><p className="mt-5 max-w-xl text-sm leading-7 text-white/75 sm:text-base">Bring the brief. Bram and your connected workspace can help turn it into a real, verifiable software project.</p><Link href="/app" className="mt-8 inline-flex items-center gap-2 rounded-full bg-white px-6 py-3.5 text-xs font-extrabold text-slate-950 shadow-xl transition hover:-translate-y-0.5 hover:bg-cyan-100">Start building with Bram <ArrowUpRight size={15} /></Link></div></div></section>
 
       <footer className="border-t border-white/10 px-5 py-8 sm:px-8 lg:px-12"><div className="mx-auto flex max-w-[1440px] flex-col gap-5 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between"><div><span className="font-bold text-white">braverton.</span><span className="ml-3">Build what you imagine.</span></div><div className="flex flex-wrap gap-5"><Link href="/about" className="hover:text-white">About</Link><Link href="/pricing" className="hover:text-white">Pricing</Link><Link href="/integrations" className="hover:text-white">Integrations</Link><Link href="/terms" className="hover:text-white">Terms</Link></div><span>© {new Date().getFullYear()} Braverton</span></div></footer>
