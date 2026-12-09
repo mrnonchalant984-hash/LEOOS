@@ -128,13 +128,13 @@ export function McpConnectionManager({ configuredLeonardXMcpUrl }: { configuredL
   return (
     <section className="mt-8 rounded-2xl border border-white/10 bg-white/[.03] p-5">
       <div className="mb-5 rounded-xl border border-violet-300/20 bg-violet-300/[.05] p-4">
-        <h3 className="font-semibold">Connect LeonardX to ChatGPT or Claude</h3>
+        <h3 className="font-semibold">Connect Braverton to ChatGPT or Claude</h3>
         <p className="mt-1 text-sm leading-6 text-zinc-300">
-          Add this LeonardX MCP endpoint in your AI assistant’s connector settings. Do not enter <code>chatgpt.com</code> or <code>claude.ai</code> in the remote-server form below; those are assistant websites, not MCP servers.
+          Add this Braverton MCP endpoint in your AI assistant’s connector settings. Do not enter <code>chatgpt.com</code> or <code>claude.ai</code> in the remote-server form below; those are assistant websites, not MCP servers.
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <code className="min-w-0 flex-1 break-all rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-sm text-zinc-100">
-            {leonardXMcpEndpoint || 'https://your-leonardx-domain.example/mcp'}
+            {leonardXMcpEndpoint || 'https://your-braverton-domain.example/mcp'}
           </code>
           <button
             type="button"
@@ -142,9 +142,9 @@ export function McpConnectionManager({ configuredLeonardXMcpUrl }: { configuredL
             onClick={() => void (async () => {
               try {
                 await navigator.clipboard.writeText(leonardXMcpEndpoint);
-                setNotice('LeonardX MCP endpoint copied. Add it in ChatGPT or Claude connector settings.');
+                setNotice('Braverton MCP endpoint copied. Add it in ChatGPT or Claude connector settings.');
               } catch {
-                setError('Copy failed. Select and copy the LeonardX MCP endpoint manually.');
+                setError('Copy failed. Select and copy the Braverton MCP endpoint manually.');
               }
             })()}
             className="rounded-lg border border-white/15 px-3 py-2 text-sm disabled:opacity-50"
@@ -158,9 +158,9 @@ export function McpConnectionManager({ configuredLeonardXMcpUrl }: { configuredL
       <div className="mb-5 rounded-xl border border-sky-300/20 bg-sky-300/[.05] p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="font-semibold">Browser automation provider</h3>
+            <h3 className="font-semibold">Browser automation</h3>
             <p className="mt-1 text-sm leading-6 text-zinc-300">
-              TinyFish is the configured remote MCP route for interactive website actions. Its hostname is allowlisted for outbound MCP requests, but that does not connect or authorize a user account.
+              Bram has a built-in, read-only browser runner on Braverton’s private, temporary GitHub Actions runtime. TinyFish is an optional external MCP provider for additional tools; its hostname being allowlisted does not connect or authorize a user account.
             </p>
           </div>
           <span className={tinyFishConnected ? 'rounded-full border border-emerald-400/30 px-3 py-1 text-xs text-emerald-300' : 'rounded-full border border-amber-300/30 px-3 py-1 text-xs text-amber-200'}>
@@ -168,9 +168,9 @@ export function McpConnectionManager({ configuredLeonardXMcpUrl }: { configuredL
           </span>
         </div>
         <ul className="mt-3 grid gap-2 text-xs leading-5 text-zinc-400">
-          <li>• Hosted computer-use browser sessions are disabled. BramChat must use this connected TinyFish MCP server for browser actions; it must not silently fall back to the disabled hosted browser agent.</li>
-          <li>• Connect the provider below to discover its tools. Each tool remains blocked until you approve it and choose read-only or write access.</li>
-          <li>• Write-capable website actions require explicit confirmation when executed. If TinyFish requires a bearer credential, enter it below; credentials are encrypted at rest.</li>
+          <li>• Built-in browser jobs use a fresh temporary runner, public-host allowlists and bounded read-only actions. They do not support persistent sessions, logins, credential entry, form submissions, payments, deletion or publishing.</li>
+          <li>• TinyFish is optional. Connect it below to discover its tools; each tool remains blocked until you approve it and choose read-only or write access.</li>
+          <li>• Any approved external MCP write tool still requires explicit confirmation when executed. If TinyFish requires a bearer credential, enter it below; credentials are encrypted at rest.</li>
         </ul>
         {tinyFishConnection && (
           <p className="mt-3 text-xs text-zinc-300">

@@ -46,10 +46,10 @@ export default function DonatePage() {
     <main className="mx-auto max-w-6xl px-4 py-14 sm:py-20">
       <div className="grid gap-8 lg:grid-cols-[1.05fr_.95fr] lg:items-center">
         <section>
-          <p className="text-xs font-bold uppercase tracking-[.2em] text-[var(--gold)]">Support LeonardX</p>
+          <p className="text-xs font-bold uppercase tracking-[.2em] text-[var(--gold)]">Support Braverton</p>
           <h1 className="mt-4 max-w-2xl text-4xl font-black leading-tight sm:text-6xl">Help build more useful AI tools for everyone.</h1>
           <p className="mt-6 max-w-xl text-base leading-7 text-zinc-400">
-            LeonardX is building an AI-powered workspace for creating software, learning, and getting work done.
+            Braverton is building an AI-powered workspace for creating software, learning, and getting work done.
             Contributions help us improve the platform and make it more accessible.
           </p>
           <div className="mt-8 grid gap-4 sm:grid-cols-2">

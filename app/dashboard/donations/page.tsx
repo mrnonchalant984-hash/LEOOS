@@ -75,7 +75,7 @@ export default function DonationsAdminPage() {
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = 'leonardx-donations.csv';
+    anchor.download = 'braverton-donations.csv';
     anchor.click();
     URL.revokeObjectURL(url);
   }

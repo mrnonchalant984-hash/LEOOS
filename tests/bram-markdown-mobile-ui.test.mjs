@@ -43,8 +43,9 @@ test('Bram composer uses a stacked expanding textarea with utility and model con
   assert.match(widget, /aria-label="Send message"/);
 });
 
-test('landing service links are distinct and the preview count has no inserted whitespace', () => {
-  for (const label of ['Explore AI Mockup', 'Start with Builder', 'Request Code Review']) assert.ok(landing.includes(label));
+test('landing page presents shared platform capabilities instead of one-off AI service links', () => {
+  for (const label of ['AI images and mockups', 'Code review', 'Hosting and custom domains']) assert.ok(landing.includes(label));
+  for (const label of ['Explore AI Mockup', 'Start with Builder', 'Request Code Review']) assert.equal(landing.includes(label), false);
   assert.match(preview, /\$\{done\.length\}\/\$\{checklist\.length\}/);
   assert.doesNotMatch(avatar, />Zz<\/text>/);
 });

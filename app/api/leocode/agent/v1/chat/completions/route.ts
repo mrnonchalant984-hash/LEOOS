@@ -134,7 +134,7 @@ export async function POST(req: NextRequest) {
       const length = Number(req.headers.get('content-length') || 0);
       if (length > MAX_BODY_BYTES) return errorResponse('The Agent Host request is too large.', 413);
       const ctx = await getProfile(req);
-      if (!ctx) return errorResponse('Sign in to LeonardX before using Leo in the Agents window.', 401);
+      if (!ctx) return errorResponse('Sign in to Braverton before using Bram in the Agents workspace.', 401);
 
       const quota = await enforceLeoCodeDailyQuota(ctx.user.id);
       if (quota.response) return quota.response;

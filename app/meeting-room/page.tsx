@@ -21,7 +21,7 @@ export default function MeetingRoomPage() {
   const [selectedMeeting, setSelectedMeeting] = useState<Meeting | null>(null);
   const [messages, setMessages] = useState<TranscriptMessage[]>([]);
   const [actionItems, setActionItems] = useState<ActionItem[]>([]);
-  const [title, setTitle] = useState('LeonardX Engineering Review');
+  const [title, setTitle] = useState('Braverton Engineering Review');
   const [objective, setObjective] = useState('Review the current project objective, identify key risks, agree on practical next steps, and define verifiable acceptance criteria.');
   const [agendaText, setAgendaText] = useState('Understand the objective\nIdentify technical risks and dependencies\nAgree on decisions and next actions');
   const [participantIds, setParticipantIds] = useState<string[]>(defaultParticipants);
@@ -277,7 +277,7 @@ export default function MeetingRoomPage() {
 
   return <LEOAppShell title="AI Meeting Room" subtitle="Real, moderated AI engineer discussions with persistent transcripts and decisions.">
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--gold)]/20 bg-[var(--gold)]/[.06] p-4">
-      <div className="flex items-center gap-3"><div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[var(--gold)]/30 bg-[var(--gold)]/10 text-[var(--gold)]"><Video size={21}/></div><div><p className="text-sm font-bold">LeonardX Virtual Office</p><p className="mt-1 text-xs text-zinc-400">160 professional role definitions · 2–5 participants per meeting · saved history</p></div></div>
+      <div className="flex items-center gap-3"><div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[var(--gold)]/30 bg-[var(--gold)]/10 text-[var(--gold)]"><Video size={21}/></div><div><p className="text-sm font-bold">Braverton Virtual Office</p><p className="mt-1 text-xs text-zinc-400">160 professional role definitions · 2–5 participants per meeting · saved history</p></div></div>
       <div className="flex flex-wrap gap-2"><a href="/workforce" className="rounded-xl border border-white/10 px-3 py-2 text-sm text-zinc-200 hover:bg-white/5">Workforce dashboard</a><button onClick={() => { setSelectedMeeting(null); setMessages([]); setActionItems([]); setError(''); setMessage('New meeting configuration'); }} className="inline-flex items-center gap-2 rounded-xl bg-[var(--gold)] px-3 py-2 text-sm font-bold text-black"><Plus size={15}/> New meeting</button></div>
     </div>
     {(error || message) && <div className={`mb-4 flex items-start gap-2 rounded-xl border p-3 text-sm ${error ? 'border-red-500/30 bg-red-500/10 text-red-200' : 'border-white/10 bg-white/[.04] text-zinc-300'}`} role={error ? 'alert' : 'status'}>{error ? <CircleAlert size={16} className="mt-0.5 shrink-0"/> : <CheckCircle2 size={16} className="mt-0.5 shrink-0"/>}<span>{error || message}</span><button className="ml-auto text-zinc-500" onClick={() => { setError(''); setMessage(''); }} aria-label="Dismiss message"><X size={15}/></button></div>}

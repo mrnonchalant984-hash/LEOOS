@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
   if (!name) return apiResponse({ error: { code: 'VALIDATION_ERROR', message: 'project_name is required.' }, request_id: a.requestId }, 400, a.requestId);
   const type = typeof body.type === 'string' ? body.type.trim() : 'web_app';
   const allowedTypes: ProjectType[] = ['website', 'web_app', 'saas', 'mobile_app', 'game'];
-  if (!allowedTypes.includes(type as ProjectType)) return apiResponse({ error: { code: 'VALIDATION_ERROR', message: 'type must be a supported LeonardX project type.' }, request_id: a.requestId }, 400, a.requestId);
+  if (!allowedTypes.includes(type as ProjectType)) return apiResponse({ error: { code: 'VALIDATION_ERROR', message: 'type must be a supported Braverton project type.' }, request_id: a.requestId }, 400, a.requestId);
   const { data: profile, error: profileError } = await adminSupabase().from('profiles').select('role,email').eq('id', a.userId).maybeSingle();
   if (profileError || !profile) return apiResponse({ error: { code: 'ACCOUNT_UNAVAILABLE', message: 'Account access could not be checked.' }, request_id: a.requestId }, 503, a.requestId);
   const owner = isPlatformOwner(profile);

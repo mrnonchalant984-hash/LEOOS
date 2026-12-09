@@ -7,9 +7,9 @@ export const runtime = 'nodejs';
 
 export async function POST(req: NextRequest) {
   const context = await getProfile(req);
-  if (!context) return NextResponse.json({ error: 'Sign in to your verified LeonardX account first.' }, { status: 401 });
+  if (!context) return NextResponse.json({ error: 'Sign in to your verified Braverton account first.' }, { status: 401 });
   if (!context.user.email || !context.user.email_confirmed_at) {
-    return NextResponse.json({ error: 'Verify your LeonardX email before joining Founders Early Access.' }, { status: 403 });
+    return NextResponse.json({ error: 'Verify your Braverton account email before joining Founders Early Access.' }, { status: 403 });
   }
 
   const limited = await enforceUserRateLimit(context.user.id, 'leocode-early-access-redeem', 5, 3600);
@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'This LeonardX account has already used a Founders invitation.' }, { status: 409 });
       }
       if (message.includes('verified_account_required')) {
-        return NextResponse.json({ error: 'Verify your LeonardX email before joining Founders Early Access.' }, { status: 403 });
+        return NextResponse.json({ error: 'Verify your Braverton account email before joining Founders Early Access.' }, { status: 403 });
       }
       if (message.includes('invitation_unavailable')) {
         return NextResponse.json({ error: 'This invitation code is invalid, expired, inactive, or fully redeemed.' }, { status: 400 });

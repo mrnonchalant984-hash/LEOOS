@@ -84,7 +84,7 @@ function DonationSuccessContent() {
           </button>
         )}
         <Link href="/donate" className="rounded-xl border border-white/10 px-5 py-3 font-semibold">Return to donations</Link>
-        <Link href="/" className="rounded-xl bg-[var(--gold)] px-5 py-3 font-bold text-black">LeonardX home</Link>
+        <Link href="/" className="rounded-xl bg-[var(--gold)] px-5 py-3 font-bold text-black">Braverton home</Link>
       </div>
     </main>
   );

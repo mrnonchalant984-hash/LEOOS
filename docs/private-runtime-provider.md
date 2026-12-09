@@ -1,6 +1,6 @@
 # LeonardX private GitHub Actions runtime
 
-The private `LEOOS-RUNTIME` repository owns `.github/workflows/workspace-runtime.yml`. It runs each request on a fresh GitHub-hosted runner. The public application repository retains application CI and invokes this workflow through the GitHub App.
+The private `LEOOSRUNTIME` repository owns `.github/workflows/workspace-runtime.yml`. It runs each request on a fresh GitHub-hosted runner. The public application repository retains application CI and invokes this workflow through the GitHub App.
 
 ## Supported workload adapters
 
@@ -17,12 +17,12 @@ Application environment:
 
 - `CRON_SECRET`: random secret of at least 32 characters. Set the same value as a GitHub Actions secret; do not expose it to user code.
 - `LEO_WORKSPACE_GITHUB_OWNER`: owner of the private runtime repository.
-- `LEO_WORKSPACE_GITHUB_REPOSITORY`: private runtime repository name, normally `LEOOS-RUNTIME`.
+- `LEO_WORKSPACE_GITHUB_REPOSITORY`: private runtime repository name, normally `LEOOSRUNTIME`.
 - `LEO_WORKSPACE_GITHUB_WORKFLOW`: normally `workspace-runtime.yml`.
 - `LEO_WORKSPACE_GITHUB_REF`: workflow branch, normally `main`.
 - GitHub App credentials used by `getMainWebsiteGitHubToken`; the App needs Actions: write on the private runtime repository.
 
-Private `LEOOS-RUNTIME` repository Actions secrets:
+Private `LEOOSRUNTIME` repository Actions secrets:
 
 - `LEONARDX_BASE_URL`: public HTTPS LeonardX application origin.
 - `CRON_SECRET`: same random secret as the application.

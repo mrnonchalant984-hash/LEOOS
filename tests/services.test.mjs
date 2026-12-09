@@ -2,17 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
+const read = path => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
-test('public services page presents the configured service offers and contact path', async () => {
+test('public services page presents shared capabilities, framework boundaries and a project contact path', async () => {
   const page = await read('app/services/page.tsx');
   const services = await read('data/site.ts');
-  assert.match(page, /siteData\.services\.map/);
+  assert.match(page, /FRAMEWORK_SUPPORT/);
+  assert.match(page, /Included platform capabilities/);
+  assert.match(page, /AI mockups, code review, voice, research/);
   assert.match(page, /Discuss your project/);
   assert.match(page, /clear scope and a conversation/);
-  assert.match(services, /AI Mockup/);
-  assert.match(services, /Braverton Builder/);
-  assert.match(services, /Code Review/);
+  assert.doesNotMatch(services, /name:'AI Mockup'|name:'Code Review'/);
+  assert.doesNotMatch(page, /siteData\.services\.map/);
 });
 
 test('public navigation and legacy portfolio URL direct visitors to services', async () => {
@@ -21,7 +22,6 @@ test('public navigation and legacy portfolio URL direct visitors to services', a
   const sidebar = await read('components/LEOAppShell.tsx');
   const config = await read('next.config.js');
   const sitemap = await read('app/sitemap.ts');
-
   assert.match(header, /\['Services','\/services'\]/);
   assert.match(footer, /href="\/services">Services/);
   assert.match(sidebar, /\['Services','\/services',Sparkles\]/);

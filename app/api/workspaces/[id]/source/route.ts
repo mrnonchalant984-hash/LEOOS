@@ -22,7 +22,7 @@ export async function GET(req: NextRequest, { params }: Context) {
     }
     if (req.nextUrl.searchParams.get('download') === '1') {
       const archive = await downloadWorkspaceArchive(auth.user.id, id);
-      return new NextResponse(archive, { headers: { 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="leonardx-workspace.zip"', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' } });
+      return new NextResponse(archive, { headers: { 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="braverton-workspace.zip"', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' } });
     }
     const path = req.nextUrl.searchParams.get('path');
     const data = path ? await readWorkspaceTextFile(auth.user.id, id, path) : await getWorkspaceManifest(auth.user.id, id);

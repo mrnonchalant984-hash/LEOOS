@@ -4,8 +4,8 @@ import { TestimonialsCarousel } from '@/components/TestimonialsCarousel';
 import { createPublicMetadata } from '@/lib/seo';
 
 export const metadata = createPublicMetadata({
-  title: 'LeonardX Client Experiences',
-  description: 'Read published feedback from LeonardX clients and collaborators, or share your own experience with the platform.',
+  title: 'Braverton Client Experiences',
+  description: 'Read published feedback from Braverton customers and collaborators, or share your own experience with the platform.',
   path: '/wall-of-love',
 });
 

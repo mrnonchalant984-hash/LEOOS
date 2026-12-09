@@ -99,7 +99,7 @@ export default function MfaVerificationPage() {
       <div className="lx-auth-mfa-top"><span className="lx-auth-mfa-icon"><ShieldCheck size={20}/></span><ThemeToggle /></div>
       <p className="lx-auth-mfa-eyebrow">Account security</p>
       <h1>Verify it’s you</h1>
-      <p className="lx-auth-mfa-description">Enter the current code from your authenticator app to continue to your LeonardX workspace.</p>
+      <p className="lx-auth-mfa-description">Enter the current code from your authenticator app to continue to your Braverton workspace.</p>
       {!supabase ? <p role="alert" className="mt-6 text-sm text-red-200">Supabase authentication is not configured.</p> : loading ? <p role="status" className="mt-6 flex items-center gap-2 text-sm text-zinc-400"><LoaderCircle size={15} className="animate-spin"/>Preparing secure sign-in…</p> : (
         <form onSubmit={verify} className="lx-auth-mfa-form">
           <label htmlFor="mfa-code">Authenticator code</label>

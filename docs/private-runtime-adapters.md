@@ -1,6 +1,6 @@
 # Private GitHub Actions runtime adapters
 
-The private `LEOOS-RUNTIME` repository is the single execution workflow for five job kinds: `workspace`, `leocode`, `skill`, `repository`, and bounded `browser` probes. The public application authenticates the user, checks ownership/entitlement, stores the ZIP in the private Supabase `leo-files` bucket, records a `private_runtime_jobs` row, then dispatches only opaque identifiers and a short-lived HMAC ticket. The workflow obtains the archive once from `/api/internal/runtime/payload`, which atomically claims the queued job and returns metadata in a response header. It returns bounded stdout/stderr and exit status to `/api/internal/runtime/result`. Users poll `/api/runtime/jobs/:id`; that endpoint scopes reads to the authenticated owner.
+The private `LEOOSRUNTIME` repository is the single execution workflow for five job kinds: `workspace`, `leocode`, `skill`, `repository`, and bounded `browser` probes. The public application authenticates the user, checks ownership/entitlement, stores the ZIP in the private Supabase `leo-files` bucket, records a `private_runtime_jobs` row, then dispatches only opaque identifiers and a short-lived HMAC ticket. The workflow obtains the archive once from `/api/internal/runtime/payload`, which atomically claims the queued job and returns metadata in a response header. It returns bounded stdout/stderr and exit status to `/api/internal/runtime/result`. Users poll `/api/runtime/jobs/:id`; that endpoint scopes reads to the authenticated owner.
 
 ## Adapters
 
@@ -11,7 +11,7 @@ The private `LEOOS-RUNTIME` repository is the single execution workflow for five
 
 ## Required configuration
 
-Application environment: `CRON_SECRET` (32+ random characters), `LEO_WORKSPACE_GITHUB_OWNER`, `LEO_WORKSPACE_GITHUB_REPOSITORY=LEOOS-RUNTIME`, `LEO_WORKSPACE_GITHUB_WORKFLOW=workspace-runtime.yml`, `LEO_WORKSPACE_GITHUB_REF=main`, and a GitHub App installation token with Actions: write on the private runtime repository (or a suitably scoped `GITHUB_TOKEN`).
+Application environment: `CRON_SECRET` (32+ random characters), `LEO_WORKSPACE_GITHUB_OWNER`, `LEO_WORKSPACE_GITHUB_REPOSITORY=LEOOSRUNTIME`, `LEO_WORKSPACE_GITHUB_WORKFLOW=workspace-runtime.yml`, `LEO_WORKSPACE_GITHUB_REF=main`, and a GitHub App installation token with Actions: write on the private runtime repository (or a suitably scoped `GITHUB_TOKEN`).
 
 Private repository Actions secrets: `LEONARDX_BASE_URL` (HTTPS production base URL) and `CRON_SECRET` (same value as the application). Do not add user project secrets or GitHub write tokens to the runtime workflow.
 

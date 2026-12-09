@@ -102,9 +102,9 @@ export default function AuditPage() {
 
   return <main className="mx-auto max-w-6xl px-4 py-12 sm:py-16">
     <div className="max-w-3xl">
-      <p className="flex items-center gap-2 text-sm font-bold text-yellow-300"><Activity size={16}/> LEONARDX WEBSITE AUDIT</p>
+      <p className="flex items-center gap-2 text-sm font-bold text-yellow-300"><Activity size={16}/> BRAVERTON WEBSITE AUDIT</p>
       <h1 className="mt-3 text-4xl font-black sm:text-6xl">A clearer picture of your website.</h1>
-      <p className="mt-4 text-zinc-400">Run Google Lighthouse through PageSpeed Insights for mobile and desktop performance, accessibility, best practices, and SEO. LeonardX also reports a small set of response-header checks.</p>
+      <p className="mt-4 text-zinc-400">Run Google Lighthouse through PageSpeed Insights for mobile and desktop performance, accessibility, best practices, and SEO. Braverton also reports a small set of response-header checks.</p>
     </div>
 
     <form onSubmit={audit} className="mt-8 flex flex-col gap-3 rounded-2xl border border-white/10 bg-white/[.03] p-4 sm:flex-row sm:p-5">

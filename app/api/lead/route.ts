@@ -12,10 +12,10 @@ async function notifyByEmail(data: LeadPayload): Promise<boolean> {
   // Email notification is optional; the lead is stored independently below.
   if (!destination) return false;
   if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS && process.env.SMTP_FROM) {
-    try { return await sendSmtpMail({ to: destination, from: process.env.SMTP_FROM, subject: `New lead: ${data.name}`, text: `New LeonardX lead\n\nName: ${data.name}\nService: ${data.service}\nBudget: ${data.budget}\nPhone: ${data.phone}${data.chat_summary ? `\n\nChat summary: ${data.chat_summary}` : ''}\n\nFollow up with the client.` }); } catch { return false; }
+    try { return await sendSmtpMail({ to: destination, from: process.env.SMTP_FROM, subject: `New lead: ${data.name}`, text: `New Braverton lead\n\nName: ${data.name}\nService: ${data.service}\nBudget: ${data.budget}\nPhone: ${data.phone}${data.chat_summary ? `\n\nChat summary: ${data.chat_summary}` : ''}\n\nFollow up with the client.` }); } catch { return false; }
   }
   if (!apiKey) return false;
-  const from = process.env.CONTACT_FROM_EMAIL || 'LeonardX <onboarding@resend.dev>';
+  const from = process.env.CONTACT_FROM_EMAIL || 'Braverton <onboarding@resend.dev>';
   try {
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -24,7 +24,7 @@ async function notifyByEmail(data: LeadPayload): Promise<boolean> {
         from,
         to: [destination],
         subject: `New lead: ${data.name}`,
-        text: `New LeonardX lead\n\nName: ${data.name}\nService: ${data.service}\nBudget: ${data.budget}\nPhone: ${data.phone}${data.chat_summary ? `\n\nChat summary: ${data.chat_summary}` : ''}\n\nFollow up with the client.`,
+        text: `New Braverton lead\n\nName: ${data.name}\nService: ${data.service}\nBudget: ${data.budget}\nPhone: ${data.phone}${data.chat_summary ? `\n\nChat summary: ${data.chat_summary}` : ''}\n\nFollow up with the client.`,
       }),
       signal: AbortSignal.timeout(8_000),
     });

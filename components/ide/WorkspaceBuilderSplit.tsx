@@ -1,23 +1,34 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { createBrowserClient } from '@supabase/ssr';
 import { ArrowUp, Code2, ExternalLink, LoaderCircle, Monitor, Smartphone, Wrench } from 'lucide-react';
 import { StylePresetSelector } from '@/components/preview/StylePresetSelector';
 import type { DesignPresetId } from '@/lib/design-presets';
+import { buildInstantBrowserPreview } from '@/lib/ide/browser-preview';
+import { InstantPreviewFrame } from '@/components/ide/InstantPreviewFrame';
 
 type ChatLine = { role: 'user' | 'assistant'; content: string };
-export function WorkspaceBuilderSplit({ projectId, projectName, previewUrl, previewError, initialSessionId = '', onOpenCode, onCreatePreview }: {
-  projectId: string; projectName: string; previewUrl: string | null; previewError: string; initialSessionId?: string; onOpenCode: () => void; onCreatePreview: () => void;
+type ExecutionEvent = { id: string; phase: string; event_type: string; status: string; message: string; created_at: string };
+export function WorkspaceBuilderSplit({ projectId, projectName, previewUrl, previewError, workspaceFiles, initialSessionId = '', onOpenCode, onCreatePreview }: {
+  projectId: string; projectName: string; previewUrl: string | null; previewError: string; workspaceFiles: Record<string, string>; initialSessionId?: string; onOpenCode: () => void; onCreatePreview: () => void;
 }) {
   const [messages, setMessages] = useState<ChatLine[]>([]);
   const [prompt, setPrompt] = useState('');
   const sessionIdRef = useRef(initialSessionId);
   const [busy, setBusy] = useState(false);
+  const [executionEvents, setExecutionEvents] = useState<ExecutionEvent[]>([]);
   const [viewport, setViewport] = useState<'desktop'|'mobile'>('desktop');
   const [error, setError] = useState('');
   const [frameError, setFrameError] = useState('');
+  const [previewFiles, setPreviewFiles] = useState(workspaceFiles);
   const [designPreset, setDesignPreset] = useState<DesignPresetId>('dark-obsidian');
+  useEffect(() => {
+    const timer = window.setTimeout(() => setPreviewFiles(workspaceFiles), 220);
+    return () => window.clearTimeout(timer);
+  }, [workspaceFiles]);
+  const instantPreview = useMemo(() => buildInstantBrowserPreview(previewFiles), [previewFiles]);
+  const onInstantPreviewError = useCallback((message: string) => setFrameError(message), []);
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -38,23 +49,36 @@ export function WorkspaceBuilderSplit({ projectId, projectName, previewUrl, prev
     if(!text||busy)return;
     const activeSessionId = sessionIdRef.current || crypto.randomUUID();
     sessionIdRef.current = activeSessionId;
-    setBusy(true);setError('');
+    setBusy(true);setError('');setExecutionEvents([]);
     setMessages(current=>[...current,{role:'user',content:text}]);
+    let progressTimer: number | null = null;
     try{
       const supabase=createBrowserClient(process.env.NEXT_PUBLIC_SUPABASE_URL!,process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
       const {data:auth}=await supabase.auth.getSession();
       if(!auth.session)throw new Error('Your session expired. Sign in again to continue.');
+      const requestId = crypto.randomUUID();
+      const pollExecutionEvents = async () => {
+        try {
+          const params = new URLSearchParams({ session_id: activeSessionId, request_id: requestId });
+          const progressResponse = await fetch('/api/chat/execution-events?' + params.toString(), { headers: { Authorization: 'Bearer ' + auth.session!.access_token }, cache: 'no-store' });
+          if (!progressResponse.ok) return;
+          const progressBody = await progressResponse.json();
+          if (Array.isArray(progressBody.events)) setExecutionEvents(progressBody.events);
+        } catch { /* Progress polling must not interrupt Bram's actual execution. */ }
+      };
+      void pollExecutionEvents();
+      progressTimer = window.setInterval(() => { void pollExecutionEvents(); }, 900);
       const response=await fetch('/api/chat',{
         method:'POST',
-        headers:{'Content-Type':'application/json',Authorization:'Bearer '+auth.session.access_token,'Idempotency-Key':crypto.randomUUID()},
-        body:JSON.stringify({session_id:activeSessionId,message:text,project_id:projectId,mode:'normal',work_mode:true,request_type:requestType,request_id:crypto.randomUUID(),design_preset:designPreset}),
+        headers:{'Content-Type':'application/json',Authorization:'Bearer '+auth.session.access_token,'Idempotency-Key':requestId},
+        body:JSON.stringify({session_id:activeSessionId,message:text,project_id:projectId,mode:'normal',work_mode:true,request_type:requestType,request_id:requestId,design_preset:designPreset}),
       });
       const body=await response.json().catch(()=>({}));
       if(!response.ok)throw new Error(body.error||'Bram could not process this workspace request.');
       setMessages(current=>[...current,{role:'assistant',content:body.reply||'Bram completed the request.'}]);
       setPrompt('');
     }catch(cause){setError(cause instanceof Error?cause.message:'Bram could not process this request.');}
-    finally{setBusy(false);}
+    finally{if(progressTimer!==null)window.clearInterval(progressTimer);setBusy(false);}
   },[busy,projectId,designPreset]);
 
   function submit(event:FormEvent<HTMLFormElement>){event.preventDefault();void send(prompt);}
@@ -67,6 +91,7 @@ export function WorkspaceBuilderSplit({ projectId, projectName, previewUrl, prev
         <div className="rounded-xl bg-white/[.04] p-3 text-xs leading-5 text-white/60">Bram is working with this project&apos;s saved workspace context. Review generated changes in the Code workspace below.</div>
         {messages.map((message,index)=><div key={index} className={'max-w-[95%] rounded-2xl px-3 py-3 text-sm leading-6 '+(message.role==='user'?'ml-auto bg-indigo-500/20 text-indigo-50':'bg-white/[.06] text-white/85')}><p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-white/40">{message.role==='user'?'You':'Bram'}</p><p className="whitespace-pre-wrap break-words">{message.content}</p></div>)}
         {busy&&<div className="flex items-center gap-2 text-xs text-indigo-200"><LoaderCircle size={14} className="animate-spin"/> Bram is working on your project…</div>}
+        {executionEvents.length>0&&<div className="space-y-2 rounded-xl border border-white/10 bg-white/[.03] p-3" aria-live="polite"><p className="text-[10px] font-semibold uppercase tracking-wider text-white/40">Live execution events</p>{executionEvents.slice(-8).map(event=><div key={event.id} className="flex items-start gap-2 text-xs leading-5"><span className={event.status==='failed'?'text-red-300':event.status==='succeeded'?'text-emerald-300':'text-indigo-200'}>•</span><span className="text-white/65">{event.message}</span></div>)}</div>}
         <div ref={endRef}/>
       </div>
       {error&&<p role="alert" className="mx-3 mb-2 rounded-lg bg-red-950/50 p-2 text-xs text-red-200">{error}</p>}
@@ -80,7 +105,7 @@ export function WorkspaceBuilderSplit({ projectId, projectName, previewUrl, prev
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-3"><div className="flex items-center gap-2"><span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold">Preview</span><button onClick={onOpenCode} className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs text-slate-500 hover:bg-slate-100"><Code2 size={13}/> Code</button></div><div className="flex items-center gap-1"><button onClick={()=>setViewport('desktop')} aria-pressed={viewport==='desktop'} className={'rounded-lg p-2 '+(viewport==='desktop'?'bg-slate-100':'text-slate-400')}><Monitor size={15}/></button><button onClick={()=>setViewport('mobile')} aria-pressed={viewport==='mobile'} className={'rounded-lg p-2 '+(viewport==='mobile'?'bg-slate-100':'text-slate-400')}><Smartphone size={15}/></button>{previewUrl&&<a href={previewUrl} target="_blank" rel="noreferrer" aria-label="Open preview in a new tab" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><ExternalLink size={15}/></a>}</div></header>
       {effectivePreviewError&&<div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-200 bg-amber-50 px-4 py-3 text-amber-950"><div><p className="text-xs font-semibold">Preview needs attention</p><p className="mt-1 text-xs">{effectivePreviewError}</p></div><button onClick={()=>void send(repairText,'repair')} disabled={busy} className="inline-flex items-center gap-2 rounded-full bg-amber-900 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"><Wrench size={13}/> Fix error · 0 credits</button></div>}
       <div className="flex flex-1 items-center justify-center overflow-auto p-3 sm:p-5">
-        {previewUrl?<div className={'h-full min-h-[460px] overflow-hidden rounded-xl border border-slate-300 bg-white shadow-lg '+(viewport==='mobile'?'w-[390px] max-w-full':'w-full')}><iframe title={projectName+' live preview'} src={previewUrl} sandbox="allow-scripts allow-forms" className="h-full min-h-[460px] w-full bg-white" onError={()=>setFrameError('The preview frame could not load. Check the preview URL and build status.')}/></div>:<div className="max-w-md text-center"><div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-indigo-100 text-indigo-600"><Monitor size={24}/></div><h3 className="mt-4 text-base font-semibold">Your preview will appear here</h3><p className="mt-2 text-sm leading-6 text-slate-500">Save project files and create a preview to see the running website. This workspace currently has no live preview URL.</p><button onClick={onCreatePreview} className="mt-4 rounded-full bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white">Create preview</button></div>}
+        {previewUrl?<div className={'h-full min-h-[460px] overflow-hidden rounded-xl border border-slate-300 bg-white shadow-lg '+(viewport==='mobile'?'w-[390px] max-w-full':'w-full')}><iframe title={projectName+' hosted preview'} src={previewUrl} sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" className="h-full min-h-[460px] w-full bg-white" onError={()=>setFrameError('The hosted preview frame could not load. Check its URL and build status.')}/></div>:instantPreview.supported?<div className={'h-full min-h-[460px] overflow-hidden rounded-xl border border-slate-300 bg-white shadow-lg '+(viewport==='mobile'?'w-[390px] max-w-full':'w-full')}><div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-3 py-2 text-[10px] text-slate-500"><span>Instant browser preview · local HTML/CSS/JS</span><span>Network access blocked</span></div><InstantPreviewFrame document={instantPreview.document} title={projectName+' instant browser preview'} onError={onInstantPreviewError}/></div>:<div className="max-w-md text-center"><div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-indigo-100 text-indigo-600"><Monitor size={24}/></div><h3 className="mt-4 text-base font-semibold">Preview needs a supported entry point</h3><p className="mt-2 text-sm leading-6 text-slate-500">{instantPreview.reason} Framework projects use the existing hosted build/deployment path where configured.</p><button onClick={onCreatePreview} className="mt-4 rounded-full bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white">Create hosted preview</button></div>}
       </div>
     </section>
   </section>;
