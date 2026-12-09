@@ -35,6 +35,6 @@ test('public pricing advertises the five-seat Team plan and post-trial hosting r
   assert.match(pricingSource, /team: 42_000/);
   assert.match(pricingSource, /seats: 5/);
   assert.match(pricingPage, /plan\.limits\.seats/);
-  assert.match(pricingPage, /₦10,000 per month/);
+  assert.match(pricingPage, /₦5,000 per month/);
   assert.match(pricingPage, /monthlyMessages/);
 });
