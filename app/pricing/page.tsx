@@ -57,12 +57,6 @@ export default function Pricing() {
   const [studentMessage, setStudentMessage] = useState("");
 
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("student") === "verified") {
-      setStudentMessage("Your university status is verified. The 40% discount will be applied automatically to your first eligible Standard or Pro checkout.");
-    }
-  }, []);
-
-  useEffect(() => {
     const controller = new AbortController();
     fetch("/api/auth/me", { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
