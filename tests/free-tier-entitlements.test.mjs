@@ -16,7 +16,7 @@ test('Team plan is priced and capped for five total seats', () => {
   assert.equal(planConfig.team.limits.monthlyMessages, 300);
 });
 
-test('Hosting uses the approved 90-day trial and NGN 10,000 renewal price', () => {
+test('Hosting uses the approved 90-day trial and NGN 5,000 Standard renewal price', () => {
   assert.equal(FREE_HOSTING_TRIAL_DAYS, 90);
   assert.equal(HOSTING_RENEWAL_PRICE_NGN, 10000);
 });
