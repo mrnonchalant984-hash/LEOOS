@@ -30,6 +30,8 @@ const featureLabels: Record<string, string> = {
   "video-generation": "AI video generation",
   "browser-automation": "Browser automation",
   "advertising-studio": "Advertising Studio",
+  "team-projects": "Shared team projects",
+  "team-roles": "Role-based access",
 };
 
 const periodLabels: Record<BillingPeriod, string> = {
@@ -199,6 +201,11 @@ export default function Pricing() {
               </div>
               <h2 className="mt-3 text-2xl font-bold tracking-tight">{plan.name}</h2>
               <p className="mt-2 min-h-14 text-sm leading-6 text-zinc-400">{plan.description}</p>
+              <p className="mt-2 text-xs leading-5 text-zinc-500">
+                {publicKey === "standard"
+                  ? "After the 90-day trial, hosting is ₦5,000/month."
+                  : "After the 90-day trial, hosting is included with this plan."}
+              </p>
 
               <div className="mt-6">
                 <p className="text-4xl font-black tracking-tight text-white">
