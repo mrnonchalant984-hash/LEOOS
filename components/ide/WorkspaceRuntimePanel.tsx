@@ -9,7 +9,10 @@ const operations = [
   { id: 'test', label: 'Run tests' },
   { id: 'typecheck', label: 'TypeScript' },
   { id: 'lint', label: 'Lint' },
-  { id: 'build', label: 'Production build' },
+  { id: 'build', label: 'Node production build' },
+  { id: 'framework_build', label: 'Framework build' },
+  { id: 'framework_test', label: 'Framework tests' },
+  { id: 'framework_check', label: 'Framework checks' },
 ] as const;
 
 type RuntimeJob = {
@@ -81,7 +84,7 @@ export function WorkspaceRuntimePanel({ workspaceId }: { workspaceId: string }) 
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error || 'Runtime job could not be queued.');
       setJob({ id: body.data.job_id, kind: body.data.kind, operation: body.data.operation, status: body.data.status });
-      setNotice('Queued on Braverton’s private runtime workflow; this runs on an ephemeral GitHub-hosted runner. It is a finite job, not a persistent shell.');
+      setNotice('Queued on Braverton’s private runtime workflow. The isolated runner is temporary; successful builds do not mean a server is hosted.');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Runtime job could not be queued.');
       setNotice('');
@@ -113,7 +116,7 @@ export function WorkspaceRuntimePanel({ workspaceId }: { workspaceId: string }) 
   return (
     <section aria-label="Workspace execution runtime" className="mx-auto mb-4 max-w-[1600px] rounded-xl border border-white/10 bg-[#101114] p-4 text-white sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div><h2 className="flex items-center gap-2 font-semibold"><Activity size={16}/> Real execution runtime</h2><p className="mt-1 max-w-3xl text-xs leading-5 text-white/50">Run approved project checks on a fresh GitHub-hosted runner dispatched from Braverton’s private runtime repository. This is not a fake terminal and does not keep a server running between jobs.</p></div>
+        <div><h2 className="flex items-center gap-2 font-semibold"><Activity size={16}/> Real execution runtime</h2><p className="mt-1 max-w-3xl text-xs leading-5 text-white/50">Run Node, Python, Django, PHP/Laravel, Java/Spring, Go, Rust and .NET checks on a fresh GitHub-hosted runner. These are finite build/test jobs—not persistent application hosting or a terminal.</p></div>
         <button type="button" onClick={() => job && void poll(job.id).catch(cause => setError(cause instanceof Error ? cause.message : 'Refresh failed.'))} disabled={!job} className="inline-flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-xs text-white/65 disabled:opacity-40"><RefreshCw size={13}/> Refresh job</button>
       </div>
       <div className="mt-4 flex flex-wrap gap-2">
