@@ -320,6 +320,9 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
   const [memories, setMemories] = useState<MemoryItem[]>([]);
   const [memoryDraft, setMemoryDraft] = useState("");
   const [memoryBusy, setMemoryBusy] = useState(false);
+  const [memoryAutoCapture, setMemoryAutoCapture] = useState(false);
+  const [editingMemoryId, setEditingMemoryId] = useState<string | null>(null);
+  const [editingMemoryDraft, setEditingMemoryDraft] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [previewCollapsed, setPreviewCollapsed] = useState(false);
@@ -590,6 +593,13 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         if (session) {
           const creditResponse = await fetch('/api/credits', { headers: { Authorization: `Bearer ${session.access_token}` }, cache: 'no-store' });
           if (creditResponse.ok) { const creditData = await creditResponse.json(); setPlatformCredits(Number.isSafeInteger(creditData.platform_credits) ? creditData.platform_credits : null); }
+          const historyResponse = await fetch('/api/chat?list=1', { headers: { Authorization: `Bearer ${session.access_token}` }, cache: 'no-store' });
+          if (historyResponse.ok) {
+            const historyData = await historyResponse.json();
+            const accountChats = Array.isArray(historyData.chats) ? historyData.chats.filter((item: any) => item && typeof item.id === 'string' && typeof item.title === 'string').slice(0, 50) as ChatHistoryItem[] : [];
+            setChatHistory(accountChats);
+            try { localStorage.setItem("leo_chat_sessions", JSON.stringify(accountChats)); } catch {}
+          }
         }
         const r = await fetch(`/api/chat?session_id=${sid}`, {
           headers: session
@@ -793,6 +803,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       const response = await fetch("/api/memory", { headers: t ? { Authorization: `Bearer ${t}` } : {}, cache: "no-store" });
       const data = await response.json();
       setMemories(Array.isArray(data.memories) ? data.memories : []);
+      setMemoryAutoCapture(data.auto_capture_enabled === true);
     } catch { setMemories([]); }
     finally { setMemoryBusy(false); }
   }
@@ -808,6 +819,42 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       setMemoryDraft("");
       await loadMemories();
     } catch (e) { setError(e instanceof Error ? e.message : "Could not save memory"); }
+    finally { setMemoryBusy(false); }
+  }
+
+  async function toggleMemoryAutoCapture() {
+    setMemoryBusy(true);
+    try {
+      const t = await token();
+      const next = !memoryAutoCapture;
+      const response = await fetch("/api/memory", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", ...(t ? { Authorization: `Bearer ${t}` } : {}) },
+        body: JSON.stringify({ auto_capture_enabled: next }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Memory preference could not be updated.");
+      setMemoryAutoCapture(data.auto_capture_enabled === true);
+    } catch (e) { setError(e instanceof Error ? e.message : "Memory preference could not be updated."); }
+    finally { setMemoryBusy(false); }
+  }
+
+  async function saveMemoryEdit(id: string) {
+    if (!editingMemoryDraft.trim()) return;
+    setMemoryBusy(true);
+    try {
+      const t = await token();
+      const response = await fetch("/api/memory", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", ...(t ? { Authorization: `Bearer ${t}` } : {}) },
+        body: JSON.stringify({ id, memory: editingMemoryDraft.trim() }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Memory could not be updated.");
+      setMemories(current => current.map(item => item.id === id ? data.memory : item));
+      setEditingMemoryId(null);
+      setEditingMemoryDraft("");
+    } catch (e) { setError(e instanceof Error ? e.message : "Memory could not be updated."); }
     finally { setMemoryBusy(false); }
   }
 
@@ -2604,7 +2651,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
               chatPinnedToBottom.current = atBottom;
               setShowJumpToLatest(!atBottom && messages.length > 0);
             }} className="leo-chat-scroll relative min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-6 md:px-8 md:pt-8 md:pb-8">
-              {memoryOpen ? <div className="mx-auto max-w-2xl"><div className="mb-6 flex items-start gap-3"><div className="rounded-2xl bg-[var(--gold)]/10 p-3 text-[var(--gold)]"><Brain size={22}/></div><div><h1 className="text-2xl font-bold">Bram memory</h1><p className="mt-1 text-sm text-zinc-400">Saved notes help Bram retain useful context. Manage what is remembered.</p></div></div><form onSubmit={(event) => { event.preventDefault(); void addMemory(); }} className="mb-6 flex gap-2"><input value={memoryDraft} onChange={(event) => setMemoryDraft(event.target.value)} placeholder="Remember that I prefer…" maxLength={1000} className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/40 px-3 py-3 text-sm outline-none focus:border-[var(--gold)]"/><button disabled={memoryBusy || !memoryDraft.trim()} className="rounded-xl bg-[var(--gold)] px-4 py-3 text-sm font-bold text-black disabled:opacity-50">Save</button></form>{memoryBusy ? <p className="text-sm text-zinc-500">Loading memories…</p> : memories.length ? <div className="space-y-2">{memories.map((memory) => <article key={memory.id} className="flex items-start justify-between gap-3 rounded-2xl border border-white/10 bg-black/20 p-4"><div><p className="whitespace-pre-wrap text-sm text-zinc-200">{memory.memory}</p><p className="mt-2 text-[10px] uppercase tracking-wider text-zinc-600">{memory.source || "saved"}</p></div><button type="button" onClick={() => void deleteMemory(memory.id)} className="rounded-lg p-2 text-zinc-500 hover:bg-red-500/10 hover:text-red-300" aria-label="Delete memory"><Trash size={15}/></button></article>)}</div> : <div className="rounded-2xl border border-dashed border-white/10 p-8 text-center"><Bookmark className="mx-auto mb-3 text-zinc-500"/><p className="text-sm text-zinc-300">No saved memories yet</p><p className="mt-1 text-xs text-zinc-500">Add preferences, project context or instructions you want to keep.</p></div>}</div> : messages.length === 0 ? (
+              {memoryOpen ? <div className="mx-auto max-w-2xl"><div className="mb-6 flex items-start gap-3"><div className="rounded-2xl bg-[var(--gold)]/10 p-3 text-[var(--gold)]"><Brain size={22}/></div><div><h1 className="text-2xl font-bold">Bram memory</h1><p className="mt-1 text-sm text-zinc-400">Review, correct and control the context Bram keeps for your account.</p></div></div><section className="mb-5 rounded-2xl border border-white/10 bg-black/20 p-4"><div className="flex items-center justify-between gap-3"><div><p className="text-sm font-semibold text-zinc-100">Automatic memory</p><p className="mt-1 text-xs leading-5 text-zinc-400">When enabled, Bram can save clear, durable details you state in text or voice chats. Sensitive details are excluded. This does not train the AI model.</p></div><button type="button" disabled={memoryBusy} aria-pressed={memoryAutoCapture} onClick={() => void toggleMemoryAutoCapture()} className={`rounded-full px-4 py-2 text-xs font-semibold ${memoryAutoCapture ? "bg-emerald-400 text-black" : "border border-white/15 text-zinc-300"} disabled:opacity-50`}>{memoryAutoCapture ? "On" : "Off"}</button></div></section><form onSubmit={(event) => { event.preventDefault(); void addMemory(); }} className="mb-6 flex gap-2"><input value={memoryDraft} onChange={(event) => setMemoryDraft(event.target.value)} placeholder="Remember that I prefer…" maxLength={1000} className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/40 px-3 py-3 text-sm outline-none focus:border-[var(--gold)]"/><button disabled={memoryBusy || !memoryDraft.trim()} className="rounded-xl bg-[var(--gold)] px-4 py-3 text-sm font-bold text-black disabled:opacity-50">Save</button></form>{memoryBusy ? <p className="text-sm text-zinc-500">Loading memories…</p> : memories.length ? <div className="space-y-2">{memories.map((memory) => <article key={memory.id} className="rounded-2xl border border-white/10 bg-black/20 p-4"><div className="flex items-start justify-between gap-3"><div className="min-w-0 flex-1">{editingMemoryId === memory.id ? <><textarea value={editingMemoryDraft} onChange={event => setEditingMemoryDraft(event.target.value)} maxLength={3000} rows={3} className="w-full rounded-xl border border-white/10 bg-black/40 p-3 text-sm text-zinc-100 outline-none focus:border-[var(--gold)]"/><div className="mt-2 flex gap-2"><button type="button" disabled={memoryBusy || !editingMemoryDraft.trim()} onClick={() => void saveMemoryEdit(memory.id)} className="rounded-lg bg-[var(--gold)] px-3 py-2 text-xs font-semibold text-black">Save changes</button><button type="button" onClick={() => { setEditingMemoryId(null); setEditingMemoryDraft(""); }} className="rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-300">Cancel</button></div></> : <p className="whitespace-pre-wrap text-sm text-zinc-200">{memory.memory}</p>}<p className="mt-2 text-[10px] uppercase tracking-wider text-zinc-600">{memory.source || "saved"}</p></div><div className="flex shrink-0 gap-1">{editingMemoryId !== memory.id && <button type="button" onClick={() => { setEditingMemoryId(memory.id); setEditingMemoryDraft(memory.memory); }} className="rounded-lg px-2 py-2 text-xs text-zinc-400 hover:bg-white/5">Edit</button>}<button type="button" onClick={() => void deleteMemory(memory.id)} className="rounded-lg p-2 text-zinc-500 hover:bg-red-500/10 hover:text-red-300" aria-label="Delete memory"><Trash size={15}/></button></div></div></article>)}</div> : <div className="rounded-2xl border border-dashed border-white/10 p-8 text-center"><Bookmark className="mx-auto mb-3 text-zinc-500"/><p className="text-sm text-zinc-300">No saved memories yet</p><p className="mt-1 text-xs text-zinc-500">Add preferences, project context or instructions you want to keep.</p></div>}</div> : messages.length === 0 ? (
                 <div className="mx-auto flex min-h-[52vh] max-w-2xl flex-col justify-center py-10 text-center">
                   <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--gold)]/40 text-[var(--gold)]">
                     <Bot size={22} />
