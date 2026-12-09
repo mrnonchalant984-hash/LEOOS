@@ -444,9 +444,9 @@ export async function POST(req: NextRequest) {
     // "trigger" or "run" rather than "create". Force the matching existing
     // preview tool so Bram cannot answer from a stale capability description.
     const previewCreateWorkflow = Boolean(ctx && !customAgent && hasActiveProject &&
-      /\\b(?:create|queue|trigger|start|run|refresh|regenerate|build)\\b[\\s\\S]{0,100}\\b(?:cloudflare\\s+)?(?:worker\\s+)?preview\\b|\\b(?:cloudflare\\s+)?(?:worker\\s+)?preview\\b[\\s\\S]{0,100}\\b(?:create|queue|trigger|start|run|refresh|regenerate)\\b/i.test(message));
+      /\b(?:create|queue|trigger|start|run|refresh|regenerate|build)\b[\s\S]{0,100}\b(?:cloudflare\s+)?(?:worker\s+)?preview\b|\b(?:cloudflare\s+)?(?:worker\s+)?preview\b[\s\S]{0,100}\b(?:create|queue|trigger|start|run|refresh|regenerate)\b/i.test(message));
     const previewStatusWorkflow = Boolean(ctx && !customAgent && hasActiveProject &&
-      /\\b(?:check|show|inspect|poll|get|status)\\b[\\s\\S]{0,80}\\b(?:cloudflare\\s+)?(?:worker\\s+)?preview\\b|\\b(?:cloudflare\\s+)?(?:worker\\s+)?preview\\b[\\s\\S]{0,80}\\b(?:status|state|url)\\b/i.test(message));
+      /\b(?:check|show|inspect|poll|get|status)\b[\s\S]{0,80}\b(?:cloudflare\s+)?(?:worker\s+)?preview\b|\b(?:cloudflare\s+)?(?:worker\s+)?preview\b[\s\S]{0,80}\b(?:status|state|url)\b/i.test(message));
     // Register workspace capabilities for the lifetime of an active project and
     // on build/edit requests, independently of whether this turn is a follow-up.
     const workspaceToolsRequested = Boolean(ctx && !customAgent &&
