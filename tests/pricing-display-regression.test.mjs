@@ -45,3 +45,9 @@ test('pricing makes AI mockups and code review included plan capabilities, not o
   assert.match(page, /AI mockups, code review, voice, research and project building/);
   assert.match(page, /not separate one-time service purchases/);
 });
+
+test('pricing configuration no longer exposes a separate one-time AI service catalog', () => {
+  assert.doesNotMatch(pricingSource, /oneTimeServices/);
+  assert.match(pricingSource, /code-review/);
+  assert.match(pricingSource, /image-generation/);
+});
