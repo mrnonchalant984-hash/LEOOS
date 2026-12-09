@@ -37,7 +37,7 @@ test('automatic memory writes require the signed-in account opt-in and remain us
         order() { return builder; },
         limit() { return builder; },
         maybeSingle: async () => ({ data: { memory_auto_capture_enabled: profileEnabled }, error: null }),
-        then(resolve: (value) => unknown) {
+        then(resolve) {
           resolve({ data: [], error: null });
         },
         insert: async (row) => {
@@ -67,7 +67,7 @@ test('automatic memory capture stays off until the account opts in', async () =>
         order() { return builder; },
         limit() { return builder; },
         maybeSingle: async () => ({ data: { memory_auto_capture_enabled: false }, error: null }),
-        then(resolve: (value) => unknown) { resolve({ data: [], error: null }); },
+        then(resolve) { resolve({ data: [], error: null }); },
         insert: async () => { inserts += 1; return { error: null }; },
       };
       return builder;
