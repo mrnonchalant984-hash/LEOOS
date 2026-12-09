@@ -38,6 +38,16 @@ export default function Home() {
         image: SITE_ORIGIN + SOCIAL_IMAGE_PATH,
         publisher: { '@id': SITE_ORIGIN + '/#organization' },
       }} />
+      <JsonLd data={{
+        '@context': 'https://schema.org',
+        '@type': 'FAQPage',
+        mainEntity: [
+          { '@type': 'Question', name: 'What is Braverton?', acceptedAnswer: { '@type': 'Answer', text: 'Braverton is an AI-assisted software creation workspace for planning, building, testing and managing projects.' } },
+          { '@type': 'Question', name: 'What does Bram do?', acceptedAnswer: { '@type': 'Answer', text: 'Bram is the AI Software Architect that helps coordinate project planning and authorized engineering tasks.' } },
+          { '@type': 'Question', name: 'Can I connect my own tools?', acceptedAnswer: { '@type': 'Answer', text: 'Supported integrations can connect source control, data, hosting, preview and payment workflows.' } },
+          { '@type': 'Question', name: 'Does a preview mean my app is live?', acceptedAnswer: { '@type': 'Answer', text: 'No. Preview, build verification and production deployment are distinct steps with separate evidence.' } },
+        ],
+      }} />
       <BravertonLandingExperience />
     </>
   );
