@@ -29,11 +29,10 @@ test('automatic memory writes require the signed-in account opt-in and remain us
   const profileEnabled = true;
   const db = {
     from(table) {
-      const filters = {};
       const builder = {
         select() { return builder; },
-        eq(key, value) { filters[key] = value; return builder; },
-        is(key, value) { filters[key] = value; return builder; },
+        eq() { return builder; },
+        is() { return builder; },
         order() { return builder; },
         limit() { return builder; },
         maybeSingle: async () => ({ data: { memory_auto_capture_enabled: profileEnabled }, error: null }),
