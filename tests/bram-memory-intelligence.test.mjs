@@ -82,8 +82,10 @@ test('main chat and voice both use the same opt-in memory capture pipeline', () 
   assert.match(voice, /captureConversationMemories\(db, ctx\.user\.id, transcript, 'voice'\)/);
   assert.match(chat, /Saved account and project context/);
   assert.match(voice, /Saved account context/);
-  assert.match(chat, /from\\(\"leo_memories\"\\)[\\s\\S]{0,240}limit\\(50\\)/);
-  assert.match(voice, /leo_memories[\s\S]{0,180}limit\(50\)/);
+  const chatMemoryQuery = chat.slice(chat.indexOf('.from("leo_memories")'), chat.indexOf('.from("leo_memories")') + 300);
+  const voiceMemoryQuery = voice.slice(voice.indexOf(".from('leo_memories')"), voice.indexOf(".from('leo_memories')") + 300);
+  assert.ok(chatMemoryQuery.includes(".limit(50)"));
+  assert.ok(voiceMemoryQuery.includes(".limit(50)"));
 });
 
 test('account conversation history endpoint filters by authenticated user and has a bounded result', () => {
