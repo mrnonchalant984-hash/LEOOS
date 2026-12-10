@@ -11,8 +11,8 @@ export class ModelProviderError extends Error {
 }
 
 const MODEL_PRESETS: Record<string, { name: string; provider: ModelProvider; model: string; capabilities: string[] }> = {
-  'google/gemini-3.8-flash': { name: 'Gemini 3.8 Flash (Free tier)', provider: 'google', model: 'gemini-3.8-flash', capabilities: ['text', 'tools', 'multimodal'] },
   'google/gemini-3.5-flash-lite': { name: 'Gemini 3.5 Flash-Lite (Free tier)', provider: 'google', model: 'gemini-3.5-flash-lite', capabilities: ['text', 'tools', 'multimodal'] },
+  'google/gemini-3.8-flash': { name: 'Gemini 3.8 Flash (Free tier)', provider: 'google', model: 'gemini-3.8-flash', capabilities: ['text', 'tools', 'multimodal'] },
   'google/gemini-4-hydrogen': { name: 'Gemini 4 Hydrogen (Free tier fallback)', provider: 'google', model: 'gemini-4-hydrogen', capabilities: ['text', 'tools', 'multimodal'] },
 };
 
