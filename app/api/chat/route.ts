@@ -26,7 +26,6 @@ import { enforceLeoCodeDailyQuota } from '@/lib/leocode-entitlement';
 import { getActiveDeveloperPlan, getUserDeveloperAgent } from '@/lib/developer-agents';
 import { calculateApiCredits, type ApiModel } from '@/lib/api-plan-catalog';
 import { getModelProviderStatus, isProviderConfigured, resolveModel } from '@/lib/ai/model-catalog';
-import { listSkills } from '@/lib/skills/registry';
 import { requestsImageGeneration } from '@/lib/ai/chat-image-intent';
 import { generateAndPersistImage } from '@/lib/generation/images';
 import { inspectImageUpload, MAX_STUDIO_IMAGE_BYTES } from '@/lib/generation/image-input';
@@ -647,7 +646,6 @@ export async function POST(req: NextRequest) {
       const dailyLimit = await enforceUserRateLimit(ctx.user.id, `${bucketPrefix}-daily`, agentPlan.limits.dailyMessages, 24 * 60 * 60);
       if (dailyLimit) return dailyLimit;
     }
-    const availableSkills = ctx ? await listSkills(ctx.user.id) : await listSkills();
     if (ctx && agentPlan && !owner && /\bdesign system\b/i.test(message) && !['business', 'unlimited'].includes(agentPlan.key)) {
       return NextResponse.json({ error: "Design system workflows are available on the Business plan." }, { status: 403 });
     }
