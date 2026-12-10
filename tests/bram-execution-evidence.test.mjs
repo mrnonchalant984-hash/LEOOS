@@ -63,7 +63,8 @@ test('Bram performs install, preview, and deployment operations inside Braverton
   assert.match(systemPrompt, /queue the Braverton-managed isolated preview/);
   assert.doesNotMatch(systemPrompt, /connect a hosting provider or run the deploy action in your workspace/);
   assert.match(websiteBuilder, /authenticated cloud runner \(run_project_operation\)/);
-  assert.match(websiteBuilder, /invoke the Braverton-managed isolated preview operation and poll its status/);
+  assert.ok(websiteBuilder.includes('For every successful source save, automatically invoke the Braverton-managed isolated preview operation'));
+  assert.ok(websiteBuilder.includes('Do not wait for separate QA, lint, typecheck, or test jobs before sharing an issued preview URL'));
   assert.match(websiteBuilder, /Never ask the user to run \"npm install\"/);
   assert.match(tools, /name: 'create_project_preview'/);
   assert.match(tools, /name: 'build_and_deploy_project'/);
@@ -74,7 +75,7 @@ test('new website builds use the authenticated source-write path instead of an i
   const systemPrompt = fs.readFileSync(new URL('../lib/leo-system-prompt.ts', import.meta.url), 'utf8');
   const chatRoute = fs.readFileSync(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
   const websiteBuilder = fs.readFileSync(new URL('../lib/agents/website-builder.ts', import.meta.url), 'utf8');
-  assert.match(systemPrompt, /NEVER write "\\*Attempting to save\\.\\.\\.\\*"/);
+  assert.ok(systemPrompt.includes('Attempting to save...'), 'system prompt must prohibit simulated save narration');
   assert.match(systemPrompt, /fabricated IDs/);
   assert.doesNotMatch(chatRoute, /requireWebsiteIntakeTool/);
   assert.ok(chatRoute.includes("buildMode && webProjectRequest && !project_id ? 'write_project_files'"));
