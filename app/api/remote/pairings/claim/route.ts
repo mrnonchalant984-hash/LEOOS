@@ -6,7 +6,7 @@ export const runtime = 'nodejs';
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
 export async function POST(req: NextRequest) {
   const ctx = await getProfile(req);
-  if (!ctx) return NextResponse.json({ error: 'Sign in to the same Leo account on both devices before pairing.' }, { status: 401 });
+  if (!ctx) return NextResponse.json({ error: 'Sign in to the same Braverton account on both devices before pairing.' }, { status: 401 });
   const limited = await enforceUserRateLimit(ctx.user.id, 'remote-pairing-claim', 8, 300);
   if (limited) return limited;
   const body = await req.json().catch(() => ({}));
