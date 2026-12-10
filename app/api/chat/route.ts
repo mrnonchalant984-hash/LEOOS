@@ -36,6 +36,7 @@ import { recordBramExecutionEvent } from '@/lib/bram/execution-events';
 import { claimBramExecutionCheckpoint, loadBramExecutionCheckpoint, releaseBramExecutionCheckpoint, saveBramExecutionCheckpoint } from '@/lib/bram/execution-checkpoints';
 import { restoreToolExecutionState } from '@/lib/ai/tool-execution-state';
 import { isDesignPresetId } from '@/lib/design-presets';
+import { isExplicitWebsiteBuildRequest, isExplicitWorkspaceWriteRequest } from '@/lib/agents/workspace-write-intent';
 export const runtime = "nodejs";
 export const maxDuration = 110;
 const PROJECT_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -66,19 +67,12 @@ function inferProjectType(message: string): ProjectType | null {
 }
 
 function isExplicitBuildIntent(message: string) {
-  // Explicitly declining a build request always wins over keyword matches.
-  const asksToBuild = /\b(build|create|make|develop|generate|start|implement|need|want|looking for)\b/i.test(message);
-  const namesProject = /\b(website|web\s?site|web\s?app|web\s?application|saas|game|platformer|racing|puzzle|browser\s?game|landing\s?page|portfolio|e-?commerce|marketplace|dashboard)\b/i.test(message);
-  const negatesAction = /\b(?:do not|don't|never|not)\b.{0,32}\b(?:build|create|make|develop|generate|start|implement|deploy|publish|launch)\b/i.test(message);
-  const explicitlyDeclinesBuild = /\b(?:never\s+ask(?:ed|ing)|not\s+ask(?:ing|ed)|did(?:n't| not)\s+ask|am\s+not\s+asking|not\s+requesting|don't\s+want|do\s+not\s+want|never\s+wanted)\b/i.test(message);
-  return asksToBuild && namesProject && !negatesAction && !explicitlyDeclinesBuild;
+  // Quoted build errors and research reports are context, not build authorization.
+  return isExplicitWebsiteBuildRequest(message);
 }
 
 function isWorkspaceMutationIntent(message: string) {
-  const action = /\b(create|build|write|edit|update|change|fix|repair|modify|add|remove|replace|refactor|implement|rewrite|save|queue|refresh|regenerate)\b/i.test(message);
-  const target = /\b(website|web\s?site|web\s?app|application|project|workspace|file|source|code|component|page|layout|style|stylesheet|preview|price|pricing|ticket|pass|checkout|registration)\b/i.test(message);
-  const negatesAction = /\b(?:do not|don't|never|not)\b.{0,40}\b(?:create|build|write|edit|update|change|fix|repair|modify|add|remove|replace|refactor|implement|rewrite|save|queue|refresh|regenerate)\b/i.test(message);
-  return action && target && !negatesAction;
+  return isExplicitWorkspaceWriteRequest(message);
 }
 
 function isRepositoryTask(message: string) {
