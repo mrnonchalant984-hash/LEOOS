@@ -78,7 +78,8 @@ test('new website project saves require the real authenticated Supabase intake t
   assert.match(systemPrompt, /raw success JSON/);
   assert.match(systemPrompt, /fabricated IDs/);
   assert.match(chatRoute, /requireWebsiteIntakeTool/);
-  assert.match(chatRoute, /requiredToolName: selectedTool\?\.name \|\|/);\n  for (const toolName of ['web_research', 'save_website_intake', 'create_project_preview', 'get_project_preview_status', 'get_project_integrations']) assert.ok(chatRoute.includes(toolName), `missing required tool ${toolName}`);
+  assert.match(chatRoute, /requiredToolName: selectedTool\?\.name \|\|/);
+  for (const toolName of ['web_research', 'save_website_intake', 'create_project_preview', 'get_project_preview_status', 'get_project_integrations']) assert.ok(chatRoute.includes(toolName), `missing required tool ${toolName}`);
   assert.match(tools, /name: 'save_website_intake'/);
   assert.match(tools, /projectName: \{ type: 'string'/);
   assert.match(tools, /architectureSummary: \{ type: 'string'/);
@@ -101,7 +102,8 @@ test('Bram renders the integration card only after a real provider verification 
   const chatUi = await read('components/LEOWidget.tsx');
   const prompt = await read('lib/leo-system-prompt.ts');
   assert.match(route, /integrationStatusWorkflow/);
-  assert.match(route, /requiredToolName: selectedTool\?\.name \|\|/);\n  for (const toolName of ['web_research', 'save_website_intake', 'create_project_preview', 'get_project_preview_status', 'get_project_integrations']) assert.ok(route.includes(toolName), `missing required tool ${toolName}`);
+  assert.match(route, /requiredToolName: selectedTool\?\.name \|\|/);
+  for (const toolName of ['web_research', 'save_website_intake', 'create_project_preview', 'get_project_preview_status', 'get_project_integrations']) assert.ok(route.includes(toolName), `missing required tool ${toolName}`);
   assert.match(route, /payload\.needsConnectionCard === true/);
   assert.match(route, /integrationCard \? \{ integrationCard \} : \{\}/);
   assert.ok(route.includes("(?:[a-zA-Z0-9-]+\\.)*"));
