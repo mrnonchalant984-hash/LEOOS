@@ -35,12 +35,12 @@ export async function GET(req: NextRequest) {
   const origin = req.headers.get('origin');
   if (!origin || new URL(origin).origin !== new URL(req.url).origin) return NextResponse.json({ error: 'Invalid WebSocket origin.' }, { status: 403 });
   const auth = await getProfile(req);
-  if (!auth) return NextResponse.json({ error: 'Sign in to use Leo Live Voice.' }, { status: 401 });
+  if (!auth) return NextResponse.json({ error: 'Sign in to use Bram Live Voice.' }, { status: 401 });
   const limited = await enforceUserRateLimit(auth.user.id, 'leo-realtime-websocket', 20, 3600);
   if (limited) return limited;
 
   const liveToken = req.cookies.get('leo_live_token')?.value;
-  if (!liveToken || liveToken.length > 2048) return NextResponse.json({ error: 'Your Live session ticket expired. Reconnect to Leo.' }, { status: 401 });
+  if (!liveToken || liveToken.length > 2048) return NextResponse.json({ error: 'Your Live session ticket expired. Reconnect to Bram.' }, { status: 401 });
 
   return upgradeWebSocket((client) => {
     let upstream: WebSocket | null = null;
@@ -78,7 +78,7 @@ export async function GET(req: NextRequest) {
         } }));
         setupSent = true;
       } catch {
-        sendClient({ leo_error: 'Leo could not configure the upstream Live session.' });
+        sendClient({ leo_error: 'Bram could not start the live session. Reconnect and try again.' });
         cleanup(1011, 'Upstream setup failed');
       }
     };
@@ -193,7 +193,7 @@ export async function GET(req: NextRequest) {
               failed = Boolean(payload.isError);
             }
           } catch {
-            result = 'The authenticated Leo tool bridge was unavailable.';
+            result = 'The authenticated Bram tool connection was unavailable.';
             failed = true;
           }
           sendClient({ leo_activity: { id: activityId, name, status: failed ? 'error' : 'done', detail: result.slice(0, 420) } });
