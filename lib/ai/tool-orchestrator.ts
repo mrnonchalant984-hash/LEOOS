@@ -459,7 +459,6 @@ export async function createUserAssistantTools(
     for (const tool of buildTools) {
       if (options?.allowBuildActions) {
         if (!options.allowProjectSave && ['save_website_intake', 'create_website_from_intake'].includes(tool.name)) continue;
-        if (!options.allowProjectSave && !options.allowBrowserGame && tool.name === 'create_project') continue;
       } else if (![
         'create_project', 'build_and_deploy_project', 'deploy_project', 'create_project_preview', 'get_project_preview_status',
         'list_engineering_workflows', 'create_engineering_workflow', 'get_engineering_workflow',
