@@ -95,6 +95,6 @@ test('chat returns compact tool statuses and collapses raw list/plan JSON in the
   assert.match(route, /Execution plan recorded/);
   assert.match(widget, /toolStatuses\?: Array/);
   assert.match(widget, /removeRawToolResultJson/);
-  assert.match(widget, /<details key=\{status\.id\}/);
+  assert.match(widget, /<details key=\{`\$\{status\.id\}-\$\{statusIndex\}`\}/);
   assert.match(widget, /✓ \{status\.label\}/);
 });
