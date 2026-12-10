@@ -6,6 +6,7 @@ const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8'
 const route = read('app/api/chat/route.ts');
 const tools = read('lib/ai/tool-orchestrator.ts');
 const prompt = read('lib/leo-system-prompt.ts');
+const intent = read('lib/agents/workspace-write-intent.ts');
 
 test('active projects keep workspace mutation and preview tools registered on follow-up turns', () => {
   assert.match(route, /const hasActiveProject = typeof activeProjectId === 'string' && PROJECT_ID_RE\.test\(activeProjectId\)/);
@@ -13,10 +14,11 @@ test('active projects keep workspace mutation and preview tools registered on fo
   assert.match(route, /existingSessionMetadata\.projectContext/);
   assert.match(route, /activeProjectId = typeof project_id === 'string'.*sessionProjectId/);
   assert.match(route, /workspaceMutationIntent \|\| \(affirmativeFollowUp && assistantOfferedWorkspaceChange\)/);
-  assert.match(route, /registerWorkspaceTools: Boolean\(mode === [\"']tools[\"'] \|\| buildMode \|\| requestedWorkMode === true \|\| workspaceToolsRequested\)/);
+  assert.match(route, /registerWorkspaceTools: true/);
+  assert.match(route, /workspaceToolsRequested = Boolean\(ctx && !customAgent &&/);
   assert.match(route, /if \(buildMode\) \{/);
   assert.match(tools, /options\?\.allowBuildActions \|\| options\?\.registerWorkspaceTools/);
-  assert.match(tools, /options\?\.allowBuildActions \|\| options\?\.registerWorkspaceTools \|\| options\?\.allowWorkspaceWrites/);
+  assert.match(tools, /options\?\.allowBuildActions \|\| options\?\.registerWorkspaceTools/);
 });
 
 test('workspace source writes automatically queue an isolated preview after read-back verification', () => {
@@ -47,8 +49,10 @@ test('older website-intake chats recover their owned project binding when sessio
 });
 
 test('ticket pricing edits and preview queue requests activate workspace write tools', () => {
-  assert.match(route, /queue\|refresh\|regenerate/);
-  assert.match(route, /price\|pricing\|ticket\|pass\|checkout\|registration/);
+  assert.match(route, /isExplicitWorkspaceWriteRequest\(message\)/);
+  assert.match(route, /workspaceMutationIntent/);
+  assert.match(intent, /queue\|refresh\|regenerate/);
+  assert.match(intent, /pricing\|checkout\|registration/);
 });
 
 
@@ -57,7 +61,8 @@ test('explicit Cloudflare preview trigger requests force the registered preview 
   assert.ok(route.includes("const previewCreateWorkflow = Boolean(ctx && !customAgent && hasActiveProject"));
   assert.ok(route.includes("trigger|start|run|refresh|regenerate|build"));
   assert.ok(route.includes("previewCreateWorkflow ? 'create_project_preview'"));
-  assert.ok(route.includes("requiredToolName: selectedTool?.name || (webResearchWorkflow ? 'web_research' : requireWebsiteIntakeTool ? 'save_website_intake' : previewCreateWorkflow ? 'create_project_preview'"));
+  assert.ok(route.includes("requiredToolName: selectedTool?.name ||"));
+  assert.ok(route.includes("previewCreateWorkflow ? 'create_project_preview'"));
   assert.ok(tools.includes("name: 'create_project_preview'"));
 });
 

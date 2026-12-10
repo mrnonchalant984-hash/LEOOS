@@ -52,7 +52,9 @@ test('Bram autonomously executes explicit research and website-build requests wi
   assert.match(systemPrompt, /call the registered web_research tool before answering/);
   assert.match(route, /const requireWebsiteIntakeTool = Boolean\(buildMode && webProjectRequest && !project_id && !explicitDeploymentIntent\)/);
   assert.match(route, /allowProjectSave: Boolean\(projectSaveFollowUp \|\| \(buildMode && webProjectRequest && !project_id\)\)/);
-  assert.match(route, /webResearchWorkflow \? 'web_research' : requireWebsiteIntakeTool \? 'save_website_intake'/);
+  assert.match(route, /requiredToolName: selectedTool\?\.name \|\|/);
+  assert.ok(route.includes("webResearchWorkflow ? 'web_research'"));
+  assert.ok(route.includes("requireWebsiteIntakeTool ? 'save_website_intake'"));
   assert.match(route, /REQUEST-SCOPED EXECUTION TOOLS \(authoritative for this turn\)/);
   assert.match(route, /maxToolCalls: selectedTool \? 1 : buildMode \? 10 : 8/);
   assert.match(toolOrchestrator, /if \(options\?\.allowWebResearch\)/);

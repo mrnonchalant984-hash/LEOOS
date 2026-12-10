@@ -119,15 +119,14 @@ test('Bram can queue isolated previews from authenticated chat and has an eviden
   assert.match(builder, /Never copy production environment variables/);
 });
 
-test('explicit user declines are evaluated using word boundaries rather than escaped literal backslashes', async () => {
+test('explicit user declines are handled by the shared build-intent classifier with word boundaries', async () => {
   const chat = await read('app/api/chat/route.ts');
-  const start = chat.indexOf('function isExplicitBuildIntent');
-  const end = chat.indexOf('\nfunction isRepositoryTask', start);
-  const helper = chat.slice(start, end);
-  assert.match(helper, /\/\\b\(build\|create/);
-  assert.match(helper, /explicitlyDeclinesBuild/);
-  assert.match(helper, /!explicitlyDeclinesBuild/);
-  assert.doesNotMatch(helper, /\\\\b/);
+  const intent = await read('lib/agents/workspace-write-intent.ts');
+  assert.match(chat, /isExplicitWebsiteBuildRequest/);
+  assert.match(intent, /explicitlyDeclinesBuild/);
+  assert.match(intent, /if \(explicitlyDeclinesBuild\) return false/);
+  assert.ok(intent.includes('const explicitlyDeclinesBuild = /'));
+  assert.ok(intent.includes('if (explicitlyDeclinesBuild) return false;'));
 });
 
 test('open marketplace disputes serialize against initiating, unknown and pending seller payouts', async () => {

@@ -3,13 +3,15 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 const route = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
+const intent = await readFile(new URL('../lib/agents/workspace-write-intent.ts', import.meta.url), 'utf8');
 const tools = await readFile(new URL('../lib/ai/tool-orchestrator.ts', import.meta.url), 'utf8');
 const widget = await readFile(new URL('../components/LEOWidget.tsx', import.meta.url), 'utf8');
 const buildRoute = await readFile(new URL('../app/api/build-deploy/route.ts', import.meta.url), 'utf8');
 
 test('explicit website build requests activate the existing Leo tool orchestrator from normal chat', () => {
   assert.match(route, /explicitBuildIntent/);
-  assert.match(route, /mode === "tools" \|\| buildMode/);
+  assert.match(route, /allowBuildActions: buildMode/);
+  assert.match(route, /registerWorkspaceTools: true/);
   assert.match(route, /createUserAssistantTools\(ctx\.user\.id, \{\s*request: req,\s*sessionId: typeof session_id === 'string' \? session_id : undefined,\s*requestId: executionId,\s*userMessage: message,\s*allowBuildActions: buildMode/);
   assert.match(route, /requestedProjectType && projectBuilder && !buildMode/);
 });
@@ -52,7 +54,9 @@ test('existing build/deploy route accepts Leo-chat generated files without skipp
 });
 
 test('natural-language website requests and short follow-ups stay in the same Bram build workflow', () => {
-  assert.ok(route.includes('need|want|looking for'));
+  assert.match(route, /isExplicitWebsiteBuildRequest/);
+  assert.match(intent, /statedNeed/);
+  assert.ok(intent.includes('i need|i want|i am looking for'));
   assert.ok(route.includes('hasRecentBuildRequest'));
   assert.ok(route.includes('shortBuildContinuation'));
   assert.ok(route.includes('history.slice(-12)'));

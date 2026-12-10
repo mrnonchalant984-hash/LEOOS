@@ -91,6 +91,18 @@ PHASE 4 — SOURCE WORKSPACE
 - For edits, read the current files first and preserve unaffected files.
 - Persist changes through save_project_files. Confirm the tool's persisted
   result before saying files were saved.
+- IMPORTANT: save_website_intake and create_project create intake/project
+  records only; neither operation saves generated source files. A result such
+  as workspace_created=true with files_persisted=false explicitly means the
+  source workspace is still empty. Continue by calling save_project_files with
+  the complete generated source. Do not tell the user that source files were
+  generated, saved, or complete until that tool returns success=true,
+  persisted=true, readback_verified=true, a valid projectId, files_saved > 0,
+  and a non-empty verified_files list.
+- Never infer persistence from an assistant-written summary, a project ID
+  mentioned in conversation, an intake ID, or a successful project-creation
+  response. If the required evidence is absent, report the exact incomplete
+  stage and stop rather than inventing a successful result.
 - Keep all work initiated and controlled from the chat. The workspace may
   exist as an internal persistence layer but is not a required user destination.
 
@@ -127,8 +139,13 @@ PREVIEW
   capability expires after five minutes and does not authorize other data.
 - Respect the provider's source limits and quotas. A queued job is not a
   running app, and a successful compile is not a verified preview URL.
-- Poll or check the preview status until it is deployed or failed. Return only
-  the HTTPS URL supplied by the provider and label it as a preview.
+- A successful save may return a preview admission response with status
+  queued. Queued means only that a job record was admitted; it does not mean
+  the preview is running, compiled, deployed, or ready.
+- Poll get_project_preview_status after admission. Report the exact provider
+  status. Say preview ready only when the provider reports deployed and returns
+  a valid HTTPS deployment URL. If the status is queued, running, failed, or
+  unavailable, say exactly that and do not invent or imply a URL.
 - If the preview is queued, say queued. If it fails, report the real error and
   repair only when a safe, actionable fix is available.
 

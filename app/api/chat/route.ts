@@ -36,6 +36,8 @@ import { recordBramExecutionEvent } from '@/lib/bram/execution-events';
 import { claimBramExecutionCheckpoint, loadBramExecutionCheckpoint, releaseBramExecutionCheckpoint, saveBramExecutionCheckpoint } from '@/lib/bram/execution-checkpoints';
 import { restoreToolExecutionState } from '@/lib/ai/tool-execution-state';
 import { isDesignPresetId } from '@/lib/design-presets';
+import { isExplicitDeploymentRequest, isExplicitWebsiteBuildRequest, isExplicitWorkspaceWriteRequest } from '@/lib/agents/workspace-write-intent';
+import { isVerifiedWorkspacePersistence } from '@/lib/agents/workspace-save-verification';
 export const runtime = "nodejs";
 export const maxDuration = 110;
 const PROJECT_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -66,19 +68,12 @@ function inferProjectType(message: string): ProjectType | null {
 }
 
 function isExplicitBuildIntent(message: string) {
-  // Explicitly declining a build request always wins over keyword matches.
-  const asksToBuild = /\b(build|create|make|develop|generate|start|implement|need|want|looking for)\b/i.test(message);
-  const namesProject = /\b(website|web\s?site|web\s?app|web\s?application|saas|game|platformer|racing|puzzle|browser\s?game|landing\s?page|portfolio|e-?commerce|marketplace|dashboard)\b/i.test(message);
-  const negatesAction = /\b(?:do not|don't|never|not)\b.{0,32}\b(?:build|create|make|develop|generate|start|implement|deploy|publish|launch)\b/i.test(message);
-  const explicitlyDeclinesBuild = /\b(?:never\s+ask(?:ed|ing)|not\s+ask(?:ing|ed)|did(?:n't| not)\s+ask|am\s+not\s+asking|not\s+requesting|don't\s+want|do\s+not\s+want|never\s+wanted)\b/i.test(message);
-  return asksToBuild && namesProject && !negatesAction && !explicitlyDeclinesBuild;
+  // Quoted build errors and research reports are context, not build authorization.
+  return isExplicitWebsiteBuildRequest(message);
 }
 
 function isWorkspaceMutationIntent(message: string) {
-  const action = /\b(create|build|write|edit|update|change|fix|repair|modify|add|remove|replace|refactor|implement|rewrite|save|queue|refresh|regenerate)\b/i.test(message);
-  const target = /\b(website|web\s?site|web\s?app|application|project|workspace|file|source|code|component|page|layout|style|stylesheet|preview|price|pricing|ticket|pass|checkout|registration)\b/i.test(message);
-  const negatesAction = /\b(?:do not|don't|never|not)\b.{0,40}\b(?:create|build|write|edit|update|change|fix|repair|modify|add|remove|replace|refactor|implement|rewrite|save|queue|refresh|regenerate)\b/i.test(message);
-  return action && target && !negatesAction;
+  return isExplicitWorkspaceWriteRequest(message);
 }
 
 function isRepositoryTask(message: string) {
@@ -444,7 +439,7 @@ export async function POST(req: NextRequest) {
     const webProjectRequest = requestedProjectType !== null && ['website', 'web_app', 'saas'].includes(requestedProjectType);
     const negatesDeployment = /\b(?:do not|don't|never|not)\b.{0,32}\b(?:deploy|deployment|publish|launch|go live|put it online|make it live|host it)\b/i.test(message);
     const explicitDeploymentIntent = Boolean(!customAgent && !negatesDeployment &&
-      /\b(deploy|deployment|publish|launch|go live|put it online|make it live|host it|deploy to production|production deployment)\b/i.test(message) &&
+      isExplicitDeploymentRequest(message) &&
       (webProjectRequest || requestedProjectType === 'game' || Boolean(project_id) || hasRecentBuildRequest ||
         (!requestedProjectType && /\b(project|it|that|this|the site|the website)\b/i.test(message))));
     const explicitImageIntent = mode === "normal" && !customAgent && !requestedToolName &&
@@ -927,7 +922,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         messages,
         signal: AbortSignal.timeout(100_000),
         temperature: mode === "deep" ? 0.3 : 0.7,
-        maxOutputTokens: buildMode ? 16000 : mode === "deep" ? 1200 : 900,
+        maxOutputTokens: buildMode || workspaceWriteRequest || explicitDeploymentIntent ? 16384 : mode === "deep" ? 1200 : 900,
         maxToolTurns: buildMode ? 8 : 5,
         persistCheckpoint: async (snapshot: Record<string, unknown>) => {
           if (!ctx || !db || !PROJECT_ID_RE.test(session_id)) return;
@@ -961,8 +956,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           customAgentUsageId = usageId;
         }
       }
-      if (mode === "tools" || buildMode || workspaceToolsRequested || requestedWorkMode === true || repositoryWorkflow || webResearchWorkflow || websiteWriteWorkflow || platformWriteWorkflow || platformOperationsWorkflow || integrationStatusWorkflow || accountReadWorkflow || browserWorkflow || recoveredProjectBrowserWorkflow || agentOrchestrationWorkflow || productivityWorkflow || pricingWorkflow) {
-        if (!ctx) return NextResponse.json({ error: "Sign in to use account and approved MCP tools." }, { status: 401 });
+      if (ctx) { // Every authenticated Bram turn receives the real project tool registry; execution remains server-authorized.
         let specialistDelegationCount = 0;
         const available = await createUserAssistantTools(ctx.user.id, {
           request: req,
@@ -971,10 +965,10 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           userMessage: message,
           allowBuildActions: buildMode,
           allowProjectSave: Boolean(projectSaveFollowUp || (buildMode && webProjectRequest && !project_id)),
-          registerWorkspaceTools: Boolean(mode === "tools" || buildMode || requestedWorkMode === true || workspaceToolsRequested),
+          registerWorkspaceTools: true,
           allowWorkspaceReads: workspaceToolsRequested && hasActiveProject,
           allowWorkspaceWrites: Boolean(workspaceMutationIntent || workspaceEditIntent || selectedElement || buildMode || repairRequest),
-          allowDeployment: explicitDeploymentIntent && Boolean(project_id),
+          allowDeployment: explicitDeploymentIntent && Boolean(project_id || activeProjectId),
           allowRepositoryAccess: repositoryWorkflow,
           allowRepositoryWrites: repositoryWriteWorkflow,
           allowWebResearch: webResearchWorkflow,
@@ -1170,7 +1164,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
             return toolResult;
           },
           maxToolCalls: selectedTool ? 1 : buildMode ? 10 : 8,
-          ...((selectedTool?.name || (webResearchWorkflow ? 'web_research' : requireWebsiteIntakeTool ? 'save_website_intake' : previewCreateWorkflow ? 'create_project_preview' : previewStatusWorkflow ? 'get_project_preview_status' : integrationStatusWorkflow ? 'get_project_integrations' : undefined)) ? { requiredToolName: selectedTool?.name || (webResearchWorkflow ? 'web_research' : requireWebsiteIntakeTool ? 'save_website_intake' : previewCreateWorkflow ? 'create_project_preview' : previewStatusWorkflow ? 'get_project_preview_status' : 'get_project_integrations') } : {}),
+          ...((selectedTool?.name || explicitDeploymentIntent && project_id || requireWebsiteIntakeTool || buildMode && requestedProjectType === 'game' && !project_id || buildMode && (project_id || hasActiveProject) || webResearchWorkflow || previewCreateWorkflow || previewStatusWorkflow || integrationStatusWorkflow) ? { requiredToolName: selectedTool?.name || (explicitDeploymentIntent && (project_id || activeProjectId) ? 'deploy_project' : requireWebsiteIntakeTool ? 'save_website_intake' : buildMode && requestedProjectType === 'game' && !project_id ? 'create_project' : buildMode && (project_id || hasActiveProject) ? 'write_project_files' : webResearchWorkflow ? 'web_research' : previewCreateWorkflow ? 'create_project_preview' : previewStatusWorkflow ? 'get_project_preview_status' : 'get_project_integrations') } : {}),
         }), undefined, { shouldFallbackOnError: () => !request.signal?.aborted });
         const response = outcome.result;
         citations = (response.sources || []).flatMap(source => {
@@ -1211,7 +1205,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
     }
     const enforceVerifiedWorkspaceSave = () => {
       const persistedSource = toolExecutionState.toolResults.some(result =>
-        result.success && ['save_project_files', 'write_workspace_source_file'].includes(result.tool_name)
+        result.success && isVerifiedWorkspacePersistence(result.tool_name, result.result)
       );
       if (!persistedSource) {
         const failedSave = [...toolExecutionState.toolResults].reverse().find(result =>

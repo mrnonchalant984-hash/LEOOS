@@ -6,7 +6,8 @@ const chat = readFileSync(new URL('../app/api/chat/route.ts', import.meta.url), 
 
 test('Bram does not present generated source as a completed build without a verified save', () => {
   assert.match(chat, /if \(buildMode\) \{/);
-  assert.match(chat, /result\.success && \['save_project_files', 'write_workspace_source_file'\]\.includes\(result\.tool_name\)/);
+  assert.match(chat, /isVerifiedWorkspacePersistence\(result\.tool_name, result\.result\)/);
+  assert.match(chat, /from [\"']@\/lib\/agents\/workspace-save-verification[\"']/);
   assert.match(chat, /I won't send you raw code to copy and paste/);
   assert.match(chat, /the build is incomplete/);
 });
