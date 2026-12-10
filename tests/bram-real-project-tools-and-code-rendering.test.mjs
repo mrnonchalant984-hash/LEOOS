@@ -45,7 +45,7 @@ test('assistant raw JSX and TSX is converted to a collapsible code card with cop
   assert.match(widget, /function fenceUnwrappedSourceCode/);
   assert.match(widget, /export default function\\b/);
   assert.match(widget, /<details className="group relative/);
-  assert.match(widget, /navigator\.clipboard\?\.writeText\(code\)/);
+  assert.match(widget, /if \(navigator\.clipboard\?\.writeText\) void navigator\.clipboard\.writeText\(code\)/);
   assert.match(widget, /Open in Preview/);
   assert.match(widget, /Save the code from the immediately preceding assistant response/);
 });
