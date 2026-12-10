@@ -7,7 +7,7 @@ export default function CliGuidePage() {
   return <LEOAppShell title="Braverton CLI" subtitle="Use the supported project API from a local terminal.">
     <div className="mb-5"><Link href="/developers" className="inline-flex items-center gap-2 text-xs text-zinc-400 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200"><ArrowLeft size={14}/> Back to developer platform</Link></div>
     <div className="page-hero">
-      <span className="mini-label">Braverton CLI · legacy npm package @leo-os/cli · v1.0.0</span>
+      <span className="mini-label">Braverton CLI · v1.0.0</span>
       <h2>Manage supported workspace operations locally.</h2>
       <p>The published CLI validates your API key, links an owned project, and reads or creates projects through existing Braverton API routes. Commands shown in the Studio are examples; it never runs a local process.</p>
       <div className="hero-actions"><Link href="/developers/docs#cli" className="primary-button"><TerminalSquare size={14}/> CLI reference <ArrowRight size={13}/></Link><Link href="/api-keys" className="secondary-button"><ShieldCheck size={13}/> Create an API key</Link></div>
@@ -16,7 +16,7 @@ export default function CliGuidePage() {
       <Panel>
         <div className="panel-title">Supported commands</div>
         <div className="code-block mt-4">braverton login --api-key &quot;$BRAVERTON_API_KEY&quot; --base-url https://your-domain<br/>braverton init &lt;workspace-id&gt;<br/>braverton status<br/>braverton projects list<br/>braverton projects create &quot;My app&quot; --type web_app</div>
-        <p className="mt-4 text-xs leading-5 text-zinc-500">Credentials are stored in the user config directory with restrictive permissions. The legacy package name is retained for compatibility: <code>npm install -g @leo-os/cli</code>. The installed executable is <code>braverton</code>; <code>leo</code> and <code>leonardx</code> remain aliases.</p>
+        <p className="mt-4 text-xs leading-5 text-zinc-500">Credentials are stored in the user config directory with restrictive permissions. The existing package identifier is retained for compatibility: <code>npm install -g @leo-os/cli</code>. The installed executable is <code>braverton</code>.</p>
       </Panel>
       <Panel>
         <div className="panel-title">Cloud execution boundary</div>

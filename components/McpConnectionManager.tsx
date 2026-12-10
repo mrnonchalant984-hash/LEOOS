@@ -34,7 +34,13 @@ function isTinyFishEndpoint(endpoint: string) {
   }
 }
 
-export function McpConnectionManager({ configuredLeonardXMcpUrl }: { configuredLeonardXMcpUrl?: string }) {
+function mcpErrorMessage(cause: unknown, fallback: string, showTechnicalDetails: boolean) {
+  const message = cause instanceof Error ? cause.message : fallback;
+  if (showTechnicalDetails || !/(MCP_CREDENTIAL|migration|environment|configured|configuration|credential encryption|database|secret key)/i.test(message)) return message;
+  return 'This connection is coming soon. Contact support to enable it.';
+}
+
+export function McpConnectionManager({ configuredLeonardXMcpUrl, showTechnicalDetails = false }: { configuredLeonardXMcpUrl?: string; showTechnicalDetails?: boolean }) {
   const [servers, setServers] = useState<McpServer[]>([]);
   const [agentOptions, setAgentOptions] = useState<McpAgentOption[]>([]);
   const [name, setName] = useState('');
@@ -68,7 +74,7 @@ export function McpConnectionManager({ configuredLeonardXMcpUrl }: { configuredL
       setServers(data.servers);
       setAgentOptions(data.agentOptions);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'MCP connections could not be loaded.');
+      setError(mcpErrorMessage(cause, 'MCP connections could not be loaded.', showTechnicalDetails));
     }
   }, [fetchServers]);
 
@@ -97,7 +103,7 @@ export function McpConnectionManager({ configuredLeonardXMcpUrl }: { configuredL
       await load();
       return true;
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'The MCP operation failed.');
+      setError(mcpErrorMessage(cause, 'The MCP operation failed.', showTechnicalDetails));
       return false;
     } finally {
       setBusy(false);

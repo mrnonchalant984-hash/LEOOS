@@ -22,7 +22,7 @@ test('every authenticated chat turn receives the real core project function tool
 
 test('project tools remain visible without granting unauthorized writes or deployment', async () => {
   const tools = await read('lib/ai/tool-orchestrator.ts');
-  assert.match(tools, /if \(!options\?\.allowBuildActions\) return \{ text: 'Project creation is not enabled/);
+  assert.match(tools, /if \(!options\?\.allowBuildActions\) return \{ text: 'Creating a new project requires an explicit build request/);
   assert.match(tools, /File writes require an authenticated build or authorized workspace-edit request/);
   assert.match(tools, /if \(!options\?\.allowDeployment \|\| args\.confirm !== true\)/);
 });

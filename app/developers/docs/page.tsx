@@ -89,7 +89,7 @@ export default function DeveloperDocsPage() {
     </Section>
 
     <Section id="cli" title="Command-line client">
-      <p>The existing npm package <code>@leo-os/cli@1.0.0</code> retains its legacy package name for compatibility; the executable is branded <code>braverton</code> (with <code>leo</code> and <code>leonardx</code> aliases). Login validates credentials against <code>/api/v1/me</code>; project list/create and linked-project status use the v1 API.</p>
+      <p>The existing npm package identifier <code>@leo-os/cli@1.0.0</code> remains unchanged for compatibility; the installed executable is <code>braverton</code>. Login validates credentials against <code>/api/v1/me</code>; project list/create and linked-project status use the v1 API.</p>
       <Code>{`braverton login --api-key "$BRAVERTON_API_KEY" --base-url https://your-braverton-domain\nbraverton projects list\nbraverton projects create "My app" --type web_app`}</Code>
       <p>The current CLI does not dispatch production builds or deployments. <code>braverton deploy --brief</code> and <code>braverton ship</code> return an explicit unsupported-workflow message; use the authenticated Braverton workspace deployment flow instead. The CLI does not claim a deployment succeeded.</p>
       <p><Link href="/cli" className="text-yellow-300">Open the interactive CLI guide</Link>.</p>

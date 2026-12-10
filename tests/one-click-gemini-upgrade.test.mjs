@@ -18,7 +18,7 @@ test('unsupported configured default falls back only to configured Gemini', () =
     process.env.LEO_CHAT_MODEL = 'provider-model-that-is-not-registered';
     process.env.GEMINI_API_KEY = 'test-key';
     delete process.env.GOOGLE_API_KEY;
-    assert.equal(getDefaultTextModel('chat'), 'google/gemini-3.8-flash');
+    assert.equal(getDefaultTextModel('chat'), 'google/gemini-3.5-flash-lite');
   } finally {
     for (const name of names) previous[name] === undefined ? delete process.env[name] : process.env[name] = previous[name];
   }
@@ -26,7 +26,7 @@ test('unsupported configured default falls back only to configured Gemini', () =
 
 test('provider status advertises only Gemini without exposing credentials', () => {
   const status = getModelProviderStatus();
-  assert.equal(status.length, 2);
+  assert.equal(status.length, 3);
   assert.ok(status.every(({ provider }) => provider === 'google'));
   assert.ok(status.every(({ configured }) => typeof configured === 'boolean'));
   assert.doesNotMatch(JSON.stringify(status), /sk-[A-Za-z0-9_-]{12,}|api.?key/i);
@@ -40,11 +40,11 @@ test('model defaults ignore local and alternative-provider settings', () => {
     process.env.LEO_LOCAL_MODEL_NAME = 'qwen-local';
     process.env.GEMINI_API_KEY = 'test-key';
     delete process.env.GOOGLE_API_KEY;
-    assert.equal(getDefaultTextModel(), 'google/gemini-3.8-flash');
+    assert.equal(getDefaultTextModel(), 'google/gemini-3.5-flash-lite');
     process.env.LEO_CHAT_MODEL = 'google/gemini-3.5-flash-lite';
     assert.equal(getDefaultTextModel(), 'google/gemini-3.5-flash-lite');
     process.env.LEO_CHAT_MODEL = 'openai/gpt-4o-mini';
-    assert.equal(getDefaultTextModel(), 'google/gemini-3.8-flash');
+    assert.equal(getDefaultTextModel(), 'google/gemini-3.5-flash-lite');
   } finally {
     for (const name of names) previous[name] === undefined ? delete process.env[name] : process.env[name] = previous[name];
   }

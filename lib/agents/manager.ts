@@ -534,6 +534,9 @@ export async function runAgent(
       ...baseExecution,
       status: 'failed',
       error_code: safeExecutionErrorCode(error),
+      tool_execution_status: toolExecutionStarted ? 'started' : 'not_started',
+      tool_calls: executedToolCalls,
+      retry_safe: !toolExecutionStarted,
       failed_at: new Date().toISOString(),
     });
     throw error;

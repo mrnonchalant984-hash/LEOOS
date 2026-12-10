@@ -42,7 +42,7 @@ export default function Observability() {
       <div className="page-hero">
         <span className="mini-label">Runtime visibility</span>
         <h2>See what the system is doing.</h2>
-        <p>Observability is based on recorded events. If an event source is not implemented, LEO OS does not invent it.</p>
+        <p>Observability is based on recorded events. If an event source is not implemented, Braverton does not invent it.</p>
         <div className="hero-actions">
           <button className="secondary-button" onClick={() => void load()} disabled={loading}>
             <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />

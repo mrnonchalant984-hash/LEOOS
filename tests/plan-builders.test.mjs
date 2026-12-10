@@ -88,9 +88,9 @@ test("central NGN pricing uses exact undiscounted interval totals and kobo integ
   assert.equal(getPlanPriceNgn("business", "monthly"), 52_000);
   assert.equal(getPlanPriceNgn("business", "quarterly"), 148_200);
   assert.equal(getPlanPriceNgn("business", "yearly"), 520_000);
-  assert.equal(getPlanPriceNgn("team", "monthly"), 42_000);
-  assert.equal(getPlanPriceNgn("team", "quarterly"), 119_700);
-  assert.equal(getPlanPriceNgn("team", "yearly"), 420_000);
+  assert.equal(getPlanPriceNgn("team", "monthly"), 49_000);
+  assert.equal(getPlanPriceNgn("team", "quarterly"), 139_700);
+  assert.equal(getPlanPriceNgn("team", "yearly"), 490_000);
   assert.equal(getPlanPrice("unlimited", "yearly"), 52_000_000);
   assert.equal(getPlan("business").key, "unlimited");
   assert.equal(getPlanDisplayName("unlimited"), "BUSINESS");

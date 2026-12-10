@@ -15,7 +15,7 @@ test('Leo chat deployment requests are durably queued and idempotent before retu
   assert.match(buildRoute, /from\('leo_build_jobs'\)\.insert/);
   assert.match(buildRoute, /status: 'queued'/);
   assert.match(buildRoute, /status: 'queued', queued: true, jobId: queued\.id/);
-  assert.match(buildRoute, /Background queuing is currently restricted to Leo-chat generated source/);
+  assert.match(buildRoute, /Background queuing is currently restricted to Bram-chat generated source/);
   assert.match(tools, /background: true/);
   assert.match(tools, /response\.status === 202[\s\S]*body\?\.queued === true/);
 });

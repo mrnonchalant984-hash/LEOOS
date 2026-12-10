@@ -12,7 +12,7 @@ type Skill = { name: string; description: string; version: string; source: strin
 
 const skills = [
   { name: 'Build with Bram', description: 'Plan and implement websites, web apps, mobile starters, and project workspaces through the existing builders.', icon: Code2, href: '/app' },
-  { name: 'Research and sources', description: 'Run web research from the Leo composer and keep provider responses visible and attributable.', icon: Globe2, href: '/app' },
+  { name: 'Research and sources', description: 'Run web research from the Bram composer and keep provider responses visible and attributable.', icon: Globe2, href: '/app' },
   { name: 'File review', description: 'Upload supported files and receive a real review through the authenticated file-review service.', icon: FileSearch, href: '/app' },
   { name: 'Project planning', description: 'Turn requirements into a saved project setup with plan-aware builder availability.', icon: Sparkles, href: '/setup' },
 ];

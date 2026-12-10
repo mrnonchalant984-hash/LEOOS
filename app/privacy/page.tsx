@@ -46,7 +46,7 @@ export default function Privacy() {
               When Vercel Speed Insights is enabled for the deployed project, a 25% sample of browser performance events is sent to Vercel. Page query strings and workspace/project identifiers are removed or parameterized before submission. Vercel documents Speed Insights data as anonymous performance/device/network context rather than a cross-page user identity; see its <a className="text-yellow-300 underline" href="https://vercel.com/docs/speed-insights/privacy-policy">Speed Insights privacy documentation</a>. See also <a className="text-yellow-300 underline" href="https://sentry.io/privacy/">Sentry’s privacy policy</a>.
             </p>
             <p className="mt-2">
-              These measurements are separate from synthetic Lighthouse/PageSpeed tests. No Leo conversation, prompt, generated code, payment details, API key, or webhook secret is intentionally sent to Sentry. Monitoring collection depends on provider configuration and deployment; it may be disabled when credentials or project settings are absent.
+              These measurements are separate from synthetic Lighthouse/PageSpeed tests. No Bram conversation, prompt, generated code, payment details, API key, or webhook secret is intentionally sent to Sentry. Monitoring collection depends on provider configuration and deployment; it may be disabled when credentials or project settings are absent.
             </p>
           </section>
           <section>

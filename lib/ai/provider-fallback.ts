@@ -29,38 +29,41 @@ function isRetryableFallbackFailure(error: unknown) {
 }
 
 
-export function getSafeFallbackModel(
+export function getSafeFallbackModels(
   primaryModel: string,
   configuredFallback = process.env.LEO_FALLBACK_MODEL?.trim(),
   _customAgent = false,
   configured: (provider: ReturnType<typeof resolveModel>['provider']) => boolean = isProviderConfigured,
   requiredCapability?: string,
-): string | undefined {
+): string[] {
   const primary = resolveModel(primaryModel);
-  const isCompatible = (fallback: ReturnType<typeof resolveModel>) => {
-    const entry = getModelProviderStatus().find(model =>
-      model.provider === fallback.provider && model.model === fallback.model,
-    );
-    return !requiredCapability || Boolean(entry?.capabilities.includes(requiredCapability));
-  };
-  if (configuredFallback) {
+  if (!configured('google')) return [];
+  const canonical = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-hydrogen'];
+  const candidates: string[] = [];
+  candidates.push(...canonical.map(model => `google/${model}`));
+  if (configuredFallback) candidates.push(configuredFallback);
+  const seen = new Set([primary.model]);
+  return candidates.flatMap(candidate => {
     try {
-      const fallback = resolveModel(configuredFallback);
-      const isCatalogued = getModelProviderStatus().some(model => model.provider === fallback.provider && model.model === fallback.model);
-      if (fallback.provider === 'google' && isCatalogued && isCompatible(fallback) &&
-          `${fallback.provider}/${fallback.model}` !== `${primary.provider}/${primary.model}` && configured('google')) {
-        return `${fallback.provider}/${fallback.model}`;
-      }
-    } catch {
-      // Ignore stale fallback configuration and use the Gemini policy below.
-    }
-  }
+      const fallback = resolveModel(candidate);
+      const key = `${fallback.provider}/${fallback.model}`;
+      const entry = getModelProviderStatus().find(model => model.provider === fallback.provider && model.model === fallback.model);
+      if (fallback.provider !== 'google' || seen.has(fallback.model) || !entry ||
+          (requiredCapability && !entry.capabilities.includes(requiredCapability))) return [];
+      seen.add(fallback.model);
+      return [key];
+    } catch { return []; }
+  });
+}
 
-  if (!configured('google')) return undefined;
-  const fallbackModel = primary.model === 'gemini-3.5-flash-lite'
-    ? 'gemini-3.8-flash'
-    : 'gemini-3.5-flash-lite';
-  return `google/${fallbackModel}`;
+export function getSafeFallbackModel(
+  primaryModel: string,
+  configuredFallback = process.env.LEO_FALLBACK_MODEL?.trim(),
+  customAgent = false,
+  configured: (provider: ReturnType<typeof resolveModel>['provider']) => boolean = isProviderConfigured,
+  requiredCapability?: string,
+): string | undefined {
+  return getSafeFallbackModels(primaryModel, configuredFallback, customAgent, configured, requiredCapability)[0];
 }
 
 function safeErrorStatus(error: unknown) {
@@ -73,9 +76,13 @@ function logFallbackEvent(event: string, fields: Record<string, string | number 
   console.info(JSON.stringify({ time: new Date().toISOString(), level: 'info', event, ...fields }));
 }
 
+const TRANSIENT_OVERLOAD_STATUSES = new Set([429, 502, 503]);
+const OVERLOAD_RETRY_DELAY_MS = 1500;
+const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
 export async function generateWithExplicitFallback<T>(
   primaryModel: string,
-  fallbackModel: string | undefined,
+  fallbackModel: string | string[] | undefined,
   generate: (model: string) => Promise<T>,
   configured: (provider: ReturnType<typeof resolveModel>['provider']) => boolean = isProviderConfigured,
   options: {
@@ -83,94 +90,89 @@ export async function generateWithExplicitFallback<T>(
     shouldFallbackOnError?: (error: unknown) => boolean;
   } = {},
 ) {
-  // resolveModel throws for unknown, retired, or non-Gemini IDs. Never bypass
-  // that validation by forwarding an unchecked model identifier to the callback.
   const primary = resolveModel(primaryModel);
-  const primaryProvider = primary.provider;
-  const normalizedPrimary = `${primary.provider}/${primary.model}`;
-  const primaryConfigured = configured(primaryProvider);
-  const maxFallbackAttempts = Math.max(0, Math.min(2, Math.trunc(options.maxFallbackAttempts ?? 1)));
+  const primaryId = `${primary.provider}/${primary.model}`;
   const shouldFallbackOnError = options.shouldFallbackOnError || (() => true);
-  if (!primaryConfigured) {
-    if (!fallbackModel || fallbackModel === primaryModel || maxFallbackAttempts === 0) {
-      throw new ModelProviderError(`The selected provider (${primaryProvider}) is not configured and no fallback is available. Configure its server-side API key or set LEO_FALLBACK_MODEL.`, 503);
+  const rawCandidates = Array.isArray(fallbackModel) ? fallbackModel : fallbackModel ? [fallbackModel] : [];
+  const candidates: string[] = [];
+  const seen = new Set([primaryId]);
+  for (const candidate of rawCandidates) {
+    try {
+      const resolved = resolveModel(candidate);
+      const id = `${resolved.provider}/${resolved.model}`;
+      if (resolved.provider === 'google' && !seen.has(id) && configured(resolved.provider)) {
+        seen.add(id);
+        candidates.push(id);
+      }
+    } catch { /* Ignore unsupported fallback IDs; never send unvalidated model names upstream. */ }
+  }
+  const maxFallbackAttempts = Math.max(0, Math.min(3, Math.trunc(options.maxFallbackAttempts ?? (Array.isArray(fallbackModel) ? candidates.length : 1))));
+  const candidateAttempts = Array.isArray(fallbackModel)
+    ? candidates.slice(0, maxFallbackAttempts)
+    : Array.from({ length: candidates.length ? maxFallbackAttempts : 0 }, () => candidates[0]);
+  const runModel = async (modelId: string, allowOverloadRetry: boolean): Promise<T> => {
+    try { return await generate(modelId); }
+    catch (error) {
+      const status = providerStatus(error);
+      if (allowOverloadRetry && status !== null && TRANSIENT_OVERLOAD_STATUSES.has(status) && shouldFallbackOnError(error)) {
+        logFallbackEvent('bram.ai.overload_retry', { model: modelId, status_code: status, delay_ms: OVERLOAD_RETRY_DELAY_MS });
+        await delay(OVERLOAD_RETRY_DELAY_MS);
+        return await generate(modelId);
+      }
+      throw error;
     }
-    let resolvedFallback: ReturnType<typeof resolveModel>;
-    try { resolvedFallback = resolveModel(fallbackModel); }
-    catch { throw new ModelProviderError('The configured fallback model is invalid. Check LEO_FALLBACK_MODEL; use an approved free-tier Google AI Studio model ID such as gemini-3.8-flash.', 503); }
-    const normalizedFallback = `${resolvedFallback.provider}/${resolvedFallback.model}`;
-    const fallbackProvider = resolvedFallback.provider;
-    if (normalizedFallback === normalizedPrimary || !configured(fallbackProvider)) {
-      throw new ModelProviderError(`The selected provider (${primaryProvider}) is not configured and the fallback provider (${fallbackProvider}) is unavailable.`, 503);
+  };
+
+  if (!configured(primary.provider)) {
+    if (!candidates.length || maxFallbackAttempts === 0) {
+      throw new ModelProviderError(`The selected provider (${primary.provider}) is not configured and no fallback is available.`, 503);
     }
     let lastError: unknown;
-    for (let attempt = 1; attempt <= maxFallbackAttempts; attempt += 1) {
-      logFallbackEvent('leo.ai.fallback.start', {
-        primary_provider: primaryProvider,
-        fallback_provider: fallbackProvider,
-        reason: 'primary_provider_not_configured',
-        attempt,
-      });
+    for (const candidate of candidateAttempts) {
       try {
-        const result = await generate(normalizedFallback);
-        logFallbackEvent('leo.ai.fallback.success', { primary_provider: primaryProvider, fallback_provider: fallbackProvider, reason: 'primary_provider_not_configured', attempt });
-        return { result, model: normalizedFallback, fallback_used: true };
+        const result = await runModel(candidate, true);
+        return { result, model: candidate, fallback_used: true };
       } catch (error) {
         lastError = error;
-        logFallbackEvent('leo.ai.fallback.failure', { primary_provider: primaryProvider, fallback_provider: fallbackProvider, reason: 'primary_provider_not_configured', attempt, status_code: safeErrorStatus(error), error_type: error instanceof Error ? error.name : 'unknown' });
-        if (attempt >= maxFallbackAttempts || !isRetryableFallbackFailure(error) || !shouldFallbackOnError(error)) throw error;
+        if (!isRetryableFallbackFailure(error) || !shouldFallbackOnError(error)) throw error;
       }
     }
     throw lastError;
   }
 
-  // Automatic recovery is limited to a different configured Gemini model.
-
   try {
-    return { result: await generate(primaryModel), model: primaryModel, fallback_used: false };
+    return { result: await runModel(primaryId, true), model: primaryId, fallback_used: false };
   } catch (primaryError) {
-    if (!fallbackModel || fallbackModel === primaryModel || maxFallbackAttempts === 0 ||
+    if (!candidates.length || maxFallbackAttempts === 0 ||
         !isRetryableProviderFailure(primaryError) || !shouldFallbackOnError(primaryError)) throw primaryError;
-    let resolvedFallback: ReturnType<typeof resolveModel>;
-    try { resolvedFallback = resolveModel(fallbackModel); }
-    catch { throw new ModelProviderError('The configured fallback model is invalid. Check LEO_FALLBACK_MODEL; use a free-tier Google AI Studio model ID such as gemini-3.8-flash.', 503); }
-    const normalizedFallback = `${resolvedFallback.provider}/${resolvedFallback.model}`;
-    const fallbackProvider = resolvedFallback.provider;
-    if (normalizedFallback === normalizedPrimary || !configured(fallbackProvider)) throw primaryError;
-
     let lastError: unknown = primaryError;
-    for (let attempt = 1; attempt <= maxFallbackAttempts; attempt += 1) {
-      logFallbackEvent('leo.ai.fallback.start', {
-        primary_provider: primaryProvider,
-        fallback_provider: fallbackProvider,
-        reason: 'primary_provider_failed',
-        attempt,
+    for (const candidate of candidateAttempts) {
+      const resolved = resolveModel(candidate);
+      logFallbackEvent('bram.ai.fallback.start', {
+        primary_model: primary.model,
+        fallback_model: resolved.model,
+        reason: 'primary_model_failed',
         status_code: safeErrorStatus(lastError),
       });
       try {
-        const result = await generate(normalizedFallback);
-        logFallbackEvent('leo.ai.fallback.success', { primary_provider: primaryProvider, fallback_provider: fallbackProvider, reason: 'primary_provider_failed', attempt });
-        return { result, model: normalizedFallback, fallback_used: true };
+        const result = await runModel(candidate, true);
+        logFallbackEvent('bram.ai.fallback.success', { primary_model: primary.model, fallback_model: resolved.model });
+        return { result, model: candidate, fallback_used: true };
       } catch (fallbackError) {
         lastError = fallbackError;
-        logFallbackEvent('leo.ai.fallback.failure', {
-          primary_provider: primaryProvider,
-          fallback_provider: fallbackProvider,
-          reason: 'primary_provider_failed',
-          attempt,
+        logFallbackEvent('bram.ai.fallback.failure', {
+          primary_model: primary.model,
+          fallback_model: resolved.model,
           status_code: safeErrorStatus(fallbackError),
           error_type: fallbackError instanceof Error ? fallbackError.name : 'unknown',
         });
-        if (attempt >= maxFallbackAttempts || !isRetryableFallbackFailure(fallbackError) || !shouldFallbackOnError(fallbackError)) {
-          const primaryStatus = safeErrorStatus(primaryError);
-          const fallbackStatus = safeErrorStatus(fallbackError);
-          throw new ModelProviderError(
-            `Gemini primary model ${primary.model} failed${primaryStatus ? ` (HTTP ${primaryStatus})` : ''}; fallback model ${resolvedFallback.model} also failed${fallbackStatus ? ` (HTTP ${fallbackStatus})` : ''}. Latest provider error: ${fallbackError instanceof Error ? fallbackError.message : 'unknown provider error'}`,
-            fallbackStatus || primaryStatus || 503,
-          );
-        }
+        if (!isRetryableFallbackFailure(fallbackError) || !shouldFallbackOnError(fallbackError)) throw fallbackError;
       }
     }
-    throw lastError;
+    const status = safeErrorStatus(lastError) || safeErrorStatus(primaryError) || 503;
+    throw new ModelProviderError(
+      `Gemini primary model ${primary.model} and the available free-tier fallback chain failed. Latest provider status: HTTP ${status}.`,
+      status,
+    );
   }
 }

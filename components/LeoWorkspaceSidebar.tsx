@@ -31,8 +31,8 @@ export function LeoWorkspaceSidebar({ active }: { active: "projects" | "artifact
 
   return <aside className="flex h-full w-[240px] shrink-0 flex-col border-r border-[#292929] bg-[#111111] text-zinc-300">
     <div className="flex h-14 items-center gap-2 border-b border-[#242424] px-3">
-      <Link href="/app" aria-label="Back to Leo chat" className="rounded-md p-1.5 text-zinc-500 hover:bg-white/10 hover:text-white"><ArrowLeft size={16}/></Link>
-      <span className="text-xs font-semibold tracking-wide text-zinc-200">LEO workspace</span>
+      <Link href="/app" aria-label="Back to Bram chat" className="rounded-md p-1.5 text-zinc-500 hover:bg-white/10 hover:text-white"><ArrowLeft size={16}/></Link>
+      <span className="text-xs font-semibold tracking-wide text-zinc-200">Braverton workspace</span>
     </div>
     <div className="space-y-0.5 p-2">
       <Link href="/app" className="flex items-center gap-3 rounded-lg px-2.5 py-1.5 text-sm text-[var(--gold)] hover:bg-white/5"><Plus size={16}/>New</Link>

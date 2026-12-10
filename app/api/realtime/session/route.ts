@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
   } catch (error) {
     console.error('Leo voice session setup failed:', error instanceof Error ? error.message : 'unknown error');
     return NextResponse.json(
-      { error: 'Leo voice could not initialize. Check the server authentication, Supabase service-role, and rate-limit configuration.' },
+      { error: 'Bram voice is temporarily unavailable. Please try again later or contact support.' },
       { status: 503, headers: { 'Retry-After': '5', 'Cache-Control': 'no-store' } },
     );
   }

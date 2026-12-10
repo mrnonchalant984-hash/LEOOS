@@ -1,17 +1,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ModelProviderError, resolveModel } from '../lib/ai/model-catalog.ts';
-import { generateWithExplicitFallback, getSafeFallbackModel, isRetryableProviderFailure } from '../lib/ai/provider-fallback.ts';
+import { generateWithExplicitFallback, getSafeFallbackModel, getSafeFallbackModels, isRetryableProviderFailure } from '../lib/ai/provider-fallback.ts';
 
-test('uses the free Gemini 3.5 Flash-Lite fallback after a transient primary failure', async () => {
+test('retries a transient primary overload once before moving to the next free model', async () => {
   const calls = [];
-  const result = await generateWithExplicitFallback('google/gemini-3.8-flash', 'google/gemini-3.5-flash-lite', async model => {
+  const result = await generateWithExplicitFallback('google/gemini-3.5-flash-lite', ['google/gemini-3.8-flash', 'google/gemini-4-hydrogen'], async model => {
     calls.push(model);
-    if (calls.length === 1) throw new ModelProviderError('rate limited', 429);
+    if (model.endsWith('3.5-flash-lite') && calls.filter(item => item === model).length <= 2) throw new ModelProviderError('rate limited', 429);
     return { text: 'fallback response' };
   }, () => true);
-  assert.deepEqual(calls, ['google/gemini-3.8-flash', 'google/gemini-3.5-flash-lite']);
-  assert.equal(result.model, 'google/gemini-3.5-flash-lite');
+  assert.deepEqual(calls, ['google/gemini-3.5-flash-lite', 'google/gemini-3.5-flash-lite', 'google/gemini-3.8-flash']);
+  assert.equal(result.model, 'google/gemini-3.8-flash');
   assert.equal(result.fallback_used, true);
   assert.equal(result.result.text, 'fallback response');
 });
@@ -33,24 +33,24 @@ test('does not replay a failed model turn after a tool side effect started', asy
   assert.deepEqual(calls, ['google/gemini-3.8-flash']);
 });
 
-test('respects the configured maximum number of safe fallback attempts', async () => {
+test('walks the full three-model chain after each model exhausts its overload retry', async () => {
   const calls = [];
   const result = await generateWithExplicitFallback(
-    'google/gemini-3.8-flash',
     'google/gemini-3.5-flash-lite',
+    ['google/gemini-3.8-flash', 'google/gemini-4-hydrogen'],
     async model => {
       calls.push(model);
-      if (calls.length < 3) throw new ModelProviderError('temporary provider failure', 503);
+      if (!model.endsWith('gemini-4-hydrogen')) throw new ModelProviderError('temporary provider failure', 503);
       return { text: 'recovered' };
     },
     () => true,
-    { maxFallbackAttempts: 2 },
   );
   assert.deepEqual(calls, [
-    'google/gemini-3.8-flash',
-    'google/gemini-3.5-flash-lite',
-    'google/gemini-3.5-flash-lite',
+    'google/gemini-3.5-flash-lite', 'google/gemini-3.5-flash-lite',
+    'google/gemini-3.8-flash', 'google/gemini-3.8-flash',
+    'google/gemini-4-hydrogen',
   ]);
+  assert.equal(result.model, 'google/gemini-4-hydrogen');
   assert.equal(result.result.text, 'recovered');
 });
 
@@ -61,13 +61,13 @@ test('does not retry the same fallback after an authorization failure', async ()
     'google/gemini-3.5-flash-lite',
     async model => {
       calls.push(model);
-      if (calls.length === 1) throw new ModelProviderError('primary temporarily unavailable', 503);
+      if (model.endsWith('gemini-3.8-flash')) throw new ModelProviderError('primary temporarily unavailable', 503);
       throw new ModelProviderError('fallback credential rejected', 403);
     },
     () => true,
     { maxFallbackAttempts: 2 },
   ), /fallback credential rejected/);
-  assert.deepEqual(calls, ['google/gemini-3.8-flash', 'google/gemini-3.5-flash-lite']);
+  assert.deepEqual(calls, ['google/gemini-3.8-flash', 'google/gemini-3.8-flash', 'google/gemini-3.5-flash-lite']);
 });
 
 test('does not hide authentication, permission, or model-not-found failures behind fallback', () => {
@@ -107,15 +107,20 @@ test('logs fallback metadata without exposing the primary provider error text', 
         throw new ModelProviderError(model.includes('3.1') ? 'primary unavailable: do-not-log-this' : 'fallback unavailable', 503);
       },
       () => true,
-    ), /primary model gemini-3.8-flash failed.*fallback model gemini-3.5-flash-lite also failed/);
-    assert.ok(logs.some(line => line.includes('leo.ai.fallback.failure')));
+    ), /primary model gemini-3.8-flash and the available free-tier fallback chain failed/);
+    assert.ok(logs.some(line => line.includes('bram.ai.fallback.failure')));
     assert.ok(logs.every(line => !line.includes('do-not-log-this')));
   } finally { console.info = originalInfo; }
 });
 
-test('selects only the approved free-tier fallback model', () => {
-  assert.equal(
-    getSafeFallbackModel('google/gemini-3.8-flash', 'google/gemini-3.5-flash-lite', false, () => true),
-    'google/gemini-3.5-flash-lite',
+test('selects the canonical ordered three-model free-tier chain', () => {
+  assert.deepEqual(
+    getSafeFallbackModels('google/gemini-3.5-flash-lite', undefined, false, () => true),
+    ['google/gemini-3.8-flash', 'google/gemini-4-hydrogen'],
   );
+  assert.equal(
+    getSafeFallbackModel('google/gemini-3.5-flash-lite', undefined, false, () => true),
+    'google/gemini-3.8-flash',
+  );
+  assert.equal(resolveModel('gemini-4-hydrogen').model, 'gemini-4-hydrogen');
 });

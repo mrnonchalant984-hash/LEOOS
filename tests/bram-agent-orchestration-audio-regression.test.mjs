@@ -10,8 +10,8 @@ const toolOrchestrator = await readFile(new URL('../lib/ai/tool-orchestrator.ts'
 const entitlements = await readFile(new URL('../lib/agents/entitlements.ts', import.meta.url), 'utf8');
 
 test('MCP direct and approval-resume agent executions preserve the authenticated request context', () => {
-  assert.match(mcpRoute, /runAgent\(staticAgent,[\s\S]{0,220}request\s*\}/);
-  assert.match(mcpRoute, /runAgent\(agent,[\s\S]{0,260}request\s*\}/);
+  assert.match(mcpRoute, /runAgent\(staticAgent,[\s\S]{0,300}request(?:,|\s*\})/);
+  assert.match(mcpRoute, /runAgent\(agent,[\s\S]{0,500}request(?:,|\s*\})/);
 });
 
 test('MCP agent invocation accepts a structured project UUID and validates workspace ownership', () => {

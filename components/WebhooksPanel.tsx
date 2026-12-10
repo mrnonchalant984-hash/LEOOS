@@ -79,7 +79,7 @@ export function WebhooksPanel() {
 
   return <section id="webhook-endpoints" className="mt-8 scroll-mt-24 rounded-3xl border border-zinc-800 bg-zinc-950 p-6">
     <h2 className="text-xl font-bold">Webhooks</h2>
-    <p className="mt-1 text-sm text-zinc-400">LEO OS sends signed HTTPS POST requests to your URL when events happen. Failed deliveries are retried with increasing delays.</p>
+    <p className="mt-1 text-sm text-zinc-400">Braverton sends signed HTTPS POST requests to your URL when events happen. Failed deliveries are retried with increasing delays.</p>
     {error && <div role="alert" className="mt-4 rounded-2xl border border-red-900/60 bg-black p-3 text-sm text-red-300">{error}</div>}
     {note && <div role="status" className="mt-4 rounded-2xl border border-zinc-700 bg-black p-3 text-sm text-zinc-200">{note}</div>}
     {secret && <div role="status" className="mt-4 rounded-2xl border border-yellow-500/30 bg-yellow-500/10 p-4">
@@ -87,7 +87,7 @@ export function WebhooksPanel() {
       <code className="mt-2 block break-all rounded-xl bg-black p-3 text-xs text-yellow-200">{secret}</code>
     </div>}
     <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto]">
-      <input value={url} onChange={e => setUrl(e.target.value)} placeholder="https://example.com/leo-webhook" aria-label="Webhook URL" className="rounded-xl border border-zinc-700 bg-black px-3 py-2 text-sm" />
+      <input value={url} onChange={e => setUrl(e.target.value)} placeholder="https://example.com/braverton-webhook" aria-label="Webhook URL" className="rounded-xl border border-zinc-700 bg-black px-3 py-2 text-sm" />
       <Button onClick={create} disabled={busy === 'create' || !url.trim() || !selectedEvents.length}>{busy === 'create' ? 'Adding…' : 'Add endpoint'}</Button>
     </div>
     <fieldset className="mt-4">

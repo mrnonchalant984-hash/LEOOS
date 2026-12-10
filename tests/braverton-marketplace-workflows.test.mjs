@@ -199,7 +199,7 @@ test('affiliate commission release runs through a CRON_SECRET-protected schedule
   assert.match(operations, /affiliate-commission-release/);
   assert.match(operations, /notification-retries/);
   assert.match(operations, /CRON_SECRET/);
-  assert.deepEqual(JSON.parse(config).crons.map(item => item.schedule), ['0 9 * * *','0 10 * * *','0 11 * * *','0 12 * * *','0 13 * * *','0 14 * * *','0 15 * * *']);
+  assert.deepEqual(JSON.parse(config).crons.map(item => item.schedule), ['0 8 * * *','0 9 * * *','0 10 * * *','0 11 * * *','0 12 * * *','0 13 * * *','0 14 * * *','0 15 * * *']);
 });
 
 test('marketplace landing shows all active seller categories by default and filters by stored category', async () => {

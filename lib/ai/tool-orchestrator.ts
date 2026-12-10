@@ -441,7 +441,7 @@ export async function createUserAssistantTools(
   }
   if (options?.allowBuildActions || options?.registerWorkspaceTools) {
     const buildTools: Array<{ name: string; description: string; inputSchema: Record<string, unknown> }> = [
-      { name: 'create_project', description: 'Create a real, plan-authorized LeonardX website, web-app, SaaS, or browser-game project workspace. Only use this when the user explicitly asked to build or create a project. Returns the persisted source project ID.', inputSchema: { type: 'object', properties: { name: { type: 'string' }, project_type: { type: 'string', enum: ['website', 'web_app', 'saas', 'game'] }, brief: { type: 'string' } }, required: ['name', 'project_type'], additionalProperties: false } },
+      { name: 'create_project', description: 'Create a real, plan-authorized Braverton website, web-app, SaaS, or browser-game project workspace when the user has requested or approved project creation in the current conversation, including short affirmative follow-ups to an earlier build request. Returns the persisted source project ID.', inputSchema: { type: 'object', properties: { name: { type: 'string' }, project_type: { type: 'string', enum: ['website', 'web_app', 'saas', 'game'] }, brief: { type: 'string' } }, required: ['name', 'project_type'], additionalProperties: false } },
       { name: 'save_website_intake', description: 'Create and persist the user’s actual website, web app, or SaaS project workspace in Supabase. Supply projectName, description, pages, and architectureSummary from the user brief. The server authenticates the current Supabase user, creates the canonical project, reads it back, and returns its real UUID. Never invent an ID.', inputSchema: { type: 'object', properties: { projectName: { type: 'string', minLength: 2, maxLength: 160, description: 'User-provided or clearly inferred project/business name.' }, description: { type: 'string', minLength: 1, maxLength: 4000 }, pages: { type: 'array', minItems: 1, maxItems: 30, items: { type: 'string' } }, architectureSummary: { type: 'string', minLength: 1, maxLength: 4000 }, project_type: { type: 'string', enum: ['website','web_app','saas'] }, website_type: { type: 'string' }, features: { type: 'array', maxItems: 50, items: { type: 'string' } }, design_preferences: { type: 'string' }, chatbot_enabled: { type: 'boolean' }, payment_mode: { type: 'string', enum: ['manual_email','automatic_paystack'] }, intake_id: { type: 'string' } }, required: ['projectName','description','pages','architectureSummary'], additionalProperties: false } },
       { name: 'create_website_from_intake', description: 'Create the actual plan-authorized website project from a saved Bram intake after the required business name, description, and pages have been collected. This calls the existing project-creation workflow and returns the real created project record.', inputSchema: { type: 'object', properties: { intake_id: { type: 'string' } }, required: ['intake_id'], additionalProperties: false } },
       { name: 'create_project_preview', description: 'Queue an isolated Cloudflare Worker preview for saved project files. Never deploy production. Poll get_project_preview_status for provider-confirmed status.', inputSchema: { type: 'object', properties: { project_id: { type: 'string' } }, required: ['project_id'], additionalProperties: false } },
@@ -459,7 +459,6 @@ export async function createUserAssistantTools(
     for (const tool of buildTools) {
       if (options?.allowBuildActions) {
         if (!options.allowProjectSave && ['save_website_intake', 'create_website_from_intake'].includes(tool.name)) continue;
-        if (!options.allowProjectSave && !options.allowBrowserGame && tool.name === 'create_project') continue;
       } else if (![
         'create_project', 'build_and_deploy_project', 'deploy_project', 'create_project_preview', 'get_project_preview_status',
         'list_engineering_workflows', 'create_engineering_workflow', 'get_engineering_workflow',
@@ -943,7 +942,7 @@ export async function createUserAssistantTools(
       }
     }
     if (reference.kind === 'create_project') {
-      if (!options?.allowBuildActions) return { text: 'Project creation is not enabled for this request. Ask Leo to build a website or web app first.', isError: true };
+      if (!options?.request) return { text: 'Project creation requires an authenticated Bram chat request.', isError: true };
       const name = typeof args.name === 'string' ? args.name.trim().slice(0, 120) : '';
       const projectType = String(args.project_type || '') as ProjectType;
       if (name.length < 2 || !['website', 'web_app', 'saas', 'game'].includes(projectType)) return { text: 'Provide a project name and one of website, web_app, saas, or game.', isError: true };

@@ -81,3 +81,20 @@ test('Bram replies never render a separate project setup card or navigation CTA'
   assert.match(footer, /Bram Workspace/);
   assert.doesNotMatch(footer, /Coda Workspace/);
 });
+
+test('authenticated create_project is registered and does not depend on current-message keywords', () => {
+  assert.match(tools, /if \(reference\.kind === 'create_project'\) \{\s*if \(!options\?\.request\) return \{ text: 'Project creation requires an authenticated Bram chat request\.'/);
+  assert.doesNotMatch(tools, /Project creation is not enabled for this request/);
+  assert.doesNotMatch(tools, /Ask Leo to build/);
+  assert.doesNotMatch(tools, /allowProjectSave && !options\.allowBrowserGame && tool\.name === 'create_project'/);
+});
+
+test('chat returns compact tool statuses and collapses raw list/plan JSON in the feed', () => {
+  assert.match(route, /toolStatuses = toolExecutionState\.toolResults\.flatMap/);
+  assert.match(route, /Checked existing projects/);
+  assert.match(route, /Execution plan recorded/);
+  assert.match(widget, /toolStatuses\?: Array/);
+  assert.match(widget, /removeRawToolResultJson/);
+  assert.match(widget, /<details key=\{`\$\{status\.id\}-\$\{statusIndex\}`\}/);
+  assert.match(widget, /✓ \{status\.label\}/);
+});

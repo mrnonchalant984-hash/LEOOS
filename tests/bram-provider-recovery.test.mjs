@@ -10,7 +10,7 @@ test('research retries transient Gemini failures using the approved Gemini-only 
   assert.match(researchRoute, /generateWithExplicitFallback/);
   assert.match(researchRoute, /getSafeFallbackModel/);
   assert.match(researchRoute, /const result = outcome\.result/);
-  assert.match(fallback, /fallback\.provider === 'google'/);
+  assert.match(fallback, /fallback\.provider !== 'google'/);
   assert.match(fallback, /isRetryableProviderFailure/);
 });
 

@@ -29,6 +29,7 @@ import {
   claimPendingAgentApproval,
   expirePendingAgentApproval,
   isAgentApprovalExpired,
+  isRetryableAgentApprovalProviderFailure,
 } from '@/lib/agents/approval-policy';
 
 async function invokeCloudBuildRoute(
@@ -727,7 +728,7 @@ export async function POST(request: NextRequest) {
           return { data: null, error: 'Approved agent run could not be started.' };
         }
         try {
-          const result = await runAgent(agent, String(approval.metadata?.task || ''), String(approval.metadata?.context || ''), platformOwner, { runId: approval.run_id, userId, request });
+          const result = await runAgent(agent, String(approval.metadata?.task || ''), String(approval.metadata?.context || ''), platformOwner, { runId: approval.run_id, userId, request, persistAgentRun: true });
           const parsed = parseAgentExecutionResult(result);
           const waiting = parsed?.status === 'waiting_owner_input';
           const { data: completedRun, error: resultError } = await db.from('agent_runs').update({
@@ -737,14 +738,47 @@ export async function POST(request: NextRequest) {
           }).eq('id', approval.run_id).eq('user_id', userId).eq('status', 'running').select('id').maybeSingle();
           if (resultError || !completedRun) return { data: null, error: 'Agent ran but its result could not be persisted.' };
           return { data: { run_id: approval.run_id, agent_id: agent.id, status: waiting ? 'waiting_owner_input' : 'completed', result: parsed?.result || result, session_id: parsed?.session_id, approvals: parsed?.approvals }, error: null };
-        } catch {
+        } catch (error) {
+          const providerStatus = error instanceof ModelProviderError ? error.statusCode : null;
+          if (providerStatus !== null && isRetryableAgentApprovalProviderFailure(providerStatus, true, approval.created_at)) {
+            const { data: currentRun, error: readError } = await db.from('agent_runs')
+              .select('metadata').eq('id', approval.run_id).eq('user_id', userId).maybeSingle();
+            const execution = currentRun?.metadata && typeof currentRun.metadata === 'object'
+              ? (currentRun.metadata as Record<string, unknown>).execution as Record<string, unknown> | undefined
+              : undefined;
+            const retrySafe = !readError && execution?.retry_safe === true;
+            if (retrySafe && isRetryableAgentApprovalProviderFailure(providerStatus, retrySafe, approval.created_at)) {
+              const retryMessage = `AI provider temporarily unavailable (HTTP ${providerStatus}). No tools were started. The approval is available again so you can retry when Gemini recovers.`;
+              const { data: resetRun, error: runResetError } = await db.from('agent_runs')
+                .update({ status: 'waiting_approval', error: retryMessage, completed_at: null })
+                .eq('id', approval.run_id).eq('user_id', userId).eq('status', 'running')
+                .select('id').maybeSingle();
+              if (!runResetError && resetRun) {
+                const { data: resetApproval, error: approvalResetError } = await db.from('agent_approvals')
+                  .update({ status: 'pending', approved_at: null })
+                  .eq('id', approvalId).eq('user_id', userId).eq('status', 'approved')
+                  .select('id').maybeSingle();
+                if (!approvalResetError && resetApproval) {
+                  return { data: { run_id: approval.run_id, approval_id: approvalId, agent_id: agent.id, status: 'waiting_approval', retryable: true, error: retryMessage }, error: null };
+                }
+                await db.from('agent_runs').update({ status: 'failed', error: 'Provider retry state could not be safely restored.', completed_at: new Date().toISOString() })
+                  .eq('id', approval.run_id).eq('user_id', userId).eq('status', 'waiting_approval');
+                console.error('MCP agent approval retry could not restore approval state', approvalResetError?.message || 'Approval state changed.');
+              } else {
+                console.error('MCP agent approval retry could not restore run state', runResetError?.message || 'Run state changed.');
+              }
+            }
+          }
+          const safeError = error instanceof ModelProviderError
+            ? error.message.slice(0, 400)
+            : 'Agent execution failed. Review provider configuration and retry.';
           const [{ error: runFailure }, { error: approvalFailure }] = await Promise.all([
-            db.from('agent_runs').update({ status: 'failed', error: 'Agent execution failed after approval.', completed_at: new Date().toISOString() })
+            db.from('agent_runs').update({ status: 'failed', error: safeError, completed_at: new Date().toISOString() })
               .eq('id', approval.run_id).eq('user_id', userId).eq('status', 'running'),
             db.from('agent_approvals').update({ status: 'failed' }).eq('id', approvalId).eq('user_id', userId).eq('status', 'approved'),
           ]);
           if (runFailure || approvalFailure) console.error('MCP agent approval failure state could not be fully persisted', { run: runFailure?.message, approval: approvalFailure?.message });
-          return { data: null, error: 'Agent execution failed after approval. Review run status and provider availability.' };
+          return { data: null, error: safeError };
         }
       },
       async listAgentExecutions(userId: string, limit: number) {
