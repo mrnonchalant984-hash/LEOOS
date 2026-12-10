@@ -85,7 +85,7 @@ export function getDefaultTextModel(mode: 'chat' | 'reasoning' | 'research' = 'c
     } catch { /* Ignore paid, retired, or invalid overrides and use the free default. */ }
   }
   if (!configuredProvider('google')) throw new ModelProviderError('Gemini is not configured. Set GEMINI_API_KEY or GOOGLE_API_KEY before using Bram chat.', 503);
-  return 'google/gemini-3.8-flash';
+  return 'google/gemini-3.5-flash-lite';
 }
 
 export function isProviderConfigured(provider: ModelProvider) { return configuredProvider(provider); }
