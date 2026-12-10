@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from "next/server";
 import { getLeoSystemPrompt, LEO_PLAN_TERMINOLOGY } from "@/lib/leo-system-prompt";
 import { generateText, generateTextWithTools, getDefaultTextModel, ModelProviderError } from "@/lib/ai/provider-registry";
-import { generateWithExplicitFallback, getSafeFallbackModel } from "@/lib/ai/provider-fallback";
+import { generateWithExplicitFallback, getSafeFallbackModel, getSafeFallbackModels } from "@/lib/ai/provider-fallback";
 import type { ModelMessage } from "@/lib/ai/provider-registry";
 import { createUserAssistantTools } from "@/lib/ai/tool-orchestrator";
 import { createToolExecutionState } from "@/lib/ai/tool-execution-state";
@@ -1033,14 +1033,14 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           if (requestedWorkMode) messages[0].content += `\\nFor a project implementation, call report_execution_plan first with the real ordered steps, before any source-file write or build operation. Then execute the work; never present a plan as completed work.`;
         }
         if (customAgent) customAgentProviderStarted = true;
-        const fallbackModel = customAgent && !owner
-          ? undefined
-          : getSafeFallbackModel(selectedModel, process.env.LEO_FALLBACK_MODEL?.trim());
+        const fallbackModels = customAgent && !owner
+          ? []
+          : getSafeFallbackModels(selectedModel, process.env.LEO_FALLBACK_MODEL?.trim());
         let executionPlanReported = false;
         let failedProjectBuildAttempts = 0;
         const countedFailedProjectJobs = new Set<string>();
         const projectOperationByJob = new Map<string, string>();
-        const outcome = await generateWithExplicitFallback(selectedModel, fallbackModel, model => generateTextWithTools({
+        const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels, model => generateTextWithTools({
           ...request,
           executionState: toolExecutionState,
           model,
@@ -1172,7 +1172,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           },
           maxToolCalls: selectedTool ? 1 : buildMode ? 10 : 8,
           ...((selectedTool?.name || explicitDeploymentIntent && (project_id || activeProjectId) || buildMode && requestedProjectType === 'game' && !project_id || buildMode && (project_id || hasActiveProject) || buildMode && webProjectRequest && !project_id || webResearchWorkflow || previewCreateWorkflow || previewStatusWorkflow || integrationStatusWorkflow) ? { requiredToolName: selectedTool?.name || (explicitDeploymentIntent && (project_id || activeProjectId) ? 'deploy_project' : buildMode && requestedProjectType === 'game' && !project_id ? 'create_project' : buildMode && (project_id || hasActiveProject) ? 'write_project_files' : buildMode && webProjectRequest && !project_id ? 'write_project_files' : webResearchWorkflow ? 'web_research' : previewCreateWorkflow ? 'create_project_preview' : previewStatusWorkflow ? 'get_project_preview_status' : 'get_project_integrations') } : {}),
-        }), undefined, { shouldFallbackOnError: () => !request.signal?.aborted });
+        }), undefined, { shouldFallbackOnError: () => !request.signal?.aborted && toolExecutionState.toolCallCount === 0 });
         const response = outcome.result;
         citations = (response.sources || []).flatMap(source => {
           try {
@@ -1187,10 +1187,10 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         selectedModel = `${response.provider}/${response.model}`;
       } else {
         if (customAgent) customAgentProviderStarted = true;
-        const fallbackModel = customAgent && !owner
-          ? undefined
-          : getSafeFallbackModel(selectedModel, process.env.LEO_FALLBACK_MODEL?.trim());
-        const outcome = await generateWithExplicitFallback(selectedModel, fallbackModel, model => generateText({ ...request, model, webSearch: webSearchRequested }), undefined, { shouldFallbackOnError: () => !request.signal?.aborted });
+        const fallbackModels = customAgent && !owner
+          ? []
+          : getSafeFallbackModels(selectedModel, process.env.LEO_FALLBACK_MODEL?.trim());
+        const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels, model => generateText({ ...request, model, webSearch: webSearchRequested }), undefined, { shouldFallbackOnError: () => !request.signal?.aborted });
         const response = outcome.result;
         citations = (response.sources || []).flatMap(source => {
           try {
@@ -1376,8 +1376,24 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         : reply,
       verifiedToolUrls,
     );
+    const toolStatuses = toolExecutionState.toolResults.flatMap(result => {
+      if (!result.success) return [];
+      if (result.tool_name === 'list_projects') {
+        let count: number | null = null;
+        try { const parsed = JSON.parse(result.result); if (Array.isArray(parsed)) count = parsed.length; } catch {}
+        return [{ id: 'list_projects', label: 'Checked existing projects', detail: count === null ? undefined : `${count} project${count === 1 ? '' : 's'} found` }];
+      }
+      if (result.tool_name === 'report_execution_plan') {
+        try {
+          const parsed = JSON.parse(result.result) as { summary?: unknown; steps?: unknown };
+          return [{ id: 'report_execution_plan', label: 'Execution plan recorded', detail: typeof parsed.summary === 'string' ? parsed.summary.slice(0, 240) : undefined, steps: Array.isArray(parsed.steps) ? parsed.steps.filter((step): step is string => typeof step === 'string').slice(0, 6) : [] }];
+        } catch { return [{ id: 'report_execution_plan', label: 'Execution plan recorded' }]; }
+      }
+      return [];
+    });
     return NextResponse.json({
       reply: safeReply,
+      ...(toolStatuses.length ? { toolStatuses } : {}),
       ...(createdProjectContext ? { projectContext: createdProjectContext, session_metadata: { projectContext: createdProjectContext } } : {}),
       ...(integrationCard ? { integrationCard } : {}),
       ...(deploymentResult ? { deploymentResult } : {}),
