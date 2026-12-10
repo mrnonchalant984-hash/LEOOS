@@ -652,7 +652,7 @@ export async function POST(req: NextRequest) {
     if (ctx && agentPlan && !owner && typeof requestedModel === 'string' && requestedModel.trim() && requestedModel.toLowerCase() !== 'auto') {
       const selected = resolveModel(requestedModel.trim());
       if (selected.provider !== 'google' && agentPlan.key === 'free') {
-        return NextResponse.json({ error: "Leo uses Gemini for chat. Configure Gemini access before selecting another provider model." }, { status: 403 });
+        return NextResponse.json({ error: "Bram uses Gemini for chat. Configure Gemini access before selecting another provider model." }, { status: 403 });
       }
     }
     const allowedAgentIds = agentPlan ? getAllowedAgentIds(agentPlan.key, owner) : [];
@@ -1372,7 +1372,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
     }
     const safeReply = sanitizeBramOutput(
       history.length === 0 && !/^(hello|hi|hey|welcome back|good morning|good afternoon|good evening)\\b/i.test(reply.trim())
-        ? `${owner ? 'Welcome back Boss Leonard 👑' : 'Hello!'}\\n\\n${reply}`
+        ? `${configuredOwner ? 'Welcome back Boss Leonard 👑' : 'Hello!'}\\n\\n${reply}`
         : reply,
       verifiedToolUrls,
     );
