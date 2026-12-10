@@ -70,28 +70,21 @@ test('Bram performs install, preview, and deployment operations inside Braverton
 });
 
 
-test('new website project saves require the real authenticated Supabase intake tool', () => {
+test('new website builds use the authenticated source-write path instead of an intake-only detour', async () => {
   const systemPrompt = fs.readFileSync(new URL('../lib/leo-system-prompt.ts', import.meta.url), 'utf8');
   const chatRoute = fs.readFileSync(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
-  const intakeRoute = fs.readFileSync(new URL('../app/api/bram/website-intake/route.ts', import.meta.url), 'utf8');
-  assert.match(systemPrompt, /NEVER write "\*Attempting to save\.\.\.\*"/);
-  assert.match(systemPrompt, /raw success JSON/);
+  const websiteBuilder = fs.readFileSync(new URL('../lib/agents/website-builder.ts', import.meta.url), 'utf8');
+  assert.match(systemPrompt, /NEVER write "\\*Attempting to save\\.\\.\\.\\*"/);
   assert.match(systemPrompt, /fabricated IDs/);
-  assert.match(chatRoute, /requireWebsiteIntakeTool/);
-  assert.match(chatRoute, /requiredToolName: selectedTool\?\.name \|\|/);
-  for (const toolName of ['web_research', 'save_website_intake', 'create_project_preview', 'get_project_preview_status', 'get_project_integrations']) assert.ok(chatRoute.includes(toolName), `missing required tool ${toolName}`);
+  assert.doesNotMatch(chatRoute, /requireWebsiteIntakeTool/);
+  assert.match(chatRoute, /buildMode && webProjectRequest && !project_id \\? 'write_project_files'/);
+  assert.match(chatRoute, /allowProjectSave: Boolean\\(projectSaveFollowUp \\|\\| \\(buildMode && requestedProjectType === 'game' && !project_id\\)\\)/);
+  assert.match(websiteBuilder, /Never ask the user to say "save"/);
+  assert.match(websiteBuilder, /call write_project_files with files, project_name, and project_type/);
   assert.match(tools, /name: 'save_website_intake'/);
-  assert.match(tools, /projectName: \{ type: 'string'/);
-  assert.match(tools, /architectureSummary: \{ type: 'string'/);
-  assert.match(tools, /required: \['projectName','description','pages','architectureSummary'\]/);
-  assert.match(tools, /getProfile\(authRequest\)/);
-  assert.match(tools, /User is not signed in\. Please sign in to save your project\./);
-  assert.match(intakeRoute, /const auth=await getProfile\(req\);if\(!auth\)return json\(\{success:false,error:'You must be signed in to save a project\.'\},401\)/);
-  assert.match(intakeRoute, /from\('projects'\)\.select\('id,project_name'\)/);
-  assert.match(chatRoute, /session_metadata: \{ projectContext: createdProjectContext \}/);
-  assert.match(chatRoute, /projectContext: createdProjectContext/);
+  assert.match(tools, /name: 'save_project_files'/);
+  assert.match(tools, /getProfile\\(authRequest\\)/);
 });
-
 
 test('Bram renders the integration card only after a real provider verification detects a missing connection', async () => {
   const route = await read('app/api/chat/route.ts');
