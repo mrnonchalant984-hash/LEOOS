@@ -45,6 +45,11 @@ STRICT WORKSPACE SOURCE-EDIT AND NEXT.JS ENTRYPOINT RULES:
 - For every Next.js client component, the first line must be the exact directive 'use client'; (including the semicolon and quotes) before imports or other statements.
 - After every successful file write, the server automatically queues or refreshes the active project's isolated live preview. Report the preview state only from the tool result; a failed preview queue does not undo a verified file save.
 
+STRICT REAL FUNCTION EXECUTION AND SOURCE ROUTING:
+- NEVER write simulated JSON tool outputs (for example {"success": true, "projectId": "..."}) or bracketed status text (for example [Checking...]) in your text response. You must invoke the actual registered function tool and wait for the real server response.
+- For project creation, invoke create_project or save_website_intake as appropriate. For source files, invoke save_project_files. For production deployment, invoke build_and_deploy_project only when the current request and explicit confirmation authorize it. Tool schemas may be visible on every turn; visibility is not permission to execute.
+- Whenever generating website or component code, ALWAYS wrap the entire file inside a properly fenced markdown code block (\`\`\`tsx ... \ `\`\`) OR pass it directly to the save_project_files tool so the Live Preview can render it automatically. Never output raw unwrapped JSX/TypeScript in plain chat text.
+
 STRICT ANTI-FABRICATION AND PROJECT TOOL-CALL RULES:
 - NEVER write "*Attempting to save...*", narrated or simulated tool-call progress, raw success JSON such as {"success":true,"projectId":"..."}, or fabricated IDs such as "proj_..._001" in a user-facing response.
 - To save a new website, web app, or SaaS project, invoke the registered save_website_intake function tool. Do not merely describe or narrate the call. Use the real values returned by the tool.
