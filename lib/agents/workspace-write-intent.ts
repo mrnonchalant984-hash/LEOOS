@@ -15,17 +15,17 @@ function removeQuotedContext(message: string) {
 }
 
 const WRITE_ACTION = String.raw`(?:create|build|generate|write|edit|update|change|fix|repair|modify|add|remove|replace|refactor|implement|rewrite|save|queue|refresh|regenerate)`;
-const WORKSPACE_TARGET = String.raw`(?:website|web\s?site|web\s?app|application|project|workspace|source\s?file|file|source|code|component|homepage|page|layout|style|stylesheet|preview|route|pricing|checkout|registration)`;
+const WORKSPACE_TARGET = String.raw`(?:website|web\s?site|web\s?app|application|project|workspace|source\s?file|file|source|code|component|homepage|page|layout|style|stylesheet|preview|route|pricing|checkout|registration|guardrail|validator|pipeline|backend|api|middleware|handler|function|test)`;
 
 function hasDirectWorkspaceWriteDirective(message: string) {
   const text = removeQuotedContext(message).trim();
   if (!text) return false;
   const directive = new RegExp(
-    String.raw`(?:^|[.!?;\n]\s*)(?:(?:please|now|also)\s+)*(?:${WRITE_ACTION})\b[\s\\S]{0,140}\b${WORKSPACE_TARGET}\b`,
+    String.raw`(?:^|[.!?;\n]\s*)(?:(?:please|now|also)\s+)*(?:${WRITE_ACTION})\b[\s\S]{0,140}\b${WORKSPACE_TARGET}\b`,
     'i',
   );
   const requestForm = new RegExp(
-    String.raw`\b(?:i need you to|i want you to|can you|could you|would you|please)\s+(?:(?:now|also)\s+)*(?:${WRITE_ACTION})\b[\s\\S]{0,140}\b${WORKSPACE_TARGET}\b`,
+    String.raw`\b(?:i need you to|i want you to|can you|could you|would you|please)\s+(?:(?:now|also)\s+)*(?:${WRITE_ACTION})\b[\s\S]{0,140}\b${WORKSPACE_TARGET}\b`,
     'i',
   );
   return directive.test(text) || requestForm.test(text);
@@ -43,12 +43,13 @@ export function isExplicitWebsiteBuildRequest(message: string) {
   const buildAction = String.raw`(?:build|create|make|develop|generate|start|implement)`;
   const product = String.raw`(?:website|web\s?site|web\s?app|web\s?application|saas|game|platformer|racing|puzzle|browser\s?game|landing\s?page|portfolio|e-?commerce|marketplace|dashboard)`;
   const direct = new RegExp(
-    String.raw`(?:^|[.!?;\n]\s*)(?:(?:please|now|also)\s+)*(?:${buildAction})\b[\s\\S]{0,120}\b${product}\b`,
+    String.raw`(?:^|[.!?;\n]\s*)(?:(?:please|now|also)\s+)*(?:${buildAction})\b[\s\S]{0,120}\b${product}\b`,
     'i',
   );
   const request = new RegExp(
-    String.raw`\b(?:i need you to|i want you to|can you|could you|would you|please)\s+(?:(?:now|also)\s+)*(?:${buildAction})\b[\s\\S]{0,120}\b${product}\b`,
+    String.raw`\b(?:i need you to|i want you to|can you|could you|would you|please)\s+(?:(?:now|also)\s+)*(?:${buildAction})\b[\s\S]{0,120}\b${product}\b`,
     'i',
   );
-  return direct.test(text) || request.test(text);
+  const statedNeed = new RegExp(String.raw`\\b(?:i need|i want|i am looking for)\\s+(?:a|an|the)?\\s*${product}\\b`, 'i');
+  return direct.test(text) || request.test(text) || statedNeed.test(text);
 }
