@@ -1,18 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { adminSupabase, getProfile } from '@/lib/auth';
+import { adminSupabase, getProfile, isPlatformOwner } from '@/lib/auth';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
 import { getCustomerProviderCapabilities, isCustomerProvider, sealConnectionConfig, validateConnectionConfig } from '@/lib/integrations/customer-connections';
 import { verifyProviderCredential } from '@/lib/integrations/provider-verification';
 
 export const runtime = 'nodejs';
 const safeSelect = 'id,provider,label,status,scopes,metadata,last_verified_at,last_error_code,created_at,updated_at';
+const isAdmin = (profile: { role?: string | null; email?: string | null }) => isPlatformOwner(profile) || profile.role === 'support_admin';
 
 export async function GET(request: NextRequest) {
   const ctx = await getProfile(request);
   if (!ctx) return NextResponse.json({ error: 'Sign in to view your connections.' }, { status: 401 });
   const { data, error } = await adminSupabase().from('user_integrations').select(safeSelect)
     .eq('user_id', ctx.user.id).order('created_at', { ascending: false }).limit(100);
-  if (error) return NextResponse.json({ error: 'Connections could not be loaded. Apply the user integrations migration first.' }, { status: 503 });
+  if (error) return NextResponse.json({ error: isAdmin(ctx.profile) ? 'Connections could not be loaded. Apply the user integrations migration first.' : 'Your connections are temporarily unavailable. Please try again or contact support.' }, { status: 503 });
   const connections = (data || []).map(connection => ({
     ...connection,
     capabilities: isCustomerProvider(connection.provider)
@@ -43,7 +44,7 @@ export async function POST(request: NextRequest) {
   catch { verification = { status: 'verification_failed', code: 'PROVIDER_UNAVAILABLE', message: 'Provider verification could not be completed. Check connectivity and retry.' }; }
   let ciphertext: string;
   try { ciphertext = sealConnectionConfig(config); }
-  catch { return NextResponse.json({ error: 'Credential encryption is unavailable. Configure MCP_CREDENTIAL_ENCRYPTION_KEY before saving customer credentials.' }, { status: 503 }); }
+  catch { return NextResponse.json({ error: isAdmin(ctx.profile) ? 'Credential encryption is unavailable. Configure MCP_CREDENTIAL_ENCRYPTION_KEY before saving customer credentials.' : 'Connection setup is temporarily unavailable. Contact support to enable this service.' }, { status: 503 }); }
   const { data, error } = await adminSupabase().from('user_integrations').upsert({
     user_id: ctx.user.id, provider: body.provider, label, credential_ciphertext: ciphertext,
     status: verification.status, scopes: verification.scopes || [],
@@ -52,7 +53,7 @@ export async function POST(request: NextRequest) {
   }, { onConflict: 'user_id,provider,label' }).select(safeSelect).single();
   if (error) {
     if (error.code === '23505') return NextResponse.json({ error: 'A connection with this provider and label already exists.' }, { status: 409 });
-    return NextResponse.json({ error: 'Connection could not be saved. Confirm the user integrations migration is applied.' }, { status: 503 });
+    return NextResponse.json({ error: isAdmin(ctx.profile) ? 'Connection could not be saved. Confirm the user integrations migration is applied.' : 'Your connection could not be saved right now. Please try again or contact support.' }, { status: 503 });
   }
   return NextResponse.json({
     connection: {
