@@ -44,7 +44,7 @@ test('a valid Gemini agent override is preserved and local model configuration c
     process.env.LEO_LOCAL_MODEL_URL = 'http://127.0.0.1:11434/v1';
     process.env.LEO_LOCAL_MODEL_NAME = 'qwen-local';
     assert.equal(getAgentPrimaryModel('ignored'), 'google/gemini-3.5-flash-lite');
-    assert.equal(getAgentPrimaryModel('gemini-3.8-flash'), 'google/gemini-3.5-flash-lite');
+    assert.equal(getAgentPrimaryModel('gemini-3.8-flash'), 'google/gemini-3.8-flash');
   } finally {
     if (previous.gemini === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = previous.gemini;
     if (previous.chat === undefined) delete process.env.LEO_CHAT_MODEL; else process.env.LEO_CHAT_MODEL = previous.chat;
