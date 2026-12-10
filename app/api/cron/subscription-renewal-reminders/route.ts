@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { timingSafeEqual } from 'node:crypto';
 import { adminSupabase } from '@/lib/auth';
-import { getPlanDisplayName } from '@/lib/pricing';
+import { getPlanDisplayName, resolvePaidPlan } from '@/lib/pricing';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -95,7 +95,7 @@ export async function GET(request: NextRequest) {
 
   const userIds = [...new Set((subscriptions || []).map(item => item.user_id).filter((id): id is string => typeof id === 'string'))];
   const { data: profiles, error: profileError } = userIds.length
-    ? await db.from('profiles').select('id,email,email_opt_out').in('id', userIds)
+    ? await db.from('profiles').select('id,email').in('id', userIds)
     : { data: [], error: null };
   if (profileError) return NextResponse.json({ error: 'Account email preferences could not be loaded.' }, { status: 503 });
   const profileById = new Map((profiles || []).map(profile => [profile.id, profile]));
@@ -111,9 +111,11 @@ export async function GET(request: NextRequest) {
     if (!expiry) { skipped++; continue; }
     const daysUntil = calendarDaysUntil(expiry, now);
     if (daysUntil < 0 || daysUntil > 7) continue;
+    const paidPlan = resolvePaidPlan(String(subscription.plan || ''));
+    if (!paidPlan) { skipped++; continue; }
     const reminderDays = daysUntil > 1 ? 7 : daysUntil === 1 ? 1 : 0;
     const profile = profileById.get(subscription.user_id);
-    if (!profile?.email || profile.email_opt_out) { skipped++; continue; }
+    if (!profile?.email) { skipped++; continue; }
 
     checked++;
     const { data: existing, error: existingError } = await db.from('subscription_reminder_deliveries')
@@ -141,7 +143,7 @@ export async function GET(request: NextRequest) {
       deliveryId = claimed.id;
     }
 
-    const planName = getPlanDisplayName(String(subscription.plan || 'free'));
+    const planName = getPlanDisplayName(paidPlan);
     const expiryDate = new Date(expiry).toLocaleDateString('en-NG', { dateStyle: 'long', timeZone: 'UTC' });
     const result = await sendReminderEmail({
       to: profile.email,
