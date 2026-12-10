@@ -36,7 +36,7 @@ import { recordBramExecutionEvent } from '@/lib/bram/execution-events';
 import { claimBramExecutionCheckpoint, loadBramExecutionCheckpoint, releaseBramExecutionCheckpoint, saveBramExecutionCheckpoint } from '@/lib/bram/execution-checkpoints';
 import { restoreToolExecutionState } from '@/lib/ai/tool-execution-state';
 import { isDesignPresetId } from '@/lib/design-presets';
-import { isExplicitWebsiteBuildRequest, isExplicitWorkspaceWriteRequest } from '@/lib/agents/workspace-write-intent';
+import { isExplicitDeploymentRequest, isExplicitWebsiteBuildRequest, isExplicitWorkspaceWriteRequest } from '@/lib/agents/workspace-write-intent';
 export const runtime = "nodejs";
 export const maxDuration = 110;
 const PROJECT_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -438,7 +438,7 @@ export async function POST(req: NextRequest) {
     const webProjectRequest = requestedProjectType !== null && ['website', 'web_app', 'saas'].includes(requestedProjectType);
     const negatesDeployment = /\b(?:do not|don't|never|not)\b.{0,32}\b(?:deploy|deployment|publish|launch|go live|put it online|make it live|host it)\b/i.test(message);
     const explicitDeploymentIntent = Boolean(!customAgent && !negatesDeployment &&
-      /\b(deploy|deployment|publish|launch|go live|put it online|make it live|host it|deploy to production|production deployment)\b/i.test(message) &&
+      isExplicitDeploymentRequest(message) &&
       (webProjectRequest || requestedProjectType === 'game' || Boolean(project_id) || hasRecentBuildRequest ||
         (!requestedProjectType && /\b(project|it|that|this|the site|the website)\b/i.test(message))));
     const explicitImageIntent = mode === "normal" && !customAgent && !requestedToolName &&
