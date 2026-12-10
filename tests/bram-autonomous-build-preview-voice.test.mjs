@@ -51,5 +51,5 @@ test('source persistence queues Cloudflare preview before independent QA and exp
   assert.ok(queued > persisted, 'preview must be queued immediately after persistence');
   assert.ok(tools.includes('deployment_url as soon as it exists, regardless of separate QA job status'));
   assert.ok(prompt.includes('Do not wait for separate QA, lint, typecheck, or test jobs before sharing an issued preview URL'));
-  assert.match(prompt, /6\\. Immediately queue an isolated preview[\\s\\S]*?7\\. Queue available inspect, typecheck, lint, test, and build operations independently/);
+  assert.match(prompt, /6\. Immediately queue an isolated preview[\s\S]*?7\. Queue available inspect, typecheck, lint, test, and build operations independently/);
 });
