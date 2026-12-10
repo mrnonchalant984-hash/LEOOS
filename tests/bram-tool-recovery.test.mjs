@@ -36,7 +36,7 @@ test('both Gemini models temporarily unavailable exhaust bounded attempts withou
     calls.push(model);
     throw new ModelProviderError('temporarily unavailable', model === PRIMARY ? 503 : 502);
   }, () => true, { maxFallbackAttempts: 1 }));
-  assert.deepEqual(calls, [PRIMARY, FALLBACK]);
+  assert.deepEqual(calls, [PRIMARY, PRIMARY, FALLBACK, FALLBACK]);
 });
 
 test('bounded exponential backoff retries transient provider failures and stops at its cap', async () => {
