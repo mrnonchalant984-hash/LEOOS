@@ -64,7 +64,7 @@ export default function LeoCodeEarlyAccessPage() {
       <div className="mt-10 grid gap-5 md:grid-cols-3">
         <article className="rounded-2xl border border-white/10 bg-white/[.035] p-5"><Clock3 className="text-[var(--gold)]"/><h2 className="mt-4 font-bold">60 days</h2><p className="mt-2 text-sm leading-6 text-zinc-400">Starts when your invitation is successfully redeemed; expiry is enforced server-side.</p></article>
         <article className="rounded-2xl border border-white/10 bg-white/[.035] p-5"><CheckCircle2 className="text-[var(--gold)]"/><h2 className="mt-4 font-bold">No daily quota</h2><p className="mt-2 text-sm leading-6 text-zinc-400">The programme does not remove independent security, provider, or infrastructure limits.</p></article>
-        <article className="rounded-2xl border border-white/10 bg-white/[.035] p-5"><LockKeyhole className="text-[var(--gold)]"/><h2 className="mt-4 font-bold">Clear exclusions</h2><p className="mt-2 text-sm leading-6 text-zinc-400">Leo Ultra and Agency Leo are excluded. Invitation access cannot change your subscription or grant admin roles.</p></article>
+        <article className="rounded-2xl border border-white/10 bg-white/[.035] p-5"><LockKeyhole className="text-[var(--gold)]"/><h2 className="mt-4 font-bold">Clear exclusions</h2><p className="mt-2 text-sm leading-6 text-zinc-400">Higher-tier and agency access are excluded. Invitation access cannot change your subscription or grant admin roles.</p></article>
       </div>
       <section className="mt-8 max-w-2xl rounded-3xl border border-white/10 bg-white/[.04] p-6 sm:p-8">
         {!signedIn ? (
@@ -77,7 +77,7 @@ export default function LeoCodeEarlyAccessPage() {
           <div role="status">
             <h2 className="text-xl font-bold">Your access is active</h2>
             <p className="mt-3 text-sm text-zinc-300">Expires {new Date(status.access.expiresAt).toLocaleString()}.</p>
-            <p className="mt-3 text-sm text-zinc-500">Leo Ultra and Agency Leo are not included. Your account returns to its normal plan after this entitlement expires.</p>
+            <p className="mt-3 text-sm text-zinc-500">Higher-tier and agency access are not included. Your account returns to its normal plan after this entitlement expires.</p>
           </div>
         ) : status?.registered ? (
           <div role="status">
