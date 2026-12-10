@@ -120,7 +120,7 @@ export function AgentStudio() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'The custom agent could not be saved.');
-      setNotice(editing ? 'Custom agent updated.' : 'Custom agent created. It is now available in Leo’s tool picker.');
+      setNotice(editing ? 'Custom agent updated.' : 'Custom agent created. It is now available in Bram’s tool picker.');
       resetForm();
       await load();
     } catch (cause) {
@@ -163,7 +163,7 @@ export function AgentStudio() {
           <div className="min-w-0"><h3 className="font-semibold">{agent.name}</h3><p className="mt-1 text-sm text-zinc-400">{agent.description}</p><p className="mt-2 text-xs text-zinc-600">{agent.allowed_tools.length ? `${agent.allowed_tools.length} read-only tools` : 'No external tools'} · Private to your account</p></div>
           <div className="flex gap-2"><button type="button" onClick={() => startEdit(agent)} disabled={busy} className="rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-300 disabled:opacity-50">Edit</button><button type="button" onClick={() => void remove(agent)} disabled={busy} aria-label={`Delete ${agent.name}`} className="rounded-lg border border-white/10 p-2 text-zinc-400 hover:text-red-300 disabled:opacity-50"><Trash2 size={14}/></button></div>
         </li>)}
-      </ul> : !needsPlan && <p className="mt-5 text-sm text-zinc-500">No custom agents yet. Create one to start using your own instructions with Leo.</p>}
+      </ul> : !needsPlan && <p className="mt-5 text-sm text-zinc-500">No custom agents yet. Create one to start using your own instructions with Bram.</p>}
       <p className="mt-4 border-t border-white/10 pt-4 text-xs leading-5 text-zinc-500">Agents can call only tools you have already connected and approved as read-only. Custom URLs, credentials, write actions, and uploaded executable code are not supported.</p>
     </section>
 
