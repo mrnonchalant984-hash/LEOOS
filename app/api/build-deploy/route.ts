@@ -303,7 +303,7 @@ export async function POST(req: NextRequest) {
     const idempotency = resolveBuildDeployIdempotencyKey(req.headers.get('idempotency-key'), body.idempotency_key, requestHash);
     if (idempotency.error) return NextResponse.json({ error: idempotency.error }, { status: 400 });
     if (body.background === true && !internalBuildWorker) {
-      if (body.source !== 'leo_chat' || body.env && Object.keys(body.env).length) return NextResponse.json({ error: 'Background queuing is currently restricted to Leo-chat generated source; do not place secrets in queued payloads.' }, { status: 400 });
+      if (body.source !== 'leo_chat' || body.env && Object.keys(body.env).length) return NextResponse.json({ error: 'Background queuing is currently restricted to Bram-chat generated source; do not place secrets in queued payloads.' }, { status: 400 });
       const queuedPayload = { ...body, background: false };
       const { data: queued, error: queueError } = await db.from('leo_build_jobs').insert({
         user_id: ctx.user.id, website_project_id: customerProjectId,
@@ -323,10 +323,10 @@ export async function POST(req: NextRequest) {
         console.error('Could not enqueue Leo build job:', queueError.message);
         return NextResponse.json({ error: 'The build could not be queued safely. No deployment was started.', code: 'BUILD_QUEUE_FAILED', retryable: true, requestId }, { status: 503 });
       }
-      const { error: eventError } = await db.from('deployment_events').insert({ website_project_id: customerProjectId, event_type: 'build_queued', status: 'queued', message: 'Leo queued this build for background execution.', metadata: { queue_job_id: queued.id } });
+      const { error: eventError } = await db.from('deployment_events').insert({ website_project_id: customerProjectId, event_type: 'build_queued', status: 'queued', message: 'Bram queued this build for background execution.', metadata: { queue_job_id: queued.id } });
       if (eventError) console.error('Build queue event could not be persisted:', eventError.message);
       await db.from('website_projects').update({ build_status: 'building', build_step: 'Queued for background execution', last_build_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('id', customerProjectId).eq('owner_user_id', ctx.user.id);
-      return NextResponse.json({ success: true, status: 'queued', queued: true, jobId: queued.id, step: 'Queued for background execution', requestId, message: 'Build safely queued. Leo will update this chat as persisted build events arrive.' }, { status: 202, headers: { 'Cache-Control': 'no-store' } });
+      return NextResponse.json({ success: true, status: 'queued', queued: true, jobId: queued.id, step: 'Queued for background execution', requestId, message: 'Build safely queued. Bram will update this chat as persisted build events arrive.' }, { status: 202, headers: { 'Cache-Control': 'no-store' } });
     }
     const { data: startedResult, error: startError } = await db.rpc('start_customer_project_build_idempotent', {
       p_project_id: customerProjectId,
@@ -491,7 +491,7 @@ export async function POST(req: NextRequest) {
     githubOperation = 'create_git_commit';
     const commit = await gh(`/repos/${me.login}/${repoName}/git/commits`, {
       method: 'POST',
-      body: JSON.stringify({ message: 'Create website with LeonardX', tree: tree.sha, parents: [base] }),
+      body: JSON.stringify({ message: 'Create website with Braverton', tree: tree.sha, parents: [base] }),
     }, githubToken);
     githubOperation = 'update_default_branch';
     await gh(`/repos/${me.login}/${repoName}/git/refs/heads/${encodeURIComponent(repoBranch)}`, {
@@ -567,7 +567,7 @@ export async function POST(req: NextRequest) {
       `${String(project.name || repoName)}.vercel.app`,
     ]);
     if (!mainUrl) {
-      mainDomainFailure = 'Vercel reports the deployment ready, but no verified main project domain is attached. Add and verify the project’s production domain in Vercel. LeonardX will not return a per-deployment preview URL.';
+      mainDomainFailure = 'Vercel reports the deployment ready, but no verified main project domain is attached. Add and verify the project’s production domain in Vercel. Braverton will not return a per-deployment preview URL.';
       throw new Error(mainDomainFailure);
     }
     const verifiedDomainHosts = new Set<string>(
@@ -654,7 +654,7 @@ export async function POST(req: NextRequest) {
         method: 'POST',
         headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          from: process.env.CONTACT_FROM_EMAIL || 'LEO OS <onboarding@resend.dev>',
+          from: process.env.CONTACT_FROM_EMAIL || 'Braverton <onboarding@resend.dev>',
           to: [to],
           reply_to: replyTo,
           subject,
@@ -667,8 +667,8 @@ export async function POST(req: NextRequest) {
     // Owner-only deployment notification. This runs only after Vercel reports READY.
     await sendResendEmail(
       ownerEmail,
-      `🚀 Leo just finished creating ${clientName}'s website`,
-      `Hey Boss Leonard 👑\n\nI just finished creating and deploying a website.\n\nClient: ${clientName}\nPhone: ${clientPhone || 'Not provided'}\nEmail: ${clientEmail || 'Not provided'}\nWebsite type: ${websiteTier}\nStatus: Successfully deployed\nLive website: ${liveUrl || 'Unavailable'}\nGitHub: ${repo.html_url}\n\nLeo OS deployment notification`,
+      `🚀 Bram just finished creating ${clientName}'s website`,
+      `Hey Boss Leonard 👑\n\nI just finished creating and deploying a website.\n\nClient: ${clientName}\nPhone: ${clientPhone || 'Not provided'}\nEmail: ${clientEmail || 'Not provided'}\nWebsite type: ${websiteTier}\nStatus: Successfully deployed\nLive website: ${liveUrl || 'Unavailable'}\nGitHub: ${repo.html_url}\n\nBraverton deployment notification`,
       clientEmail || undefined,
     ).catch(() => false);
 
@@ -677,7 +677,7 @@ export async function POST(req: NextRequest) {
       await sendResendEmail(
         clientEmail,
         `🎉 Your website is ready — ${clientName}`,
-        `Hello ${clientName},\n\nYour website has been successfully created and deployed.\n\nLive website: ${liveUrl || 'Unavailable'}\n\nThank you for trusting LEO OS. If you are happy with the website, we would love a short review for our Wall of Love: ${wallOfLoveUrl}\n\n— Leo AI / LEO OS`,
+        `Hello ${clientName},\n\nYour website has been successfully created and deployed.\n\nLive website: ${liveUrl || 'Unavailable'}\n\nThank you for trusting Braverton. If you are happy with the website, we would love a short review for our Wall of Love: ${wallOfLoveUrl}\n\n— Bram / Braverton`,
       ).catch(() => false);
     }
 
