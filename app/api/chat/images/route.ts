@@ -14,7 +14,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Request origin is invalid.' }, { status: 403 });
   }
   const auth = await getProfile(request);
-  if (!auth) return NextResponse.json({ error: 'Sign in to attach images to Leo Chat.' }, { status: 401 });
+  if (!auth) return NextResponse.json({ error: 'Sign in to attach images to Bram chat.' }, { status: 401 });
   const limited = await enforceUserRateLimit(auth.user.id, 'leo-chat-image-upload', 12, 60);
   if (limited) return limited;
   const contentLength = Number(request.headers.get('content-length'));
@@ -54,7 +54,7 @@ export async function POST(request: NextRequest) {
   }).select('id').single();
   if (inserted.error || !inserted.data) {
     const cleanup = await db.storage.from(BUCKET).remove([path]);
-    if (cleanup.error) console.error('Leo Chat image cleanup failed', { userId: auth.user.id, assetId });
+    if (cleanup.error) console.error('Bram chat image cleanup failed', { userId: auth.user.id, assetId });
     return NextResponse.json({ error: 'The image uploaded but its private asset record could not be created.' }, { status: 502 });
   }
   return NextResponse.json({
