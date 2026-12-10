@@ -222,7 +222,7 @@ export default function Pricing() {
           const savingsPercent = savings > 0 && expectedTotal
             ? Math.round((savings / expectedTotal) * 100)
             : 0;
-          const recommended = publicKey === "team";
+          const recommended = publicKey === "pro";
 
           return (
             <article
