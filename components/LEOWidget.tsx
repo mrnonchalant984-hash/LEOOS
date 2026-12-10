@@ -206,14 +206,13 @@ function friendlyToolActivityLabel(name: string) {
 
 
 function fenceUnwrappedSourceCode(content: string) {
-  return content.split(/(```[\\s\\S]*?```)/g).map(segment => {
-    if (segment.startsWith('```')) return segment;
-    const sourceMarker = /(?:^|\\n)(?:['"]use client['"];|export default function\\b)/.test(segment);
+  return content.split(/(\`\`\`[\s\S]*?\`\`\`)/g).map(segment => {
+    if (segment.startsWith('\`\`\`')) return segment;
+    const sourceMarker = /(?:^|\n)(?:['"]use client['"];|export default function\b)/.test(segment);
     if (!sourceMarker) return segment;
-    return `\\n\\n```tsx\\n${segment.trim()}\\n```\\n\\n`;
+    return \`\n\n\`\`\`tsx\n\${segment.trim()}\n\`\`\`\n\n\`;
   }).join('');
 }
-
 function MarkdownCodeBlock({ children, onOpenPreview }: { children: ReactNode; onOpenPreview?: (code: string) => void }) {
   const code = isValidElement<{ children?: ReactNode }>(children)
     ? String(children.props.children ?? "")
@@ -2180,9 +2179,9 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             </div>
             <button type="button" onClick={startVoiceChat} aria-label="Start Bram voice chat" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 hover:bg-white/[.06]"><Volume2 size={18}/></button>
           </div>
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="flex min-w-0 shrink items-center gap-1">
             <label className="sr-only" htmlFor="leo-model-select">Bram model</label>
-            <select id="leo-model-select" value={selectedModel} onChange={(event) => setSelectedModel(event.target.value)} disabled={!modelOptions.some((item) => item.configured)} title={modelLoadError || (!modelOptions.some((item) => item.configured) ? "No configured text model is available." : "Choose the model for this message")} className="max-w-[76px] rounded-lg border border-white/10 bg-white/[.04] px-1.5 py-2.5 text-[10px] text-zinc-300 outline-none focus:border-[var(--gold)] disabled:opacity-50 sm:max-w-[150px] sm:px-2">
+            <select id="leo-model-select" value={selectedModel} onChange={(event) => setSelectedModel(event.target.value)} disabled={!modelOptions.some((item) => item.configured)} title={modelLoadError || (!modelOptions.some((item) => item.configured) ? "No configured text model is available." : "Choose the model for this message")} className="min-w-0 max-w-[60px] shrink rounded-lg border border-white/10 bg-white/[.04] px-1 py-2.5 text-[10px] text-zinc-300 outline-none focus:border-[var(--gold)] disabled:opacity-50 sm:max-w-[150px] sm:px-2">
               {modelOptions.some((item) => item.configured) ? <option value="auto">Auto</option> : <option value="unavailable">Unavailable</option>}
               {modelOptions.filter((item) => item.configured).map((item) => <option key={item.id} value={item.id}>{item.name} · {item.model}</option>)}
             </select>
