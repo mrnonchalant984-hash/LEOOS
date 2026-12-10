@@ -139,7 +139,7 @@ test('visible product copy uses Braverton and Bram while preserving internal ide
     'Train Leo',
     'Leo Testing Lab',
   ]) assert.ok(!combined.includes(oldCopy), `stale user-facing brand copy: ${oldCopy}`);
-  const buildDeploy = sources.at(-1);
+  const buildDeploy = sources[paths.indexOf('../app/api/build-deploy/route.ts')];
   assert.match(buildDeploy, /x-leonardx-build-worker/);
 });
 
