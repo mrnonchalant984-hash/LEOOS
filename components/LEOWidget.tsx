@@ -205,16 +205,32 @@ function friendlyToolActivityLabel(name: string) {
 }
 
 
-function MarkdownCodeBlock({ children }: { children: ReactNode }) {
+function fenceUnwrappedSourceCode(content: string) {
+  return content.split(/(```[\\s\\S]*?```)/g).map(segment => {
+    if (segment.startsWith('```')) return segment;
+    const sourceMarker = /(?:^|\\n)(?:['"]use client['"];|export default function\\b)/.test(segment);
+    if (!sourceMarker) return segment;
+    return `\\n\\n```tsx\\n${segment.trim()}\\n```\\n\\n`;
+  }).join('');
+}
+
+function MarkdownCodeBlock({ children, onOpenPreview }: { children: ReactNode; onOpenPreview?: (code: string) => void }) {
   const code = isValidElement<{ children?: ReactNode }>(children)
     ? String(children.props.children ?? "")
     : typeof children === "string" ? children : "";
-  return <div className="group relative my-3 min-w-0 max-w-full overflow-hidden rounded-xl border border-white/10 bg-[#09090d]">
-    <button type="button" onClick={() => { if (navigator.clipboard?.writeText) void navigator.clipboard.writeText(code); }} aria-label="Copy code" title="Copy code" className="absolute right-2 top-2 z-10 rounded-lg border border-white/10 bg-[#1b1b22] px-2.5 py-1.5 text-[10px] text-zinc-300"><Copy size={12}/> Copy</button>
-    <pre className="m-0 max-w-full overflow-x-auto p-4 pr-20 text-xs leading-6 text-zinc-200">{children}</pre>
-  </div>;
+  return <details className="group relative my-3 min-w-0 max-w-full overflow-hidden rounded-xl border border-white/10 bg-[#09090d]">
+    <summary className="cursor-pointer select-none px-4 py-3 pr-24 text-xs font-medium text-zinc-300">Source code <span className="ml-2 text-[10px] text-zinc-600">TSX</span></summary>
+    <div className="relative border-t border-white/10">
+      <div className="absolute right-2 top-2 z-10 flex items-center gap-1">
+        <button type="button" onClick={() => { if (navigator.clipboard?.writeText) void navigator.clipboard.writeText(code); }} aria-label="Copy code" title="Copy code" className="rounded-lg border border-white/10 bg-[#1b1b22] px-2.5 py-1.5 text-[10px] text-zinc-300"><Copy size={12}/> Copy</button>
+        {onOpenPreview && <button type="button" onClick={() => onOpenPreview(code)} className="rounded-lg border border-sky-400/20 bg-sky-400/10 px-2.5 py-1.5 text-[10px] text-sky-200">Open in Preview</button>}
+      </div>
+      <pre className="m-0 max-w-full overflow-x-auto p-4 pr-24 text-xs leading-6 text-zinc-200">{children}</pre>
+    </div>
+  </details>;
 }
-function BramMarkdown({ content }: { content: string }) {
+function BramMarkdown({ content, onOpenPreview }: { content: string; onOpenPreview?: (code: string) => void }) {
+  const normalizedContent = fenceUnwrappedSourceCode(content);
   return <div className="leo-markdown min-w-0 break-words text-sm leading-6">
     <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[[rehypeHighlight, { detect: true, ignoreMissing: true }]]}
       components={{
@@ -230,15 +246,14 @@ function BramMarkdown({ content }: { content: string }) {
         table: ({ children }) => <div className="overflow-x-auto w-full my-4 rounded-xl border border-white/10"><table className="min-w-[600px] w-full border-collapse text-left text-sm">{children}</table></div>,
         th: ({ children }) => <th className="bg-white/5 px-3 py-2.5 border-b border-white/10 font-semibold">{children}</th>,
         td: ({ children }) => <td className="px-3 py-2.5 border-b border-white/10 align-top">{children}</td>,
-        pre: ({ children }) => <MarkdownCodeBlock>{children}</MarkdownCodeBlock>,
-        code: ({ className, children }) => className ? <code className={className}>{children}</code> : <code className="bg-white/10 text-purple-200 px-1.5 py-0.5 rounded font-mono text-xs">{children}</code>,
+        pre: ({ children }) => <MarkdownCodeBlock onOpenPreview={onOpenPreview}>{children}</MarkdownCodeBlock>,
+        code: ({ children, className }) => <code className={className || "rounded bg-white/10 px-1.5 py-0.5 text-violet-200"}>{children}</code>,
         hr: () => <hr className="my-4 border-white/10" />,
       }}>
-      {content}
+      {normalizedContent}
     </ReactMarkdown>
   </div>;
 }
-
 export function LEOWidget({ full = false, initialSessionId = "", embedded = false, initialProjectId = "", initialProjectName = "", initialPrompt = "" }: { full?: boolean; initialSessionId?: string; embedded?: boolean; initialProjectId?: string; initialProjectName?: string; initialPrompt?: string }) {
   const initialPromptApplied = useRef(false);
   useEffect(() => {
@@ -2438,7 +2453,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         >
           {m.role === "user" && m.selectedToolLabel && <p className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-black/20 bg-black/10 px-2.5 py-1 text-[11px] font-semibold"><Wrench size={12}/> {m.selectedToolLabel}</p>}
           {m.role === "assistant"
-            ? <BramMarkdown content={m.content} />
+            ? <BramMarkdown content={m.content} onOpenPreview={(code) => { setWorkspaceMode("work"); void send(workProject ? "Save the code from the immediately preceding assistant response into the correct source file in this project, verify the saved file, and refresh its Live Preview." : "Create a new project using the code from the immediately preceding assistant response, save it into the correct source files, verify persistence, and open its Live Preview.", "normal"); }} />
             : <div className="whitespace-pre-wrap break-words text-sm leading-6">{m.content}</div>}
           {m.role === "assistant" && m.integrationCard?.needsConnectionCard && <IntegrationDeploymentCard
             data={m.integrationCard}
