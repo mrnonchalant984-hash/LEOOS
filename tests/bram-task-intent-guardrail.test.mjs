@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
+  isExplicitDeploymentRequest,
   isExplicitWebsiteBuildRequest,
   isExplicitWorkspaceWriteRequest,
 } from '../lib/agents/workspace-write-intent.ts';
@@ -16,12 +17,14 @@ Please retry the build.
 Separately, prepare an engineering capability-gap report explaining what Braverton needs to enable browser automation.`;
   assert.equal(isExplicitWebsiteBuildRequest(message), false);
   assert.equal(isExplicitWorkspaceWriteRequest(message), false);
+  assert.equal(isExplicitDeploymentRequest(message), false);
 });
 
 test('research and reporting language does not require workspace file persistence', () => {
   const message = 'Research Foundable, compare its capabilities with Braverton, and prepare a cited report.';
   assert.equal(isExplicitWebsiteBuildRequest(message), false);
   assert.equal(isExplicitWorkspaceWriteRequest(message), false);
+  assert.equal(isExplicitDeploymentRequest(message), false);
 });
 
 test('direct website build instructions still require verified workspace persistence', () => {
@@ -47,7 +50,7 @@ test('direct source-edit instructions still require verified workspace persisten
 });
 
 test('chat route and delegated Bram tasks share the explicit write-intent gate', () => {
-  assert.match(route, /isExplicitWebsiteBuildRequest, isExplicitWorkspaceWriteRequest/);
+  assert.match(route, /isExplicitDeploymentRequest, isExplicitWebsiteBuildRequest, isExplicitWorkspaceWriteRequest/);
   assert.match(route, /return isExplicitWebsiteBuildRequest\(message\)/);
   assert.match(route, /return isExplicitWorkspaceWriteRequest\(message\)/);
   assert.match(manager, /isExplicitWorkspaceWriteRequest\(task\)/);
