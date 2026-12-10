@@ -110,7 +110,7 @@ export function IntegrationStudio({ initialIntegration = 'api' }: { initialInteg
             <span className="rounded-full border border-white/10 px-2.5 py-1 text-[9px] font-medium uppercase tracking-[.13em] text-zinc-400">Simulation · no request sent</span>
           </div>
           <h2 className="mt-4 text-2xl font-semibold tracking-tight text-white sm:text-3xl">Follow the integration, one step at a time.</h2>
-          <p className="mt-2 max-w-xl text-sm leading-6 text-zinc-400">Explore real LeonardX contracts with sample code and a simulated terminal. This walkthrough never uses credentials, contacts endpoints, or changes account data.</p>
+          <p className="mt-2 max-w-xl text-sm leading-6 text-zinc-400">Explore Braverton API contracts with sample code and a simulated terminal. This walkthrough never uses credentials, contacts endpoints, or changes account data.</p>
         </div>
         <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-xs text-zinc-400"><span className="h-2 w-2 rounded-full bg-amber-200/70" aria-hidden="true"/> Source-backed examples</div>
       </div>
@@ -165,7 +165,7 @@ export function IntegrationStudio({ initialIntegration = 'api' }: { initialInteg
           <span className="rounded-md border border-amber-100/15 bg-amber-100/[.05] px-2 py-1 text-[9px] font-semibold uppercase tracking-[.12em] text-amber-100/75">{step.outputLabel}</span>
         </div>
         <div className="mt-4 overflow-hidden rounded-xl border border-white/10 bg-[#050607]">
-          <div className="flex items-center gap-2 border-b border-white/[.07] px-4 py-3"><span className="h-2 w-2 rounded-full bg-white/20"/><span className="h-2 w-2 rounded-full bg-white/20"/><span className="h-2 w-2 rounded-full bg-white/20"/><span className="ml-2 text-[10px] text-zinc-500">leo · {integration}</span><span className="ml-auto rounded border border-amber-100/15 px-1.5 py-0.5 text-[8px] uppercase tracking-wider text-amber-100/70">simulated</span></div>
+          <div className="flex items-center gap-2 border-b border-white/[.07] px-4 py-3"><span className="h-2 w-2 rounded-full bg-white/20"/><span className="h-2 w-2 rounded-full bg-white/20"/><span className="h-2 w-2 rounded-full bg-white/20"/><span className="ml-2 text-[10px] text-zinc-500">braverton · {integration}</span><span className="ml-auto rounded border border-amber-100/15 px-1.5 py-0.5 text-[8px] uppercase tracking-wider text-amber-100/70">simulated</span></div>
           <div role="log" aria-label="Simulated terminal output" aria-live="polite" className="min-h-[226px] space-y-2 overflow-x-auto p-4 font-mono text-[10px] leading-5 sm:text-[11px]">
             {step.terminal.map((line, index) => <p key={`${step.id}-out-${index}`} className={`${line.startsWith('[SIMULATION]') ? 'text-amber-100/80' : line.startsWith('Error:') || line.startsWith('HTTP 403') ? 'text-rose-200/80' : 'text-zinc-300'}`}>{line}</p>)}
             <p className="pt-2 text-zinc-600" aria-hidden="true">$ <span className="inline-block h-3 w-1.5 translate-y-0.5 bg-amber-100/40 motion-reduce:animate-none"/></p>
