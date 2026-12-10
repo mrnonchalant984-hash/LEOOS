@@ -312,6 +312,7 @@ type LeoBuildToolOptions = {
   allowAccountRead?: boolean;
   allowPriceRead?: boolean;
   allowPlatformStatusRead?: boolean;
+  registerProductivityTools?: boolean;
   allowPlatformOperations?: boolean;
   allowPlatformWrites?: boolean;
   approvedPlatformProposal?: string;
@@ -342,7 +343,10 @@ export async function createUserAssistantTools(
     return websiteProject.source_project_id;
   };
   const references = new Map<string, ToolReference>();
-  const tools: AssistantTool[] = localTools.map(tool => {
+  const configuredOwner = Boolean(process.env.OWNER_USER_ID && userId === process.env.OWNER_USER_ID);
+  const adminOnlyToolNames = new Set(['get_platform_status', 'get_observability_events', 'get_provider_readiness', 'get_model_router_status', 'get_knowledge_cache_status']);
+  const productivityToolNames = new Set(['bram_calendar_list_events','bram_calendar_create_event','bram_calendar_update_event','bram_calendar_delete_event','bram_reminder_list','bram_reminder_create','bram_reminder_cancel']);
+  const tools: AssistantTool[] = localTools.filter(tool => (!adminOnlyToolNames.has(tool.name) || configuredOwner) && (!productivityToolNames.has(tool.name) || options?.registerProductivityTools === true)).map(tool => {
     references.set(tool.name, { kind: tool.name === 'deploy_project' ? 'build_and_deploy_project' : tool.name } as LocalToolReference);
     return tool;
   });
@@ -456,7 +460,9 @@ export async function createUserAssistantTools(
     if (!options.allowBrowserGame) buildTools.push({ name: 'build_and_deploy_project', description: 'Deploy the supplied generated website files through the existing GitHub/Vercel integration. Available only for an explicit deployment request in the current user message. Requires confirm=true in addition to the request-intent gate, and enforces plan, ownership, provider, idempotency, and verified deployment checks. Never claim success unless confirmed deployed status and a verified liveUrl are returned.', inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, brief: { type: 'string' }, files: { type: 'array', items: { type: 'object', properties: { path: { type: 'string' }, content: { type: 'string' } }, required: ['path', 'content'], additionalProperties: false } }, confirm: { type: 'boolean', const: true, description: 'Set true only after the user explicitly approved this deployment.' } }, required: ['project_id', 'brief', 'files', 'confirm'], additionalProperties: false } });
     if (!options.allowBrowserGame) buildTools.push({ name: 'deploy_project', description: 'Deploy the supplied generated website files through the existing GitHub/Vercel integration. Available only for an explicit deployment request in the current user message. Requires confirm=true in addition to the request-intent gate, and enforces plan, ownership, provider, idempotency, and verified deployment checks. Never claim success unless confirmed deployed status and a verified liveUrl are returned.', inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, brief: { type: 'string' }, files: { type: 'array', items: { type: 'object', properties: { path: { type: 'string' }, content: { type: 'string' } }, required: ['path', 'content'], additionalProperties: false } }, confirm: { type: 'boolean', const: true, description: 'Set true only after the user explicitly approved this deployment.' } }, required: ['project_id', 'brief', 'files', 'confirm'], additionalProperties: false } });
     if (options.allowDeployment && options.allowBrowserGame) buildTools.push({ name: 'publish_browser_game', description: 'Publish an owned browser-game project through the connected GitHub and Vercel accounts. Available only for an explicit publish/deploy request in the user message; the server rechecks ownership, game type, connected credentials, file safety, and verified deployment state.', inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, confirm: { type: 'boolean', const: true } }, required: ['project_id', 'confirm'], additionalProperties: false } });
+    const productivityWorkflowToolNames = new Set(['list_engineering_workflows','create_engineering_workflow','get_engineering_workflow','advance_engineering_workflow','cancel_engineering_workflow']);
     for (const tool of buildTools) {
+      if (productivityWorkflowToolNames.has(tool.name) && options?.registerProductivityTools !== true) continue;
       if (options?.allowBuildActions) {
         if (!options.allowProjectSave && ['save_website_intake', 'create_website_from_intake'].includes(tool.name)) continue;
       } else if (![
@@ -1360,8 +1366,11 @@ export async function createUserAssistantTools(
         return { text: error instanceof Error ? error.message : 'The connected platform operation failed.', isError: true };
       }
     }
+    if (['get_observability_events','get_provider_readiness','get_model_router_status','get_knowledge_cache_status'].includes(reference.kind)) {
+      if (!configuredOwner || !options?.allowPlatformStatusRead || agentPolicy?.agentId && agentPolicy.agentId !== 'bram') return { text: 'Braverton operational diagnostics are restricted to the configured platform owner.', isError: true };
+    }
     if (reference.kind === 'get_platform_status') {
-      if (!options?.allowPlatformStatusRead || agentPolicy?.agentId && agentPolicy.agentId !== 'bram') return { text: 'Platform-wide status is restricted to the authenticated Braverton owner.', isError: true };
+      if (!configuredOwner || !options?.allowPlatformStatusRead || agentPolicy?.agentId && agentPolicy.agentId !== 'bram') return { text: 'Platform-wide status is restricted to the configured Braverton owner.', isError: true };
       const checkedAt = new Date().toISOString();
       const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
       const startedAt = Date.now();
