@@ -65,7 +65,7 @@ test('integration and status pages hide setup diagnostics from non-admin visitor
   assert.match(oauth, /showTechnicalDetails \?/);
   assert.match(github, /showTechnicalDetails \?/);
   assert.match(mcp, /mcpErrorMessage/);
-  assert.match(status, /Service availability is monitored separately/);
+  assert.match(status, /Service status is monitored by Braverton operations/);
   assert.match(plugins, /plugin registry is temporarily unavailable/);
 });
 
