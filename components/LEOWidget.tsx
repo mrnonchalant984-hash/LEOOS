@@ -2172,7 +2172,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
               {modelOptions.filter((item) => item.configured).map((item) => <option key={item.id} value={item.id}>{item.name} · {item.model}</option>)}
             </select>
             <label className="inline-flex h-9 items-center gap-1 rounded-lg border border-white/10 px-1.5 text-[10px] text-zinc-400 sm:px-2">
-              <span className="sr-only">Reasoning effort</span>
+              <span className="sr-only">Speed</span>
               <select value={effort} onChange={(event) => setEffort(event.target.value as "standard" | "deep")} className="max-w-[44px] bg-transparent outline-none sm:max-w-[64px]"><option value="standard">Fast</option><option value="deep">Deep</option></select>
             </label>
             <button type="button" disabled={(!input.trim() && !pendingImages.length && !pendingDocuments.length) || loading} onClick={() => send()} aria-label="Send message" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--gold)] text-black disabled:opacity-30"><Send size={17}/></button>
