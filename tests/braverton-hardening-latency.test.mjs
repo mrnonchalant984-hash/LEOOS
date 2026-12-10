@@ -51,8 +51,10 @@ test('voice reuses the Gemini client and overlaps independent memory and knowled
 
 test('Bram build intent respects explicit user declines', async () => {
   const source = await read('app/api/chat/route.ts');
-  assert.match(source, /explicitlyDeclinesBuild/);
-  assert.match(source, /!explicitlyDeclinesBuild/);
+  const intent = await read('lib/agents/workspace-write-intent.ts');
+  assert.match(source, /isExplicitWebsiteBuildRequest/);
+  assert.match(intent, /explicitlyDeclinesBuild/);
+  assert.match(intent, /if \(explicitlyDeclinesBuild\) return false/);
 });
 
 
