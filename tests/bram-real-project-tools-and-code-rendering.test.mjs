@@ -11,6 +11,8 @@ test('every authenticated chat turn receives the real core project function tool
   ]);
   assert.match(route, /if \(ctx\) \{ \/\/ Every authenticated Bram turn receives the real project tool registry/);
   assert.match(route, /registerWorkspaceTools: true/);
+  assert.match(route, /explicitDeploymentIntent && project_id \? 'deploy_project'/);
+  assert.match(route, /buildMode && \(project_id \|\| hasActiveProject\) \? 'write_project_files'/);
   assert.match(tools, /name: 'create_project'/);
   assert.match(tools, /name: 'write_project_files'/);
   assert.match(tools, /name: 'deploy_project'/);
