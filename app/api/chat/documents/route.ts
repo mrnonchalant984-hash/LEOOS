@@ -18,7 +18,7 @@ const MAX_GENERATED_TEXT = 80_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function safeFilename(value: string, format: string) {
-  const stem = value.replace(/\.[^.]+$/, '').normalize('NFKC').replace(/[^\p{L}\p{N}._ -]+/gu, '').trim().replace(/[. ]+$/g, '').slice(0, 100) || 'leo-document';
+  const stem = value.replace(/\.[^.]+$/, '').normalize('NFKC').replace(/[^\p{L}\p{N}._ -]+/gu, '').trim().replace(/[. ]+$/g, '').slice(0, 100) || 'braverton-document';
   return `${stem}.${format}`;
 }
 
@@ -123,7 +123,7 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: 'A saved assistant reply, title, and supported file format are required.' }, { status: 400 });
     }
     const format = requestedFormat as 'pdf' | 'docx' | 'txt' | 'md';
-    const filename = safeFilename(title || 'Leo response', format);
+    const filename = safeFilename(title || 'Bram response', format);
     const db = adminSupabase();
     const { data: chat, error: chatError } = await db.from('chats_v2')
       .select('messages')
@@ -145,12 +145,12 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: 'That chat reply changed. Reload the conversation and try again.' }, { status: 409 });
     }
 
-    const bytes = await buildChatDocument(format, title || 'Leo response', content);
+    const bytes = await buildChatDocument(format, title || 'Bram response', content);
     if (bytes.length > MAX_CHAT_DOCUMENT_BYTES) return NextResponse.json({ error: 'The generated document exceeds the 10 MB download limit.' }, { status: 413 });
     const mimeType = getChatDocumentMimeType(format);
     const assetId = await uploadPrivateDocument(auth.user.id, filename, format, mimeType, bytes, {
       source: 'chat_generated',
-      title: title || 'Leo response',
+      title: title || 'Bram response',
       preview_text: content.slice(0, 2000),
     });
     const path = `chat-documents/${auth.user.id}/${assetId}.${format}`;
