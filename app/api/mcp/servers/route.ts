@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { adminSupabase, getProfile } from '@/lib/auth';
+import { adminSupabase, getProfile, isPlatformOwner } from '@/lib/auth';
 import { encryptMcpCredential, validateMcpEndpointUrl } from '@/lib/mcp/outbound-security';
 import { discoverMcpTools } from '@/lib/mcp/remote-clients';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
@@ -47,6 +47,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const ctx = await getProfile(request);
   if (!ctx) return NextResponse.json({ error: 'Sign in to add an MCP connection.' }, { status: 401 });
+  const showTechnicalDetails = isPlatformOwner(ctx.profile) || ctx.profile.role === 'support_admin';
   const limited = await enforceUserRateLimit(ctx.user.id, 'mcp-server-write', 5, 60);
   if (limited) return limited;
   const body = await request.json().catch(() => null);
@@ -66,7 +67,7 @@ export async function POST(request: NextRequest) {
     try {
       credentialCiphertext = encryptMcpCredential(bearerToken);
     } catch (error) {
-      return NextResponse.json({ error: error instanceof Error ? error.message : 'MCP credential encryption is not configured.' }, { status: 503 });
+      return NextResponse.json({ error: showTechnicalDetails ? (error instanceof Error ? error.message : 'MCP credential encryption is not configured.') : 'Connection setup is temporarily unavailable. Contact support to enable this service.' }, { status: 503 });
     }
   }
 
