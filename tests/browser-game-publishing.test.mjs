@@ -31,7 +31,7 @@ test('game studio exposes explicit publish/update, verified live URL, source rep
   assert.match(studio, /\/api\/games\/\$\{encodeURIComponent\(project\.id\)\}\/publish/);
   assert.match(studio, /publication\.live_url/);
   assert.match(studio, /Upload asset/);
-  assert.match(studio, /Repair runtime errors with Leo/);
+  assert.match(studio, /Repair runtime errors with Bram/);
 });
 
 test('Leo tool publishing is gated by explicit deployment intent and game-project authorization', () => {
