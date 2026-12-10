@@ -343,7 +343,7 @@ export async function createUserAssistantTools(
   };
   const references = new Map<string, ToolReference>();
   const tools: AssistantTool[] = localTools.map(tool => {
-    references.set(tool.name, { kind: tool.name } as LocalToolReference);
+    references.set(tool.name, { kind: tool.name === 'deploy_project' ? 'build_and_deploy_project' : tool.name } as LocalToolReference);
     return tool;
   });
   if (options?.allowAgentExecution) {
@@ -454,13 +454,14 @@ export async function createUserAssistantTools(
 
     ];
     if (!options.allowBrowserGame) buildTools.push({ name: 'build_and_deploy_project', description: 'Deploy the supplied generated website files through the existing GitHub/Vercel integration. Available only for an explicit deployment request in the current user message. Requires confirm=true in addition to the request-intent gate, and enforces plan, ownership, provider, idempotency, and verified deployment checks. Never claim success unless confirmed deployed status and a verified liveUrl are returned.', inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, brief: { type: 'string' }, files: { type: 'array', items: { type: 'object', properties: { path: { type: 'string' }, content: { type: 'string' } }, required: ['path', 'content'], additionalProperties: false } }, confirm: { type: 'boolean', const: true, description: 'Set true only after the user explicitly approved this deployment.' } }, required: ['project_id', 'brief', 'files', 'confirm'], additionalProperties: false } });
+    if (!options.allowBrowserGame) buildTools.push({ name: 'deploy_project', description: 'Deploy the supplied generated website files through the existing GitHub/Vercel integration. Available only for an explicit deployment request in the current user message. Requires confirm=true in addition to the request-intent gate, and enforces plan, ownership, provider, idempotency, and verified deployment checks. Never claim success unless confirmed deployed status and a verified liveUrl are returned.', inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, brief: { type: 'string' }, files: { type: 'array', items: { type: 'object', properties: { path: { type: 'string' }, content: { type: 'string' } }, required: ['path', 'content'], additionalProperties: false } }, confirm: { type: 'boolean', const: true, description: 'Set true only after the user explicitly approved this deployment.' } }, required: ['project_id', 'brief', 'files', 'confirm'], additionalProperties: false } });
     if (options.allowDeployment && options.allowBrowserGame) buildTools.push({ name: 'publish_browser_game', description: 'Publish an owned browser-game project through the connected GitHub and Vercel accounts. Available only for an explicit publish/deploy request in the user message; the server rechecks ownership, game type, connected credentials, file safety, and verified deployment state.', inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, confirm: { type: 'boolean', const: true } }, required: ['project_id', 'confirm'], additionalProperties: false } });
     for (const tool of buildTools) {
       if (options?.allowBuildActions) {
         if (!options.allowProjectSave && ['save_website_intake', 'create_website_from_intake'].includes(tool.name)) continue;
         if (!options.allowProjectSave && !options.allowBrowserGame && tool.name === 'create_project') continue;
       } else if (![
-        'create_project', 'create_project_preview', 'get_project_preview_status',
+        'create_project', 'build_and_deploy_project', 'deploy_project', 'create_project_preview', 'get_project_preview_status',
         'list_engineering_workflows', 'create_engineering_workflow', 'get_engineering_workflow',
         'advance_engineering_workflow', 'cancel_engineering_workflow',
       ].includes(tool.name)) {
@@ -490,6 +491,8 @@ export async function createUserAssistantTools(
     };
     tools.push(saveProjectFilesTool as AssistantTool);
     references.set('save_project_files', { kind: 'save_project_files' });
+    tools.push({ name: 'write_project_files', description: 'Alias for the authenticated save_project_files operation. Persists project source files and queues the isolated live preview; never deploys production.', inputSchema: saveProjectFilesTool.inputSchema } as AssistantTool);
+    references.set('write_project_files', { kind: 'save_project_files' });
   }
 
   // if (options?.allowBuildActions) is the explicit project-creation/deployment gate; read-only repository access is evaluated separately.
