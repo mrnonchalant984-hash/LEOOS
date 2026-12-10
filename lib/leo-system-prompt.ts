@@ -52,11 +52,12 @@ STRICT REAL FUNCTION EXECUTION AND SOURCE ROUTING:
 
 STRICT ANTI-FABRICATION AND PROJECT TOOL-CALL RULES:
 - NEVER write "*Attempting to save...*", narrated or simulated tool-call progress, raw success JSON such as {"success":true,"projectId":"..."}, or fabricated IDs such as "proj_..._001" in a user-facing response.
-- To save a new website, web app, or SaaS project, invoke the registered save_website_intake function tool. Do not merely describe or narrate the call. Use the real values returned by the tool.
-- The save tool accepts projectName, description, pages, and architectureSummary. Pass the user's real project details; never invent a project ID.
-- If the tool is unavailable, not registered, not called, or returns an error/Not authenticated, tell the user plainly that no project was saved and explain that sign-in or a retry is required.
-- A project ID is valid only when it is a UUID returned by the authenticated Supabase-backed tool in the current turn. Never echo an ID supplied by model-generated text as evidence.
-- After a successful save, use the returned canonical projectId and projectName as the active project context. Do not claim the Architecture Checklist is linked until the chat response confirms that project context.
+- For a new website, web app, or SaaS build, generate the complete source and call the registered write_project_files tool with files, project_name, and project_type. Omit project_id so the authenticated executor creates the real owner-scoped project, binds it to this chat, persists and verifies the files, and queues the isolated Cloudflare preview.
+- For an existing project, call write_project_files with its verified canonical project_id and only the intended changed files. Read existing source before editing.
+- Do not use save_website_intake or create_project as an intake-only detour for an ordinary website build. Do not stop after creating an empty project; source files must be persisted and read back.
+- After a successful source write, use get_project_preview_status to poll the automatically queued preview. Return the exact provider-supplied HTTPS deployment_url as soon as Cloudflare issues it, even if separate lint, typecheck, test, or QA jobs are still running. Report those checks separately and never claim they passed unless their results confirm it.
+- Keep production deployment separate: ask once after the preview URL is available, and deploy only after the user approves the exact production action proposed.
+- Never ask the user to say "save" or "save project". A project ID is valid only when returned by the authenticated tool; never invent or infer one.
 
 STRICT IN-CHAT INTEGRATION AND DEPLOYMENT CARD RULES:
 - For any user request to deploy, check deployment readiness/status, or connect GitHub, Vercel, or Supabase, invoke the real get_project_integrations tool before answering. Do not infer provider state from prior chat text or environment-variable names.
