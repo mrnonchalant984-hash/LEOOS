@@ -12,7 +12,8 @@ export class ModelProviderError extends Error {
 
 const MODEL_PRESETS: Record<string, { name: string; provider: ModelProvider; model: string; capabilities: string[] }> = {
   'google/gemini-3.8-flash': { name: 'Gemini 3.8 Flash (Free tier)', provider: 'google', model: 'gemini-3.8-flash', capabilities: ['text', 'tools', 'multimodal'] },
-  'google/gemini-3.5-flash-lite': { name: 'Gemini 3.5 Flash-Lite (Free tier fallback)', provider: 'google', model: 'gemini-3.5-flash-lite', capabilities: ['text', 'tools', 'multimodal'] },
+  'google/gemini-3.5-flash-lite': { name: 'Gemini 3.5 Flash-Lite (Free tier)', provider: 'google', model: 'gemini-3.5-flash-lite', capabilities: ['text', 'tools', 'multimodal'] },
+  'google/gemini-4-hydrogen': { name: 'Gemini 4 Hydrogen (Free tier fallback)', provider: 'google', model: 'gemini-4-hydrogen', capabilities: ['text', 'tools', 'multimodal'] },
 };
 
 export function normalizeGeminiModelId(modelName: string) { return modelName.trim(); }
@@ -49,7 +50,7 @@ export function getModelProviderStatus() {
   });
 }
 
-const SUPPORTED_GEMINI_TEXT_MODELS = new Set(['gemini-3.8-flash', 'gemini-3.5-flash-lite']);
+const SUPPORTED_GEMINI_TEXT_MODELS = new Set(['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-4-hydrogen']);
 
 export function resolveModel(modelName: string): { provider: ModelProvider; model: string } {
   const normalized = modelName.trim();
@@ -62,7 +63,7 @@ export function resolveModel(modelName: string): { provider: ModelProvider; mode
     const provider = normalized.slice(0, separator);
     const model = normalized.slice(separator + 1);
     if (provider === 'google' && SUPPORTED_GEMINI_TEXT_MODELS.has(model)) return { provider: 'google', model: normalizeGeminiModelId(model) };
-    throw new ModelProviderError('Only approved Gemini free-tier models are enabled: Gemini 3.8 Flash and Gemini 3.5 Flash-Lite.', 400);
+    throw new ModelProviderError('Only approved Gemini free-tier models are enabled: Gemini 3.5 Flash-Lite, Gemini 3.8 Flash, and Gemini 4 Hydrogen.', 400);
   }
   if (SUPPORTED_GEMINI_TEXT_MODELS.has(normalized)) return { provider: 'google', model: normalizeGeminiModelId(normalized) };
   throw new ModelProviderError('Choose a supported model from the free-tier Gemini registry.', 400);
@@ -83,7 +84,7 @@ export function getDefaultTextModel(mode: 'chat' | 'reasoning' | 'research' = 'c
       if (configuredProvider(resolved.provider)) return `${resolved.provider}/${resolved.model}`;
     } catch { /* Ignore paid, retired, or invalid overrides and use the free default. */ }
   }
-  if (!configuredProvider('google')) throw new ModelProviderError('Gemini is not configured. Set GEMINI_API_KEY or GOOGLE_API_KEY before using Leo chat.', 503);
+  if (!configuredProvider('google')) throw new ModelProviderError('Gemini is not configured. Set GEMINI_API_KEY or GOOGLE_API_KEY before using Bram chat.', 503);
   return 'google/gemini-3.8-flash';
 }
 
