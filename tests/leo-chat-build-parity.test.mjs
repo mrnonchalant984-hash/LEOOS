@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 const route = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
+const intent = await readFile(new URL('../lib/agents/workspace-write-intent.ts', import.meta.url), 'utf8');
 const tools = await readFile(new URL('../lib/ai/tool-orchestrator.ts', import.meta.url), 'utf8');
 const widget = await readFile(new URL('../components/LEOWidget.tsx', import.meta.url), 'utf8');
 const buildRoute = await readFile(new URL('../app/api/build-deploy/route.ts', import.meta.url), 'utf8');
@@ -52,7 +53,9 @@ test('existing build/deploy route accepts Leo-chat generated files without skipp
 });
 
 test('natural-language website requests and short follow-ups stay in the same Bram build workflow', () => {
-  assert.ok(route.includes('need|want|looking for'));
+  assert.match(route, /isExplicitWebsiteBuildRequest/);
+  assert.match(intent, /statedNeed/);
+  assert.match(intent, /i need\\|i want\\|i am looking for/);
   assert.ok(route.includes('hasRecentBuildRequest'));
   assert.ok(route.includes('shortBuildContinuation'));
   assert.ok(route.includes('history.slice(-12)'));
