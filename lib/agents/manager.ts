@@ -13,6 +13,7 @@ import { validateAgentInput, validateAgentOutput } from './contracts';
 import { agentHasMcpReadCapability, MCP_AGENT_CAPABILITIES } from './mcp-capabilities';
 import { hasExplicitRepositoryWriteIntent, hasExplicitRepositoryCommitIntent, isSafeFeatureBranch } from './repository-policy';
 import { BRAM_WEBSITE_ENGINEERING_INSTRUCTIONS } from './website-builder';
+import { isExplicitWorkspaceWriteRequest } from './workspace-write-intent';
 
 export { getAgent };
 
@@ -484,8 +485,7 @@ export async function runAgent(
     if (!text) throw new Error('The model returned an empty response.');
     const toolCalls = executedToolCalls;
     const requiresVerifiedFileWrite = agent.id === 'bram'
-      && /\b(create|build|generate|write|save|edit|modify|implement|fix|update)\b/i.test(task)
-      && /\b(website|web\s?app|project|source|code|file|page|site|application)\b/i.test(task);
+      && isExplicitWorkspaceWriteRequest(task);
     const hasVerifiedFileWrite = executedToolCalls.some(call =>
       ['save_project_files', 'write_workspace_source_file'].includes(call.name)
       && call.success && call.readback_verified,
