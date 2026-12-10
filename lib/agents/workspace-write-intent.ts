@@ -1,0 +1,54 @@
+/**
+ * Classify genuine source/workspace write requests.
+ *
+ * Do not infer write intent from passive descriptions, quoted error messages,
+ * code samples, or research/report requests. A source-write directive must
+ * contain an explicit action directed at a workspace artifact.
+ */
+function removeQuotedContext(message: string) {
+  return message
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/`[^`]*`/g, ' ')
+    .replace(/^\s*>.*$/gm, ' ')
+    .replace(/“[\s\S]*?”|「[\s\S]*?」|"[^"]*"/g, ' ')
+    .replace(/[ \t]+/g, ' ');
+}
+
+const WRITE_ACTION = String.raw`(?:create|build|generate|write|edit|update|change|fix|repair|modify|add|remove|replace|refactor|implement|rewrite|save|queue|refresh|regenerate)`;
+const WORKSPACE_TARGET = String.raw`(?:website|web\\s?site|web\\s?app|application|project|workspace|source\\s?file|file|source|code|component|homepage|page|layout|style|stylesheet|preview|route|pricing|checkout|registration)`;
+
+function hasDirectWorkspaceWriteDirective(message: string) {
+  const text = removeQuotedContext(message).trim();
+  if (!text) return false;
+  const directive = new RegExp(
+    String.raw`(?:^|[.!?;\\n]\\s*)(?:(?:please|now|also)\\s+)*(?:${WRITE_ACTION})\\b[\\s\\S]{0,140}\\b${WORKSPACE_TARGET}\\b`,
+    'i',
+  );
+  const requestForm = new RegExp(
+    String.raw`\\b(?:i need you to|i want you to|can you|could you|would you|please)\\s+(?:(?:now|also)\\s+)*(?:${WRITE_ACTION})\\b[\\s\\S]{0,140}\\b${WORKSPACE_TARGET}\\b`,
+    'i',
+  );
+  return directive.test(text) || requestForm.test(text);
+}
+
+export function isExplicitWorkspaceWriteRequest(message: string) {
+  // Research, competitor analysis, explanations and reports are read-only
+  // unless the user separately gives a direct source-editing instruction.
+  return hasDirectWorkspaceWriteDirective(message);
+}
+
+export function isExplicitWebsiteBuildRequest(message: string) {
+  const text = removeQuotedContext(message).trim();
+  if (!text) return false;
+  const buildAction = String.raw`(?:build|create|make|develop|generate|start|implement)`;
+  const product = String.raw`(?:website|web\\s?site|web\\s?app|web\\s?application|saas|game|platformer|racing|puzzle|browser\\s?game|landing\\s?page|portfolio|e-?commerce|marketplace|dashboard)`;
+  const direct = new RegExp(
+    String.raw`(?:^|[.!?;\\n]\\s*)(?:(?:please|now|also)\\s+)*(?:${buildAction})\\b[\\s\\S]{0,120}\\b${product}\\b`,
+    'i',
+  );
+  const request = new RegExp(
+    String.raw`\\b(?:i need you to|i want you to|can you|could you|would you|please)\\s+(?:(?:now|also)\\s+)*(?:${buildAction})\\b[\\s\\S]{0,120}\\b${product}\\b`,
+    'i',
+  );
+  return direct.test(text) || request.test(text);
+}
