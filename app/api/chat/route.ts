@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from "next/server";
 import { getLeoSystemPrompt, LEO_PLAN_TERMINOLOGY } from "@/lib/leo-system-prompt";
 import { generateText, generateTextWithTools, getDefaultTextModel, ModelProviderError } from "@/lib/ai/provider-registry";
-import { generateWithExplicitFallback, getSafeFallbackModel, getSafeFallbackModels } from "@/lib/ai/provider-fallback";
+import { generateWithExplicitFallback, getSafeFallbackModels } from "@/lib/ai/provider-fallback";
 import type { ModelMessage } from "@/lib/ai/provider-registry";
 import { createUserAssistantTools } from "@/lib/ai/tool-orchestrator";
 import { createToolExecutionState } from "@/lib/ai/tool-execution-state";
