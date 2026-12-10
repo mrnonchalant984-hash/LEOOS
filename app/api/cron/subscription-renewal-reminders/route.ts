@@ -108,8 +108,9 @@ export async function GET(request: NextRequest) {
 
   for (const subscription of subscriptions || []) {
     const expiry = subscription.ends_at || subscription.current_period_end;
-    if (!expiry) { skipped++; continue; }
-    const daysUntil = calendarDaysUntil(expiry, now);
+    if (!expiry || !Number.isFinite(new Date(expiry).getTime())) { skipped++; continue; }
+    const expiryAt = new Date(expiry).toISOString();
+    const daysUntil = calendarDaysUntil(expiryAt, now);
     if (daysUntil < 0 || daysUntil > 7) continue;
     const paidPlan = resolvePaidPlan(String(subscription.plan || ''));
     if (!paidPlan) { skipped++; continue; }
@@ -121,6 +122,7 @@ export async function GET(request: NextRequest) {
     const { data: existing, error: existingError } = await db.from('subscription_reminder_deliveries')
       .select('id,status,attempts,updated_at')
       .eq('subscription_id', subscription.id)
+      .eq('expiry_at', expiryAt)
       .eq('reminder_days_before', reminderDays)
       .maybeSingle();
     if (existingError) { failed++; continue; }
@@ -129,7 +131,7 @@ export async function GET(request: NextRequest) {
     let deliveryId: string | null = null;
     if (!existing) {
       const { data: inserted, error: insertError } = await db.from('subscription_reminder_deliveries')
-        .insert({ subscription_id: subscription.id, reminder_days_before: reminderDays, status: 'processing', attempts: 1, updated_at: now.toISOString() })
+        .insert({ subscription_id: subscription.id, expiry_at: expiryAt, reminder_days_before: reminderDays, status: 'processing', attempts: 1, updated_at: now.toISOString() })
         .select('id').maybeSingle();
       if (insertError || !inserted) { skipped++; continue; }
       deliveryId = inserted.id;
@@ -150,7 +152,7 @@ export async function GET(request: NextRequest) {
       planName,
       expiryDate,
       daysBefore: reminderDays,
-      idempotencyKey: `braverton-plan-reminder-${subscription.id}-${reminderDays}`,
+      idempotencyKey: `braverton-plan-reminder-${subscription.id}-${new Date(expiryAt).getTime()}-${reminderDays}`,
     });
     const update = await db.from('subscription_reminder_deliveries').update({
       status: result.ok ? 'sent' : 'failed',
