@@ -435,7 +435,7 @@ export async function POST(req: NextRequest) {
     // continuation of an assistant-offered workspace change. Unrelated questions
     // must never inherit a stale website/app intent from earlier chat messages.
     const requestedProjectType = customAgent ? null : inferProjectType(message) ??
-      ((shortBuildContinuation || affirmativeBuildContinuation || projectSaveFollowUp || deploymentApprovalFollowUp) ? recentProjectType : null);
+      ((shortBuildContinuation || affirmativeBuildContinuation || projectSaveFollowUp) ? recentProjectType : null);
     const webProjectRequest = requestedProjectType !== null && ['website', 'web_app', 'saas'].includes(requestedProjectType);
     const negatesDeployment = /\b(?:do not|don't|never|not)\b.{0,32}\b(?:deploy|deployment|publish|launch|go live|put it online|make it live|host it)\b/i.test(message);
     const assistantOfferedDeployment = /\b(?:would you like me to|do you want me to|shall i|should i|want me to)\b[\s\S]{0,180}\b(?:deploy|publish|put it live|launch to production)\b/i.test(lastAssistantMessage) &&
