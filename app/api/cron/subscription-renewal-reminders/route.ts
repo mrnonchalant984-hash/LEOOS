@@ -87,7 +87,7 @@ export async function GET(request: NextRequest) {
 
   const { data: subscriptions, error } = await db.from('subscriptions')
     .select('id,user_id,plan,ends_at,current_period_end')
-    .eq('status', 'active')
+    .in('status', ['active', 'expired'])
     .or(`and(ends_at.gte.${startIso},ends_at.lt.${endIso}),and(ends_at.is.null,current_period_end.gte.${startIso},current_period_end.lt.${endIso})`)
     .order('created_at', { ascending: false })
     .limit(500);
