@@ -9,6 +9,17 @@ export function isAgentApprovalExpired(createdAt: string, now = Date.now()) {
   return !Number.isFinite(createdAtMs) || createdAtMs > now || now - createdAtMs >= AGENT_APPROVAL_TTL_MS;
 }
 
+/** Only retry an approved task after a transient provider outage when no tool was started. */
+export function isRetryableAgentApprovalProviderFailure(
+  statusCode: number,
+  retrySafe: boolean,
+  createdAt: string,
+  now = Date.now(),
+) {
+  const transient = statusCode === 408 || statusCode === 409 || statusCode === 429 || statusCode >= 500;
+  return retrySafe && transient && !isAgentApprovalExpired(createdAt, now);
+}
+
 export function agentApprovalMatchesRun(
   approval: { action: string; metadata: unknown },
   run: { agent_id: string; task: string },
