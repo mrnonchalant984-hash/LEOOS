@@ -581,7 +581,7 @@ export async function POST(req: NextRequest) {
       await verifyPublicMainDomain(mainUrl, verifiedDomainHosts);
     } catch (error) {
       mainDomainFailure = error instanceof Error && error.message === 'VERCEL_DEPLOYMENT_PROTECTION'
-        ? 'Vercel is redirecting the main production domain to sign-in. Disable Deployment Protection for the production domain, then retry. LeonardX will not return the protected deployment URL.'
+        ? 'Vercel is redirecting the main production domain to sign-in. Disable Deployment Protection for the production domain, then retry. Braverton will not return the protected deployment URL.'
         : 'Vercel reports the build ready, but the verified main domain is not publicly reachable yet. Check its domain assignment and DNS, then retry.';
       throw new Error(mainDomainFailure);
     }
