@@ -141,3 +141,5 @@ test('visible product copy uses Braverton and Bram while preserving internal ide
   const buildDeploy = sources.at(-1);
   assert.match(buildDeploy, /x-leonardx-build-worker/);
 });
+
+// Keep the latest public-copy and renewal-reminder changes covered by this PR's CI run.
