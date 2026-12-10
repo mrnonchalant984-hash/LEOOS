@@ -23,14 +23,16 @@ test('provider registry accepts Gemini models and rejects alternative model prov
 test('LEO model options resolve to distinct catalogued Google models', () => {
   const models = getModelProviderStatus();
   assert.deepEqual(models.map(({ model }) => model), [
-    'gemini-3.8-flash',
     'gemini-3.5-flash-lite',
+    'gemini-3.8-flash',
+    'gemini-4-hydrogen',
   ]);
   assert.deepEqual(models.map(({ name }) => name), [
+    'Gemini 3.5 Flash-Lite (Free tier)',
     'Gemini 3.8 Flash (Free tier)',
-    'Gemini 3.5 Flash-Lite (Free tier fallback)',
+    'Gemini 4 Hydrogen (Free tier fallback)',
   ]);
-  assert.equal(new Set(models.map(({ model }) => model)).size, 2);
+  assert.equal(new Set(models.map(({ model }) => model)).size, 3);
   assert.ok(models.every(({ tier }) => tier === 'free'));
   for (const model of models) {
     assert.deepEqual(resolveModel(model.id), { provider: 'google', model: model.model });
@@ -50,7 +52,7 @@ test('unsupported configured default falls back to the single Gemini default whe
   try {
     process.env.LEO_CHAT_MODEL = 'provider-model-that-is-not-registered';
     process.env.GEMINI_API_KEY = 'test-key';
-    assert.equal(getDefaultTextModel('chat'), 'google/gemini-3.8-flash');
+    assert.equal(getDefaultTextModel('chat'), 'google/gemini-3.5-flash-lite');
   } finally {
     if (previous === undefined) delete process.env.LEO_CHAT_MODEL;
     else process.env.LEO_CHAT_MODEL = previous;
@@ -61,7 +63,7 @@ test('unsupported configured default falls back to the single Gemini default whe
 
 test('provider status advertises only Gemini and never returns configured secrets', () => {
   const status = getModelProviderStatus();
-  assert.equal(status.length, 2);
+  assert.equal(status.length, 3);
   assert.ok(status.every(({ provider }) => provider === 'google'));
   assert.ok(status.every(({ configured }) => typeof configured === 'boolean'));
   assert.doesNotMatch(JSON.stringify(status), /sk-[A-Za-z0-9_-]{12,}|api.?key/i);
@@ -74,11 +76,11 @@ test('model defaults ignore local and alternative-provider configuration', () =>
     process.env.LEO_LOCAL_MODEL_URL = 'http://127.0.0.1:11434/v1';
     process.env.LEO_LOCAL_MODEL_NAME = 'qwen-local';
     process.env.GEMINI_API_KEY = 'test-key';
-    assert.equal(getDefaultTextModel(), 'google/gemini-3.8-flash');
+    assert.equal(getDefaultTextModel(), 'google/gemini-3.5-flash-lite');
     process.env.LEO_CHAT_MODEL = 'google/gemini-3.5-flash-lite';
     assert.equal(getDefaultTextModel(), 'google/gemini-3.5-flash-lite');
     process.env.LEO_CHAT_MODEL = 'openai/gpt-4o-mini';
-    assert.equal(getDefaultTextModel(), 'google/gemini-3.8-flash');
+    assert.equal(getDefaultTextModel(), 'google/gemini-3.5-flash-lite');
   } finally {
     for (const name of names) {
       if (previous[name] === undefined) delete process.env[name];
