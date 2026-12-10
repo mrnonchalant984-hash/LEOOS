@@ -146,7 +146,7 @@ export async function generateWithExplicitFallback<T>(
     if (!candidates.length || maxFallbackAttempts === 0 ||
         !isRetryableProviderFailure(primaryError) || !shouldFallbackOnError(primaryError)) throw primaryError;
     let lastError: unknown = primaryError;
-    for (const candidate of candidates.slice(0, maxFallbackAttempts)) {
+    for (const candidate of candidateAttempts) {
       const resolved = resolveModel(candidate);
       logFallbackEvent('bram.ai.fallback.start', {
         primary_model: primary.model,
