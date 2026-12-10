@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { isVerifiedWorkspacePersistence } from '../lib/agents/workspace-save-verification.ts';
+
+const projectId = '7c9f8a32-1b4d-4e2a-9f8c-1234567890ab';
+
+test('a saved project is accepted only with a real project ID and verified file read-back', () => {
+  assert.equal(isVerifiedWorkspacePersistence('save_project_files', JSON.stringify({
+    success: true,
+    projectId,
+    persisted: true,
+    readback_verified: true,
+    files_saved: 3,
+    verified_files: ['package.json', 'app/page.tsx', 'app/globals.css'],
+  })), true);
+});
+
+test('a tool call success without persistence evidence cannot satisfy the build gate', () => {
+  for (const payload of [
+    { success: true, projectId, files_saved: 3 },
+    { success: true, projectId, persisted: true, files_saved: 3, verified_files: ['app/page.tsx'] },
+    { success: true, projectId: 'not-a-real-id', persisted: true, readback_verified: true, files_saved: 1, verified_files: ['app/page.tsx'] },
+    { success: true, projectId, persisted: true, readback_verified: true, files_saved: 0, verified_files: [] },
+  ]) {
+    assert.equal(isVerifiedWorkspacePersistence('save_project_files', JSON.stringify(payload)), false);
+  }
+  assert.equal(isVerifiedWorkspacePersistence('save_project_files', 'not JSON'), false);
+});
+
+test('archive-backed edits require the exact path and a verified revision', () => {
+  assert.equal(isVerifiedWorkspacePersistence('write_workspace_source_file', JSON.stringify({
+    persisted: true, readback_verified: true, verified_path: 'app/page.tsx', revision: 4,
+  })), true);
+  assert.equal(isVerifiedWorkspacePersistence('write_workspace_source_file', JSON.stringify({
+    persisted: true, readback_verified: false, verified_path: 'app/page.tsx', revision: 4,
+  })), false);
+  assert.equal(isVerifiedWorkspacePersistence('write_workspace_source_file', JSON.stringify({
+    persisted: true, readback_verified: true, verified_path: '', revision: 4,
+  })), false);
+});
+
+test('chat completion guard consumes the structured persistence verifier', () => {
+  const route = fs.readFileSync(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
+  assert.match(route, /isVerifiedWorkspacePersistence\(result\.tool_name, result\.result\)/);
+});
