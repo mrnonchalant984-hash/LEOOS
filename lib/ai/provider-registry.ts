@@ -114,7 +114,7 @@ async function executeProviderTool(
   const args = toolArguments(input);
   if (!args) return failed('Tool arguments must be a JSON object no larger than 16 KB.');
   const tool = tools.find(item => item.name === name);
-  if (!tool) return failed('The model requested tool "' + name + '", but it is not registered for this request. Check request-scoped tool setup and the agent\'s allowed permissions.');
+  if (!tool) return failed('A requested capability is not available for this request. Please retry with a supported action.');
   const retrySafe = name === 'web_research' || /(?:^|_)(?:get|list|read|search|inspect|fetch|check|lookup|find|view|load|query|compare)(?:_|$)/i.test(name);
   try {
     const result = await executeToolOnce(executionState, name, args, () => executeTool(name, args, signal), maxExecutions, retrySafe);
