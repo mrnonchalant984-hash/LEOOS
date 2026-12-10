@@ -468,7 +468,7 @@ export async function createUserAssistantTools(
         continue;
       }
       tools.push(tool as AssistantTool);
-      references.set(tool.name, { kind: tool.name } as LocalToolReference);
+      references.set(tool.name, { kind: tool.name === 'deploy_project' ? 'build_and_deploy_project' : tool.name } as LocalToolReference);
     }
   }
 
