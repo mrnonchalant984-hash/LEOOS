@@ -11,7 +11,7 @@ export default function DeveloperAgentsPage() {
     <div className="page-hero">
       <span className="mini-label">Paid Developer API plans</span>
       <h2>Build your own specialized agents.</h2>
-      <p>Define private agent instructions and attach tools already connected and approved on your account. Tool access is read-only and checked again when Leo runs the agent.</p>
+      <p>Define private agent instructions and attach tools already connected and approved on your account. Tool access is read-only and checked again when Bram runs the agent.</p>
     </div>
     <AgentStudio />
   </LEOAppShell>;
