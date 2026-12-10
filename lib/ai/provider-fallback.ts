@@ -107,6 +107,9 @@ export async function generateWithExplicitFallback<T>(
     } catch { /* Ignore unsupported fallback IDs; never send unvalidated model names upstream. */ }
   }
   const maxFallbackAttempts = Math.max(0, Math.min(3, Math.trunc(options.maxFallbackAttempts ?? (Array.isArray(fallbackModel) ? candidates.length : 1))));
+  const candidateAttempts = Array.isArray(fallbackModel)
+    ? candidates.slice(0, maxFallbackAttempts)
+    : Array.from({ length: candidates.length ? maxFallbackAttempts : 0 }, () => candidates[0]);
   const runModel = async (modelId: string, allowOverloadRetry: boolean): Promise<T> => {
     try { return await generate(modelId); }
     catch (error) {
@@ -125,7 +128,7 @@ export async function generateWithExplicitFallback<T>(
       throw new ModelProviderError(`The selected provider (${primary.provider}) is not configured and no fallback is available.`, 503);
     }
     let lastError: unknown;
-    for (const candidate of candidates.slice(0, maxFallbackAttempts)) {
+    for (const candidate of candidateAttempts) {
       try {
         const result = await runModel(candidate, true);
         return { result, model: candidate, fallback_used: true };
