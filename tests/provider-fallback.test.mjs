@@ -108,7 +108,7 @@ test('logs fallback metadata without exposing the primary provider error text', 
       },
       () => true,
     ), /primary model gemini-3.8-flash and the available free-tier fallback chain failed/);
-    assert.ok(logs.some(line => line.includes('leo.ai.fallback.failure')));
+    assert.ok(logs.some(line => line.includes('bram.ai.fallback.failure')));
     assert.ok(logs.every(line => !line.includes('do-not-log-this')));
   } finally { console.info = originalInfo; }
 });
