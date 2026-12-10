@@ -48,8 +48,9 @@ function validateJob(value, expectedPrefix) {
   const { id, workerId, branchName, projectName, projectId, files } = value;
   if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) throw new Error('Invalid preview job ID.');
   if (typeof workerId !== 'string' || !/^gha-[0-9a-f-]{36}$/i.test(workerId)) throw new Error('Invalid preview lease.');
-  if (typeof branchName !== 'string' || !/^leo-preview-[0-9a-f]{32}$/.test(branchName)) throw new Error('Invalid preview job branch.');
   if (typeof projectId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId)) throw new Error('Invalid preview project ID.');
+  const expectedBranchName = 'braverton-preview-' + projectId.replaceAll('-', '').toLowerCase();
+  if (typeof branchName !== 'string' || branchName !== expectedBranchName) throw new Error('Invalid preview job branch.');
   if (projectName !== expectedPrefix || !validateProjectName(projectName)) throw new Error('Preview project prefix does not match worker configuration.');
   if (!files || typeof files !== 'object' || Array.isArray(files)) throw new Error('Invalid preview source file map.');
 
@@ -98,6 +99,18 @@ function validateJob(value, expectedPrefix) {
   }
 
   return { id, workerId, branchName, projectId, projectName, workerName: getWorkerName(projectName, projectId), framework, files };
+}
+
+function validateClaimIdentity(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid claimed preview job.');
+  const { id, workerId } = value;
+  if (typeof id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
+    throw new Error('Invalid preview job ID.');
+  }
+  if (typeof workerId !== 'string' || !/^gha-[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(workerId)) {
+    throw new Error('Invalid preview lease.');
+  }
+  return { id, workerId };
 }
 
 async function requestJson(url, secret, body) {
@@ -407,18 +420,25 @@ async function main() {
     return;
   }
 
-  const job = validateJob(payload.job, expectedPrefix);
-  const heartbeatUrl = new URL('/api/internal/previews/worker', baseUrl);
-  const heartbeatTimer = setInterval(() => {
-    requestJson(heartbeatUrl, secret, { id: job.id, workerId: job.workerId }).catch(error => {
-      console.error('Cloudflare preview worker heartbeat failed: ' + (error instanceof Error ? error.message.slice(0, 240) : 'unknown error'));
-    });
-  }, 60_000);
-  heartbeatTimer.unref?.();
-  const directory = await mkdtemp(path.join(os.tmpdir(), 'braverton-cloudflare-worker-preview-'));
+  // The queue claim is already leased at this point. Validate the minimal
+  // result identity first, then report all subsequent validation/build errors
+  // through the result endpoint so malformed jobs do not remain leased.
+  const claim = validateClaimIdentity(payload.job);
+  let job;
+  let heartbeatTimer;
+  let directory;
   let status = 'failed';
   let result;
   try {
+    job = validateJob(payload.job, expectedPrefix);
+    const heartbeatUrl = new URL('/api/internal/previews/worker', baseUrl);
+    heartbeatTimer = setInterval(() => {
+      requestJson(heartbeatUrl, secret, { id: job.id, workerId: job.workerId }).catch(error => {
+        console.error('Cloudflare preview worker heartbeat failed: ' + (error instanceof Error ? error.message.slice(0, 240) : 'unknown error'));
+      });
+    }, 60_000);
+    heartbeatTimer.unref?.();
+    directory = await mkdtemp(path.join(os.tmpdir(), 'braverton-cloudflare-worker-preview-'));
     const subdomain = await getWorkersSubdomain(accountId, cloudflareToken);
     if (job.framework === 'nextjs') {
       await writeProjectFiles(directory, job.files);
@@ -448,10 +468,10 @@ async function main() {
     console.error('Cloudflare Worker preview failed with code: ' + code);
     const errorMessage = error instanceof Error ? error.message.slice(0, 1000) : 'Unexpected preview deployment failure.';
     console.error('Cloudflare Worker preview diagnostic: ' + errorMessage);
-    result = { id: job.id, workerId: job.workerId, status, errorCode: code, errorMessage };
+    result = { id: claim.id, workerId: claim.workerId, status, errorCode: code, errorMessage };
   } finally {
-    clearInterval(heartbeatTimer);
-    await rm(directory, { recursive: true, force: true });
+    if (heartbeatTimer) clearInterval(heartbeatTimer);
+    if (directory) await rm(directory, { recursive: true, force: true });
   }
 
   await requestJson(new URL('/api/internal/previews/result', baseUrl), secret, result);
