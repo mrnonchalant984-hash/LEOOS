@@ -59,7 +59,7 @@ export const planPricingNgn: Record<PublicPaidPlanKey, number> = {
   standard: 12_500,
   pro: 24_900,
   business: 52_000,
-  team: 42_000,
+  team: 49_000,
 };
 
 export const billingIntervalMonths: Record<BillingPeriod, number> = {
@@ -68,14 +68,19 @@ export const billingIntervalMonths: Record<BillingPeriod, number> = {
   yearly: 12,
 };
 
-/** Approved prepaid totals in NGN. Quarterly prices include 5% off (rounded
- * to the nearest ₦100); yearly prices charge 10 months for 12 months access. */
-export const planPeriodPricingNgn: Record<PublicPaidPlanKey, Record<BillingPeriod, number>> = {
-  standard: { monthly: 12_500, quarterly: 35_600, yearly: 125_000 },
-  pro: { monthly: 24_900, quarterly: 71_000, yearly: 249_000 },
-  business: { monthly: 52_000, quarterly: 148_200, yearly: 520_000 },
-  team: { monthly: 42_000, quarterly: 119_700, yearly: 420_000 },
-};
+/** Prepaid totals are derived from the monthly catalog so price changes stay
+ * consistent across checkout, the public page, and agent price lookups.
+ * Quarterly billing includes 5% off (rounded to the nearest ₦100); yearly
+ * billing charges 10 months for 12 months of access. */
+export const planPeriodPricingNgn: Record<PublicPaidPlanKey, Record<BillingPeriod, number>> =
+  Object.fromEntries(PUBLIC_PAID_PLAN_KEYS.map((key) => {
+    const monthly = planPricingNgn[key];
+    return [key, {
+      monthly,
+      quarterly: Math.round((monthly * 285) / 10_000) * 100,
+      yearly: monthly * 10,
+    }];
+  })) as Record<PublicPaidPlanKey, Record<BillingPeriod, number>>;
 
 export const publicPlanToInternal: Record<PublicPaidPlanKey, PaidPlanKey> = {
   standard: 'standard',
