@@ -81,6 +81,7 @@ type ChatImage = { assetId: string; fileName: string; mimeType: string; previewU
 type Msg = {
   role: "user" | "assistant";
   content: string;
+  toolStatuses?: Array<{ id: string; label: string; detail?: string; steps?: string[] }>;
   selectedToolLabel?: string;
   image?: string;
   video?: string;
@@ -229,8 +230,19 @@ function MarkdownCodeBlock({ children, onOpenPreview, onSaveCode }: { children: 
     </div>
   </details>;
 }
+function removeRawToolResultJson(content: string) {
+  const isToolResult = (value: unknown) => {
+    if (Array.isArray(value)) return value.length === 0 || value.every(item => item && typeof item === 'object' && ('project_name' in item || 'access_scope' in item));
+    return Boolean(value && typeof value === 'object' && (('status' in value && (value as Record<string, unknown>).status === 'plan_recorded') || ('tool_name' in value && ['list_projects', 'report_execution_plan'].includes(String((value as Record<string, unknown>).tool_name)))));
+  };
+  let next = content.replace(/```(?:json)?\s*([\s\S]*?)\s*```/gi, (block, body: string) => {
+    try { return isToolResult(JSON.parse(body.trim())) ? '' : block; } catch { return block; }
+  });
+  try { if (isToolResult(JSON.parse(next.trim()))) return ''; } catch {}
+  return next.replace(/\n{3,}/g, '\n\n').trim();
+}
 function BramMarkdown({ content, onOpenPreview, onSaveCode }: { content: string; onOpenPreview?: (code: string) => void; onSaveCode?: (code: string) => void }) {
-  const normalizedContent = fenceUnwrappedSourceCode(content);
+  const normalizedContent = fenceUnwrappedSourceCode(removeRawToolResultJson(content));
   return <div className="leo-markdown min-w-0 break-words text-sm leading-6">
     <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[[rehypeHighlight, { detect: true, ignoreMissing: true }]]}
       components={{
@@ -1172,7 +1184,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           const updated = incomingIntegrationCard && hasCard
             ? current.map(item => item.integrationCard ? { ...item, integrationCard: incomingIntegrationCard } : item)
             : current;
-          return [...updated, { role: "assistant", content: d.reply, ...(typeof d.image === "string" ? { image: d.image } : {}), ...(typeof d.assetId === "string" ? { assetId: d.assetId } : {}), ...(citations.length ? { citations } : {}), ...(incomingIntegrationCard && !hasCard ? { integrationCard: incomingIntegrationCard } : {}) }];
+          return [...updated, { role: "assistant", content: d.reply, ...(Array.isArray(d.toolStatuses) ? { toolStatuses: d.toolStatuses.filter((item: any) => item && typeof item.id === "string" && typeof item.label === "string").slice(0, 6) } : {}), ...(typeof d.image === "string" ? { image: d.image } : {}), ...(typeof d.assetId === "string" ? { assetId: d.assetId } : {}), ...(citations.length ? { citations } : {}), ...(incomingIntegrationCard && !hasCard ? { integrationCard: incomingIntegrationCard } : {}) }];
         });
         if (d.integrationCard?.project?.id && /^[0-9a-f-]{36}$/i.test(d.integrationCard.project.id)) { setWorkProject({ id: d.integrationCard.project.id, name: d.integrationCard.project.name || "Current project" }); setWorkspaceMode("work"); }
         if (d.projectContext && typeof d.projectContext.projectId === "string" && /^[0-9a-f-]{36}$/i.test(d.projectContext.projectId)) {
@@ -2482,6 +2494,15 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           }
         >
           {m.role === "user" && m.selectedToolLabel && <p className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-black/20 bg-black/10 px-2.5 py-1 text-[11px] font-semibold"><Wrench size={12}/> {m.selectedToolLabel}</p>}
+          {m.role === "assistant" && m.toolStatuses?.length ? <div className="mb-2 flex flex-wrap gap-2">
+            {m.toolStatuses.map(status => <details key={status.id} className="max-w-full rounded-full border border-emerald-400/20 bg-emerald-400/[.06] text-[11px] text-emerald-200">
+              <summary className="cursor-pointer list-none px-3 py-1.5 font-medium">✓ {status.label}</summary>
+              {(status.detail || status.steps?.length) && <div className="max-w-[min(80vw,360px)] px-3 pb-2 pt-0.5 text-[10px] leading-5 text-zinc-400">
+                {status.detail && <p>{status.detail}</p>}
+                {status.steps?.length ? <ol className="mt-1 list-decimal pl-4">{status.steps.map((step, index) => <li key={index}>{step}</li>)}</ol> : null}
+              </div>}
+            </details>)}
+          </div> : null}
           {m.role === "assistant"
             ? <BramMarkdown content={m.content} onSaveCode={workProject && workManifest ? (code) => void saveAssistantCode(code) : undefined} onOpenPreview={(code) => { setWorkspaceMode("work"); const codeRequest = workProject ? "Save this source code into the correct file in my active project, verify persistence, and refresh its Live Preview." : "Create a new project from this source code, save the files, verify persistence, and open its Live Preview."; void send(codeRequest + "\n\nSource code:\n```tsx\n" + code + "\n```", "normal"); }} />
             : <div className="whitespace-pre-wrap break-words text-sm leading-6">{m.content}</div>}
