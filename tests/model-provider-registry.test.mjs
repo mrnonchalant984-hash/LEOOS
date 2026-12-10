@@ -23,13 +23,13 @@ test('provider registry accepts Gemini models and rejects alternative model prov
 test('LEO model options resolve to distinct catalogued Google models', () => {
   const models = getModelProviderStatus();
   assert.deepEqual(models.map(({ model }) => model), [
-    'gemini-3.8-flash',
     'gemini-3.5-flash-lite',
+    'gemini-3.8-flash',
     'gemini-4-hydrogen',
   ]);
   assert.deepEqual(models.map(({ name }) => name), [
-    'Gemini 3.8 Flash (Free tier)',
     'Gemini 3.5 Flash-Lite (Free tier)',
+    'Gemini 3.8 Flash (Free tier)',
     'Gemini 4 Hydrogen (Free tier fallback)',
   ]);
   assert.equal(new Set(models.map(({ model }) => model)).size, 3);
