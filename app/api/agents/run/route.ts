@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { adminSupabase, getProfile, isPlatformOwner } from '@/lib/auth';
 import { classifyAgents, getAgent, parseAgentExecutionResult, runAgent } from '@/lib/agents/manager';
@@ -7,6 +8,7 @@ import { agentAllowed, canUseManualAgents, getAllowedAgentIds } from '@/lib/agen
 import { canWriteOrganization, getOrganizationRole } from '@/lib/organization-access';
 import { withOperationalMonitoring } from '@/lib/monitoring';
 import { AGENT_TASK_MAX_CHARS } from '@/lib/agents/contracts';
+import { isExplicitWorkspaceWriteRequest } from '@/lib/agents/workspace-write-intent';
 import { createDagPlan, executeDag, type DagPlan } from '@/lib/agents/dag-planner';
 
 export const runtime = 'nodejs';
@@ -19,7 +21,7 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json().catch(() => null);
     const task = typeof body?.task === 'string' ? body.task.trim() : '';
-    const sessionId = typeof body?.session_id === 'string' ? body.session_id : null;
+    let sessionId = typeof body?.session_id === 'string' ? body.session_id : null;
     if (body?.session_id !== undefined && (typeof body.session_id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.session_id))) {
       return NextResponse.json({ error: 'A valid chat session ID is required.' }, { status: 400 });
     }
@@ -86,6 +88,23 @@ export async function POST(req: NextRequest) {
     }
     const agent = agents[0];
     const approvalAgent = agents.find((item) => item.approvalRequired);
+    const needsWorkspaceWrite = isExplicitWorkspaceWriteRequest(task) && agents.some(item =>
+      item.allowedTools.includes('website_builder') || item.allowedTools.includes('file_write'),
+    );
+    if (body.async === true && needsWorkspaceWrite) {
+      return NextResponse.json({ error: 'Workspace-writing agent runs must use an interactive request so authenticated project tools can be executed and verified.' }, { status: 409 });
+    }
+    if (!sessionId && needsWorkspaceWrite) {
+      sessionId = randomUUID();
+      const { error: sessionCreateError } = await db.from('chats_v2').insert({
+        id: sessionId,
+        user_id: ctx.user.id,
+        title: task.slice(0, 60),
+        messages: [],
+        updated_at: new Date().toISOString(),
+      });
+      if (sessionCreateError) return NextResponse.json({ error: 'A secure chat session could not be created for this workspace task.' }, { status: 503 });
+    }
     const organizationId = typeof body.organization_id === 'string' ? body.organization_id : null;
     if (organizationId) {
       const organizationRole = await getOrganizationRole(ctx.user.id, organizationId);
@@ -156,6 +175,7 @@ export async function POST(req: NextRequest) {
         run_id: run.id,
         agent: { id: approvalAgent.id, name: approvalAgent.name },
         approval_required: true,
+        ...(sessionId ? { session_id: sessionId } : {}),
         message: `${approvalAgent.name} requires your approval before execution.`,
       });
     }
@@ -257,6 +277,7 @@ export async function POST(req: NextRequest) {
     if (failed.length) throw new Error(`Agent DAG finished with ${failed.length} failed or blocked node(s).`);
     return NextResponse.json({
       status: 'completed',
+      ...(sessionId ? { session_id: sessionId } : {}),
       orchestration: {
         selected_agent_count: agents.length,
         max_agents_per_request: 4,
