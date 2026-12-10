@@ -5,6 +5,7 @@ import {
   AGENT_APPROVAL_TTL_MS,
   agentApprovalMatchesRun,
   isAgentApprovalExpired,
+  isRetryableAgentApprovalProviderFailure,
 } from '../lib/agents/approval-policy.ts';
 
 test('agent approvals expire after fifteen minutes and invalid timestamps fail closed', () => {
@@ -14,6 +15,18 @@ test('agent approvals expire after fifteen minutes and invalid timestamps fail c
   assert.equal(isAgentApprovalExpired(new Date(now - AGENT_APPROVAL_TTL_MS).toISOString(), now), true);
   assert.equal(isAgentApprovalExpired(new Date(now + 1).toISOString(), now), true);
   assert.equal(isAgentApprovalExpired('invalid', now), true);
+});
+
+
+test('approved agent tasks are retryable only for transient provider failures before tool execution and before expiry', () => {
+  const now = Date.parse('2026-11-04T12:00:00.000Z');
+  const createdAt = new Date(now - 60_000).toISOString();
+  assert.equal(isRetryableAgentApprovalProviderFailure(503, true, createdAt, now), true);
+  assert.equal(isRetryableAgentApprovalProviderFailure(429, true, createdAt, now), true);
+  assert.equal(isRetryableAgentApprovalProviderFailure(400, true, createdAt, now), false);
+  assert.equal(isRetryableAgentApprovalProviderFailure(503, false, createdAt, now), false);
+  assert.equal(isRetryableAgentApprovalProviderFailure(503, true, new Date(now - AGENT_APPROVAL_TTL_MS).toISOString(), now), false);
+  assert.equal(isRetryableAgentApprovalProviderFailure(503, true, 'invalid', now), false);
 });
 
 test('agent approvals must match the persisted action, agent, and task', () => {
@@ -39,6 +52,9 @@ test('all agent approval routes use a one-time claim and the same expiry policy'
   assert.match(cancel, /agentApprovalMatchesRun/);
   assert.match(mcp, /claimPendingAgentApproval/);
   assert.match(mcp, /agentApprovalMatchesRun/);
+  assert.match(mcp, /persistAgentRun: true/);
+  assert.match(mcp, /execution\?\.retry_safe === true/);
+  assert.match(mcp, /status: 'waiting_approval', error: retryMessage/);
   assert.match(runs, /AGENT_APPROVAL_TTL_MS/);
   assert.match(workforce, /AGENT_APPROVAL_TTL_MS/);
 });
