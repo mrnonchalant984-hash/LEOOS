@@ -40,8 +40,8 @@ export function getSafeFallbackModels(
   if (!configured('google')) return [];
   const canonical = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-hydrogen'];
   const candidates: string[] = [];
-  if (configuredFallback) candidates.push(configuredFallback);
   candidates.push(...canonical.map(model => `google/${model}`));
+  if (configuredFallback) candidates.push(configuredFallback);
   const seen = new Set([primary.model]);
   return candidates.flatMap(candidate => {
     try {
