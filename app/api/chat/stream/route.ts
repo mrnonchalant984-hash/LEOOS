@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { getLeoSystemPrompt } from '@/lib/leo-system-prompt';
 import { isDesignPresetId } from '@/lib/design-presets';
 import { generateTextStream, getDefaultTextModel, ModelProviderError, type ModelMessage } from '@/lib/ai/provider-registry';
-import { generateWithExplicitFallback, getSafeFallbackModel } from '@/lib/ai/provider-fallback';
+import { generateWithExplicitFallback, getSafeFallbackModels } from '@/lib/ai/provider-fallback';
 import { getProfile, adminSupabase, isPlatformOwner } from '@/lib/auth';
 import { getEffectiveUserPlan } from '@/lib/plan-access';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
@@ -132,10 +132,10 @@ export async function POST(req: NextRequest) {
           responsePersisted = true;
         };
         try {
-          const fallbackModel = getSafeFallbackModel(model, process.env.LEO_FALLBACK_MODEL?.trim());
+          const fallbackModels = getSafeFallbackModels(model, process.env.LEO_FALLBACK_MODEL?.trim());
           const outcome = await generateWithExplicitFallback(
             model,
-            fallbackModel,
+            fallbackModels,
             selectedModel => generateTextStream(
               { model: selectedModel, messages, signal: generationSignal, temperature: 0.7, maxOutputTokens: 1200 },
               chunk => { receivedAnyChunk = true; safeEmitter.push(chunk); },
