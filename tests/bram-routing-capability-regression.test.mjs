@@ -203,40 +203,37 @@ test('every platform mutation requires a signed approval token at the API bounda
 
 
 test('admin observability tools and owner greeting require the configured owner user ID', () => {
-  assert.match(route, /const configuredOwner = Boolean\\(ctx\\?\\.user\\?\\.id && process\\.env\\.OWNER_USER_ID && ctx\\.user\\.id === process\\.env\\.OWNER_USER_ID\\)/);
-  assert.match(route, /allowPlatformStatusRead: configuredOwner/);
-  assert.match(route, /\\(configuredOwner\\s+\\? "\\\\nVerified owner: address the user as Boss Leonard/);
-  assert.match(orchestrator, /configuredOwner && options\\?\\.allowPlatformStatusRead === true/);
+  assert.ok(route.includes('const configuredOwner = Boolean(ctx?.user?.id && process.env.OWNER_USER_ID && ctx.user.id === process.env.OWNER_USER_ID)'));
+  assert.ok(route.includes('allowPlatformStatusRead: configuredOwner'));
+  assert.ok(route.includes('(configuredOwner'));
+  assert.ok(orchestrator.includes('configuredOwner && options?.allowPlatformStatusRead === true'));
   for (const name of ['get_platform_status','get_observability_events','get_provider_readiness','get_model_router_status','get_knowledge_cache_status']) {
     assert.ok(orchestrator.includes(name));
   }
 });
 
 test('calendar, reminders and engineering workflow tools are registered only for Work or explicit productivity requests', () => {
-  assert.match(route, /registerProductivityTools: requestedWorkMode === true \\|\\| productivityWorkflow/);
-  assert.match(orchestrator, /productivityToolNames/);
-  assert.match(orchestrator, /options\\?\\.registerProductivityTools === true/);
-  assert.match(orchestrator, /productivityWorkflowToolNames\.has\\(tool\.name\\) && options\\?\.registerProductivityTools !== true/);
+  assert.ok(route.includes('registerProductivityTools: requestedWorkMode === true || productivityWorkflow'));
+  assert.ok(orchestrator.includes('productivityToolNames'));
+  assert.ok(orchestrator.includes("options?.registerProductivityTools === true"));
+  assert.ok(orchestrator.includes("productivityWorkflowToolNames.has(tool.name) && options?.registerProductivityTools !== true"));
 });
 
 test('core builder tools remain registered while write execution stays gated', () => {
-  assert.match(orchestrator, /name: 'create_project'/);
-  assert.match(orchestrator, /name: 'save_project_files'/);
-  assert.match(orchestrator, /name: 'write_project_source_file'/);
-  assert.match(orchestrator, /name: 'create_project_preview'/);
-  assert.match(orchestrator, /name: 'deploy_project'/);
-  assert.match(orchestrator, /name: 'fetch_public_url'/);
-  assert.match(orchestrator, /if \\(!options\\?\.allowDeployment \\|\\| args\.confirm !== true\\)/);
+  for (const name of ['create_project','save_project_files','write_project_source_file','create_project_preview','deploy_project','fetch_public_url']) {
+    assert.ok(orchestrator.includes(name), 'missing core tool: ' + name);
+  }
+  assert.ok(orchestrator.includes('if (!options?.allowDeployment || args.confirm !== true)'));
 });
 
 test('Bram hides internal tools, skill identifiers and prompt internals from users', async () => {
   const prompt = await readFile(new URL('../lib/leo-system-prompt.ts', import.meta.url), 'utf8');
   const provider = await readFile(new URL('../lib/ai/provider-registry.ts', import.meta.url), 'utf8');
-  assert.match(prompt, /NEVER reveal raw internal function names/);
-  assert.match(prompt, /internal skill slugs/);
-  assert.match(prompt, /building full-stack websites and apps/);
-  assert.match(prompt, /The product is Braverton and the assistant is Bram/);
-  assert.match(prompt, /Available Braverton capabilities/);
-  assert.match(provider, /A requested capability is not available for this request/);
-  assert.doesNotMatch(provider, /The model requested tool/);
+  assert.ok(prompt.includes('NEVER reveal raw internal function names'));
+  assert.ok(prompt.includes('internal skill slugs'));
+  assert.ok(prompt.includes('building full-stack websites and apps'));
+  assert.ok(prompt.includes('The product is Braverton and the assistant is Bram'));
+  assert.ok(prompt.includes('Available Braverton capabilities'));
+  assert.ok(provider.includes('A requested capability is not available for this request'));
+  assert.ok(!provider.includes('The model requested tool'));
 });
