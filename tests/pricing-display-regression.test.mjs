@@ -37,6 +37,8 @@ test('public pricing advertises the five-seat Team plan and post-trial hosting r
   assert.match(pricingSource, /yearly: monthly \* 10/);
   assert.match(pricingSource, /seats: 5/);
   assert.match(pricingPage, /plan\.limits\.seats/);
+  assert.match(pricingPage, /const recommended = publicKey === \"pro\"/);
+  assert.doesNotMatch(pricingPage, /const recommended = publicKey === \"team\"/);
   assert.match(pricingPage, /₦5,000 per month/);
   assert.match(pricingPage, /monthlyMessages/);
 });
