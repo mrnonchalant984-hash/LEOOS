@@ -6,6 +6,7 @@ const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8'
 const route = read('app/api/chat/route.ts');
 const tools = read('lib/ai/tool-orchestrator.ts');
 const prompt = read('lib/leo-system-prompt.ts');
+const intent = read('lib/agents/workspace-write-intent.ts');
 
 test('active projects keep workspace mutation and preview tools registered on follow-up turns', () => {
   assert.match(route, /const hasActiveProject = typeof activeProjectId === 'string' && PROJECT_ID_RE\.test\(activeProjectId\)/);
@@ -47,8 +48,10 @@ test('older website-intake chats recover their owned project binding when sessio
 });
 
 test('ticket pricing edits and preview queue requests activate workspace write tools', () => {
-  assert.match(route, /queue\|refresh\|regenerate/);
-  assert.match(route, /price\|pricing\|ticket\|pass\|checkout\|registration/);
+  assert.match(route, /isExplicitWorkspaceWriteRequest\(message\)/);
+  assert.match(route, /workspaceMutationIntent/);
+  assert.match(intent, /queue\|refresh\|regenerate/);
+  assert.match(intent, /pricing\|checkout\|registration/);
 });
 
 
