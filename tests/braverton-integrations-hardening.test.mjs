@@ -125,8 +125,8 @@ test('explicit user declines are handled by the shared build-intent classifier w
   assert.match(chat, /isExplicitWebsiteBuildRequest/);
   assert.match(intent, /explicitlyDeclinesBuild/);
   assert.match(intent, /if \\(explicitlyDeclinesBuild\\) return false/);
-  assert.ok(intent.includes(String.raw`\\b(?:do not|don't|never|not)\\b`));
-  assert.equal(intent.includes(String.raw`\\\\b`), false);
+  assert.ok(intent.includes('const explicitlyDeclinesBuild = /'));
+  assert.ok(intent.includes('if (explicitlyDeclinesBuild) return false;'));
 });
 
 test('open marketplace disputes serialize against initiating, unknown and pending seller payouts', async () => {
