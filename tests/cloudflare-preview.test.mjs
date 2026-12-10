@@ -163,3 +163,16 @@ test('preview queue supports bounded retries, lease recovery, and persistent hea
   assert.match(worker, /setInterval\(\(\) =>/);
   assert.match(worker, /errorMessage/);
 });
+
+test('Cloudflare preview worker accepts the exact database-generated branch and reports claimed-job validation failures', async () => {
+  const worker = await source('scripts/cloudflare-preview-worker.mjs');
+  const migration = await source('supabase/migrations/20261201090000_fix_preview_build_quota_separation.sql');
+  assert.match(migration, /'braverton-preview-' \|\| replace\(p_project_id::text, '-', ''\)/);
+  assert.match(worker, /const expectedBranchName = 'braverton-preview-' \+ projectId\.replaceAll\('-', ''\)\.toLowerCase\(\)/);
+  assert.doesNotMatch(worker, /leo-preview-/);
+  assert.match(worker, /function validateClaimIdentity\(value\)/);
+  assert.match(worker, /const claim = validateClaimIdentity\(payload\.job\)/);
+  assert.match(worker, /job = validateJob\(payload\.job, expectedPrefix\)/);
+  assert.match(worker, /result = \{ id: claim\.id, workerId: claim\.workerId, status, errorCode: code, errorMessage \}/);
+  assert.match(worker, /await requestJson\(new URL\('\/api\/internal\/previews\/result', baseUrl\), secret, result\)/);
+});
