@@ -55,5 +55,5 @@ test('chat route and delegated Bram tasks share the explicit write-intent gate',
   assert.match(route, /return isExplicitWorkspaceWriteRequest\(message\)/);
   assert.match(manager, /isExplicitWorkspaceWriteRequest\(task\)/);
   assert.match(manager, /call\.success && call\.readback_verified/);
-  assert.match(route, /result\.success && \['save_project_files', 'write_workspace_source_file'\]\.includes\(result\.tool_name\)/);
+  assert.match(route, /result\.success && isVerifiedWorkspacePersistence\(result\.tool_name, result\.result\)/);
 });
