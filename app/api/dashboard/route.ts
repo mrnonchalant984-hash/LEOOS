@@ -94,7 +94,7 @@ export async function GET(req: NextRequest) {
   });
 
   const activity = [
-    ...(usage.slice(0, 12).map(row => ({ id: `ai-${row.created_at}-${row.feature}`, kind: 'ai', title: row.feature === 'chat' ? 'Used Leo' : `Used ${row.feature.replaceAll('_', ' ')}`, created_at: row.created_at }))),
+    ...(usage.slice(0, 12).map(row => ({ id: `ai-${row.created_at}-${row.feature}`, kind: 'ai', title: row.feature === 'chat' ? 'Used Bram' : `Used ${row.feature.replaceAll('_', ' ')}`, created_at: row.created_at }))),
     ...((projectsResult.data || []).map(p => ({ id: `project-${p.id}`, kind: 'project', title: `${p.status === 'deployed' ? 'Deployed' : 'Updated'} project: ${p.project_name}`, created_at: p.created_at }))),
     ...((websitesResult.data || []).map(w => ({ id: `website-${w.id}`, kind: 'website', title: `${w.status === 'deployed' ? 'Deployed' : 'Updated'} website: ${w.business_name || w.website_type}`, created_at: w.updated_at }))),
     ...((notificationsResult.data || []).map(n => ({ id: `notification-${n.id}`, kind: 'account', title: n.title, created_at: n.created_at }))),
