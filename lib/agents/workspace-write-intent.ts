@@ -41,6 +41,9 @@ export function isExplicitWorkspaceWriteRequest(message: string) {
 export function isExplicitWebsiteBuildRequest(message: string) {
   const text = removeQuotedContext(message).trim();
   if (!text) return false;
+  // A clear refusal or prohibition must override otherwise matching build verbs.
+  const explicitlyDeclinesBuild = /\b(?:do not|don't|never|not)\b.{0,48}\b(?:build|create|make|develop|generate|start|implement)\b/i.test(text);
+  if (explicitlyDeclinesBuild) return false;
   const buildAction = String.raw`(?:build|create|make|develop|generate|start|implement)`;
   const product = String.raw`(?:website|web\s?site|web\s?app|web\s?application|saas|game|platformer|racing|puzzle|browser\s?game|landing\s?page|portfolio|e-?commerce|marketplace|dashboard)`;
   const direct = new RegExp(
