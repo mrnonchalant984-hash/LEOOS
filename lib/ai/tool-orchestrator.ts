@@ -243,7 +243,7 @@ const localTools: Array<{ name: string; description: string; inputSchema: Record
   },
   {
     name: 'get_observability_events',
-    description: 'Read a bounded, account-scoped summary of recent system events, Leo usage, and agent run states. Never returns prompts, message bodies, credentials, or raw provider payloads.',
+    description: 'Read a bounded, account-scoped summary of recent system events, Braverton usage, and agent run states. Never returns prompts, message bodies, credentials, or raw provider payloads.',
     inputSchema: { type: 'object', properties: { limit: { type: 'integer', description: 'Maximum rows per source, from 1 to 20.' } }, additionalProperties: false },
   },
   {
@@ -258,7 +258,7 @@ const localTools: Array<{ name: string; description: string; inputSchema: Record
   },
   {
     name: 'get_knowledge_cache_status',
-    description: 'Inspect whether the curated Leo knowledge retrieval cache is populated and its TTL. Does not return cached knowledge content.',
+    description: 'Inspect whether the curated Braverton knowledge retrieval cache is populated and its TTL. Does not return cached knowledge content.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   },
   {
@@ -617,7 +617,7 @@ export async function createUserAssistantTools(
       const agentId = typeof args.agent_id === 'string' ? args.agent_id.trim() : undefined;
       if (!task) return { text: 'Provide a specific task for the specialist agent.', isError: true };
       try {
-        const result = await postAsUser(options.request, '/api/agents/run', { task, ...(agentId ? { agent_id: agentId } : {}), async: true, context: 'Started from Leo Voice using the shared Leo orchestration layer.' });
+        const result = await postAsUser(options.request, '/api/agents/run', { task, ...(agentId ? { agent_id: agentId } : {}), async: true, context: 'Started from Bram voice using the shared Braverton orchestration layer.' });
         return { text: JSON.stringify(result) };
       } catch (error) {
         return { text: error instanceof Error ? error.message : 'The specialist agent could not be started.', isError: true };
