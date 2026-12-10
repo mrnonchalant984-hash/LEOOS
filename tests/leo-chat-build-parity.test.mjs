@@ -55,7 +55,7 @@ test('existing build/deploy route accepts Leo-chat generated files without skipp
 test('natural-language website requests and short follow-ups stay in the same Bram build workflow', () => {
   assert.match(route, /isExplicitWebsiteBuildRequest/);
   assert.match(intent, /statedNeed/);
-  assert.match(intent, /i need\\|i want\\|i am looking for/);
+  assert.ok(intent.includes('i need|i want|i am looking for'));
   assert.ok(route.includes('hasRecentBuildRequest'));
   assert.ok(route.includes('shortBuildContinuation'));
   assert.ok(route.includes('history.slice(-12)'));
