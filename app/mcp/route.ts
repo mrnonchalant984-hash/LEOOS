@@ -740,7 +740,7 @@ export async function POST(request: NextRequest) {
           return { data: { run_id: approval.run_id, agent_id: agent.id, status: waiting ? 'waiting_owner_input' : 'completed', result: parsed?.result || result, session_id: parsed?.session_id, approvals: parsed?.approvals }, error: null };
         } catch (error) {
           const providerStatus = error instanceof ModelProviderError ? error.statusCode : null;
-          if (providerStatus !== null && isRetryableAgentApprovalProviderFailure(providerStatus, false, approval.created_at)) {
+          if (providerStatus !== null && isRetryableAgentApprovalProviderFailure(providerStatus, true, approval.created_at)) {
             const { data: currentRun, error: readError } = await db.from('agent_runs')
               .select('metadata').eq('id', approval.run_id).eq('user_id', userId).maybeSingle();
             const execution = currentRun?.metadata && typeof currentRun.metadata === 'object'
