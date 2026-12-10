@@ -45,7 +45,7 @@ export function isExplicitWebsiteBuildRequest(message: string) {
   const explicitlyDeclinesBuild = /\b(?:do not|don't|never|not)\b.{0,48}\b(?:build|create|make|develop|generate|start|implement)\b/i.test(text);
   if (explicitlyDeclinesBuild) return false;
   const buildAction = String.raw`(?:build|create|make|develop|generate|start|implement)`;
-  const product = String.raw`(?:website|web\s?site|web\s?app|web\s?application|saas|game|platformer|racing|puzzle|browser\s?game|landing\s?page|portfolio|e-?commerce|marketplace|dashboard)`;
+  const product = String.raw`(?:website|web\s?site|webpage|web\s?page|site|web\s?app|web\s?application|application|app|saas|game|platform|platformer|racing|puzzle|browser\s?game|landing\s?page|portfolio|e-?commerce|online\s?store|store|marketplace|dashboard)`;
   const direct = new RegExp(
     String.raw`(?:^|[.!?;\n]\s*)(?:(?:please|now|also)\s+)*(?:${buildAction})\b[\s\S]{0,120}\b${product}\b`,
     'i',

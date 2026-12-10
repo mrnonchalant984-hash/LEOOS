@@ -63,7 +63,7 @@ function inferProjectType(message: string): ProjectType | null {
   if (/\b(game|video game|2d platformer|racing game|puzzle game|godot)\b/.test(text)) return "game";
   if (/\b(saas|crm|marketplace|social platform|booking platform|school management system)\b/.test(text)) return "saas";
   if (/\b(web app|web application|management system|dashboard app|build me a system|build me an application)\b/.test(text)) return "web_app";
-  if (/\b(website|web site|landing page|restaurant site|e-commerce site|portfolio site)\b/.test(text)) return "website";
+  if (/\b(website|web site|webpage|web page|site|landing page|restaurant site|e-commerce site|portfolio site|online store|store)\b/.test(text)) return "website";
   return null;
 }
 
