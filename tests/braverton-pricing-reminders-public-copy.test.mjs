@@ -34,7 +34,7 @@ test('prepaid plan expiry emails are scheduled, branded, and idempotent', async 
   assert.match(route, /Renew now/);
   assert.match(route, /new URL\('\/pricing'/);
   assert.match(route, /getPlanDisplayName/);
-  assert.match(migration, /unique \(subscription_id, reminder_days_before\)/i);
+  assert.match(migration, /unique \(subscription_id, expiry_at, reminder_days_before\)/i);
   assert.match(migration, /expiry_at timestamptz not null/i);
   assert.match(migration, /enable row level security/i);
   assert.match(vercel, /\/api\/cron\/subscription-renewal-reminders/);
