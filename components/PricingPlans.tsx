@@ -92,10 +92,10 @@ export function PricingPlans() {
               <h2 className="text-xl font-black">{names[plan]}</h2>
               <p className="mt-2 text-sm text-zinc-500">
                 {plan === "standard"
-                  ? "Core Leo tools for getting started."
+                  ? "Core Bram tools for getting started."
                   : plan === "pro"
                     ? "More creative and development features."
-                    : "All currently configured Leo features."}
+                    : "All currently configured Bram features."}
               </p>
               <div className="mt-6 text-3xl font-black text-yellow-300">
                 {price
