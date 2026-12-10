@@ -2495,7 +2495,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         >
           {m.role === "user" && m.selectedToolLabel && <p className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-black/20 bg-black/10 px-2.5 py-1 text-[11px] font-semibold"><Wrench size={12}/> {m.selectedToolLabel}</p>}
           {m.role === "assistant" && m.toolStatuses?.length ? <div className="mb-2 flex flex-wrap gap-2">
-            {m.toolStatuses.map(status => <details key={status.id} className="max-w-full rounded-full border border-emerald-400/20 bg-emerald-400/[.06] text-[11px] text-emerald-200">
+            {m.toolStatuses.map((status, statusIndex) => <details key={`${status.id}-${statusIndex}`} className="max-w-full rounded-full border border-emerald-400/20 bg-emerald-400/[.06] text-[11px] text-emerald-200">
               <summary className="cursor-pointer list-none px-3 py-1.5 font-medium">✓ {status.label}</summary>
               {(status.detail || status.steps?.length) && <div className="max-w-[min(80vw,360px)] px-3 pb-2 pt-0.5 text-[10px] leading-5 text-zinc-400">
                 {status.detail && <p>{status.detail}</p>}
