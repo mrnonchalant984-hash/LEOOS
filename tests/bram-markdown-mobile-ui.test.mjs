@@ -52,8 +52,8 @@ test('landing page presents shared platform capabilities instead of one-off AI s
 
 test('Bram preview remains available on desktop while mobile Chat/Work switches one active panel', () => {
   assert.match(widget, /flex min-h-0 flex-1 flex-col md:flex-row/);
-  assert.match(widget, /workspaceMode === "work" \? "flex" : "hidden"/);
-  assert.match(widget, /previewCollapsed \? "md:hidden" : "md:flex"/);
+  assert.match(widget, /workspaceMode === "work" && !previewCollapsed \? "flex" : "hidden"/);
+  assert.match(widget, /const \[previewCollapsed, setPreviewCollapsed\] = useState\(true\)/);
   assert.match(widget, /aria-label="Project preview"/);
   assert.match(widget, /Your preview will appear here/);
   assert.match(widget, /bg-\[#0E0E12\]/);

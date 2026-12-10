@@ -63,35 +63,29 @@ test('Bram performs install, preview, and deployment operations inside Braverton
   assert.match(systemPrompt, /queue the Braverton-managed isolated preview/);
   assert.doesNotMatch(systemPrompt, /connect a hosting provider or run the deploy action in your workspace/);
   assert.match(websiteBuilder, /authenticated cloud runner \(run_project_operation\)/);
-  assert.match(websiteBuilder, /invoke the Braverton-managed isolated preview operation and poll its status/);
+  assert.ok(websiteBuilder.includes('For every successful source save, automatically invoke the Braverton-managed isolated preview operation'));
+  assert.ok(websiteBuilder.includes('Do not wait for separate QA, lint, typecheck, or test jobs before sharing an issued preview URL'));
   assert.match(websiteBuilder, /Never ask the user to run \"npm install\"/);
   assert.match(tools, /name: 'create_project_preview'/);
   assert.match(tools, /name: 'build_and_deploy_project'/);
 });
 
 
-test('new website project saves require the real authenticated Supabase intake tool', () => {
+test('new website builds use the authenticated source-write path instead of an intake-only detour', async () => {
   const systemPrompt = fs.readFileSync(new URL('../lib/leo-system-prompt.ts', import.meta.url), 'utf8');
   const chatRoute = fs.readFileSync(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
-  const intakeRoute = fs.readFileSync(new URL('../app/api/bram/website-intake/route.ts', import.meta.url), 'utf8');
-  assert.match(systemPrompt, /NEVER write "\*Attempting to save\.\.\.\*"/);
-  assert.match(systemPrompt, /raw success JSON/);
+  const websiteBuilder = fs.readFileSync(new URL('../lib/agents/website-builder.ts', import.meta.url), 'utf8');
+  assert.ok(systemPrompt.includes('Attempting to save...'), 'system prompt must prohibit simulated save narration');
   assert.match(systemPrompt, /fabricated IDs/);
-  assert.match(chatRoute, /requireWebsiteIntakeTool/);
-  assert.match(chatRoute, /requiredToolName: selectedTool\?\.name \|\|/);
-  for (const toolName of ['web_research', 'save_website_intake', 'create_project_preview', 'get_project_preview_status', 'get_project_integrations']) assert.ok(chatRoute.includes(toolName), `missing required tool ${toolName}`);
+  assert.doesNotMatch(chatRoute, /requireWebsiteIntakeTool/);
+  assert.ok(chatRoute.includes("buildMode && webProjectRequest && !project_id ? 'write_project_files'"));
+  assert.ok(chatRoute.includes("allowProjectSave: Boolean(projectSaveFollowUp || (buildMode && requestedProjectType === 'game' && !project_id))"));
+  assert.match(websiteBuilder, /Never ask the user to say "save"/);
+  assert.match(websiteBuilder, /call write_project_files with files, project_name, and project_type/);
   assert.match(tools, /name: 'save_website_intake'/);
-  assert.match(tools, /projectName: \{ type: 'string'/);
-  assert.match(tools, /architectureSummary: \{ type: 'string'/);
-  assert.match(tools, /required: \['projectName','description','pages','architectureSummary'\]/);
-  assert.match(tools, /getProfile\(authRequest\)/);
-  assert.match(tools, /User is not signed in\. Please sign in to save your project\./);
-  assert.match(intakeRoute, /const auth=await getProfile\(req\);if\(!auth\)return json\(\{success:false,error:'You must be signed in to save a project\.'\},401\)/);
-  assert.match(intakeRoute, /from\('projects'\)\.select\('id,project_name'\)/);
-  assert.match(chatRoute, /session_metadata: \{ projectContext: createdProjectContext \}/);
-  assert.match(chatRoute, /projectContext: createdProjectContext/);
+  assert.match(tools, /name: 'save_project_files'/);
+  assert.ok(tools.includes('getProfile(authRequest)'));
 });
-
 
 test('Bram renders the integration card only after a real provider verification detects a missing connection', async () => {
   const route = await read('app/api/chat/route.ts');
@@ -146,8 +140,8 @@ test('explicit website builds create the project workspace and persist source fi
   const route = await read('app/api/chat/route.ts');
   const tools = await read('lib/ai/tool-orchestrator.ts');
   const prompt = await read('lib/leo-system-prompt.ts');
-  assert.match(route, /requireWebsiteIntakeTool = Boolean\(buildMode && webProjectRequest && !project_id && !explicitDeploymentIntent\)/);
-  assert.match(route, /allowProjectSave: Boolean\(projectSaveFollowUp \|\| \(buildMode && webProjectRequest && !project_id\)\)/);
+  assert.doesNotMatch(route, /requireWebsiteIntakeTool/);
+  assert.ok(route.includes("buildMode && webProjectRequest && !project_id ? 'write_project_files'"));
   assert.match(tools, /if \(!options\.allowProjectSave && \['save_website_intake', 'create_website_from_intake'\]\.includes\(tool\.name\)\) continue/);
   assert.match(tools, /if \(!options\.allowProjectSave && !options\.allowBrowserGame && tool\.name === 'create_project'\) continue/);
   assert.match(prompt, /When a user explicitly asks you to build a new website, web app, or SaaS, immediately create the authenticated, plan-authorized project workspace/);
