@@ -943,7 +943,7 @@ export async function createUserAssistantTools(
       }
     }
     if (reference.kind === 'create_project') {
-      if (!options?.allowBuildActions) return { text: 'Project creation is not enabled for this request. Ask Leo to build a website or web app first.', isError: true };
+      if (!options?.request) return { text: 'Project creation requires an authenticated Bram chat request.', isError: true };
       const name = typeof args.name === 'string' ? args.name.trim().slice(0, 120) : '';
       const projectType = String(args.project_type || '') as ProjectType;
       if (name.length < 2 || !['website', 'web_app', 'saas', 'game'].includes(projectType)) return { text: 'Provide a project name and one of website, web_app, saas, or game.', isError: true };
