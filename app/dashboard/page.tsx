@@ -112,6 +112,18 @@ export default function Dashboard() {
   const projects = data?.projects || [];
   const conversations = data?.conversations || [];
   const activity = data?.activity || [];
+  const renewalDaysRemaining = useMemo(() => {
+    if (!data || data.status !== "active" || !data.endsAt) return null;
+    const expiry = new Date(data.endsAt);
+    if (!Number.isFinite(expiry.getTime())) return null;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    expiry.setHours(0, 0, 0, 0);
+    return Math.round((expiry.getTime() - today.getTime()) / 86400000);
+  }, [data?.status, data?.endsAt]);
+  const expiryLabel = data?.endsAt
+    ? new Date(data.endsAt).toLocaleDateString("en-NG", { day: "numeric", month: "long", year: "numeric" })
+    : "";
 
   return <LEOAppShell title="Overview" subtitle="Your projects, usage and recent work at a glance.">
     <main className="space-y-4 pb-8">
@@ -139,6 +151,16 @@ export default function Dashboard() {
       </section>
 
       {error && <div role="alert" className="rounded-2xl border border-rose-300/20 bg-rose-400/[.07] p-4 text-sm text-rose-100">{error}</div>}
+
+      {renewalDaysRemaining !== null && renewalDaysRemaining >= 0 && renewalDaysRemaining <= 7 && (
+        <section role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300/20 bg-amber-300/[.06] px-4 py-3">
+          <div>
+            <p className="text-sm font-semibold text-amber-100">{data?.plan} plan {renewalDaysRemaining === 0 ? "expires today" : `expires in ${renewalDaysRemaining} day${renewalDaysRemaining === 1 ? "" : "s"}`}</p>
+            <p className="mt-1 text-xs text-amber-100/70">Access ends {expiryLabel}. Plans are prepaid and do not renew automatically.</p>
+          </div>
+          <Link href="/pricing" className="inline-flex min-h-10 items-center justify-center rounded-xl bg-amber-300 px-4 py-2 text-xs font-bold text-black">Renew now</Link>
+        </section>
+      )}
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <MetricCard label="Projects" value={loading ? "—" : data?.counts.projects ?? 0} hint="Your connected project work" icon={FolderKanban} tone="bg-violet-400/10 text-violet-200"/>
