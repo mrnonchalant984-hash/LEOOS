@@ -108,6 +108,7 @@ test('visible product copy uses Braverton and Bram while preserving internal ide
     '../app/api/remote/pairings/claim/route.ts',
     '../app/api/realtime/session/route.ts',
     '../app/api/realtime/socket/route.ts',
+    '../app/admin/leo/training/page.tsx',
   ];
   const sources = await Promise.all(paths.map(read));
   const combined = sources.join('\n');
@@ -134,6 +135,8 @@ test('visible product copy uses Braverton and Bram while preserving internal ide
     'same Leo account',
     'Leo Live Voice',
     'Reconnect to Leo.',
+    'Train Leo',
+    'Leo Testing Lab',
   ]) assert.ok(!combined.includes(oldCopy), `stale user-facing brand copy: ${oldCopy}`);
   const buildDeploy = sources.at(-1);
   assert.match(buildDeploy, /x-leonardx-build-worker/);
