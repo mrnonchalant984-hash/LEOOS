@@ -12,6 +12,6 @@ export async function POST(req: NextRequest) {
   if (!id) return NextResponse.json({ error: 'Missing id' }, { status: 400 });
   const { data: ep } = await adminSupabase().from('webhook_endpoints').select('id').eq('id', String(id)).eq('user_id', ctx.user.id).maybeSingle();
   if (!ep) return NextResponse.json({ error: 'Webhook not found' }, { status: 404 });
-  const [result] = await emitWebhookEvent(ctx.user.id, 'webhook.test', { message: 'This is a test event from LEO OS.' }, ep.id);
+  const [result] = await emitWebhookEvent(ctx.user.id, 'webhook.test', { message: 'This is a test event from Braverton.' }, ep.id);
   return NextResponse.json({ result: result || null });
 }
