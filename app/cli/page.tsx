@@ -16,7 +16,7 @@ export default function CliGuidePage() {
       <Panel>
         <div className="panel-title">Supported commands</div>
         <div className="code-block mt-4">braverton login --api-key &quot;$BRAVERTON_API_KEY&quot; --base-url https://your-domain<br/>braverton init &lt;workspace-id&gt;<br/>braverton status<br/>braverton projects list<br/>braverton projects create &quot;My app&quot; --type web_app</div>
-        <p className="mt-4 text-xs leading-5 text-zinc-500">Credentials are stored in the user config directory with restrictive permissions. The legacy package name is retained for compatibility: <code>npm install -g @leo-os/cli</code>. The installed executable is <code>braverton</code>; <code>leo</code> and <code>leonardx</code> remain aliases.</p>
+        <p className="mt-4 text-xs leading-5 text-zinc-500">Credentials are stored in the user config directory with restrictive permissions. The existing package identifier is retained for compatibility: <code>npm install -g @leo-os/cli</code>. The installed executable is <code>braverton</code>.</p>
       </Panel>
       <Panel>
         <div className="panel-title">Cloud execution boundary</div>
