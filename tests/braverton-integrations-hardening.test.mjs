@@ -124,7 +124,7 @@ test('explicit user declines are handled by the shared build-intent classifier w
   const intent = await read('lib/agents/workspace-write-intent.ts');
   assert.match(chat, /isExplicitWebsiteBuildRequest/);
   assert.match(intent, /explicitlyDeclinesBuild/);
-  assert.match(intent, /if \\(explicitlyDeclinesBuild\\) return false/);
+  assert.match(intent, /if \(explicitlyDeclinesBuild\) return false/);
   assert.ok(intent.includes('const explicitlyDeclinesBuild = /'));
   assert.ok(intent.includes('if (explicitlyDeclinesBuild) return false;'));
 });
