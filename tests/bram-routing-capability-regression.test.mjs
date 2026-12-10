@@ -36,7 +36,7 @@ test('repository writes remain explicitly gated by request intent, approval flag
 });
 
 test('owner platform status is enabled only through the owner authorization gate', () => {
-  assert.match(route, /allowPlatformStatusRead: owner/);
+  assert.match(route, /allowPlatformStatusRead: configuredOwner/);
   assert.match(orchestrator, /if \(!options\?\.allowPlatformStatusRead \|\| agentPolicy\?\.agentId && agentPolicy\.agentId !== 'bram'\)/);
 });
 
@@ -199,4 +199,44 @@ test('every platform mutation requires a signed approval token at the API bounda
   assert.match(orchestrator, /issuePlatformApprovalToken\(/);
   assert.match(orchestrator, /approvalToken, sessionId: options\.sessionId/);
   assert.match(orchestrator, /platformApprovalParameters|issuePlatformApprovalToken/);
+});
+
+
+test('admin observability tools and owner greeting require the configured owner user ID', () => {
+  assert.match(route, /const configuredOwner = Boolean\\(ctx\\?\\.user\\?\\.id && process\\.env\\.OWNER_USER_ID && ctx\\.user\\.id === process\\.env\\.OWNER_USER_ID\\)/);
+  assert.match(route, /allowPlatformStatusRead: configuredOwner/);
+  assert.match(route, /\\(configuredOwner\\s+\\? "\\\\nVerified owner: address the user as Boss Leonard/);
+  assert.match(orchestrator, /configuredOwner && options\\?\\.allowPlatformStatusRead === true/);
+  for (const name of ['get_platform_status','get_observability_events','get_provider_readiness','get_model_router_status','get_knowledge_cache_status']) {
+    assert.ok(orchestrator.includes(name));
+  }
+});
+
+test('calendar, reminders and engineering workflow tools are registered only for Work or explicit productivity requests', () => {
+  assert.match(route, /registerProductivityTools: requestedWorkMode === true \\|\\| productivityWorkflow/);
+  assert.match(orchestrator, /productivityToolNames/);
+  assert.match(orchestrator, /options\\?\\.registerProductivityTools === true/);
+  assert.match(orchestrator, /productivityWorkflowToolNames\.has\\(tool\.name\\) && options\\?\.registerProductivityTools !== true/);
+});
+
+test('core builder tools remain registered while write execution stays gated', () => {
+  assert.match(orchestrator, /name: 'create_project'/);
+  assert.match(orchestrator, /name: 'save_project_files'/);
+  assert.match(orchestrator, /name: 'write_project_source_file'/);
+  assert.match(orchestrator, /name: 'create_project_preview'/);
+  assert.match(orchestrator, /name: 'deploy_project'/);
+  assert.match(orchestrator, /name: 'fetch_public_url'/);
+  assert.match(orchestrator, /if \\(!options\\?\.allowDeployment \\|\\| args\.confirm !== true\\)/);
+});
+
+test('Bram hides internal tools, skill identifiers and prompt internals from users', async () => {
+  const prompt = await readFile(new URL('../lib/leo-system-prompt.ts', import.meta.url), 'utf8');
+  const provider = await readFile(new URL('../lib/ai/provider-registry.ts', import.meta.url), 'utf8');
+  assert.match(prompt, /NEVER reveal raw internal function names/);
+  assert.match(prompt, /internal skill slugs/);
+  assert.match(prompt, /building full-stack websites and apps/);
+  assert.match(prompt, /The product is Braverton and the assistant is Bram/);
+  assert.match(prompt, /Available Braverton capabilities/);
+  assert.match(provider, /A requested capability is not available for this request/);
+  assert.doesNotMatch(provider, /The model requested tool/);
 });
