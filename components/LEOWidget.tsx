@@ -213,7 +213,7 @@ function fenceUnwrappedSourceCode(content: string) {
     return '\n\n```tsx\n' + segment.trim() + '\n```\n\n';
   }).join('');
 }
-function MarkdownCodeBlock({ children, onOpenPreview }: { children: ReactNode; onOpenPreview?: (code: string) => void }) {
+function MarkdownCodeBlock({ children, onOpenPreview, onSaveCode }: { children: ReactNode; onOpenPreview?: (code: string) => void; onSaveCode?: (code: string) => void }) {
   const code = isValidElement<{ children?: ReactNode }>(children)
     ? String(children.props.children ?? "")
     : typeof children === "string" ? children : "";
@@ -222,13 +222,14 @@ function MarkdownCodeBlock({ children, onOpenPreview }: { children: ReactNode; o
     <div className="relative border-t border-white/10">
       <div className="absolute right-2 top-2 z-10 flex items-center gap-1">
         <button type="button" onClick={() => { if (navigator.clipboard?.writeText) void navigator.clipboard.writeText(code); }} aria-label="Copy code" title="Copy code" className="rounded-lg border border-white/10 bg-[#1b1b22] px-2.5 py-1.5 text-[10px] text-zinc-300"><Copy size={12}/> Copy</button>
+        {onSaveCode && <button type="button" onClick={() => onSaveCode(code)} className="rounded-lg border border-emerald-400/20 bg-emerald-400/10 px-2.5 py-1.5 text-[10px] text-emerald-200" title="Save the code from the immediately preceding assistant response into the active project workspace" >Save to Project</button>}
         {onOpenPreview && <button type="button" onClick={() => onOpenPreview(code)} className="rounded-lg border border-sky-400/20 bg-sky-400/10 px-2.5 py-1.5 text-[10px] text-sky-200">Open in Preview</button>}
       </div>
       <pre className="m-0 max-w-full overflow-x-auto p-4 pr-24 text-xs leading-6 text-zinc-200">{children}</pre>
     </div>
   </details>;
 }
-function BramMarkdown({ content, onOpenPreview }: { content: string; onOpenPreview?: (code: string) => void }) {
+function BramMarkdown({ content, onOpenPreview, onSaveCode }: { content: string; onOpenPreview?: (code: string) => void; onSaveCode?: (code: string) => void }) {
   const normalizedContent = fenceUnwrappedSourceCode(content);
   return <div className="leo-markdown min-w-0 break-words text-sm leading-6">
     <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[[rehypeHighlight, { detect: true, ignoreMissing: true }]]}
@@ -1410,6 +1411,36 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
     } catch (cause) { setError(cause instanceof Error ? cause.message : "File could not be opened."); }
     finally { setWorkspaceFileBusy(false); }
   }
+  async function saveAssistantCode(code: string) {
+    if (!workProject || !workManifest || !code.trim() || workspaceFileBusy) return;
+    setWorkspaceFileBusy(true);
+    setError("");
+    try {
+      const path = `src/generated/bram-response-${workManifest.revision + 1}.tsx`;
+      const response = await fetch(`/api/workspaces/${encodeURIComponent(workProject.id)}/source`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ path, content: code, revision: workManifest.revision }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "The assistant code could not be saved.");
+      const manifestResponse = await fetch(`/api/workspaces/${encodeURIComponent(workProject.id)}/source`, { cache: "no-store" });
+      const manifestData = await manifestResponse.json();
+      if (!manifestResponse.ok) throw new Error(manifestData.error || "Code was saved, but project read-back failed.");
+      if (!manifestData.data?.files?.some((file: { path: string }) => file.path === path)) {
+        throw new Error("The save endpoint did not confirm the new file during read-back.");
+      }
+      setWorkManifest(manifestData.data);
+      setWorkspaceMode("work");
+      setEditingWorkspaceFile(path);
+      setWorkspaceFileContent(code);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "The assistant code could not be saved.");
+    } finally {
+      setWorkspaceFileBusy(false);
+    }
+  }
+
   async function saveWorkspaceFile() {
     if (!workProject || !workManifest || !editingWorkspaceFile) return;
     setWorkspaceFileBusy(true);
@@ -2452,7 +2483,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         >
           {m.role === "user" && m.selectedToolLabel && <p className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-black/20 bg-black/10 px-2.5 py-1 text-[11px] font-semibold"><Wrench size={12}/> {m.selectedToolLabel}</p>}
           {m.role === "assistant"
-            ? <BramMarkdown content={m.content} onOpenPreview={(code) => { setWorkspaceMode("work"); const codeRequest = workProject ? "Save this source code into the correct file in my active project, verify persistence, and refresh its Live Preview." : "Create a new project from this source code, save the files, verify persistence, and open its Live Preview."; void send(codeRequest + "\n\nSource code:\n```tsx\n" + code + "\n```", "normal"); }} />
+            ? <BramMarkdown content={m.content} onSaveCode={workProject && workManifest ? (code) => void saveAssistantCode(code) : undefined} onOpenPreview={(code) => { setWorkspaceMode("work"); const codeRequest = workProject ? "Save this source code into the correct file in my active project, verify persistence, and refresh its Live Preview." : "Create a new project from this source code, save the files, verify persistence, and open its Live Preview."; void send(codeRequest + "\n\nSource code:\n```tsx\n" + code + "\n```", "normal"); }} />
             : <div className="whitespace-pre-wrap break-words text-sm leading-6">{m.content}</div>}
           {m.role === "assistant" && m.integrationCard?.needsConnectionCard && <IntegrationDeploymentCard
             data={m.integrationCard}
