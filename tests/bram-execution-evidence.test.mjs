@@ -139,7 +139,8 @@ test('explicit website builds create the project workspace and persist source fi
   const route = await read('app/api/chat/route.ts');
   const tools = await read('lib/ai/tool-orchestrator.ts');
   const prompt = await read('lib/leo-system-prompt.ts');
-  assert.match(route, /requireWebsiteIntakeTool = Boolean\(buildMode && webProjectRequest && !project_id && !explicitDeploymentIntent\)/);
+  assert.doesNotMatch(route, /requireWebsiteIntakeTool/);
+  assert.match(route, /buildMode && webProjectRequest && !project_id \\? 'write_project_files'/);
   assert.match(route, /allowProjectSave: Boolean\(projectSaveFollowUp \|\| \(buildMode && webProjectRequest && !project_id\)\)/);
   assert.match(tools, /if \(!options\.allowProjectSave && \['save_website_intake', 'create_website_from_intake'\]\.includes\(tool\.name\)\) continue/);
   assert.match(tools, /if \(!options\.allowProjectSave && !options\.allowBrowserGame && tool\.name === 'create_project'\) continue/);
