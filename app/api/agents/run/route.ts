@@ -94,17 +94,6 @@ export async function POST(req: NextRequest) {
     if (body.async === true && needsWorkspaceWrite) {
       return NextResponse.json({ error: 'Workspace-writing agent runs must use an interactive request so authenticated project tools can be executed and verified.' }, { status: 409 });
     }
-    if (!sessionId && needsWorkspaceWrite) {
-      sessionId = randomUUID();
-      const { error: sessionCreateError } = await db.from('chats_v2').insert({
-        id: sessionId,
-        user_id: ctx.user.id,
-        title: task.slice(0, 60),
-        messages: [],
-        updated_at: new Date().toISOString(),
-      });
-      if (sessionCreateError) return NextResponse.json({ error: 'A secure chat session could not be created for this workspace task.' }, { status: 503 });
-    }
     const organizationId = typeof body.organization_id === 'string' ? body.organization_id : null;
     if (organizationId) {
       const organizationRole = await getOrganizationRole(ctx.user.id, organizationId);
@@ -118,6 +107,18 @@ export async function POST(req: NextRequest) {
     const providerLimited = await enforceUserRateLimit(ctx.user.id, `agent-provider-${agent.id}`, providerLimit, 3600);
     if (providerLimited) return providerLimited;
     const context = typeof body.context === 'string' ? body.context.slice(0, 18_000) : '';
+
+    if (!sessionId && needsWorkspaceWrite) {
+      sessionId = randomUUID();
+      const { error: sessionCreateError } = await db.from('chats_v2').insert({
+        id: sessionId,
+        user_id: ctx.user.id,
+        title: task.slice(0, 60),
+        messages: [],
+        updated_at: new Date().toISOString(),
+      });
+      if (sessionCreateError) return NextResponse.json({ error: 'A secure chat session could not be created for this workspace task.' }, { status: 503 });
+    }
 
     if (body.async === true && !approvalAgent) {
       const { data: queuedRun, error: queuedRunError } = await db.from('agent_runs').insert({

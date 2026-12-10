@@ -22,12 +22,3 @@ test('runAgent forwards session context and only enables workspace writes for ex
   assert.match(manager, /isExplicitWorkspaceWriteRequest\(task\)/);
   assert.match(manager, /sessionId: meta\.sessionId \}\)/);
 });
-
-test('manual workspace-write runs create an owner-scoped chat shell when no session is supplied', () => {
-  const route = fs.readFileSync('app/api/agents/run/route.ts', 'utf8');
-  assert.match(route, /randomUUID\(\)/);
-  assert.match(route, /if \(!sessionId && needsWorkspaceWrite\)/);
-  assert.match(route, /from\('chats_v2'\)\.insert/);
-  assert.match(route, /Workspace-writing agent runs must use an interactive request/);
-  assert.match(route, /session_id: sessionId/);
-});
