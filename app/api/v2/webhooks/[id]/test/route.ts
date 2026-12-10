@@ -13,7 +13,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   try {
     const secret = decryptSecret(w.secret_encrypted);
     const timestamp = Math.floor(Date.now() / 1000).toString();
-    const payload = JSON.stringify({ type: 'leo.test', id: a.requestId, created_at: new Date().toISOString(), data: { message: 'LEO OS webhook test' } });
+    const payload = JSON.stringify({ type: 'leo.test', id: a.requestId, created_at: new Date().toISOString(), data: { message: 'Braverton webhook test' } });
     const signature = createHmac('sha256', secret).update(`${timestamp}.${payload}`).digest('hex');
     const started = Date.now();
     const response = await fetch(w.endpoint_url, { method: 'POST', redirect: 'error', headers: { 'content-type': 'application/json', 'user-agent': 'LEO-OS-Webhooks/2.0', 'x-leo-event': 'leo.test', 'x-leo-timestamp': timestamp, 'x-leo-signature': `v1=${signature}`, 'x-leo-request-id': a.requestId }, body: payload, signal: AbortSignal.timeout(10000) });
