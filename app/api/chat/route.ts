@@ -61,8 +61,8 @@ function inferProjectType(message: string): ProjectType | null {
   const text = message.toLowerCase();
   if (/\b(mobile app|mobile application|android app|ios app|iphone app|react native|expo app|build me an app|create an app)\b/.test(text)) return "mobile_app";
   if (/\b(game|video game|2d platformer|racing game|puzzle game|godot)\b/.test(text)) return "game";
-  if (/\b(saas|crm|marketplace|social platform|booking platform|school management system)\b/.test(text)) return "saas";
-  if (/\b(web app|web application|management system|dashboard app|build me a system|build me an application)\b/.test(text)) return "web_app";
+  if (/\b(saas|crm|marketplace|platform|social platform|booking platform|school management system)\b/.test(text)) return "saas";
+  if (/\b(web app|web application|management system|dashboard app|build me a system|build me an application|application|app)\b/.test(text)) return "web_app";
   if (/\b(website|web site|webpage|web page|site|landing page|restaurant site|e-commerce site|portfolio site|online store|store)\b/.test(text)) return "website";
   return null;
 }
