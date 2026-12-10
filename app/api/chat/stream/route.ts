@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
     const quota = await enforceLeoCodeDailyQuota(ctx.user.id);
     if (quota.response) return quota.response;
   } catch {
-    return NextResponse.json({ error: 'Leo access could not be verified. Try again later.' }, { status: 503 });
+    return NextResponse.json({ error: 'Braverton access could not be verified. Try again later.' }, { status: 503 });
   }
   const limited = await enforceUserRateLimit(ctx.user.id, 'leo-chat-stream', 30, 60);
   if (limited) return limited;
