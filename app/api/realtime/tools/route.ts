@@ -12,7 +12,7 @@ const OBJECT_ID = /^[A-Za-z0-9_-]{1,96}$/;
 /** Authenticated server-side function-call bridge for constrained Gemini Live sessions. */
 export async function POST(req: NextRequest) {
   const auth = await getProfile(req);
-  if (!auth) return NextResponse.json({ error: 'Please sign in to use Leo tools.' }, { status: 401 });
+  if (!auth) return NextResponse.json({ error: 'Please sign in to use Bram tools.' }, { status: 401 });
   const limited = await enforceUserRateLimit(auth.user.id, 'leo-realtime-tools', 30, 60);
   if (limited) return limited;
 
