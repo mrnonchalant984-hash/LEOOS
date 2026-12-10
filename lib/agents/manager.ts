@@ -235,7 +235,7 @@ export async function executeBramSpecialistTeam(
         instructions: `${specialist.instructions} This is a read-only delegated analysis from Bram. Do not modify files, write to databases, send messages, submit forms, make purchases, or deploy. Return findings, evidence, uncertainties, and recommended next steps to Bram.`,
       };
       const raw = await runAgent(readOnlyAgent, task, `[Bram delegation: read-only specialist task]\n${context.slice(0, 12000)}`, owner, {
-        runId: activeChildId, userId: meta.userId, request: meta.request, persistAgentRun: true, delegatedBy: 'bram',
+        runId: activeChildId, userId: meta.userId, request: meta.request, persistAgentRun: true, delegatedBy: 'bram', sessionId: meta.sessionId,
       });
       const parsed = parseAgentExecutionResult(raw);
       const output = parsed?.result || raw;
@@ -289,7 +289,7 @@ export async function runAgent(
   task: string,
   context: string,
   owner: boolean,
-  meta?: { runId?: string; userId?: string; request?: Request; persistAgentRun?: boolean; delegatedBy?: 'bram' },
+  meta?: { runId?: string; userId?: string; request?: Request; persistAgentRun?: boolean; delegatedBy?: 'bram'; sessionId?: string },
 ) {
   const input = validateAgentInput(task, context);
   if (!input.success) throw new Error('Agent input did not match its execution schema.');
@@ -320,7 +320,8 @@ export async function runAgent(
   const repositoryWrites = Boolean(meta?.request) &&
     agent.allowedTools.includes('github_write') &&
     hasExplicitRepositoryWriteIntent(task);
-  const allowBuildActions = agent.allowedTools.includes('website_builder') || agent.allowedTools.includes('file_write');
+  const allowBuildActions = (agent.allowedTools.includes('website_builder') || agent.allowedTools.includes('file_write'))
+    && isExplicitWorkspaceWriteRequest(task);
   const allowDeployment = Boolean(meta?.request) &&
     agent.allowedTools.includes('deployment') &&
     EXPLICIT_DEPLOYMENT_REQUEST.test(task);
@@ -333,6 +334,7 @@ export async function runAgent(
     const options = meta.request ? {
       request: meta.request,
       userMessage: task,
+      sessionId: meta.sessionId,
       allowBuildActions,
       allowProjectExecution: agent.id === 'bram' || agent.allowedTools.includes('test_execute'),
       allowDeployment,
@@ -342,7 +344,7 @@ export async function runAgent(
       allowWebResearch: agent.allowedTools.includes('web_search'),
       allowSpecialistExecution: agent.id === 'bram',
       runSpecialists: agent.id === 'bram'
-        ? (specialistTask: string, agentIds?: string[]) => executeBramSpecialistTeam(specialistTask, agentIds, groundedContext, owner, { runId: meta.runId, userId: meta.userId, request: meta.request })
+        ? (specialistTask: string, agentIds?: string[]) => executeBramSpecialistTeam(specialistTask, agentIds, groundedContext, owner, { runId: meta.runId, userId: meta.userId, request: meta.request, sessionId: meta.sessionId })
         : undefined,
       allowEmailRead: agent.allowedTools.includes('email_read'),
       allowEmailSend: agent.allowedTools.includes('email_send') && EXPLICIT_EMAIL_SEND_REQUEST.test(task),

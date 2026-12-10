@@ -98,7 +98,7 @@ export async function POST(req: NextRequest) {
         approval.metadata?.task || "",
         approval.metadata?.context || "",
         owner,
-        { runId: approval.run_id, userId: ctx.user.id, request: req, persistAgentRun: true },
+        { runId: approval.run_id, userId: ctx.user.id, request: req, persistAgentRun: true, sessionId: typeof approval.metadata?.session_id === 'string' ? approval.metadata.session_id : undefined },
       );
       const parsed = parseAgentExecutionResult(result);
       if (parsed?.status === "waiting_owner_input") {

@@ -19,6 +19,10 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json().catch(() => null);
     const task = typeof body?.task === 'string' ? body.task.trim() : '';
+    const sessionId = typeof body?.session_id === 'string' ? body.session_id : null;
+    if (body?.session_id !== undefined && (typeof body.session_id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.session_id))) {
+      return NextResponse.json({ error: 'A valid chat session ID is required.' }, { status: 400 });
+    }
     if (!task) return NextResponse.json({ error: 'Task is required.' }, { status: 400 });
     if (task.length > AGENT_TASK_MAX_CHARS) {
       return NextResponse.json({ error: `Agent tasks are limited to ${AGENT_TASK_MAX_CHARS} characters.` }, { status: 413 });
@@ -74,6 +78,12 @@ export async function POST(req: NextRequest) {
     }
 
     const db = adminSupabase();
+    if (sessionId) {
+      const { data: session, error: sessionError } = await db.from('chats_v2')
+        .select('id').eq('id', sessionId).eq('user_id', ctx.user.id).maybeSingle();
+      if (sessionError) return NextResponse.json({ error: 'Chat session ownership could not be verified.' }, { status: 503 });
+      if (!session) return NextResponse.json({ error: 'Chat session not found.' }, { status: 404 });
+    }
     const agent = agents[0];
     const approvalAgent = agents.find((item) => item.approvalRequired);
     const organizationId = typeof body.organization_id === 'string' ? body.organization_id : null;
@@ -99,6 +109,7 @@ export async function POST(req: NextRequest) {
         ...(organizationId ? { organization_id: organizationId } : {}),
         metadata: {
           context,
+          session_id: sessionId,
           requested_agents: agents.map((item) => item.id),
           execution_mode: 'durable_worker',
           execution_plan: dagPlan.nodes,
@@ -126,7 +137,7 @@ export async function POST(req: NextRequest) {
         task,
         status: 'waiting_approval',
         ...(organizationId ? { organization_id: organizationId } : {}),
-        metadata: { context, requested_agents: [approvalAgent.id] },
+        metadata: { context, session_id: sessionId, requested_agents: [approvalAgent.id] },
       }).select('id').single();
       if (runError) throw runError;
 
@@ -135,7 +146,7 @@ export async function POST(req: NextRequest) {
         user_id: ctx.user.id,
         action: `Run ${approvalAgent.name}`,
         status: 'pending',
-        metadata: { agent_id: approvalAgent.id, task, context },
+        metadata: { agent_id: approvalAgent.id, task, context, session_id: sessionId },
       }).select('id').single();
       if (approvalError) throw approvalError;
 
@@ -159,7 +170,7 @@ export async function POST(req: NextRequest) {
         task,
         status: 'running',
         started_at: new Date().toISOString(),
-        metadata: { dag_dependencies: node.dependsOn },
+        metadata: { dag_dependencies: node.dependsOn, session_id: sessionId },
         ...(organizationId ? { organization_id: organizationId } : {}),
       }).select('id,metadata').single();
       if (runError) throw runError;
@@ -189,6 +200,7 @@ export async function POST(req: NextRequest) {
           userId: ctx.user.id,
           request: req,
           persistAgentRun: true,
+          sessionId: sessionId || undefined,
         });
         const parsed = parseAgentExecutionResult(result);
         const verifiedOutput = parsed?.result || result;
