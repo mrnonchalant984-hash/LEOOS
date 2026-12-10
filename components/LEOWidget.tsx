@@ -206,11 +206,11 @@ function friendlyToolActivityLabel(name: string) {
 
 
 function fenceUnwrappedSourceCode(content: string) {
-  return content.split(/(\`\`\`[\s\S]*?\`\`\`)/g).map(segment => {
-    if (segment.startsWith('\`\`\`')) return segment;
-    const sourceMarker = /(?:^|\n)(?:['"]use client['"];|export default function\b)/.test(segment);
+  return content.split(/(```[\\s\\S]*?```)/g).map(segment => {
+    if (segment.startsWith('```')) return segment;
+    const sourceMarker = /(?:^|\\n)(?:['\"]use client['\"];|export default function\\b)/.test(segment);
     if (!sourceMarker) return segment;
-    return \`\n\n\`\`\`tsx\n\${segment.trim()}\n\`\`\`\n\n\`;
+    return '\\n\\n```tsx\\n' + segment.trim() + '\\n```\\n\\n';
   }).join('');
 }
 function MarkdownCodeBlock({ children, onOpenPreview }: { children: ReactNode; onOpenPreview?: (code: string) => void }) {
