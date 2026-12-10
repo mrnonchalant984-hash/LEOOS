@@ -11,7 +11,7 @@ const milestones = [
 ];
 
 const cubeFaces = [
-  { label: "LEO", transform: "translateZ(34px)" },
+  { label: "BRAM", transform: "translateZ(34px)" },
   { label: "BUILD", transform: "rotateY(180deg) translateZ(34px)" },
   { label: "CODE", transform: "rotateY(90deg) translateZ(34px)" },
   { label: "SHIP", transform: "rotateY(-90deg) translateZ(34px)" },
