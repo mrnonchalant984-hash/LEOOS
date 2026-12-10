@@ -1405,7 +1405,7 @@ export async function createUserAssistantTools(
       ]);
       const merged = [
         ...(events.error ? [] : (events.data || [])),
-        ...(usage.error ? [] : (usage.data || []).map(row => ({ id: `usage-${row.id}`, kind: 'ai', title: `Leo used ${row.feature}`, severity: 'INFO', created_at: row.created_at }))),
+        ...(usage.error ? [] : (usage.data || []).map(row => ({ id: `usage-${row.id}`, kind: 'ai', title: `Bram used ${row.feature}`, severity: 'INFO', created_at: row.created_at }))),
         ...(runs.error ? [] : (runs.data || []).map(row => ({ id: `run-${row.id}`, kind: 'agent', title: `${row.agent_id} run ${row.status}`, severity: row.status === 'failed' ? 'ERROR' : row.status === 'completed' ? 'COMPLETED' : 'RUNNING', created_at: row.created_at }))),
       ].sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at)).slice(0, 40);
       if (events.error && usage.error && runs.error) return { text: 'Account observability is unavailable. Check the observability migrations and database connection.', isError: true };
