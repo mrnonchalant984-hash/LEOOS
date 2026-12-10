@@ -351,7 +351,7 @@ export async function createUserAssistantTools(
     return tool;
   });
   if (options?.allowAgentExecution) {
-    const tool = { name: 'run_agent', description: 'Start an authorized LeonardX specialist-agent run for the user’s explicitly requested task. Existing plan, entitlement, approval, rate-limit and user-ownership checks remain enforced by the agent execution API. This queues work; it does not mean the work is completed.', inputSchema: { type: 'object', properties: { task: { type: 'string' }, agent_id: { type: 'string' } }, required: ['task'], additionalProperties: false } };
+    const tool = { name: 'run_agent', description: 'Start an authorized Braverton specialist run for the user’s explicitly requested task. Existing plan, entitlement, approval, rate-limit and user-ownership checks remain enforced by the agent execution API. This queues work; it does not mean the work is completed.', inputSchema: { type: 'object', properties: { task: { type: 'string' }, agent_id: { type: 'string' } }, required: ['task'], additionalProperties: false } };
     tools.push(tool as AssistantTool);
     references.set('run_agent', { kind: 'run_agent' });
   }
