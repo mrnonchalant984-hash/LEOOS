@@ -37,6 +37,7 @@ import { claimBramExecutionCheckpoint, loadBramExecutionCheckpoint, releaseBramE
 import { restoreToolExecutionState } from '@/lib/ai/tool-execution-state';
 import { isDesignPresetId } from '@/lib/design-presets';
 import { isExplicitDeploymentRequest, isExplicitWebsiteBuildRequest, isExplicitWorkspaceWriteRequest } from '@/lib/agents/workspace-write-intent';
+import { isVerifiedWorkspacePersistence } from '@/lib/agents/workspace-save-verification';
 export const runtime = "nodejs";
 export const maxDuration = 110;
 const PROJECT_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -1205,7 +1206,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
     }
     const enforceVerifiedWorkspaceSave = () => {
       const persistedSource = toolExecutionState.toolResults.some(result =>
-        result.success && ['save_project_files', 'write_workspace_source_file'].includes(result.tool_name)
+        result.success && isVerifiedWorkspacePersistence(result.tool_name, result.result)
       );
       if (!persistedSource) {
         const failedSave = [...toolExecutionState.toolResults].reverse().find(result =>
