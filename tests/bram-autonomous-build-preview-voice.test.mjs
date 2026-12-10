@@ -35,7 +35,7 @@ test('website engineering contract requires automatic persistence and verified C
   assert.match(prompt, /automatically queues the isolated Cloudflare preview/);
   assert.match(prompt, /exact HTTPS preview URL supplied by Cloudflare/);
   assert.match(prompt, /Production deployment remains approval-gated/);
-  assert.match(prompt, /Do not wait for separate QA, lint, typecheck, or test jobs before sharing an issued preview URL/);
+  assert.ok(prompt.includes('Do not wait for separate QA, lint, typecheck, or test jobs before sharing an issued preview URL'));
   assert.match(prompt, /Immediately queue an isolated preview after source is saved/);
   assert.match(tools, /deployment_url as soon as it exists, regardless of separate QA job status/);
   assert.match(tools, /await postAsUser\(options\.request!, `\/api\/workspaces\/\$\{encodeURIComponent\(sourceId\)\}\/preview`/);
