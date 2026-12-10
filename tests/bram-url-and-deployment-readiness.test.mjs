@@ -25,7 +25,8 @@ test('URL-only Bram requests use the read-only website research workflow', async
   ]);
   assert.match(chat, /if \(url\) return true/);
   assert.match(chat, /webResearchWorkflow = Boolean/);
-  assert.match(chat, /requiredToolName: selectedTool\?\.name \|\|/);\n  assert.ok(chat.includes("webResearchWorkflow ? 'web_research'"));
+  assert.match(chat, /requiredToolName: selectedTool\?\.name \|\|/);
+  assert.ok(chat.includes("webResearchWorkflow ? 'web_research'"));
   assert.match(research, /fetchPublicHtml/);
   assert.match(research, /fetchPublicText/);
   assert.match(research, /validatePublicSiteUrl/);
