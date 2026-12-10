@@ -2,6 +2,7 @@ import { LEOAppShell, Panel } from '@/components/LEOAppShell';
 import { McpConnectionManager } from '@/components/McpConnectionManager';
 import { CustomerConnectionsManager } from '@/components/CustomerConnectionsManager';
 import Image from 'next/image';
+import { getUserAccess, isPlatformOwner } from '@/lib/auth';
 
 const providers = [
   { name: 'Google Gemini', description: 'Bram intelligence, tool orchestration, voice and image workflows.', slug: 'googlegemini', color: '8E75FF', category: 'AI' },
@@ -13,7 +14,9 @@ const providers = [
   { name: 'Resend', description: 'Transactional email delivery where configured.', slug: 'resend', color: 'FFFFFF', category: 'Messaging' },
 ] as const;
 
-export default function Integrations() {
+export default async function Integrations() {
+  const access = await getUserAccess();
+  const showTechnicalDetails = Boolean(access && (isPlatformOwner(access.profile) || access.profile?.role === 'support_admin'));
   const mcpOrigin = process.env.MCP_PUBLIC_URL || process.env.NEXT_PUBLIC_SITE_URL;
   const mcpUrl = mcpOrigin ? `${mcpOrigin.replace(/\/$/, '')}/mcp` : undefined;
   return (
@@ -48,8 +51,8 @@ export default function Integrations() {
           </Panel>
         ))}
       </div>
-      <CustomerConnectionsManager />
-      <McpConnectionManager configuredLeonardXMcpUrl={mcpUrl} />
+      <CustomerConnectionsManager showTechnicalDetails={showTechnicalDetails} />
+      <McpConnectionManager configuredLeonardXMcpUrl={mcpUrl} showTechnicalDetails={showTechnicalDetails} />
     </LEOAppShell>
   );
 }
