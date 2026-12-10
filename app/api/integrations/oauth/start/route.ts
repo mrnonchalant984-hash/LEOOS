@@ -40,7 +40,7 @@ export async function POST(request: NextRequest) {
   }
   const redirectUri = callbackUrl(request);
   if (process.env.NODE_ENV === 'production' && !process.env.INTEGRATION_OAUTH_CALLBACK_URL) return NextResponse.json({ error: showTechnicalDetails ? 'Set INTEGRATION_OAUTH_CALLBACK_URL to the exact registered HTTPS callback URL before enabling OAuth in production.' : 'This connection is coming soon. Contact support to enable it.' }, { status: 503 });
-  if (process.env.NODE_ENV === 'production' && !redirectUri.startsWith('https://')) return NextResponse.json({ error: 'Production OAuth callbacks must use HTTPS.' }, { status: 503 });
+  if (process.env.NODE_ENV === 'production' && !redirectUri.startsWith('https://')) return NextResponse.json({ error: showTechnicalDetails ? 'Production OAuth callbacks must use HTTPS.' : 'This connection is temporarily unavailable. Contact support to enable it.' }, { status: 503 });
   const clientId = provider === 'github' ? process.env.GITHUB_OAUTH_CLIENT_ID : provider === 'vercel' ? process.env.VERCEL_OAUTH_CLIENT_ID : provider === 'meta' || provider === 'whatsapp_business' ? process.env.META_APP_ID : process.env.GOOGLE_OAUTH_CLIENT_ID;
   const clientSecret = provider === 'github' ? process.env.GITHUB_OAUTH_CLIENT_SECRET : provider === 'vercel' ? process.env.VERCEL_OAUTH_CLIENT_SECRET : provider === 'meta' || provider === 'whatsapp_business' ? process.env.META_APP_SECRET : process.env.GOOGLE_OAUTH_CLIENT_SECRET;
   if (!clientId || !clientSecret) return NextResponse.json({ error: showTechnicalDetails ? `Missing OAuth client ID or secret for ${provider}.` : 'This connection is coming soon. Contact support to enable it.' }, { status: 503 });
