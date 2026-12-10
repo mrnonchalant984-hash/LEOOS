@@ -346,7 +346,7 @@ export async function createUserAssistantTools(
   const configuredOwner = Boolean(process.env.OWNER_USER_ID && userId === process.env.OWNER_USER_ID);
   const adminOnlyToolNames = new Set(['get_platform_status', 'get_observability_events', 'get_provider_readiness', 'get_model_router_status', 'get_knowledge_cache_status']);
   const productivityToolNames = new Set(['bram_calendar_list_events','bram_calendar_create_event','bram_calendar_update_event','bram_calendar_delete_event','bram_reminder_list','bram_reminder_create','bram_reminder_cancel']);
-  const tools: AssistantTool[] = localTools.filter(tool => (!adminOnlyToolNames.has(tool.name) || configuredOwner) && (!productivityToolNames.has(tool.name) || options?.registerProductivityTools === true)).map(tool => {
+  const tools: AssistantTool[] = localTools.filter(tool => (!adminOnlyToolNames.has(tool.name) || (configuredOwner && options?.allowPlatformStatusRead === true)) && (!productivityToolNames.has(tool.name) || options?.registerProductivityTools === true)).map(tool => {
     references.set(tool.name, { kind: tool.name === 'deploy_project' ? 'build_and_deploy_project' : tool.name } as LocalToolReference);
     return tool;
   });
@@ -443,7 +443,7 @@ export async function createUserAssistantTools(
       references.set('supabase_apply_migration', { kind: 'supabase_apply_migration' });
     }
   }
-  if (options?.allowBuildActions || options?.registerWorkspaceTools) {
+  {
     const buildTools: Array<{ name: string; description: string; inputSchema: Record<string, unknown> }> = [
       { name: 'create_project', description: 'Create a real, plan-authorized Braverton website, web-app, SaaS, or browser-game project workspace when the user has requested or approved project creation in the current conversation, including short affirmative follow-ups to an earlier build request. Returns the persisted source project ID.', inputSchema: { type: 'object', properties: { name: { type: 'string' }, project_type: { type: 'string', enum: ['website', 'web_app', 'saas', 'game'] }, brief: { type: 'string' } }, required: ['name', 'project_type'], additionalProperties: false } },
       { name: 'save_website_intake', description: 'Create and persist the user’s actual website, web app, or SaaS project workspace in Supabase. Supply projectName, description, pages, and architectureSummary from the user brief. The server authenticates the current Supabase user, creates the canonical project, reads it back, and returns its real UUID. Never invent an ID.', inputSchema: { type: 'object', properties: { projectName: { type: 'string', minLength: 2, maxLength: 160, description: 'User-provided or clearly inferred project/business name.' }, description: { type: 'string', minLength: 1, maxLength: 4000 }, pages: { type: 'array', minItems: 1, maxItems: 30, items: { type: 'string' } }, architectureSummary: { type: 'string', minLength: 1, maxLength: 4000 }, project_type: { type: 'string', enum: ['website','web_app','saas'] }, website_type: { type: 'string' }, features: { type: 'array', maxItems: 50, items: { type: 'string' } }, design_preferences: { type: 'string' }, chatbot_enabled: { type: 'boolean' }, payment_mode: { type: 'string', enum: ['manual_email','automatic_paystack'] }, intake_id: { type: 'string' } }, required: ['projectName','description','pages','architectureSummary'], additionalProperties: false } },
@@ -496,8 +496,10 @@ export async function createUserAssistantTools(
     };
     tools.push(saveProjectFilesTool as AssistantTool);
     references.set('save_project_files', { kind: 'save_project_files' });
-    tools.push({ name: 'write_project_files', description: 'Alias for the authenticated save_project_files operation. Persists project source files and queues the isolated live preview; never deploys production.', inputSchema: saveProjectFilesTool.inputSchema } as AssistantTool);
+    tools.push({ name: 'write_project_files', description: 'Alias for the authenticated project source-file save operation. Persists source files and queues the isolated live preview; never deploys production.', inputSchema: saveProjectFilesTool.inputSchema } as AssistantTool);
     references.set('write_project_files', { kind: 'save_project_files' });
+    tools.push({ name: 'write_project_source_file', description: 'Write or update source files in the authenticated active project and queue its isolated preview. Uses the same validated persistence path as project file saves.', inputSchema: saveProjectFilesTool.inputSchema } as AssistantTool);
+    references.set('write_project_source_file', { kind: 'save_project_files' });
   }
 
   // if (options?.allowBuildActions) is the explicit project-creation/deployment gate; read-only repository access is evaluated separately.
