@@ -2452,7 +2452,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         >
           {m.role === "user" && m.selectedToolLabel && <p className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-black/20 bg-black/10 px-2.5 py-1 text-[11px] font-semibold"><Wrench size={12}/> {m.selectedToolLabel}</p>}
           {m.role === "assistant"
-            ? <BramMarkdown content={m.content} onOpenPreview={(code) => { setWorkspaceMode("work"); void send(workProject ? "Save the code from the immediately preceding assistant response into the correct source file in this project, verify the saved file, and refresh its Live Preview." : "Create a new project using the code from the immediately preceding assistant response, save it into the correct source files, verify persistence, and open its Live Preview.", "normal"); }} />
+            ? <BramMarkdown content={m.content} onOpenPreview={(code) => { setWorkspaceMode("work"); const codeRequest = workProject ? "Save this source code into the correct file in my active project, verify persistence, and refresh its Live Preview." : "Create a new project from this source code, save the files, verify persistence, and open its Live Preview."; void send(codeRequest + "\n\nSource code:\n```tsx\n" + code + "\n```", "normal"); }} />
             : <div className="whitespace-pre-wrap break-words text-sm leading-6">{m.content}</div>}
           {m.role === "assistant" && m.integrationCard?.needsConnectionCard && <IntegrationDeploymentCard
             data={m.integrationCard}
