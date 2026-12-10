@@ -40,3 +40,16 @@ test('website engineering contract requires automatic persistence and verified C
   assert.match(tools, /deployment_url as soon as it exists, regardless of separate QA job status/);
   assert.match(tools, /await postAsUser\(options\.request!, `\/api\/workspaces\/\$\{encodeURIComponent\(sourceId\)\}\/preview`/);
 });
+
+test('source persistence queues Cloudflare preview before independent QA and exposes an issued URL immediately', async () => {
+  const tools = await read('lib/ai/tool-orchestrator.ts');
+  const prompt = await read('lib/agents/website-builder.ts');
+  const saveStart = tools.indexOf("if (reference.kind === 'save_project_files')");
+  const persisted = tools.indexOf('const saved = await mergeWorkspaceFiles(userId, sourceId, files)', saveStart);
+  const queued = tools.indexOf('await postAsUser(options.request!, `/api/workspaces/${encodeURIComponent(sourceId)}/preview`, {})', persisted);
+  assert.ok(saveStart >= 0 && persisted > saveStart, 'source must be persisted first');
+  assert.ok(queued > persisted, 'preview must be queued immediately after persistence');
+  assert.ok(tools.includes('deployment_url as soon as it exists, regardless of separate QA job status'));
+  assert.ok(prompt.includes('Do not wait for separate QA, lint, typecheck, or test jobs before sharing an issued preview URL'));
+  assert.match(prompt, /6\\. Immediately queue an isolated preview[\\s\\S]*?7\\. Queue available inspect, typecheck, lint, test, and build operations independently/);
+});
