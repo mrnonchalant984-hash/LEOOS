@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 
 function authorized(request: NextRequest) {
   const expected = process.env.CRON_SECRET?.trim() || '';
-  const supplied = request.headers.get('authorization')?.replace(/^Bearer\\s+/i, '') || '';
+  const supplied = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '') || '';
   if (!expected || !supplied) return false;
   const a = Buffer.from(expected);
   const b = Buffer.from(supplied);
@@ -52,7 +52,7 @@ async function sendReminderEmail(input: {
   const expiry = escapeHtml(input.expiryDate);
   const url = escapeHtml(pricingUrl);
   const html = `<!doctype html><html><body style="margin:0;background:#090b10;color:#f4f4f5;font-family:Arial,sans-serif;padding:32px 16px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#11151d;border:1px solid #292f3a;border-radius:18px;padding:32px"><tr><td><p style="margin:0 0 20px;color:#d6b45a;font-size:12px;font-weight:bold;letter-spacing:2px">BRAVERTON</p><h1 style="font-size:24px;line-height:1.3;margin:0 0 16px">${copy.heading}</h1><p style="font-size:15px;line-height:1.7;color:#c4c8d0">Your <strong>${plan}</strong> plan is prepaid and does not automatically renew.</p><p style="font-size:15px;line-height:1.7;color:#c4c8d0">Access end date: <strong>${expiry}</strong>.</p><p style="margin:28px 0"><a href="${url}" style="display:inline-block;background:#e5c15d;color:#111;text-decoration:none;font-weight:bold;padding:14px 24px;border-radius:10px">Renew now</a></p><p style="font-size:12px;line-height:1.6;color:#858b98">If the button does not work, open <a href="${url}" style="color:#e5c15d">${url}</a>. No payment has been taken.</p><p style="font-size:13px;color:#858b98;margin:28px 0 0">Braverton Support</p></td></tr></table></td></tr></table></body></html>`;
-  const text = `Hello,\\n\\n${copy.heading}. Your ${input.planName} plan is prepaid and does not automatically renew.\\nAccess end date: ${input.expiryDate}.\\n\\nRenew now: ${pricingUrl}\\n\\nNo payment has been taken.\\n\\nBraverton Support`;
+  const text = `Hello,\n\n${copy.heading}. Your ${input.planName} plan is prepaid and does not automatically renew.\nAccess end date: ${input.expiryDate}.\n\nRenew now: ${pricingUrl}\n\nNo payment has been taken.\n\nBraverton Support`;
   try {
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
