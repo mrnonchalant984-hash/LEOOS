@@ -16,7 +16,7 @@ test('primary Gemini HTTP 503 recovers through the approved Gemini fallback', as
     if (model === PRIMARY) throw new ModelProviderError('primary unavailable', 503);
     return { text: 'recovered answer' };
   }, () => true);
-  assert.deepEqual(calls, [PRIMARY, FALLBACK]);
+  assert.deepEqual(calls, [PRIMARY, PRIMARY, FALLBACK]);
   assert.equal(result.result.text, 'recovered answer');
   assert.equal(result.fallback_used, true);
 });
@@ -26,8 +26,8 @@ test('fallback Gemini HTTP 502 is surfaced with both provider failures', async (
   await assert.rejects(generateWithExplicitFallback(PRIMARY, FALLBACK, async model => {
     calls.push(model);
     throw new ModelProviderError(model === PRIMARY ? 'primary unavailable' : 'fallback unavailable', model === PRIMARY ? 503 : 502);
-  }, () => true), /primary model gemini-3\.8-flash failed \(HTTP 503\); fallback model gemini-3\.5-flash-lite also failed \(HTTP 502\)/);
-  assert.deepEqual(calls, [PRIMARY, FALLBACK]);
+  }, () => true), /Gemini primary model gemini-3\.8-flash and the available free-tier fallback chain failed/);
+  assert.deepEqual(calls, [PRIMARY, PRIMARY, FALLBACK, FALLBACK]);
 });
 
 test('both Gemini models temporarily unavailable exhaust bounded attempts without looping', async () => {
@@ -36,7 +36,7 @@ test('both Gemini models temporarily unavailable exhaust bounded attempts withou
     calls.push(model);
     throw new ModelProviderError('temporarily unavailable', model === PRIMARY ? 503 : 502);
   }, () => true, { maxFallbackAttempts: 1 }));
-  assert.deepEqual(calls, [PRIMARY, FALLBACK]);
+  assert.deepEqual(calls, [PRIMARY, PRIMARY, FALLBACK, FALLBACK]);
 });
 
 test('bounded exponential backoff retries transient provider failures and stops at its cap', async () => {
