@@ -14,7 +14,8 @@ test('active projects keep workspace mutation and preview tools registered on fo
   assert.match(route, /existingSessionMetadata\.projectContext/);
   assert.match(route, /activeProjectId = typeof project_id === 'string'.*sessionProjectId/);
   assert.match(route, /workspaceMutationIntent \|\| \(affirmativeFollowUp && assistantOfferedWorkspaceChange\)/);
-  assert.match(route, /registerWorkspaceTools: true/);\n  assert.match(route, /workspaceToolsRequested = Boolean\(ctx && !customAgent &&/);
+  assert.match(route, /registerWorkspaceTools: true/);
+  assert.match(route, /workspaceToolsRequested = Boolean\(ctx && !customAgent &&/);
   assert.match(route, /if \(buildMode\) \{/);
   assert.match(tools, /options\?\.allowBuildActions \|\| options\?\.registerWorkspaceTools/);
   assert.match(tools, /options\?\.allowBuildActions \|\| options\?\.registerWorkspaceTools \|\| options\?\.allowWorkspaceWrites/);
@@ -60,7 +61,8 @@ test('explicit Cloudflare preview trigger requests force the registered preview 
   assert.ok(route.includes("const previewCreateWorkflow = Boolean(ctx && !customAgent && hasActiveProject"));
   assert.ok(route.includes("trigger|start|run|refresh|regenerate|build"));
   assert.ok(route.includes("previewCreateWorkflow ? 'create_project_preview'"));
-  assert.ok(route.includes("requiredToolName: selectedTool?.name ||"));\n  assert.ok(route.includes("previewCreateWorkflow ? 'create_project_preview'"));
+  assert.ok(route.includes("requiredToolName: selectedTool?.name ||"));
+  assert.ok(route.includes("previewCreateWorkflow ? 'create_project_preview'"));
   assert.ok(tools.includes("name: 'create_project_preview'"));
 });
 
