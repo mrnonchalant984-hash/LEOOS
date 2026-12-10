@@ -53,7 +53,7 @@ test('the saved project ID is returned in structured output and propagated to ch
 test('desktop preview can collapse while mobile Chat/Work remains a single active panel', () => {
   assert.match(widget, /previewCollapsed/);
   assert.match(widget, /Collapse project preview/);
-  assert.match(widget, /\$\{previewCollapsed \? "md:hidden" : "md:flex"\}/);
+  assert.match(widget, /workspaceMode === "work" && !previewCollapsed \? "flex" : "hidden"/);
   assert.match(widget, /workspaceMode === "chat" \? "flex" : "hidden"/);
   assert.match(widget, /const \[mobileSidebarOpen, setMobileSidebarOpen\] = useState\(false\)/);
   assert.match(widget, /mobileSidebarOpen && \(/);
