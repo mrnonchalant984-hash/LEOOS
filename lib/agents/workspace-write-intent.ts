@@ -50,6 +50,6 @@ export function isExplicitWebsiteBuildRequest(message: string) {
     String.raw`\b(?:i need you to|i want you to|can you|could you|would you|please)\s+(?:(?:now|also)\s+)*(?:${buildAction})\b[\s\S]{0,120}\b${product}\b`,
     'i',
   );
-  const statedNeed = new RegExp(String.raw`\\b(?:i need|i want|i am looking for)\\s+(?:a|an|the)?\\s*${product}\\b`, 'i');
+  const statedNeed = new RegExp(String.raw`\b(?:i need|i want|i am looking for)\s+(?:a|an|the)?\s*${product}\b`, 'i');
   return direct.test(text) || request.test(text) || statedNeed.test(text);
 }
