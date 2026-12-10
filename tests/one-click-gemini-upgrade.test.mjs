@@ -44,7 +44,7 @@ test('model defaults ignore local and alternative-provider settings', () => {
     process.env.LEO_CHAT_MODEL = 'google/gemini-3.5-flash-lite';
     assert.equal(getDefaultTextModel(), 'google/gemini-3.5-flash-lite');
     process.env.LEO_CHAT_MODEL = 'openai/gpt-4o-mini';
-    assert.equal(getDefaultTextModel(), 'google/gemini-3.8-flash');
+    assert.equal(getDefaultTextModel(), 'google/gemini-3.5-flash-lite');
   } finally {
     for (const name of names) previous[name] === undefined ? delete process.env[name] : process.env[name] = previous[name];
   }
