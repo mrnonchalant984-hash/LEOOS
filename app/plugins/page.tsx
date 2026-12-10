@@ -4,10 +4,13 @@ import { IntegrationStudio } from '@/components/IntegrationStudio';
 import { LEOAppShell, Panel } from '@/components/LEOAppShell';
 import { PluginRegistryManager } from '@/components/plugins/PluginRegistryManager';
 import { listTrustedPlugins } from '@/lib/plugins';
+import { getUserAccess, isPlatformOwner } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
 export default async function PluginsGuidePage() {
+  const access = await getUserAccess();
+  const showTechnicalDetails = Boolean(access && (isPlatformOwner(access.profile) || access.profile?.role === 'support_admin'));
   let plugins: Awaited<ReturnType<typeof listTrustedPlugins>> = [];
   let storageUnavailable = false;
   try { plugins = await listTrustedPlugins(); } catch { storageUnavailable = true; }
@@ -22,7 +25,7 @@ export default async function PluginsGuidePage() {
     </div>
     <Panel className="mt-3">
       <div className="flex flex-wrap items-center justify-between gap-3"><div><div className="panel-title">Enabled manifests</div><div className="panel-subtitle">Only enabled metadata is public; runtime calls require an authenticated gateway request.</div></div><span className="rounded-full border border-white/10 px-3 py-1 text-[10px] text-zinc-400">{plugins.length} {plugins.length === 1 ? 'entry' : 'entries'}</span></div>
-      {storageUnavailable ? <div role="status" className="mt-4 rounded-xl border border-amber-300/20 bg-amber-300/5 p-5 text-sm text-amber-100">Registry storage is unavailable. The additive database migration must be applied before registration is durable.</div> : plugins.length ? <ul className="mt-4 divide-y divide-white/10">{plugins.map(plugin => { const manifest = plugin.manifest as { name?: string; description?: string }; return <li key={`${plugin.plugin_id}@${plugin.version}`} className="flex flex-wrap items-start justify-between gap-3 py-3"><div><strong className="text-sm">{manifest.name || plugin.plugin_id}</strong><p className="mt-1 text-xs text-zinc-500">{plugin.plugin_id} · v{plugin.version} · API {plugin.api_version}</p><p className="mt-1 text-xs text-zinc-400">{manifest.description}</p></div><span className="text-[10px] text-emerald-200">Enabled · metadata only</span></li>; })}</ul> : <div className="mt-4 rounded-xl border border-dashed border-white/15 p-5 text-sm text-zinc-400">No enabled plugin manifests are registered.</div>}
+      {storageUnavailable ? <div role="status" className="mt-4 rounded-xl border border-amber-300/20 bg-amber-300/5 p-5 text-sm text-amber-100">{showTechnicalDetails ? 'Registry storage is unavailable. The additive database migration must be applied before registration is durable.' : 'The plugin registry is temporarily unavailable. Please try again later or contact support.'}</div> : plugins.length ? <ul className="mt-4 divide-y divide-white/10">{plugins.map(plugin => { const manifest = plugin.manifest as { name?: string; description?: string }; return <li key={`${plugin.plugin_id}@${plugin.version}`} className="flex flex-wrap items-start justify-between gap-3 py-3"><div><strong className="text-sm">{manifest.name || plugin.plugin_id}</strong><p className="mt-1 text-xs text-zinc-500">{plugin.plugin_id} · v{plugin.version} · API {plugin.api_version}</p><p className="mt-1 text-xs text-zinc-400">{manifest.description}</p></div><span className="text-[10px] text-emerald-200">Enabled · metadata only</span></li>; })}</ul> : <div className="mt-4 rounded-xl border border-dashed border-white/15 p-5 text-sm text-zinc-400">No enabled plugin manifests are registered.</div>}
     </Panel>
     <div id="manifest-reference" className="mt-3 scroll-mt-24 grid gap-3 lg:grid-cols-2">
       <Panel>
