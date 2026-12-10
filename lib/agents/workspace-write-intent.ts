@@ -53,3 +53,18 @@ export function isExplicitWebsiteBuildRequest(message: string) {
   const statedNeed = new RegExp(String.raw`\b(?:i need|i want|i am looking for)\s+(?:a|an|the)?\s*${product}\b`, 'i');
   return direct.test(text) || request.test(text) || statedNeed.test(text);
 }
+
+export function isExplicitDeploymentRequest(message: string) {
+  const text = removeQuotedContext(message).trim();
+  if (!text) return false;
+  const action = String.raw`(?:deploy|redeploy|publish|launch|host|go live|put it online|make it live)`;
+  const direct = new RegExp(
+    String.raw`(?:^|[.!?;\\n]\\s*)(?:(?:please|now|also)\\s+)*(?:${action})\\b(?:[\\s\\S]{0,100}\\b(?:website|site|web\\s?app|application|project|preview|it|this|that)\\b)?`,
+    'i',
+  );
+  const request = new RegExp(
+    String.raw`\\b(?:i need you to|i want you to|can you|could you|would you|please)\\s+(?:(?:now|also)\\s+)*(?:${action})\\b`,
+    'i',
+  );
+  return direct.test(text) || request.test(text);
+}
