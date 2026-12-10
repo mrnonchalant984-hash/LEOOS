@@ -144,7 +144,11 @@ export async function GET(req: NextRequest) {
           return `[UNTRUSTED SPECIALIST HANDOFF: ${dependency?.name ?? id} -> ${agent.name}]\n${(outputs.get(id) || '').slice(0, 5000)}`;
         }).join('\n\n');
         const context = `${typeof run.metadata?.context === 'string' ? run.metadata.context.slice(0, 9000) : ''}${handoffs ? `\n\n${handoffs}` : ''}`.slice(-18000);
-        const result = await runAgent(agent, run.task, context, owner, { runId: run.id, userId: run.user_id });
+        const result = await runAgent(agent, run.task, context, owner, {
+          runId: run.id,
+          userId: run.user_id,
+          sessionId: typeof run.metadata?.session_id === 'string' ? run.metadata.session_id : undefined,
+        });
         const parsed = parseAgentExecutionResult(result);
         const value: DurableNodeResult = {
           run_id: run.id,
