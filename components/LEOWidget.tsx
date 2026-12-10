@@ -239,7 +239,40 @@ function removeRawToolResultJson(content: string) {
     try { return isToolResult(JSON.parse(body.trim())) ? '' : block; } catch { return block; }
   });
   try { if (isToolResult(JSON.parse(next.trim()))) return ''; } catch {}
-  return next.replace(/\n{3,}/g, '\n\n').trim();
+  let output = '';
+  let cursor = 0;
+  for (let start = 0; start < next.length; start += 1) {
+    if (next[start] !== '{' && next[start] !== '[') continue;
+    const stack: string[] = [];
+    let inString = false;
+    let escaped = false;
+    let end = -1;
+    for (let index = start; index < next.length; index += 1) {
+      const char = next[index];
+      if (inString) {
+        if (escaped) escaped = false;
+        else if (char === '\\') escaped = true;
+        else if (char === '"') inString = false;
+        continue;
+      }
+      if (char === '"') { inString = true; continue; }
+      if (char === '{' || char === '[') stack.push(char);
+      else if (char === '}' || char === ']') {
+        const expected = char === '}' ? '{' : '[';
+        if (stack.pop() !== expected) break;
+        if (!stack.length) { end = index; break; }
+      }
+    }
+    if (end < start || start < cursor) continue;
+    try {
+      if (isToolResult(JSON.parse(next.slice(start, end + 1)))) {
+        output += next.slice(cursor, start);
+        cursor = end + 1;
+        start = end;
+      }
+    } catch {}
+  }
+  return (output + next.slice(cursor)).replace(/\n{3,}/g, '\n\n').trim();
 }
 function BramMarkdown({ content, onOpenPreview, onSaveCode }: { content: string; onOpenPreview?: (code: string) => void; onSaveCode?: (code: string) => void }) {
   const normalizedContent = fenceUnwrappedSourceCode(removeRawToolResultJson(content));
