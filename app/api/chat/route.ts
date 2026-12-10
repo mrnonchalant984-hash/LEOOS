@@ -435,11 +435,14 @@ export async function POST(req: NextRequest) {
     // continuation of an assistant-offered workspace change. Unrelated questions
     // must never inherit a stale website/app intent from earlier chat messages.
     const requestedProjectType = customAgent ? null : inferProjectType(message) ??
-      ((shortBuildContinuation || affirmativeBuildContinuation || projectSaveFollowUp) ? recentProjectType : null);
+      ((shortBuildContinuation || affirmativeBuildContinuation || projectSaveFollowUp || deploymentApprovalFollowUp) ? recentProjectType : null);
     const webProjectRequest = requestedProjectType !== null && ['website', 'web_app', 'saas'].includes(requestedProjectType);
     const negatesDeployment = /\b(?:do not|don't|never|not)\b.{0,32}\b(?:deploy|deployment|publish|launch|go live|put it online|make it live|host it)\b/i.test(message);
+    const assistantOfferedDeployment = /\b(?:would you like me to|do you want me to|shall i|should i|want me to)\b[\s\S]{0,180}\b(?:deploy|publish|put it live|launch to production)\b/i.test(lastAssistantMessage) &&
+      /\b(?:preview|project|website|site|production|live)\b/i.test(lastAssistantMessage);
+    const deploymentApprovalFollowUp = affirmativeFollowUp && assistantOfferedDeployment;
     const explicitDeploymentIntent = Boolean(!customAgent && !negatesDeployment &&
-      isExplicitDeploymentRequest(message) &&
+      (isExplicitDeploymentRequest(message) || deploymentApprovalFollowUp) &&
       (webProjectRequest || requestedProjectType === 'game' || Boolean(project_id) || hasRecentBuildRequest ||
         (!requestedProjectType && /\b(project|it|that|this|the site|the website)\b/i.test(message))));
     const explicitImageIntent = mode === "normal" && !customAgent && !requestedToolName &&
@@ -467,7 +470,7 @@ export async function POST(req: NextRequest) {
       (hasActiveProject || requestedWorkMode === true || workspaceMutationIntent || buildMode));
     // An explicit build request authorizes routine project creation and source persistence.
     // Keep deployment and irreversible external actions separately gated.
-    const requireWebsiteIntakeTool = Boolean(buildMode && webProjectRequest && !project_id && !explicitDeploymentIntent);
+    // New web projects are created and bound atomically by write_project_files; no intake-only detour.
     const repositoryWorkflow = Boolean(ctx && !customAgent && isRepositoryTask(message));
     const websiteWriteWorkflow = Boolean(ctx && !customAgent && isWebsiteWriteIntent(message));
     const webResearchWorkflow = Boolean(ctx && !customAgent && (isWebsiteResearchIntent(message) || websiteWriteWorkflow || requestedWebSearch === true));
@@ -964,7 +967,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           requestId: executionId,
           userMessage: message,
           allowBuildActions: buildMode,
-          allowProjectSave: Boolean(projectSaveFollowUp || (buildMode && webProjectRequest && !project_id)),
+          allowProjectSave: Boolean(projectSaveFollowUp || (buildMode && requestedProjectType === 'game' && !project_id)),
           registerWorkspaceTools: true,
           allowWorkspaceReads: workspaceToolsRequested && hasActiveProject,
           allowWorkspaceWrites: Boolean(workspaceMutationIntent || workspaceEditIntent || selectedElement || buildMode || repairRequest),
@@ -1164,7 +1167,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
             return toolResult;
           },
           maxToolCalls: selectedTool ? 1 : buildMode ? 10 : 8,
-          ...((selectedTool?.name || explicitDeploymentIntent && project_id || requireWebsiteIntakeTool || buildMode && requestedProjectType === 'game' && !project_id || buildMode && (project_id || hasActiveProject) || webResearchWorkflow || previewCreateWorkflow || previewStatusWorkflow || integrationStatusWorkflow) ? { requiredToolName: selectedTool?.name || (explicitDeploymentIntent && (project_id || activeProjectId) ? 'deploy_project' : requireWebsiteIntakeTool ? 'save_website_intake' : buildMode && requestedProjectType === 'game' && !project_id ? 'create_project' : buildMode && (project_id || hasActiveProject) ? 'write_project_files' : webResearchWorkflow ? 'web_research' : previewCreateWorkflow ? 'create_project_preview' : previewStatusWorkflow ? 'get_project_preview_status' : 'get_project_integrations') } : {}),
+          ...((selectedTool?.name || explicitDeploymentIntent && (project_id || activeProjectId) || buildMode && requestedProjectType === 'game' && !project_id || buildMode && (project_id || hasActiveProject) || buildMode && webProjectRequest && !project_id || webResearchWorkflow || previewCreateWorkflow || previewStatusWorkflow || integrationStatusWorkflow) ? { requiredToolName: selectedTool?.name || (explicitDeploymentIntent && (project_id || activeProjectId) ? 'deploy_project' : buildMode && requestedProjectType === 'game' && !project_id ? 'create_project' : buildMode && (project_id || hasActiveProject) ? 'write_project_files' : buildMode && webProjectRequest && !project_id ? 'write_project_files' : webResearchWorkflow ? 'web_research' : previewCreateWorkflow ? 'create_project_preview' : previewStatusWorkflow ? 'get_project_preview_status' : 'get_project_integrations') } : {}),
         }), undefined, { shouldFallbackOnError: () => !request.signal?.aborted });
         const response = outcome.result;
         citations = (response.sources || []).flatMap(source => {
