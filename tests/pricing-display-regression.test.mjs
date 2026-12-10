@@ -32,7 +32,9 @@ test('every AI specialist can read canonical Braverton pricing without write per
 });
 
 test('public pricing advertises the five-seat Team plan and post-trial hosting rate', () => {
-  assert.match(pricingSource, /team: 42_000/);
+  assert.match(pricingSource, /team: 49_000/);
+  assert.match(pricingSource, /quarterly: Math\.round\(\(monthly \* 285\) \/ 10_000\) \* 100/);
+  assert.match(pricingSource, /yearly: monthly \* 10/);
   assert.match(pricingSource, /seats: 5/);
   assert.match(pricingPage, /plan\.limits\.seats/);
   assert.match(pricingPage, /₦5,000 per month/);
