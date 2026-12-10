@@ -5,7 +5,7 @@ import { ArrowRight, BookOpen, Bot, Code2, CreditCard, GitBranch, Search, Shield
 import { LEOAppShell, Panel } from '@/components/LEOAppShell';
 const docs=[
  ['Getting started','Understand the Braverton workflow and create your first project.','/setup',BookOpen,'Start here'],
- ['Leo','Use Leo as the intelligence and execution layer.','/app',Bot,'Core'],
+ ['Bram','Use Bram as the intelligence and execution layer.','/app',Bot,'Core'],
  ['Projects','Build websites, web apps and SaaS in project workspaces.','/projects',GitBranch,'Build'],
  ['Developer API','Use API v1, authentication, scopes and request handling.','/docs/api',Code2,'Developer'],
  ['Security','Understand ownership, permissions and platform boundaries.','/account',ShieldCheck,'Trust'],
