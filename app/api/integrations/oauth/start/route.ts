@@ -1,6 +1,6 @@
 import { randomBytes, createHash } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
-import { adminSupabase, getProfile } from '@/lib/auth';
+import { adminSupabase, getProfile, isPlatformOwner } from '@/lib/auth';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
 
 export const runtime = 'nodejs';
@@ -26,6 +26,7 @@ export async function POST(request: NextRequest) {
   }
   const ctx = await getProfile(request);
   if (!ctx) return NextResponse.json({ error: 'Sign in before connecting an account.' }, { status: 401 });
+  const showTechnicalDetails = isPlatformOwner(ctx.profile) || ctx.profile.role === 'support_admin';
   const limited = await enforceUserRateLimit(ctx.user.id, 'integration-oauth-start', 10, 60);
   if (limited) return limited;
   const body = await request.json().catch(() => null);
@@ -38,11 +39,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Enter a valid Firebase project ID before connecting.' }, { status: 400 });
   }
   const redirectUri = callbackUrl(request);
-  if (process.env.NODE_ENV === 'production' && !process.env.INTEGRATION_OAUTH_CALLBACK_URL) return NextResponse.json({ error: 'Set INTEGRATION_OAUTH_CALLBACK_URL to the exact registered HTTPS callback URL before enabling OAuth in production.' }, { status: 503 });
+  if (process.env.NODE_ENV === 'production' && !process.env.INTEGRATION_OAUTH_CALLBACK_URL) return NextResponse.json({ error: showTechnicalDetails ? 'Set INTEGRATION_OAUTH_CALLBACK_URL to the exact registered HTTPS callback URL before enabling OAuth in production.' : 'This connection is coming soon. Contact support to enable it.' }, { status: 503 });
   if (process.env.NODE_ENV === 'production' && !redirectUri.startsWith('https://')) return NextResponse.json({ error: 'Production OAuth callbacks must use HTTPS.' }, { status: 503 });
   const clientId = provider === 'github' ? process.env.GITHUB_OAUTH_CLIENT_ID : provider === 'vercel' ? process.env.VERCEL_OAUTH_CLIENT_ID : provider === 'meta' || provider === 'whatsapp_business' ? process.env.META_APP_ID : process.env.GOOGLE_OAUTH_CLIENT_ID;
   const clientSecret = provider === 'github' ? process.env.GITHUB_OAUTH_CLIENT_SECRET : provider === 'vercel' ? process.env.VERCEL_OAUTH_CLIENT_SECRET : provider === 'meta' || provider === 'whatsapp_business' ? process.env.META_APP_SECRET : process.env.GOOGLE_OAUTH_CLIENT_SECRET;
-  if (!clientId || !clientSecret) return NextResponse.json({ error: `Missing OAuth client ID or secret for ${provider}.` }, { status: 503 });
+  if (!clientId || !clientSecret) return NextResponse.json({ error: showTechnicalDetails ? `Missing OAuth client ID or secret for ${provider}.` : 'This connection is coming soon. Contact support to enable it.' }, { status: 503 });
   let resourceId: string | null = null;
   if (provider === 'whatsapp_business') {
     const rawResourceId = typeof body.resource_id === 'string' ? body.resource_id.trim() : '';
@@ -56,7 +57,7 @@ export async function POST(request: NextRequest) {
     state_hash: createHash('sha256').update(state).digest('hex'), user_id: ctx.user.id,
     provider, label, expires_at: new Date(Date.now() + 10 * 60_000).toISOString(), metadata: { return_to: returnTo, ...(resourceId ? { resource_id: resourceId } : {}), ...(projectId ? { project_id: projectId } : {}) },
   });
-  if (error) return NextResponse.json({ error: 'OAuth state storage is unavailable. Apply the integration OAuth migration and retry.' }, { status: 503 });
+  if (error) return NextResponse.json({ error: showTechnicalDetails ? 'OAuth state storage is unavailable. Apply the integration OAuth migration and retry.' : 'Connection setup is temporarily unavailable. Contact support to enable this service.' }, { status: 503 });
   const url = new URL(provider === 'github' ? 'https://github.com/login/oauth/authorize' : provider === 'vercel' ? 'https://vercel.com/oauth/authorize' : provider === 'meta' || provider === 'whatsapp_business' ? `https://www.facebook.com/${process.env.META_GRAPH_VERSION || 'v23.0'}/dialog/oauth` : 'https://accounts.google.com/o/oauth2/v2/auth');
   url.searchParams.set('client_id', clientId);
   url.searchParams.set('redirect_uri', redirectUri);
