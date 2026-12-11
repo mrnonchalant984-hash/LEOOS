@@ -43,8 +43,8 @@ test('saved chat teams support direct specialist routing and controlled membersh
   const runApi = await read('app/api/chat/workforce/[teamId]/run/route.ts');
   const widget = await read('components/LEOWidget.tsx');
 
-  assert.match(api, /body\.action === 'add_agent'/);
-  assert.match(api, /body\.action === 'remove_agent'/);
+  assert.match(api, /body\?\.action === 'add_agent'/);
+  assert.match(api, /body\?\.action === 'remove_agent'/);
   assert.match(api, /A team must keep at least one specialist/);
   assert.match(api, /at most five specialists/);
   assert.match(runApi, /requestedAgentIds/);
