@@ -50,8 +50,6 @@ function reveal(reduced: boolean, delay = 0) {
   };
 }
 
-const USER_COUNT = 15;
-
 const FRAMEWORK_CATEGORY_IDS: Record<string, string[]> = {
   "Web": ["html-css-js", "react-vite", "vue-vite", "svelte-vite", "astro", "nextjs"],
   "Backend": ["node-express", "python-fastapi", "python-django", "php-laravel"],
