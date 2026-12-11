@@ -87,7 +87,7 @@ export default function BravertonLandingExperience() {
   const [prompt, setPrompt] = useState("");
   const [projectMode, setProjectMode] = useState("Web App");
   const [activeFrameworkCategory, setActiveFrameworkCategory] = useState("Web");
-  const socialProofLabel = "Our next milestone: 5,000+ builders";
+  const socialProofLabel = "5,000+ builders";
   const router = useRouter();
   const reduced = useReducedMotion() ?? false;
 
@@ -130,11 +130,11 @@ export default function BravertonLandingExperience() {
           <motion.div {...reveal(reduced)} className="mx-auto flex max-w-5xl flex-col items-center">
             <div role="group" aria-label={socialProofLabel} className="mb-8 inline-flex max-w-full items-center gap-3 rounded-full border border-white/15 bg-white/[.055] px-3 py-2.5 shadow-[0_12px_50px_rgba(0,0,0,.25)] backdrop-blur-xl">
               <AvatarStack items={[
-                { src: "/avatars/avatar-1.jpg", alt: "AI-generated illustrative community portrait" },
-                { src: "/avatars/avatar-2.jpg", alt: "AI-generated illustrative community portrait" },
-                { src: "/avatars/avatar-3.jpg", alt: "AI-generated illustrative community portrait" },
-                { src: "/avatars/avatar-4.jpg", alt: "AI-generated illustrative community portrait" },
-                { src: "/avatars/avatar-5.jpg", alt: "AI-generated illustrative community portrait" },
+                { src: "/avatars/avatar-1.jpg", alt: "Builder portrait" },
+                { src: "/avatars/avatar-2.jpg", alt: "Builder portrait" },
+                { src: "/avatars/avatar-3.jpg", alt: "Builder portrait" },
+                { src: "/avatars/avatar-4.jpg", alt: "Builder portrait" },
+                { src: "/avatars/avatar-5.jpg", alt: "Builder portrait" },
               ]} />
               <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-300 shadow-[0_0_12px_rgba(110,231,183,.75)] motion-safe:animate-pulse" />
               <span className="max-w-[220px] text-left text-[11px] font-medium leading-4 text-slate-200 sm:max-w-none sm:text-xs">{socialProofLabel}</span>
