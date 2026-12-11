@@ -44,7 +44,7 @@ export function getSafeFallbackModels(
   candidates.push(...canonical.map(model => `google/${model}`));
   if (configured('groq')) candidates.push(...groqFallbacks);
   if (configuredFallback) candidates.push(configuredFallback);
-  const seen = new Set([primary.model]);
+  const seen = new Set([primary.model, `${primary.provider}/${primary.model}`]);
   return candidates.flatMap(candidate => {
     try {
       const fallback = resolveModel(candidate);
