@@ -76,7 +76,8 @@ export async function POST(request: NextRequest, context: { params: Promise<{ te
   if (agentsError || !agents?.length) return NextResponse.json({ error: 'The team has no available specialists.' }, { status: 409 });
 
   const body = await request.json().catch(() => ({}));
-  const task = typeof body?.task === 'string' ? body.task.trim() : team.objective;
+  const taskWasProvided = typeof body?.task === 'string';
+  const task = taskWasProvided ? body.task.trim() : team.objective;
   if (!task || task.length > 8000) return NextResponse.json({ error: 'A team task up to 8,000 characters is required.' }, { status: 400 });
   const requestedAgentIds = Array.isArray(body?.agent_ids) ? body.agent_ids : null;
   if (requestedAgentIds && (!requestedAgentIds.length || requestedAgentIds.length > 5 || requestedAgentIds.some((id: unknown) => typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)))) {
@@ -141,6 +142,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ te
       const { data: chat, error: chatReadError } = await db.from('chats_v2').select('messages').eq('id', team.session_id).eq('user_id', profile.user.id).maybeSingle();
       if (chatReadError || !chat) throw new Error('The final team result could not be attached to its conversation.');
       const history = Array.isArray(chat.messages) ? chat.messages.filter((item: unknown) => item && typeof item === 'object') : [];
+      if (taskWasProvided) history.push({ role: 'user', content: task });
       history.push({ role: 'assistant', content: summary });
       const { error: chatWriteError } = await db.from('chats_v2').update({ messages: history.slice(-100), updated_at: new Date().toISOString() }).eq('id', team.session_id).eq('user_id', profile.user.id);
       if (chatWriteError) throw new Error('The final team result could not be saved to the conversation.');
