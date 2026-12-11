@@ -257,16 +257,30 @@ export async function generateTextWithTools(
         },
       }), request.signal);
     } catch (providerError) {
-      if (!executionState.toolResults.length || continuationRetried || request.signal?.aborted) throw providerError;
+      if (continuationRetried || request.signal?.aborted) throw providerError;
       continuationRetried = true;
-      const recovery = await withProviderError('google', resolved.model, () => client.models.generateContent({
+      if (executionState.toolResults.length) {
+        const recovery = await withProviderError('google', resolved.model, () => client.models.generateContent({
+          model: resolved.model,
+          contents: [...contents, { role: 'user', parts: [{ text: 'Write a concise, friendly answer using only the work and results already recorded above. Do not call tools or repeat any actions.' }] }],
+          config: { maxOutputTokens: Math.min(maxOutputTokens, 4096), temperature: 0.2, ...(request.signal ? { abortSignal: request.signal } : {}), ...(system ? { systemInstruction: system } : {}) },
+        }), request.signal);
+        addUsage(recovery);
+        finalText = (recovery.text || recovery.candidates?.[0]?.content?.parts?.filter(part => typeof part.text === 'string').map(part => part.text || '').join('') || '').trim();
+        break;
+      }
+      response = await withProviderError('google', resolved.model, () => client.models.generateContent({
         model: resolved.model,
-        contents: [...contents, { role: 'user', parts: [{ text: 'Write a concise, friendly answer using only the work and results already recorded above. Do not call tools or repeat any actions.' }] }],
-        config: { maxOutputTokens: Math.min(maxOutputTokens, 4096), temperature: 0.2, ...(request.signal ? { abortSignal: request.signal } : {}), ...(system ? { systemInstruction: system } : {}) },
+        contents,
+        config: {
+          maxOutputTokens,
+          temperature,
+          ...(request.signal ? { abortSignal: request.signal } : {}),
+          ...(system ? { systemInstruction: system } : {}),
+          tools: [{ functionDeclarations: definitions }],
+          ...(request.requiredToolName ? { toolConfig: { functionCallingConfig: { mode: FunctionCallingConfigMode.ANY, allowedFunctionNames: [request.requiredToolName] } } } : {}),
+        },
       }), request.signal);
-      addUsage(recovery);
-      finalText = (recovery.text || recovery.candidates?.[0]?.content?.parts?.filter(part => typeof part.text === 'string').map(part => part.text || '').join('') || '').trim();
-      break;
     }
     addUsage(response);
     const candidate = response.candidates?.[0];
