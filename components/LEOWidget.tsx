@@ -2584,8 +2584,8 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             </div>
             <div className="mt-3 flex items-center gap-2 border-t border-white/[.07] pt-2">
               <AgentFaceAvatar seed="bram-supervisor" name="Bram" size={30}/>
-              <div className="min-w-0 flex-1"><p className="text-[10px] font-semibold text-zinc-200">Bram</p><p className="text-[9px] text-zinc-500">Team supervisor · coordinates specialist work</p></div>
-              <span className="text-[9px] text-sky-300">Supervising</span>
+              <div className="min-w-0 flex-1"><p className="text-[10px] font-semibold text-zinc-200">Bram</p><p className="text-[9px] text-zinc-500">Team lead · ready to coordinate specialist work</p></div>
+              <span className="text-[9px] text-sky-300">Ready</span>
             </div>
           </section>}
           {m.role === "assistant"
