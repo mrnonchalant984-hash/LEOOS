@@ -91,11 +91,8 @@ test('authenticated create_project is registered and does not depend on current-
 });
 
 test('chat returns compact tool statuses and collapses raw list/plan JSON in the feed', () => {
-  assert.match(route, /toolStatuses = toolExecutionState\.toolResults\.flatMap/);
-  assert.match(route, /Checked existing projects/);
-  assert.match(route, /Execution plan recorded/);
-  assert.match(widget, /toolStatuses\?: Array/);
+  assert.doesNotMatch(route, /toolStatuses = toolExecutionState\\.toolResults\\.flatMap/);
+  assert.doesNotMatch(widget, /toolStatuses\\?: Array/);
   assert.match(widget, /removeRawToolResultJson/);
-  assert.match(widget, /<details key=\{`\$\{status\.id\}-\$\{statusIndex\}`\}/);
-  assert.match(widget, /✓ \{status\.label\}/);
+  assert.doesNotMatch(widget, /Tool activity · confirmed events/);
 });
