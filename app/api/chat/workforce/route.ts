@@ -59,14 +59,15 @@ export async function GET(request: NextRequest) {
   for (const run of runs || []) if (!latestRuns.has(run.team_id)) latestRuns.set(run.team_id, run);
   const runIds = [...latestRuns.values()].map(run => run.id);
   const { data: events, error: eventsError } = runIds.length
-    ? await db.from('bram_chat_workforce_run_events').select('run_id,agent_id,event_type,payload')
-      .eq('user_id', context.user.id).in('run_id', runIds).eq('event_type', 'agent_completed').limit(40)
+    ? await db.from('bram_chat_workforce_run_events').select('id,run_id,agent_id,event_type,message,payload,created_at')
+      .eq('user_id', context.user.id).in('run_id', runIds).order('created_at', { ascending: true }).limit(80)
     : { data: [], error: null };
   if (eventsError) return NextResponse.json({ error: 'Saved team results could not be loaded.' }, { status: 503 });
   return NextResponse.json({
     teams: (teams || []).map(team => {
       const run = latestRuns.get(team.id);
-      const outputs = (events || []).filter(event => event.run_id === run?.id).map(event => {
+      const teamEvents = (events || []).filter(event => event.run_id === run?.id);
+      const outputs = teamEvents.filter(event => event.event_type === 'agent_completed').map(event => {
         const agent = (agents || []).find(item => item.id === event.agent_id);
         const output = event.payload && typeof event.payload === 'object' && typeof (event.payload as Record<string, unknown>).output === 'string'
           ? String((event.payload as Record<string, unknown>).output) : '';
@@ -76,6 +77,7 @@ export async function GET(request: NextRequest) {
         ...team,
         runStatus: run?.status === 'running' ? 'working' : run?.status === 'completed' ? 'completed' : run?.status === 'failed' ? 'failed' : 'idle',
         outputs,
+        events: teamEvents.map(event => ({ id: event.id, event_type: event.event_type, message: event.message, created_at: event.created_at })),
         agents: (agents || []).filter(agent => agent.team_id === team.id),
       };
     }),
