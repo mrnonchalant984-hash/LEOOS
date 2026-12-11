@@ -248,7 +248,7 @@ test('Bram receives authoritative website, pricing, entitlement and hosting know
   assert.match(route, /PUBLIC_PAID_PLAN_KEYS\.map/);
   assert.match(route, /BILLING_PERIODS\.map/);
   assert.match(route, /monthlyBuilds:|limits: plan\.limits/);
-  assert.match(route, /pricingUrl: SITE_ORIGIN \+ "\\/pricing"/);
+  assert.ok(route.includes('pricingUrl: SITE_ORIGIN + "/pricing"'));
   assert.match(route, /90-day hosting trial/);
   assert.match(route, /live account data instead of assuming/);
   assert.match(prompt, /AUTHORITATIVE BRAVERTON PRODUCT KNOWLEDGE/);
