@@ -24,7 +24,7 @@ function AvatarCircle({ item, index, mobileCount }: { item: AvatarStackItem; ind
 
 export function AvatarStack({ items, mobileCount = 3, desktopCount = 4 }: { items: AvatarStackItem[]; mobileCount?: number; desktopCount?: number }) {
   return (
-    <span role="group" className="inline-flex shrink-0 items-center" aria-label={String(Math.min(items.length, desktopCount)) + " builder avatars"}>
+    <span role="group" className="inline-flex shrink-0 items-center" aria-label="Braverton builder avatars">
       {items.slice(0, desktopCount).map((item, index) => <span key={item.src} className={index === 0 ? "" : "-ml-2.5"}><AvatarCircle item={item} index={index} mobileCount={mobileCount} /></span>)}
       <span aria-hidden="true" className="-ml-2.5 inline-grid h-8 w-8 shrink-0 place-items-center rounded-full border-2 border-[#080b18] bg-[#17223a] text-[11px] font-semibold text-slate-200 ring-1 ring-white/10">+</span>
     </span>
