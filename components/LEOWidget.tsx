@@ -1112,7 +1112,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       const t = await token();
       const imageIntent = /\b(generate|create|make|draw)\b.{0,40}\b(image|picture|illustration|visual)\b/i.test(next);
       const repositoryIntent = /\b(github|git\s?hub|repository|repo)\b/i.test(next);
-      const teamCreationIntent = /\\b(?:create|build|assemble|form|put together|set up)\\b.{0,100}\\b(?:team|group|crew|squad|specialists|bots|agents|teammates|workforce)\\b|\\b(?:i need|i want|give me)\\b.{0,80}\\b(?:a team|a group|specialists|multiple agents|bots working together)\\b/i.test(next);
+      const teamCreationIntent = /\b(?:create|build|assemble|form|put together|set up)\b.{0,100}\b(?:team|group|crew|squad|specialists|bots|agents|teammates|workforce)\b|\b(?:i need|i want|give me)\b.{0,80}\b(?:a team|a group|specialists|multiple agents|bots working together)\b/i.test(next);
       const shouldStream = workspaceMode !== "work" && !workProject && !selectedPreviewElement && effectiveMode === "normal" && !attachedTool && !attachedAgent && !buildIntent && !imageIntent && !repositoryIntent && !forceWebSearch && !attachedDocuments.length && !attachedImages.length && !isCurrentResearchRequest(next) && !teamCreationIntent;
       if (shouldStream) {
         const aborter = new AbortController();
