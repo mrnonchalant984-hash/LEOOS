@@ -156,7 +156,7 @@ export async function POST(request: NextRequest) {
     if ((currentAgents || []).length >= MAX_AGENTS) return NextResponse.json({ error: 'A team can contain at most five specialists.' }, { status: 409 });
     const requestText = typeof body.message === 'string' ? body.message.trim() : '';
     if (!requestText || requestText.length > 3000) return NextResponse.json({ error: 'Describe the specialist you want to add.' }, { status: 400 });
-    let generated: Awaited<ReturnType<typeof generateText>>;
+    let draft: AgentDraft;
     try {
       const generated = await generateText({
         model: getDefaultTextModel(), maxOutputTokens: 900, temperature: 0.45,
@@ -168,8 +168,8 @@ export async function POST(request: NextRequest) {
     } catch (error) {
       console.error('Bram specialist addition failed:', error);
       return NextResponse.json({ error: 'Bram could not design the additional specialist right now.' }, { status: 503 });
+      draft = parseSingleAgentDraft(generated.text);
     }
-    const draft = parseSingleAgentDraft(generated.text);
     const avatarSeed = `${team.id.slice(0, 8)}-${Date.now().toString(36)}`;
     const { data: added, error: insertError } = await db.from('bram_chat_workforce_agents')
       .insert({ team_id: team.id, user_id: context.user.id, ...draft, avatar_seed: avatarSeed })
