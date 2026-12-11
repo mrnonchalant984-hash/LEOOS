@@ -633,6 +633,13 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
   const chatScrollRef = useRef<HTMLDivElement | null>(null);
   const chatPinnedToBottom = useRef(true);
   const [showJumpToLatest, setShowJumpToLatest] = useState(false);
+  useEffect(() => {
+    const textarea = document.getElementById("bram-message-input") as HTMLTextAreaElement | null;
+    if (!textarea) return;
+    textarea.style.height = "auto";
+    textarea.style.height = Math.min(textarea.scrollHeight, 180) + "px";
+  }, [input]);
+
   const [replacingImageId, setReplacingImageId] = useState<string | null>(null);
   useEffect(() => {
     chatPinnedToBottom.current = true;
