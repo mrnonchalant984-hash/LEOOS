@@ -223,8 +223,21 @@ function friendlyToolActivityLabel(toolName: string, completed = false) {
   if (/github.*connect|connect.*github/.test(name)) return completed ? "GitHub connected" : "Connecting GitHub";
   if (/web|research|search|browser/.test(name)) return completed ? "Web searched" : "Researching web…";
   if (["create_project", "save_project_files", "create_project_preview"].includes(name)) {
-    return completed ? "Project operation completed" : "Preparing project operation…";
+    return completed ? "Project created" : "Creating project";
   }
+  const githubActivity: Record<string, [string, string]> = {
+    github_list_repositories: ["Inspecting authorized repositories", "Repositories inspected"],
+    github_repository_tree: ["Inspecting repository files", "Repository files inspected"],
+    github_read_file: ["Reading source file", "Source file read"],
+    github_create_branch: ["Creating working branch", "Working branch created"],
+    github_apply_changes: ["Updating repository files", "Repository files updated"],
+    github_commit_files: ["Committing repository changes", "Repository changes committed"],
+    github_actions_runs: ["Checking GitHub Actions", "GitHub Actions checked"],
+    github_commit_diff: ["Reviewing commit diff", "Commit diff reviewed"],
+    github_pull_requests: ["Reviewing pull requests", "Pull requests reviewed"],
+    github_create_pull_request: ["Creating pull request", "Pull request created"],
+  };
+  if (githubActivity[name]) return githubActivity[name][completed ? 1 : 0];
   if (/image/.test(name)) return completed ? "Image generated" : "Generating image…";
   if (/preview|build/.test(name)) return completed ? "Task completed" : "Working…";
   if (/github|repository/.test(name)) return completed ? "Project updated" : "Updating project…";
