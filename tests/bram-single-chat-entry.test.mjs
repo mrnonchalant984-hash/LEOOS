@@ -114,3 +114,21 @@ test('MCP create_agent accepts instructions, goal, or description as its prompt'
   assert.match(server, /const instructionCandidates = \[instructions, goal, description\]/);
   assert.match(server, /const normalizedInstructions = suppliedInstructions\.length >= 30/);
 });
+
+test('assistant chat hides tool payloads and exposes only a friendly retry for failed turns', async () => {
+  const widget = await read('components/LEOWidget.tsx');
+  const route = await read('app/api/chat/route.ts');
+  const provider = await read('lib/ai/provider-registry.ts');
+
+  assert.doesNotMatch(widget, /Tool activity · confirmed events/);
+  assert.doesNotMatch(widget, /m\.toolStatuses/);
+  assert.doesNotMatch(widget, /partial_results/);
+  assert.match(widget, /That took a bit too much detail at once—tap Try again/);
+  assert.match(widget, /Try again/);
+  assert.match(widget, /partialResponseRef\.current/);
+  assert.doesNotMatch(route, /partial_results:/);
+  assert.doesNotMatch(route, /Bram could not finish the final response\. These tool results were preserved/);
+  assert.match(provider, /Continue the response from exactly where it stopped/);
+  assert.match(provider, /continuationRetried/);
+  assert.match(provider, /Do not call tools or repeat any actions/);
+});
