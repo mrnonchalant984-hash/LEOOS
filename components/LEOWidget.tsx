@@ -1131,7 +1131,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       const repositoryIntent = /\b(github|git\s?hub|repository|repo)\b/i.test(next);
       const teamCreationIntent = /\b(?:create|build|assemble|form|put together|set up)\b.{0,100}\b(?:team|group|crew|squad|specialists|bots|agents|teammates|workforce)\b|\b(?:i need|i want|give me)\b.{0,80}\b(?:a team|a group|specialists|multiple agents|bots working together)\b/i.test(next);
       const activeWorkforce = [...messages].reverse().find(item => item.workforceCard)?.workforceCard;
-        const mentionMatch = next.match(/(?:^|\\s)@([a-z0-9_-]+)/i);
+        const mentionMatch = next.match(/(?:^|\s)@([a-z0-9_-]+)/i);
         const mentionText = mentionMatch?.[1] || '';
         const mentionAt = mentionMatch ? (mentionMatch.index || 0) + mentionMatch[0].lastIndexOf('@') : -1;
         const mentionRemainder = mentionAt >= 0 ? next.slice(mentionAt + 1) : '';
@@ -2390,7 +2390,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             setSkillSlashOpen(Boolean(slash));
             setSkillSlashQuery(slash?.[1] || "");
             event.currentTarget.style.height = "auto";
-            event.currentTarget.style.height = Math.min(event.currentTarget.scrollHeight, 192) + "px";
+            event.currentTarget.style.height = Math.min(event.currentTarget.scrollHeight, 180) + "px";
           }}
           onKeyDown={(event) => {
             if (event.key === "Escape" && skillSlashOpen) { event.preventDefault(); setSkillSlashOpen(false); return; }
