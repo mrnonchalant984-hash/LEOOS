@@ -99,10 +99,12 @@ export async function POST(request: NextRequest, context: { params: Promise<{ te
   const outputs: Array<{ agent_id: string; name: string; role: string; output: string; status: 'completed' | 'failed' }> = [];
   const handoffNotes: string[] = [];
   try {
-    await db.from('bram_chat_workforce_teams').update({ status: 'active', updated_at: new Date().toISOString() }).eq('id', team.id).eq('user_id', profile.user.id);
+    const activateTeam = await db.from('bram_chat_workforce_teams').update({ status: 'active', updated_at: new Date().toISOString() }).eq('id', team.id).eq('user_id', profile.user.id).select('id').maybeSingle();
+    if (activateTeam.error || !activateTeam.data) throw new Error('The team could not enter its active state.');
     await addEvent(db, { runId: run.id, teamId: team.id, userId: profile.user.id, eventType: 'team_started', message: `Bram has started ${team.name} and is coordinating ${selectedAgents.length} specialists.` });
     for (const agent of selectedAgents) {
-      await db.from('bram_chat_workforce_agents').update({ status: 'working', updated_at: new Date().toISOString() }).eq('id', agent.id).eq('user_id', profile.user.id);
+      const activateAgent = await db.from('bram_chat_workforce_agents').update({ status: 'working', updated_at: new Date().toISOString() }).eq('id', agent.id).eq('user_id', profile.user.id).select('id').maybeSingle();
+      if (activateAgent.error || !activateAgent.data) throw new Error(`Could not mark ${agent.name} as active.`);
       await addEvent(db, { runId: run.id, teamId: team.id, userId: profile.user.id, agentId: agent.id, eventType: 'agent_started', message: `${agent.name} started work: ${agent.role}.` });
       try {
         const useWeb = (agent.capabilities || []).some(value => /web|research|search|source|news/i.test(value)) || /research|analyst|fact.?check/i.test(agent.role);
@@ -118,7 +120,8 @@ export async function POST(request: NextRequest, context: { params: Promise<{ te
         if (!output.trim()) throw new Error('The specialist returned an empty result.');
         handoffNotes.push(`### ${agent.name} — ${agent.role}\n${output}`);
         outputs.push({ agent_id: agent.id, name: agent.name, role: agent.role, output, status: 'completed' });
-        await db.from('bram_chat_workforce_agents').update({ status: 'completed', updated_at: new Date().toISOString() }).eq('id', agent.id).eq('user_id', profile.user.id);
+        const finishAgent = await db.from('bram_chat_workforce_agents').update({ status: 'completed', updated_at: new Date().toISOString() }).eq('id', agent.id).eq('user_id', profile.user.id).select('id').maybeSingle();
+        if (finishAgent.error || !finishAgent.data) throw new Error(`Could not save ${agent.name}'s completed status.`);
         await addEvent(db, { runId: run.id, teamId: team.id, userId: profile.user.id, agentId: agent.id, eventType: 'agent_completed', message: `${agent.name} completed their contribution.`, payload: { output } });
       } catch (error) {
         const message = error instanceof Error ? error.message.slice(0, 500) : 'Specialist execution failed.';
@@ -148,14 +151,19 @@ export async function POST(request: NextRequest, context: { params: Promise<{ te
       if (chatWriteError) throw new Error('The final team result could not be saved to the conversation.');
     }
     const finalStatus = successful.length > 0 ? 'completed' : 'failed';
-    await db.from('bram_chat_workforce_runs').update({ status: finalStatus, summary, completed_at: new Date().toISOString() }).eq('id', run.id).eq('user_id', profile.user.id);
-    await db.from('bram_chat_workforce_teams').update({ status: finalStatus === 'completed' ? 'completed' : 'ready', updated_at: new Date().toISOString() }).eq('id', team.id).eq('user_id', profile.user.id);
+    const finishRun = await db.from('bram_chat_workforce_runs').update({ status: finalStatus, summary, completed_at: new Date().toISOString() }).eq('id', run.id).eq('user_id', profile.user.id).select('id').maybeSingle();
+    if (finishRun.error || !finishRun.data) throw new Error('The completed team run could not be persisted.');
+    const finishTeam = await db.from('bram_chat_workforce_teams').update({ status: finalStatus === 'completed' ? 'completed' : 'ready', updated_at: new Date().toISOString() }).eq('id', team.id).eq('user_id', profile.user.id).select('id').maybeSingle();
+    if (finishTeam.error || !finishTeam.data) throw new Error('The completed team status could not be persisted.');
     await addEvent(db, { runId: run.id, teamId: team.id, userId: profile.user.id, eventType: 'team_completed', message: 'Bram has reviewed the specialist contributions and prepared the coordinated result.', payload: { summary, outputs } });
     return NextResponse.json({ run_id: run.id, status: finalStatus, summary, outputs });
   } catch (error) {
     const message = error instanceof Error ? error.message.slice(0, 800) : 'Team execution failed.';
-    await db.from('bram_chat_workforce_runs').update({ status: 'failed', error: message, completed_at: new Date().toISOString() }).eq('id', run.id).eq('user_id', profile.user.id);
-    await db.from('bram_chat_workforce_teams').update({ status: 'ready', updated_at: new Date().toISOString() }).eq('id', team.id).eq('user_id', profile.user.id);
+    await Promise.all([
+      db.from('bram_chat_workforce_runs').update({ status: 'failed', error: message, completed_at: new Date().toISOString() }).eq('id', run.id).eq('user_id', profile.user.id),
+      db.from('bram_chat_workforce_teams').update({ status: 'ready', updated_at: new Date().toISOString() }).eq('id', team.id).eq('user_id', profile.user.id),
+      db.from('bram_chat_workforce_agents').update({ status: 'failed', updated_at: new Date().toISOString() }).eq('team_id', team.id).eq('user_id', profile.user.id).eq('status', 'working'),
+    ]);
     await addEvent(db, { runId: run.id, teamId: team.id, userId: profile.user.id, eventType: 'team_failed', message: 'Bram could not complete the team run.', payload: { error: message } }).catch(() => undefined);
     return NextResponse.json({ error: message, outputs }, { status: 503 });
   }
