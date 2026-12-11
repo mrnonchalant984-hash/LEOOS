@@ -1233,7 +1233,10 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             if (!workforceResponse.ok || !workforceData.team) {
               throw new Error(workforceData.error || "Bram could not create the requested team.");
             }
-            const createdTeam = workforceData.team as NonNullable<Msg["workforceCard"]>;
+            if (typeof workforceData.team.id !== "string" || !workforceData.team.id) {
+              throw new Error("Bram created a team response without a valid team ID.");
+            }
+            const createdTeam = { ...workforceData.team, id: workforceData.team.id } as NonNullable<Msg["workforceCard"]>;
             targetTeam = createdTeam;
             setMessages(current => [...current, {
               role: "assistant",
