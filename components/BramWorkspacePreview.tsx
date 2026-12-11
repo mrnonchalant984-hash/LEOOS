@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createBrowserClient } from '@supabase/ssr';
-import { ExternalLink, FlaskConical, History, Monitor, RefreshCw, Smartphone } from 'lucide-react';
+import { ExternalLink, FlaskConical, History, Monitor, RefreshCw, Smartphone, Tablet } from 'lucide-react';
 
 type SelectedElement = { selector: string; tag: string; id: string; classes: string; text: string; color: string; backgroundColor: string; fontSize: string; fontFamily: string; margin: string; padding: string };
 type BrowserHistoryRow = { id: string; status: string; task_summary: string; created_at: string; result: { summary?: string; assertions?: { total: number; passed: number; failed: number }; diagnostics?: { console_errors?: unknown[]; page_errors?: unknown[]; http_errors?: unknown[] } } | null; screenshot: { url: string; created_at: string } | null; steps: Array<{ step: number; action: string; status: string; url: string; title?: string }>; project_id: string | null };
@@ -36,7 +36,7 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
   const [editImageUrl, setEditImageUrl] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [viewport, setViewport] = useState<'desktop' | 'mobile'>('desktop');
+  const [viewport, setViewport] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
   const [shareUrl, setShareUrl] = useState('');
   const [shareBusy, setShareBusy] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -413,6 +413,7 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
         <div className="flex items-center gap-1">
           <button type="button" onClick={() => setViewport('desktop')} aria-pressed={viewport === 'desktop'} aria-label="Desktop preview" className={'rounded-lg p-2 ' + (viewport === 'desktop' ? 'bg-slate-100' : 'text-slate-400')}><Monitor size={15}/></button>
           <button type="button" onClick={() => setViewport('mobile')} aria-pressed={viewport === 'mobile'} aria-label="Mobile preview" className={'rounded-lg p-2 ' + (viewport === 'mobile' ? 'bg-slate-100' : 'text-slate-400')}><Smartphone size={15}/></button>
+          <button type="button" onClick={() => setViewport('tablet')} aria-pressed={viewport === 'tablet'} aria-label="Tablet preview" className={'rounded-lg p-2 ' + (viewport === 'tablet' ? 'bg-slate-100' : 'text-slate-400')}><Tablet size={15}/></button>
           <button type="button" onClick={() => void loadHistory()} disabled={historyBusy} aria-label="Workspace version history" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 disabled:opacity-50"><History size={15}/></button>
           <button type="button" onClick={() => { const next = !browserHistoryOpen; setBrowserHistoryOpen(next); if (next) void loadBrowserHistory(); }} disabled={browserHistoryBusy} aria-label="Browser test history" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 disabled:opacity-50"><FlaskConical size={15}/></button>
           <button type="button" onClick={() => void refresh().catch(cause => setError(cause instanceof Error ? cause.message : 'Preview status could not be loaded.'))} aria-label="Refresh preview status" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><RefreshCw size={15}/></button>
@@ -471,7 +472,7 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
       {shareUrl && <div className="border-b border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-950"><span className="font-semibold">Share link created:</span> <a className="break-all underline" href={shareUrl} target="_blank" rel="noreferrer">{shareUrl}</a></div>}
       <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-3 sm:p-4">
         {url ? (
-          <div className={'h-full min-h-[180px] overflow-hidden rounded-xl border border-slate-300 bg-white shadow-lg ' + (viewport === 'mobile' ? 'w-[390px] max-w-full' : 'w-full')}>
+          <div className={'h-full min-h-[180px] overflow-hidden rounded-xl border border-slate-300 bg-white shadow-lg ' + (viewport === 'mobile' ? 'w-[390px] max-w-full' : viewport === 'tablet' ? 'w-[768px] max-w-full' : 'w-full')}>
             <iframe ref={iframeRef} title={projectName + ' live preview'} src={url} loading="lazy" onLoad={() => void sendPreviewDataCapability()} sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" className="h-full min-h-[180px] w-full bg-white"/>
           </div>
         ) : (
