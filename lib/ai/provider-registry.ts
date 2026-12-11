@@ -144,12 +144,186 @@ async function executeProviderTool(
   }
 }
 
+
+type GroqChatMessage = { role: 'system' | 'user' | 'assistant' | 'tool'; content: string | null; tool_call_id?: string; tool_calls?: Array<{ id: string; type: 'function'; function: { name: string; arguments: string } }> };
+type GroqChatResponse = {
+  choices?: Array<{ message?: { content?: string | null; tool_calls?: Array<{ id: string; function?: { name?: string; arguments?: string } }> } }>;
+  usage?: { prompt_tokens?: number; completion_tokens?: number };
+};
+
+function groqMessages(messages: ModelMessage[]): GroqChatMessage[] {
+  return messages.map(message => ({
+    role: message.role === 'developer' ? 'system' : message.role,
+    content: message.content,
+  }));
+}
+
+async function groqChatCompletion(
+  model: string,
+  messages: GroqChatMessage[],
+  options: { maxOutputTokens: number; temperature: number; reasoning?: TextGenerationRequest['reasoning']; tools?: AssistantTool[]; requiredToolName?: string },
+  signal?: AbortSignal,
+): Promise<GroqChatResponse> {
+  const apiKey = process.env.GROQ_API_KEY?.trim();
+  if (!apiKey) throw new ModelProviderError('Groq fallback is not configured. Set GROQ_API_KEY on the server.', 503);
+  try {
+    const response = await retryProviderRequest(async () => {
+      const result = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+        signal,
+        body: JSON.stringify({
+          model,
+          messages,
+          max_completion_tokens: options.maxOutputTokens,
+          temperature: options.temperature,
+          ...(options.reasoning ? { reasoning_effort: options.reasoning.effort } : {}),
+          ...(options.tools?.length ? {
+            tools: options.tools.map(tool => ({ type: 'function', function: { name: tool.name, description: tool.description, parameters: tool.inputSchema } })),
+            tool_choice: options.requiredToolName
+              ? { type: 'function', function: { name: options.requiredToolName } }
+              : 'auto',
+          } : {}),
+        }),
+      });
+      const payload = await result.json().catch(() => ({})) as GroqChatResponse & { error?: { message?: string } };
+      if (!result.ok) {
+        throw new ModelProviderError(`Groq model ${model} ${payload.error?.message || 'request failed'} (HTTP ${result.status}).`, result.status);
+      }
+      return payload;
+    }, { signal, maxAttempts: 2, baseDelayMs: 400, maxDelayMs: 1_800 });
+    recordModelHealth(model, true);
+    return response;
+  } catch (error) {
+    const candidate = error && typeof error === 'object' ? error as { status?: unknown; statusCode?: unknown } : {};
+    const status = error instanceof ModelProviderError ? error.statusCode
+      : typeof candidate.status === 'number' ? candidate.status
+        : typeof candidate.statusCode === 'number' ? candidate.statusCode : 502;
+    const safeStatus = status >= 400 && status <= 599 ? status : 502;
+    recordModelHealth(model, false, safeStatus);
+    if (error instanceof ModelProviderError) throw error;
+    throw new ModelProviderError(`Groq model ${model} could not complete the request (HTTP ${safeStatus}).`, safeStatus);
+  }
+}
+
+function groqUsage(response: GroqChatResponse) {
+  return normalizeUsage(response.usage?.prompt_tokens, response.usage?.completion_tokens);
+}
+
+async function generateGroqText(request: TextGenerationRequest, model: string): Promise<TextGenerationResult> {
+  if (request.images?.length) throw new ModelProviderError('The selected Groq fallback does not support image attachments. Retry with a text-only request.', 400);
+  if (request.webSearch) throw new ModelProviderError('Live web search is not available on the Groq fallback route.', 400);
+  const maxOutputTokens = Math.max(64, Math.min(20_000, Math.trunc(request.maxOutputTokens || 1200)));
+  const temperature = Math.max(0, Math.min(2, request.temperature ?? 0.3));
+  const system = request.messages.filter(message => message.role === 'system' || message.role === 'developer').map(message => message.content).join('\\n\\n');
+  const messages = groqMessages(request.messages);
+  if (system && !messages.some(message => message.role === 'system')) messages.unshift({ role: 'system', content: system });
+  const response = await groqChatCompletion(model, messages, { maxOutputTokens, temperature, reasoning: request.reasoning }, request.signal);
+  const text = (response.choices?.[0]?.message?.content || '').trim();
+  if (!text) throw new ModelProviderError(`Groq model ${model} returned an empty response.`, 502);
+  return { text, model, provider: 'groq', usage: groqUsage(response), toolCalls: [] };
+}
+
+async function generateGroqTextWithTools(
+  request: TextGenerationRequest & { tools: AssistantTool[]; executeTool: AssistantToolExecutor; maxToolCalls?: number; requiredToolName?: string },
+  model: string,
+): Promise<TextGenerationResult> {
+  if (!request.tools.length) return generateGroqText(request, model);
+  if (request.images?.length) throw new ModelProviderError('The selected Groq fallback does not support image attachments. Retry with a text-only request.', 400);
+  if (request.webSearch) throw new ModelProviderError('Live web search is not available on the Groq fallback route.', 400);
+  if (request.requiredToolName && !request.tools.some(tool => tool.name === request.requiredToolName)) {
+    throw new ModelProviderError('The selected tool is not available for this request.', 400);
+  }
+  const executionState = request.executionState || createToolExecutionState('untracked');
+  const messages: GroqChatMessage[] = groqMessages(request.messages);
+  const system = request.messages.filter(message => message.role === 'system' || message.role === 'developer').map(message => message.content).join('\\n\\n');
+  if (system && !messages.some(message => message.role === 'system')) messages.unshift({ role: 'system', content: system });
+  const maxOutputTokens = Math.max(64, Math.min(20_000, Math.trunc(request.maxOutputTokens || 1200)));
+  const temperature = Math.max(0, Math.min(2, request.temperature ?? 0.3));
+  const maxTurns = Math.max(1, Math.min(3, Math.trunc(request.maxToolTurns || 3)));
+  const maxCalls = Math.max(1, Math.min(8, Math.trunc(request.maxToolCalls || 6)));
+  const toolCalls: Array<{ name: string; success: boolean }> = executionState.toolResults.map(result => ({ name: result.tool_name, success: result.success }));
+  let finalText = '';
+  let usageInput = 0;
+  let usageOutput = 0;
+  let usageReported = false;
+  const persist = async (phase: string) => {
+    executionState.conversation = messages;
+    if (request.persistCheckpoint) await request.persistCheckpoint({
+      version: 1, phase, conversation: messages, toolResults: executionState.toolResults.slice(-40),
+      pendingToolCalls: executionState.pendingToolCalls, providerCalls: executionState.providerCalls,
+      toolCallCount: executionState.toolCallCount,
+    });
+  };
+  for (let turn = 0; turn < maxTurns; turn += 1) {
+    if (!consumeProviderCall(executionState, 8)) throw new ModelProviderError('Bram reached the bounded provider-continuation limit. Completed tool results were preserved.', 503);
+    const response = await groqChatCompletion(model, messages, {
+      maxOutputTokens, temperature, reasoning: request.reasoning,
+      tools: request.tools,
+      requiredToolName: request.requiredToolName && toolCalls.length === 0 ? request.requiredToolName : undefined,
+    }, request.signal);
+    if (response.usage) {
+      usageReported = true;
+      usageInput += response.usage.prompt_tokens || 0;
+      usageOutput += response.usage.completion_tokens || 0;
+    }
+    const assistant = response.choices?.[0]?.message;
+    const calls = assistant?.tool_calls || [];
+    if (!calls.length) {
+      finalText = (assistant?.content || '').trim();
+      break;
+    }
+    messages.push({ role: 'assistant', content: assistant?.content || null, tool_calls: calls.map(call => ({
+      id: call.id, type: 'function' as const, function: { name: call.function?.name || '', arguments: call.function?.arguments || '{}' },
+    })) } as unknown as GroqChatMessage);
+    executionState.pendingToolCalls = calls.map(call => {
+      let args: Record<string, unknown> = {};
+      try {
+        const parsed = JSON.parse(call.function?.arguments || '{}');
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) args = parsed;
+      } catch { /* Invalid JSON becomes an empty object and is rejected by tool validation. */ }
+      const name = call.function?.name || '';
+      return { id: call.id, name, args, retrySafe: name === 'web_research' || /(?:^|_)(?:get|list|read|search|inspect|fetch|check|lookup|find|view|load|query|compare)(?:_|$)/i.test(name), status: 'pending' as const };
+    });
+    await persist('tool_calls_received');
+    for (const pending of [...executionState.pendingToolCalls]) {
+      pending.status = 'running';
+      await persist('tool_running');
+      const result = await executeProviderTool(pending.name, pending.args, request.tools, request.executeTool, request.signal, executionState, maxCalls);
+      toolCalls.push({ name: pending.name, success: !result.isError });
+      messages.push({ role: 'tool', tool_call_id: pending.id || '', content: result.text.slice(0, 12_000) });
+      executionState.pendingToolCalls.shift();
+      await persist('tool_result_saved');
+    }
+    await persist('tool_turn_recovered');
+  }
+  if (request.requiredToolName && !executionState.toolResults.some(result => result.tool_name === request.requiredToolName && result.success)) {
+    throw new ModelProviderError('The selected tool was not called successfully. Retry or choose another approved tool.', 502);
+  }
+  if (!finalText && executionState.toolResults.length) {
+    if (!consumeProviderCall(executionState, 8)) throw new ModelProviderError('Bram preserved completed tool results but reached its provider-continuation limit.', 503);
+    const response = await groqChatCompletion(model, messages, { maxOutputTokens, temperature: 0.2, reasoning: request.reasoning }, request.signal);
+    finalText = (response.choices?.[0]?.message?.content || '').trim();
+    if (response.usage) {
+      usageReported = true;
+      usageInput += response.usage.prompt_tokens || 0;
+      usageOutput += response.usage.completion_tokens || 0;
+    }
+  }
+  if (!finalText) throw new ModelProviderError(`Groq model ${model} executed tools but could not produce a final answer.`, 502);
+  return {
+    text: finalText, model, provider: 'groq',
+    usage: usageReported ? normalizeUsage(usageInput, usageOutput) : null,
+    toolCalls: executionState.toolResults.map(result => ({ name: result.tool_name, success: result.success })),
+  };
+}
+
 export async function generateTextWithTools(
   request: TextGenerationRequest & { tools: AssistantTool[]; executeTool: AssistantToolExecutor; maxToolCalls?: number; requiredToolName?: string },
 ): Promise<TextGenerationResult> {
-  // This execution boundary intentionally supports Gemini only. resolveModel
-  // rejects non-Gemini identifiers before any request.
   const resolved = resolveModel(request.model);
+  if (resolved.provider === 'groq') return generateGroqTextWithTools(request, resolved.model);
+  // Gemini remains the primary provider; Groq is enabled only through the approved fallback registry.
   if (resolved.provider !== 'google') {
     throw new ModelProviderError('Only Gemini model execution is enabled. Configure GEMINI_API_KEY.', 503);
   }
@@ -370,6 +544,11 @@ export async function generateTextStream(
   onText: (chunk: string) => void,
 ): Promise<TextGenerationResult> {
   const resolved = resolveModel(request.model);
+  if (resolved.provider === 'groq') {
+    const result = await generateText(request);
+    if (result.text) onText(result.text);
+    return result;
+  }
   if (resolved.provider !== 'google') throw new ModelProviderError('Only Gemini model execution is enabled. Configure GEMINI_API_KEY.', 503);
   if (!isProviderConfigured('google')) throw new ModelProviderError('Gemini is not configured. Set GEMINI_API_KEY on the server.', 503);
 
@@ -428,6 +607,7 @@ export async function generateTextStream(
 
 export async function generateText(request: TextGenerationRequest): Promise<TextGenerationResult> {
   const resolved = resolveModel(request.model);
+  if (resolved.provider === 'groq') return generateGroqText(request, resolved.model);
   if (resolved.provider !== 'google') {
     throw new ModelProviderError('Only Gemini model execution is enabled. Configure GEMINI_API_KEY.', 503);
   }
