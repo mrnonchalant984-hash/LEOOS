@@ -7,7 +7,9 @@ const read = (path) => readFile(new URL('../' + path, import.meta.url), 'utf8');
 test('new Bram web builds persist through the atomic project-and-files tool', async () => {
   const chat = await read('app/api/chat/route.ts');
   assert.doesNotMatch(chat, /requireWebsiteIntakeTool/);
-  assert.match(chat, /buildMode && webProjectRequest && !project_id \? 'write_project_files'/);
+  const tools = await read('lib/ai/tool-orchestrator.ts');
+  assert.match(chat, /registerWorkspaceTools: true/);
+  assert.match(tools, /name: 'save_project_files'/);
   assert.match(chat, /allowProjectSave: Boolean\(projectSaveFollowUp \|\| \(buildMode && requestedProjectType === 'game' && !project_id\)\)/);
 });
 
