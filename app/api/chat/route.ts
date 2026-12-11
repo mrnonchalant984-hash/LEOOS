@@ -791,6 +791,11 @@ export async function POST(req: NextRequest) {
     const previewDeliveryInstruction = previewCreateWorkflow || previewStatusWorkflow
       ? '\nPREVIEW DELIVERY: Use the authenticated Cloudflare preview tools for this owned project. Queue a preview only when requested or when a successful source save has not already queued one. Poll get_project_preview_status and return the exact provider-supplied HTTPS deployment_url immediately whenever Cloudflare issues it, even if separate QA checks are still running. Report the provider status accurately; never claim tests passed unless they did. Never invent or reconstruct a workers.dev URL, and never substitute an empty embedded preview panel for the real link.'
       : '';
+    const teamCreationIntent = /\b(create|build|set up|assemble|form)\b[\s\S]{0,80}\b(team|agents|agent team|workforce)\b/i.test(message) || /\b(team|agents|workforce)\b[\s\S]{0,80}\b(for|of)\s+(?:my|our)\s+business\b/i.test(message);
+    const hasBusinessType = /\b(bakery|restaurant|cafe|fashion|clothing|retail|e-?commerce|agency|consultancy|consulting|software|saas|tech|technology|real estate|property|construction|logistics|transport|healthcare|clinic|hospital|education|school|training|beauty|salon|barber|agriculture|farm|manufacturing|hotel|tourism|media|marketing|finance|accounting|legal|nonprofit|ngo|event|photography|automotive|car dealership)\b/i.test(message);
+    const hasAgentRoles = /\b(marketing|sales|finance|accounting|operations|customer support|support|customer service|hr|human resources|research|content|social media|design|engineering|developer|product|project manager|manager|analyst|recruiter|admin|administrator|logistics|procurement|legal|compliance|strategy|growth|community|seo|copywriter)\b/i.test(message);
+    const needsTeamClarification = teamCreationIntent && (!hasBusinessType || !hasAgentRoles);
+    const simpleGreeting = /^(?:hi|hello|hey|good morning|good afternoon|good evening)[.!?,\s]*$/i.test(message.trim());
     const designPreset = isDesignPresetId(requestedDesignPreset) ? requestedDesignPreset : 'dark-obsidian';
     const system =
       getLeoSystemPrompt(designPreset) +
@@ -800,6 +805,7 @@ export async function POST(req: NextRequest) {
       ownerAuthorityContext +
       bravertonProductContext +
       "\nCapability guidance: Braverton's assistant Bram can build full-stack websites and apps, create live previews, support voice chat, generate AI images, review code, and research the web. Discover and use relevant capabilities internally without listing internal skill names or tool identifiers.\n" +
+      (needsTeamClarification ? "\nTEAM CREATION CLARIFICATION GATE: The user asked to create a business team but has not provided both the business type and desired specialist roles. Do not call create_agent, create_agent_profile, create_workforce_team, run_workforce_team, or any equivalent agent/team creation or execution tool. Ask only 1–2 concise questions: what type of business is it, and which roles/functions should the team cover? Wait for the answer before creating or running anything." : "") +
       memoryContext +
       knowledgeContext +
       durableWorkspaceContext +
@@ -940,6 +946,8 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           : "Image generation is temporarily unavailable. Check your saved assets before retrying.";
         return NextResponse.json({ error: safeMessage }, { status: statusCode >= 400 && statusCode <= 599 ? statusCode : 502 });
       }
+    } else if (simpleGreeting && history.length === 0) {
+      reply = "Hello! How can I help you build, plan, or create today?";
     } else if (explicitBuildIntent && requestedProjectType && projectBuilder && !buildMode) {
       reply = `I can help with a ${requestedProjectType.replaceAll("_", " ")} project. ${projectBuilder.message} I have not created or deployed a project yet.`;
     } else {
@@ -1042,7 +1050,8 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           await refundCustomAgentUsage();
           return NextResponse.json({ error: "That tool is not available or approved for this account." }, { status: 403 });
         }
-        const selectedTools = selectedTool ? [selectedTool] : [...agentTools];
+        const blockedTeamToolNames = new Set(['create_agent', 'create_agent_profile', 'create_custom_agent', 'create_workforce_team', 'run_workforce_team', 'create_specialist_team']);
+        const selectedTools = (selectedTool ? [selectedTool] : [...agentTools]).filter(tool => !(needsTeamClarification && blockedTeamToolNames.has(tool.name)));
         if (requestedWorkMode) {
           const planTool = available.tools.find(tool => tool.name === 'report_execution_plan');
           if (planTool && !selectedTools.some(tool => tool.name === 'report_execution_plan')) selectedTools.unshift(planTool);
@@ -1404,9 +1413,8 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
       }).catch(() => console.warn('Bram execution completion event could not be persisted.'));
     }
     const safeReply = sanitizeBramOutput(
-      history.length === 0 && !/^(hello|hi|hey|welcome back|good morning|good afternoon|good evening)\\b/i.test(reply.trim())
-        ? `${configuredOwner ? 'Welcome back Boss Leonard 👑' : 'Hello!'}\\n\\n${reply}`
-        : reply,
+      history.length === 0 && !/^(hello|hi|hey|welcome back|good morning|good afternoon|good evening)\b/i.test(reply.trim())
+        ? \`\${configuredOwner ? 'Welcome back Boss Leonard 👑' : 'Hello!'}\n\n\${reply}\`        : reply,
       verifiedToolUrls,
     );
     const toolStatuses = toolExecutionState.toolResults.flatMap(result => {
