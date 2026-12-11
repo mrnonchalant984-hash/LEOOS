@@ -85,6 +85,9 @@ export type McpProjectReader = {
   leoExternalAssistComplete?(userId: string, input: { session_id: string; assistant_response: string }): Promise<{ data: unknown; error: unknown }>;
   leoAiGetExecutionStatus?(userId: string, requestId: string): Promise<{ data: unknown; error: unknown }>;
   listAvailableAgents?(userId: string): Promise<{ data: unknown; error: unknown }>;
+  listWorkforceTeams?(userId: string, sessionId?: string): Promise<{ data: unknown; error: unknown }>;
+  createWorkforceTeam?(userId: string, input: { objective: string; session_id?: string }): Promise<{ data: unknown; error: unknown }>;
+  runWorkforceTeam?(userId: string, input: { team_id: string; task?: string; project_id?: string }): Promise<{ data: unknown; error: unknown }>;
   invokeAgent?(userId: string, input: { agent_id: string; task: string; context?: string; project_id?: string; idempotency_key: string }): Promise<{ data: unknown; error: unknown }>;
   getAgentExecutionStatus?(userId: string, runId: string): Promise<{ data: unknown; error: unknown }>;
   listAgentExecutions?(userId: string, limit: number): Promise<{ data: unknown; error: unknown }>;
@@ -187,6 +190,41 @@ export function createUserMcpServer(userId: string, scopes: string[], projects: 
     if (error) return toolError(typeof error === 'string' ? error : 'Available agents could not be loaded.');
     return { content: [{ type: 'text', text: JSON.stringify(data) }] };
   });
+  server.registerTool('list_workforce_teams', {
+    title: 'List my specialist teams',
+    description: 'List saved specialist teams and members owned by the authenticated account. Optionally scope to a chat session. Read-only.',
+    inputSchema: { session_id: z.string().uuid().optional() },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  }, async ({ session_id }) => {
+    if (!projects.listWorkforceTeams) return toolError('Workforce team listing is unavailable in this MCP deployment.');
+    const { data, error } = await projects.listWorkforceTeams(userId, session_id);
+    if (error) return toolError(typeof error === 'string' ? error : 'Workforce teams could not be loaded.');
+    return { content: [{ type: 'text', text: JSON.stringify(data) }] };
+  });
+  if (writeAccess) {
+    server.registerTool('create_workforce_team', {
+      title: 'Create a specialist team for my task',
+      description: 'Create and persist a task-specific 2–5 specialist Bram team owned by the authenticated user. Requires explicit approval and confirm=true. Use run_workforce_team to execute the objective.',
+      inputSchema: { objective: z.string().trim().min(8).max(8000), session_id: z.string().uuid().optional(), confirm: z.literal(true) },
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+    }, async ({ objective, session_id }) => {
+      if (!projects.createWorkforceTeam) return toolError('Workforce team creation is unavailable in this MCP deployment.');
+      const { data, error } = await projects.createWorkforceTeam(userId, { objective, ...(session_id ? { session_id } : {}) });
+      if (error) return toolError(typeof error === 'string' ? error : 'The specialist team could not be created.');
+      return { content: [{ type: 'text', text: JSON.stringify(data) }] };
+    });
+    server.registerTool('run_workforce_team', {
+      title: 'Assign a task to my specialist team',
+      description: 'Run saved specialists in sequence under Bram supervision. If an owned project UUID is supplied, specialists receive bounded project tools; source writes require explicit implementation intent and server-side ownership/revision checks. No production deploy, merge, payments, external messaging, or destructive actions. Requires confirm=true.',
+      inputSchema: { team_id: z.string().uuid(), task: z.string().trim().min(1).max(8000).optional(), project_id: z.string().uuid().optional(), confirm: z.literal(true) },
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+    }, async ({ team_id, task, project_id }) => {
+      if (!projects.runWorkforceTeam) return toolError('Workforce team execution is unavailable in this MCP deployment.');
+      const { data, error } = await projects.runWorkforceTeam(userId, { team_id, ...(task ? { task } : {}), ...(project_id ? { project_id } : {}) });
+      if (error) return toolError(typeof error === 'string' ? error : 'The specialist team could not complete its task.');
+      return { content: [{ type: 'text', text: JSON.stringify(data) }] };
+    });
+  }
   server.registerTool('get_agent_details', {
     title: 'Get available agent details',
     description: 'Return metadata for one agent only if it is present in this authenticated account’s currently authorized agent catalog.',
