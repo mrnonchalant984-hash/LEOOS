@@ -34,6 +34,7 @@ test('Cloudflare Worker preview validator accepts static bundles and full Next.j
   }
 
   const nextResult = validateCloudflareWorkerPreviewFiles({
+    'index.html': '<!doctype html><html><body>Static fallback</body></html>',
     'package.json': JSON.stringify({ dependencies: { next: '14.1.0', react: '18.2.0', 'react-dom': '18.2.0' } }),
     'app/layout.tsx': 'export default function RootLayout({ children }) { return <html><body>{children}</body></html>; }',
     'app/page.tsx': 'export default function Page() { return <main>Preview</main>; }',
@@ -44,6 +45,20 @@ test('Cloudflare Worker preview validator accepts static bundles and full Next.j
     assert.equal(nextResult.framework, 'nextjs');
     assert.match(nextResult.files['public/braverton-preview-bridge.js'], /braverton:preview-select/);
     assert.match(nextResult.files['app/layout.tsx'], /braverton-preview-bridge\.js/);
+  }
+});
+
+test('partial Next.js source can still produce an instant static preview when root index.html is present', () => {
+  const result = validateCloudflareWorkerPreviewFiles({
+    'index.html': '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><script src="https://cdn.tailwindcss.com"></script></head><body><main id="app">Working CBT v1</main><script>document.querySelector("#app").dataset.ready="true";</script></body></html>',
+    'app/page.tsx': 'export default function IncompletePage() { return <main>Incomplete source</main>; }',
+    'components/QuestionCard.tsx': 'export function QuestionCard() { return null; }',
+  });
+  assert.equal(result.ok, true);
+  if (result.ok) {
+    assert.equal(result.framework, 'static');
+    assert.match(result.files['index.html'], /Working CBT v1/);
+    assert.match(result.files['braverton-preview-bridge.js'], /braverton:preview-select/);
   }
 });
 
