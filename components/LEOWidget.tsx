@@ -1198,6 +1198,32 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             content: typeof workforceData.message === "string" ? workforceData.message : "Your team has been created. Bram is starting the specialists.",
             workforceCard: { ...createdTeam, runStatus: "working", agents: createdTeam.agents.map(agent => ({ ...agent, status: "working" })) },
           }]);
+          let keepPolling = true;
+          const pollActivity = (async () => {
+            while (keepPolling) {
+              try {
+                const activityResponse = await fetch(`/api/chat/workforce/${encodeURIComponent(createdTeam.id)}/run`, {
+                  headers: t ? { Authorization: `Bearer ${t}` } : {}, cache: "no-store",
+                });
+                const activity = await activityResponse.json().catch(() => ({}));
+                if (activityResponse.ok) {
+                  setMessages(current => current.map(item => item.workforceCard?.id === createdTeam.id ? {
+                    ...item,
+                    workforceCard: {
+                      ...item.workforceCard,
+                      runStatus: activity.run?.status === "completed" ? "completed" : activity.run?.status === "failed" ? "failed" : activity.run?.status === "running" ? "working" : item.workforceCard.runStatus,
+                      agents: Array.isArray(activity.agents) ? item.workforceCard.agents.map(agent => ({
+                        ...agent,
+                        status: activity.agents.find((live: { id: string; status: string }) => live.id === agent.id)?.status || agent.status,
+                      })) : item.workforceCard.agents,
+                    },
+                  } : item));
+                  if (activity.run?.status === "completed" || activity.run?.status === "failed") break;
+                }
+              } catch { /* Polling is best-effort; the final POST response remains authoritative. */ }
+              await new Promise(resolve => setTimeout(resolve, 1100));
+            }
+          })();
           try {
             const runResponse = await fetch(`/api/chat/workforce/${encodeURIComponent(createdTeam.id)}/run`, {
               method: "POST",
@@ -1209,7 +1235,17 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             setMessages(current => current.map(item => item.workforceCard?.id === createdTeam.id ? {
               ...item,
               content: typeof runData.summary === "string" ? runData.summary : "The team completed its work.",
-              workforceCard: { ...item.workforceCard, runStatus: runData.status === "completed" ? "completed" : "failed", outputs: Array.isArray(runData.outputs) ? runData.outputs : [], agents: item.workforceCard.agents.map(agent => ({ ...agent, status: "completed" })) },
+              workforceCard: {
+                ...item.workforceCard,
+                runStatus: runData.status === "completed" ? "completed" : "failed",
+                outputs: Array.isArray(runData.outputs) ? runData.outputs : [],
+                agents: item.workforceCard.agents.map(agent => ({
+                  ...agent,
+                  status: Array.isArray(runData.outputs)
+                    ? runData.outputs.find((output: { agent_id: string; status: string }) => output.agent_id === agent.id)?.status || agent.status
+                    : agent.status,
+                })),
+              },
             } : item));
           } catch (runError) {
             const runMessage = runError instanceof Error ? runError.message : "The team could not complete its task.";
@@ -1217,6 +1253,9 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
               ...item, content: `The team was created, but execution did not complete: ${runMessage}`,
               workforceCard: { ...item.workforceCard, runStatus: "failed", agents: item.workforceCard.agents.map(agent => ({ ...agent, status: "failed" })) },
             } : item));
+          } finally {
+            keepPolling = false;
+            await pollActivity;
           }
           return;
         }
