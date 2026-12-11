@@ -40,12 +40,21 @@ const steps = [
 ];
 
 function runtimeLabel(mode: string) {
-  if (mode === "instant_static_preview") return "Instant preview";
-  if (mode === "hosted_node_build_check") return "Build & checks";
-  if (mode === "vercel_deployment") return "Vercel deployment";
-  if (mode === "expo_native_build") return "Native workflow";
-  if (mode === "ephemeral_language_build_check") return "Language build & tests";
-  return "Source generation";
+  if (mode === "instant_static_preview") return "Instant browser preview";
+  if (mode === "hosted_node_build_check") return "Build & test";
+  if (mode === "vercel_deployment") return "Vercel preview & deploy";
+  if (mode === "expo_native_build") return "Native build workflow";
+  if (mode === "ephemeral_language_build_check") return "Language checks";
+  return "Project source";
+}
+
+function frameworkCapability(mode: string) {
+  if (mode === "instant_static_preview") return "Create a self-contained web experience and open it in an isolated browser preview.";
+  if (mode === "hosted_node_build_check") return "Generate the project and run supported package build and test checks.";
+  if (mode === "vercel_deployment") return "Connect a Vercel project to preview and deploy the application.";
+  if (mode === "expo_native_build") return "Create native app projects through the connected Expo workflow.";
+  if (mode === "ephemeral_language_build_check") return "Generate source and run language-specific validation, tests and build checks.";
+  return "Generate project source and connect a supported runtime.";
 }
 
 function reveal(reduced: boolean, delay = 0) {
@@ -85,6 +94,7 @@ export default function BravertonLandingExperience() {
             <span className="text-[17px] font-bold tracking-[-.04em]">braverton<span className="text-cyan-300">.</span><span className="mt-0.5 block text-[9px] font-medium uppercase tracking-[.24em] text-slate-400">Build what you imagine</span></span>
           </Link>
           <nav className="hidden items-center gap-8 text-[13px] font-medium text-slate-300 lg:flex">
+            <a href="#proof" className="transition hover:text-white">Product tour</a>
             <a href="#workflow" className="transition hover:text-white">How it works</a>
             <a href="#agents" className="transition hover:text-white">AI team</a>
             <a href="#frameworks" className="transition hover:text-white">Frameworks</a>
@@ -137,6 +147,59 @@ export default function BravertonLandingExperience() {
 
       <section id="integrations" className="border-y border-white/[.08] bg-white/[.025]"><div className="mx-auto flex max-w-[1440px] flex-col gap-6 px-5 py-8 sm:px-8 lg:flex-row lg:items-center lg:justify-between lg:px-12"><div><p className="text-[10px] font-bold uppercase tracking-[.2em] text-slate-500">Connected foundations</p><p className="mt-1 text-sm text-slate-300">Your tools. Your code. One workflow.</p></div><div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:flex lg:gap-7">{integrations.map(({ name, note, icon: Icon, tone }) => <div key={name} className="flex items-center gap-2.5"><span className={"grid h-9 w-9 place-items-center rounded-xl " + tone}><Icon size={16} /></span><span><strong className="block text-xs font-semibold text-slate-200">{name}</strong><small className="text-[10px] text-slate-500">{note}</small></span></div>)}</div></div></section>
 
+      <section id="proof" className="relative overflow-hidden border-b border-white/10 bg-[#0a1020] px-5 py-24 sm:px-8 lg:px-12 lg:py-32">
+        <div aria-hidden="true" className="pointer-events-none absolute -left-40 top-10 h-[420px] w-[420px] rounded-full bg-cyan-500/10 blur-[120px]" />
+        <div className="relative mx-auto grid max-w-[1440px] gap-12 lg:grid-cols-[.82fr_1.18fr] lg:items-center">
+          <motion.div {...reveal(reduced)}>
+            <p className="text-[10px] font-bold uppercase tracking-[.22em] text-cyan-200">Proof, not progress theatre</p>
+            <h2 className="mt-5 text-4xl font-semibold tracking-[-.055em] sm:text-5xl lg:text-6xl">See what actually happened.</h2>
+            <p className="mt-5 max-w-xl text-sm leading-7 text-slate-400 sm:text-base">A useful build workspace should make the work legible. Braverton separates saved source files, previews, verification and production release—so a green label never pretends to mean more than it does.</p>
+            <ul className="mt-8 space-y-4 text-sm text-slate-300">
+              {["File changes belong to the selected project.", "A preview is not the same as a production deployment.", "Checks are tied to the run that produced them.", "Production release stays a deliberate, approved step."].map(item => <li key={item} className="flex items-start gap-3"><CheckCircle2 size={17} className="mt-0.5 shrink-0 text-emerald-300" /><span>{item}</span></li>)}
+            </ul>
+            <Link href="/app" className="mt-9 inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 text-xs font-extrabold text-slate-950 transition hover:-translate-y-0.5 hover:bg-cyan-100">Explore the workspace <ArrowUpRight size={14} /></Link>
+          </motion.div>
+          <motion.div {...reveal(reduced, .12)} className="relative">
+            <div className="absolute -inset-6 rounded-[36px] bg-gradient-to-br from-cyan-400/10 via-blue-500/10 to-violet-500/10 blur-2xl" />
+            <div className="relative overflow-hidden rounded-[28px] border border-white/15 bg-[#0c1425] shadow-[0_35px_110px_rgba(0,0,0,.42)]">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-5 py-4">
+                <div><p className="text-[9px] font-bold uppercase tracking-[.18em] text-slate-500">Project activity</p><p className="mt-1 text-sm font-semibold text-white">A clear trail from idea to release</p></div>
+                <span className="rounded-full border border-violet-200/20 bg-violet-200/[.08] px-3 py-1.5 text-[9px] font-bold uppercase tracking-wider text-violet-100">Illustrative product tour</span>
+              </div>
+              <div className="grid gap-0 md:grid-cols-[.78fr_1.22fr]">
+                <div className="border-b border-white/10 bg-[#080e1b] p-5 md:border-b-0 md:border-r">
+                  <p className="text-[9px] font-bold uppercase tracking-[.16em] text-slate-500">Workspace</p>
+                  <div className="mt-5 space-y-3">
+                    <div className="flex items-center gap-3 rounded-xl border border-cyan-200/15 bg-cyan-300/[.06] p-3"><span className="grid h-9 w-9 place-items-center rounded-lg bg-cyan-300/10 text-cyan-100"><FileCode2 size={16} /></span><span className="min-w-0"><strong className="block text-xs text-slate-100">Project files</strong><small className="text-[10px] text-slate-500">Source workspace</small></span></div>
+                    <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[.025] p-3"><span className="grid h-9 w-9 place-items-center rounded-lg bg-blue-300/10 text-blue-100"><MonitorCheck size={16} /></span><span className="min-w-0"><strong className="block text-xs text-slate-100">Preview</strong><small className="text-[10px] text-slate-500">Separate environment</small></span></div>
+                    <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[.025] p-3"><span className="grid h-9 w-9 place-items-center rounded-lg bg-emerald-300/10 text-emerald-100"><ShieldCheck size={16} /></span><span className="min-w-0"><strong className="block text-xs text-slate-100">Verification</strong><small className="text-[10px] text-slate-500">Run-linked evidence</small></span></div>
+                  </div>
+                </div>
+                <div className="p-5 sm:p-6">
+                  <div className="flex items-center justify-between"><p className="text-[9px] font-bold uppercase tracking-[.16em] text-slate-500">Example execution trail</p><Activity size={14} className="text-cyan-200" /></div>
+                  <div className="mt-5 space-y-0">
+                    {[
+                      { title: "Source files saved", detail: "Changes attached to the selected project", state: "Example event", tone: "border-cyan-300/30 bg-cyan-300" },
+                      { title: "Preview prepared", detail: "Preview remains separate from production", state: "Example event", tone: "border-blue-300/30 bg-blue-300" },
+                      { title: "Browser checks recorded", detail: "Assertions and diagnostics linked to a run", state: "Evidence step", tone: "border-emerald-300/30 bg-emerald-300" },
+                      { title: "Production release", detail: "Requires an explicit approval step", state: "Approval gate", tone: "border-violet-300/30 bg-violet-300" },
+                    ].map((event, index) => <div key={event.title} className="relative flex gap-3 pb-5 last:pb-0">
+                      {index < 3 ? <span aria-hidden="true" className="absolute left-[7px] top-4 h-full w-px bg-white/10" /> : null}
+                      <span className={"relative mt-1.5 h-3.5 w-3.5 shrink-0 rounded-full border " + event.tone} />
+                      <div className="min-w-0 flex-1 rounded-xl border border-white/10 bg-white/[.025] px-3.5 py-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-xs font-semibold text-slate-100">{event.title}</strong><span className="text-[8px] font-bold uppercase tracking-wider text-slate-500">{event.state}</span></div>
+                        <p className="mt-1 text-[10px] leading-5 text-slate-400">{event.detail}</p>
+                      </div>
+                    </div>)}
+                  </div>
+                </div>
+              </div>
+              <div className="border-t border-white/10 bg-white/[.02] px-5 py-3 text-[9px] leading-5 text-slate-500">Illustrative interface only. Your workspace displays actual project events and check results from your own runs.</div>
+            </div>
+          </motion.div>
+        </div>
+      </section>
+
       <section id="workflow" className="mx-auto max-w-[1440px] px-5 py-24 sm:px-8 lg:px-12 lg:py-32">
         <motion.div {...reveal(reduced)} className="mx-auto max-w-3xl text-center"><p className="text-[10px] font-bold uppercase tracking-[.22em] text-cyan-200">A better way to build</p><h2 className="mt-5 text-4xl font-semibold tracking-[-.055em] sm:text-5xl lg:text-6xl">One idea. <span className="bg-gradient-to-r from-cyan-200 via-blue-300 to-fuchsia-300 bg-clip-text text-transparent">Every step connected.</span></h2><p className="mx-auto mt-5 max-w-2xl text-sm leading-7 text-slate-400 sm:text-base">Move from a product brief to a maintainable codebase without losing the context, decisions, or evidence along the way.</p></motion.div>
         <div className="mt-14 grid gap-4 md:grid-cols-2 xl:grid-cols-4">{steps.map(({ number, title, copy, icon: Icon, color }, index) => <motion.article key={number} {...reveal(reduced, index * .07)} className="group relative overflow-hidden rounded-[26px] border border-white/10 bg-gradient-to-br from-white/[.075] to-white/[.02] p-7 transition duration-300 hover:-translate-y-1 hover:border-cyan-200/25 hover:shadow-[0_24px_70px_rgba(34,211,238,.08)]"><div className="flex items-center justify-between"><span className="text-xs font-bold tracking-[.18em] text-slate-500">{number}</span><span className={"grid h-11 w-11 place-items-center rounded-2xl " + color}><Icon size={20} /></span></div><h3 className="mt-9 text-xl font-semibold tracking-tight">{title}</h3><p className="mt-3 text-sm leading-6 text-slate-400">{copy}</p><div className="mt-8 h-1 w-12 rounded-full bg-gradient-to-r from-cyan-300 via-blue-400 to-fuchsia-400 transition-all duration-500 group-hover:w-24" /></motion.article>)}</div>
@@ -160,8 +223,8 @@ export default function BravertonLandingExperience() {
       </section>
 
       <section id="frameworks" className="border-y border-white/10 bg-gradient-to-b from-[#101a31] to-[#0a1020] px-5 py-24 sm:px-8 lg:px-12 lg:py-32"><div className="mx-auto max-w-[1440px]">
-        <div className="max-w-3xl"><p className="text-[10px] font-bold uppercase tracking-[.22em] text-sky-200">Frameworks & project types</p><h2 className="mt-5 text-4xl font-semibold tracking-[-.055em] sm:text-5xl lg:text-6xl">Choose the stack. Know the support level.</h2><p className="mt-5 text-sm leading-7 text-slate-400 sm:text-base">Bram can help create projects across multiple ecosystems. Build checks, instant previews, native workflows, and source generation are shown separately so the product never promises a runtime that is not connected.</p></div>
-        <div className="mt-12 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">{FRAMEWORK_SUPPORT.map(framework => <article key={framework.id} className="rounded-2xl border border-white/10 bg-[#080e1b]/65 p-4 transition hover:border-sky-200/25 hover:bg-[#111b30]"><div className="flex items-center justify-between gap-3"><span className="text-sm font-semibold text-slate-100">{framework.name}</span><Braces size={15} className="shrink-0 text-sky-200" /></div><span className={"mt-3 inline-flex rounded-full px-2.5 py-1 text-[9px] font-bold " + (!framework.executionAvailable ? "bg-amber-300/10 text-amber-200" : "bg-emerald-300/10 text-emerald-200")}>{runtimeLabel(framework.runtimeMode)}</span><p className="mt-3 text-[10px] leading-5 text-slate-500">{framework.note}</p></article>)}</div>
+        <div className="max-w-3xl"><p className="text-[10px] font-bold uppercase tracking-[.22em] text-sky-200">Frameworks & project types</p><h2 className="mt-5 text-4xl font-semibold tracking-[-.055em] sm:text-5xl lg:text-6xl">Build across the stacks you use.</h2><p className="mt-5 text-sm leading-7 text-slate-400 sm:text-base">Every listed stack is supported for project creation. The available browser preview, validation and deployment workflow is shown clearly for each runtime—so you know what Bram can actually run.</p></div>
+        <div className="mt-12 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">{FRAMEWORK_SUPPORT.map(framework => <article key={framework.id} className="rounded-2xl border border-white/10 bg-[#080e1b]/65 p-4 transition hover:border-sky-200/25 hover:bg-[#111b30]"><div className="flex items-center justify-between gap-3"><span className="text-sm font-semibold text-slate-100">{framework.name}</span><Braces size={15} className="shrink-0 text-sky-200" /></div><span className="mt-3 inline-flex rounded-full border border-cyan-200/15 bg-cyan-300/[.08] px-2.5 py-1 text-[9px] font-bold text-cyan-100">{runtimeLabel(framework.runtimeMode)}</span><p className="mt-3 text-[10px] leading-5 text-slate-400">{frameworkCapability(framework.runtimeMode)}</p></article>)}</div>
       </div></section>
 
       <section className="mx-auto max-w-[1440px] px-5 py-24 sm:px-8 lg:px-12 lg:py-32"><div className="grid gap-5 lg:grid-cols-2">
