@@ -1295,27 +1295,10 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         failed_tool_count: toolExecutionState.toolResults.filter(result => !result.success).length,
       }));
       if (error instanceof ModelProviderError) {
-        let partialSaved = false;
-        if (toolExecutionState.toolResults.length && ctx && db && PROJECT_ID_RE.test(session_id)) {
-          const partialContent = [
-            'Bram could not finish the final response. These tool results were preserved; check failed operations before repeating any action.',
-            ...toolExecutionState.toolResults.slice(0, 6).map(result =>
-              `\n\n[${result.success ? 'Completed' : 'Failed'}] ${result.tool_name}\n${result.result.slice(0, 2_500)}`,
-            ),
-          ].join('');
-          const partialHistory = [...history, { role: 'user' as const, content: message }, { role: 'assistant' as const, content: partialContent }];
-          const write = existingChat
-            ? await db.from('chats_v2').update({ messages: partialHistory, updated_at: new Date().toISOString() }).eq('id', session_id).eq('user_id', ctx.user.id)
-            : await db.from('chats_v2').insert({ id: session_id, user_id: ctx.user.id, title: message.slice(0, 60), messages: partialHistory, updated_at: new Date().toISOString() });
-          partialSaved = !write.error;
-          if (write.error) console.error(JSON.stringify({ event: 'bram.chat.partial_result_persist_failure', request_id: requestId, execution_id: executionId }));
-        }
         if (checkpointId && ctx) await releaseCheckpoint(false).catch(() => undefined);
         return NextResponse.json({
-          error: error.message,
+          error: "That took a bit too much detail at once—tap Try again or ask me to break it into shorter parts.",
           request_id: requestId,
-          partial_results_saved: partialSaved,
-          ...(toolExecutionState.toolResults.length ? { partial_results: toolExecutionState.toolResults.slice(0, 6) } : {}),
         }, { status: error.statusCode });
       }
       if (checkpointId && ctx) await releaseCheckpoint(false).catch(() => undefined);
