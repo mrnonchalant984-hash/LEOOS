@@ -1404,24 +1404,8 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         : reply,
       verifiedToolUrls,
     );
-    const toolStatuses = toolExecutionState.toolResults.flatMap(result => {
-      if (!result.success) return [];
-      if (result.tool_name === 'list_projects') {
-        let count: number | null = null;
-        try { const parsed = JSON.parse(result.result); if (Array.isArray(parsed)) count = parsed.length; } catch {}
-        return [{ id: 'list_projects', label: 'Checked existing projects', detail: count === null ? undefined : `${count} project${count === 1 ? '' : 's'} found` }];
-      }
-      if (result.tool_name === 'report_execution_plan') {
-        try {
-          const parsed = JSON.parse(result.result) as { summary?: unknown; steps?: unknown };
-          return [{ id: 'report_execution_plan', label: 'Execution plan recorded', detail: typeof parsed.summary === 'string' ? parsed.summary.slice(0, 240) : undefined, steps: Array.isArray(parsed.steps) ? parsed.steps.filter((step): step is string => typeof step === 'string').slice(0, 6) : [] }];
-        } catch { return [{ id: 'report_execution_plan', label: 'Execution plan recorded' }]; }
-      }
-      return [];
-    });
     return NextResponse.json({
       reply: safeReply,
-      ...(toolStatuses.length ? { toolStatuses } : {}),
       ...(createdProjectContext ? { projectContext: createdProjectContext, session_metadata: { projectContext: createdProjectContext } } : {}),
       ...(integrationCard ? { integrationCard } : {}),
       ...(deploymentResult ? { deploymentResult } : {}),
