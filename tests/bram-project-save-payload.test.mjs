@@ -16,6 +16,6 @@ test('MCP save_project_files accepts both path maps and path/content arrays', ()
 test('in-chat save_project_files normalizes object-map payloads as well as arrays', () => {
   const source = read('lib/ai/tool-orchestrator.ts');
   assert.match(source, /Array\.isArray\(args\.files\)/);
-  assert.match(source, /Object\.entries\(args\.files as Record<string, unknown>\)/);
+  assert.match(source, /Object\.entries\(rawFiles as Record<string, unknown>\)/);
   assert.match(source, /provide between 1 and 250 source files/);
 });
