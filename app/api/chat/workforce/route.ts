@@ -82,12 +82,78 @@ export async function GET(request: NextRequest) {
   }, { headers: { 'Cache-Control': 'private, no-store' } });
 }
 
+
+function parseSingleAgentDraft(raw: string): AgentDraft {
+  const cleaned = raw.replace(/^\uFEFF/, '').replace(/^\s*```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '').trim();
+  const parsed = JSON.parse(cleaned) as Partial<AgentDraft>;
+  const name = typeof parsed.name === 'string' ? parsed.name.trim().slice(0, 40) : '';
+  const role = typeof parsed.role === 'string' ? parsed.role.trim().slice(0, 100) : '';
+  const description = typeof parsed.description === 'string' ? parsed.description.trim().slice(0, 500) : '';
+  const instructions = typeof parsed.instructions === 'string' ? parsed.instructions.trim().slice(0, 4000) : '';
+  if (!name || !role || !description || instructions.length < 30) throw new Error('The new specialist profile was incomplete.');
+  return {
+    name, role, description, instructions,
+    capabilities: Array.isArray(parsed.capabilities) ? parsed.capabilities.filter((item): item is string => typeof item === 'string').slice(0, 8).map(item => item.slice(0, 40)) : [],
+  };
+}
+
 export async function POST(request: NextRequest) {
   const context = await getProfile(request);
   if (!context) return NextResponse.json({ error: 'Sign in to create a team.' }, { status: 401 });
   const body = await request.json().catch(() => null);
-  const task = typeof body?.message === 'string' ? body.message.trim() : '';
   const sessionId = typeof body?.session_id === 'string' ? body.session_id : null;
+  if (body?.action === 'add_agent' || body?.action === 'remove_agent') {
+    const teamId = typeof body.team_id === 'string' ? body.team_id : '';
+    if (!sessionId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(sessionId)
+      || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{12}$/i.test(teamId)) {
+      return NextResponse.json({ error: 'A valid chat session and team are required.' }, { status: 400 });
+    }
+    const membershipLimited = await enforceUserRateLimit(context.user.id, 'bram-chat-workforce-membership', 5, 60);
+    if (membershipLimited) return membershipLimited;
+    const db = adminSupabase();
+    const { data: team, error: teamError } = await db.from('bram_chat_workforce_teams')
+      .select('id,name,session_id,status').eq('id', teamId).eq('user_id', context.user.id).eq('session_id', sessionId).maybeSingle();
+    if (teamError) return NextResponse.json({ error: 'Team ownership could not be verified.' }, { status: 503 });
+    if (!team) return NextResponse.json({ error: 'Team not found in this conversation.' }, { status: 404 });
+    if (team.status === 'active') return NextResponse.json({ error: 'Wait until the current team task finishes before changing its membership.' }, { status: 409 });
+    const { data: currentAgents, error: listError } = await db.from('bram_chat_workforce_agents')
+      .select('id,name,role,description,avatar_seed,capabilities,status')
+      .eq('team_id', team.id).eq('user_id', context.user.id).order('created_at', { ascending: true });
+    if (listError) return NextResponse.json({ error: 'Team members could not be loaded.' }, { status: 503 });
+    if (body.action === 'remove_agent') {
+      const agentId = typeof body.agent_id === 'string' ? body.agent_id : '';
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(agentId)) {
+        return NextResponse.json({ error: 'Choose a valid specialist to remove.' }, { status: 400 });
+      }
+      if ((currentAgents || []).length <= 1) return NextResponse.json({ error: 'A team must keep at least one specialist.' }, { status: 409 });
+      const target = (currentAgents || []).find(agent => agent.id === agentId);
+      if (!target) return NextResponse.json({ error: 'That specialist is not part of this team.' }, { status: 404 });
+      const { error: deleteError } = await db.from('bram_chat_workforce_agents').delete().eq('id', agentId).eq('team_id', team.id).eq('user_id', context.user.id);
+      if (deleteError) return NextResponse.json({ error: 'The specialist could not be removed.' }, { status: 503 });
+      const { data: remaining, error: remainingError } = await db.from('bram_chat_workforce_agents')
+        .select('id,name,role,description,avatar_seed,capabilities,status').eq('team_id', team.id).eq('user_id', context.user.id).order('created_at', { ascending: true });
+      if (remainingError) return NextResponse.json({ error: 'The updated team could not be loaded.' }, { status: 503 });
+      return NextResponse.json({ team: { id: team.id, name: team.name, agents: remaining || [] }, action: 'removed', removed_agent_id: agentId });
+    }
+    if ((currentAgents || []).length >= MAX_AGENTS) return NextResponse.json({ error: 'A team can contain at most five specialists.' }, { status: 409 });
+    const requestText = typeof body.message === 'string' ? body.message.trim() : '';
+    if (!requestText || requestText.length > 3000) return NextResponse.json({ error: 'Describe the specialist you want to add.' }, { status: 400 });
+    const generated = await generateText({
+      model: getDefaultTextModel(), maxOutputTokens: 900, temperature: 0.45,
+      messages: [
+        { role: 'system', content: 'Design exactly one additional AI specialist for an existing Braverton team. Return ONLY valid JSON with name, role, description, instructions, capabilities. Make the specialist distinct from the existing team. Do not grant tools, credentials, external-action permissions, payment, publishing, or destructive abilities. Instructions must be 30-4000 characters.' },
+        { role: 'user', content: `Team: ${team.name}\nExisting members: ${(currentAgents || []).map(agent => agent.name + ' — ' + agent.role).join('; ')}\nRequested addition: ${requestText}` },
+      ],
+    });
+    const draft = parseSingleAgentDraft(generated.text);
+    const avatarSeed = `${team.id.slice(0, 8)}-${Date.now().toString(36)}`;
+    const { data: added, error: insertError } = await db.from('bram_chat_workforce_agents')
+      .insert({ team_id: team.id, user_id: context.user.id, ...draft, avatar_seed: avatarSeed })
+      .select('id,name,role,description,avatar_seed,capabilities,status').single();
+    if (insertError || !added) return NextResponse.json({ error: 'The new specialist could not be saved.' }, { status: 503 });
+    return NextResponse.json({ team: { id: team.id, name: team.name, agents: [...(currentAgents || []), added] }, action: 'added', agent: added });
+  }
+  const task = typeof body?.message === 'string' ? body.message.trim() : '';
   if (!task || task.length > 8000) return NextResponse.json({ error: 'A team request between 1 and 8,000 characters is required.' }, { status: 400 });
   if (!EXPLICIT_TEAM_INTENT.test(task)) return NextResponse.json({ error: 'A team is created only when you explicitly ask Bram to create or assemble one.' }, { status: 409 });
   if (sessionId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(sessionId)) return NextResponse.json({ error: 'Invalid chat session.' }, { status: 400 });
