@@ -41,10 +41,10 @@ test('model catalogue lists Gemini primaries followed by the three Groq fallback
     'Groq Qwen 3.8 27B (secondary fallback)',
     'Groq GPT-OSS 20B (lightweight fallback)',
   ]);
-  assert.equal(new Set(models.map(({ model }) => model)).size, 3);
+  assert.equal(new Set(models.map(({ model }) => model)).size, 6);
   assert.deepEqual(models.map(({ tier }) => tier), ['free', 'free', 'free', 'fallback', 'fallback', 'fallback']);
   for (const model of models) {
-    assert.deepEqual(resolveModel(model.id), { provider: 'google', model: model.model });
+    assert.deepEqual(resolveModel(model.id), { provider: model.provider, model: model.model });
     assert.ok(model.capabilities.includes('text'));
   }
 });
