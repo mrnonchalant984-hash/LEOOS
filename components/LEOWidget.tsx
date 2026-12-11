@@ -1233,11 +1233,12 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             if (!workforceResponse.ok || !workforceData.team) {
               throw new Error(workforceData.error || "Bram could not create the requested team.");
             }
-            targetTeam = workforceData.team as NonNullable<Msg["workforceCard"]>;
+            const createdTeam = workforceData.team as NonNullable<Msg["workforceCard"]>;
+            targetTeam = createdTeam;
             setMessages(current => [...current, {
               role: "assistant",
               content: typeof workforceData.message === "string" ? workforceData.message : "Your team has been created. Bram is assigning its first task.",
-              workforceCard: { ...targetTeam, runStatus: "working", agents: targetTeam.agents.map(agent => ({ ...agent, status: "working" })) },
+              workforceCard: { ...createdTeam, runStatus: "working", agents: createdTeam.agents.map(agent => ({ ...agent, status: "working" })) },
             }]);
           }
           if (!targetTeam) throw new Error("No saved specialist team is available in this conversation.");
