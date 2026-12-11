@@ -480,7 +480,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             github_create_pull_request: "Creating pull request",
             github_update_pull_request: "Updating pull request",
           };
-          setActivityLabel(githubLabels[name] || (/github|repository/.test(name) ? "Connecting GitHub" : /web|research|search|browser/.test(name) ? "Web searched" : /project|save_project/.test(name) ? "Creating project" : /read|document|file/.test(name) ? "Reading document" : /build|test/.test(name) ? "Running tests" : "Using connected tool"));
+          setActivityLabel(githubLabels[name] || (/image/.test(name) ? "Generating image…" : /web|research|search|browser/.test(name) ? "Researching web…" : /preview|build/.test(name) ? "Building preview…" : /github|repository/.test(name) ? "Updating project…" : /project|save_project/.test(name) ? "Saving project…" : /read|document|file/.test(name) ? "Reading files…" : "Working…"));
         } else if (latest.event_type === "completed") setActivityLabel("Preparing response");
         else if (latest.event_type === "failed") setActivityLabel("Checking tool error");
       } catch { /* Activity polling is supplemental; the chat request remains authoritative. */ }
@@ -555,6 +555,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
   const [videoStatus, setVideoStatus] = useState("");
   const [error, setError] = useState("");
   const [failedChatPrompt, setFailedChatPrompt] = useState("");
+  const partialResponseRef = useRef("");
   const [sharingAssetId, setSharingAssetId] = useState("");
   const [sharedAssetStatus, setSharedAssetStatus] = useState<{ id: string; message: string } | null>(null);
   const sidRef = useRef("");
@@ -1060,6 +1061,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
     setMessages((m) => [...m, { role: "user", content: next, ...(attachedDocuments.length ? { documents: attachedDocuments } : {}), ...(attachedImages.length ? { images: attachedImages } : {}), ...((attachedTool || attachedAgent) ? { selectedToolLabel: attachedTool?.name || attachedAgent?.name } : {}) }]);
     setSelectedTool(null);
     setSelectedAgent(null);
+    partialResponseRef.current = "";
     setActivityLabel("Thinking");
     setToolActivityEvents([]);
     setToolActivitySince(new Date().toISOString());
@@ -1126,6 +1128,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           const event = JSON.parse(line.slice(6)) as { type?: string; text?: string; error?: string };
           if (event.type === "delta" && typeof event.text === "string") {
             streamedText += event.text;
+            partialResponseRef.current = streamedText;
             setMessages((current) => current.map((item, index) => index === current.length - 1 ? { ...item, content: streamedText } : item));
           } else if (event.type === "error") {
             throw new Error(event.error || "Bram could not complete the response.");
@@ -1375,7 +1378,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         window.localStorage.removeItem(OFFLINE_DRAFT_KEY);
       }
     } catch (e) {
-      const hasUsefulPartial = messages.length > 0 && messages[messages.length - 1]?.role === "assistant" && Boolean(messages[messages.length - 1]?.content.trim());
+      const hasUsefulPartial = Boolean(partialResponseRef.current.trim()) || (messages.length > 0 && messages[messages.length - 1]?.role === "assistant" && Boolean(messages[messages.length - 1]?.content.trim()));
       setMessages((current) => current.filter((item, index) => !(index === current.length - 1 && item.role === "assistant" && !item.content)));
       if (!(e instanceof DOMException && e.name === "AbortError")) {
         if (hasUsefulPartial) setError("");
