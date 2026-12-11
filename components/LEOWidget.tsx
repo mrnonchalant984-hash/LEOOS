@@ -1131,8 +1131,10 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       const repositoryIntent = /\b(github|git\s?hub|repository|repo)\b/i.test(next);
       const teamCreationIntent = /\b(?:create|build|assemble|form|put together|set up)\b.{0,100}\b(?:team|group|crew|squad|specialists|bots|agents|teammates|workforce)\b|\b(?:i need|i want|give me)\b.{0,80}\b(?:a team|a group|specialists|multiple agents|bots working together)\b/i.test(next);
       const activeWorkforce = [...messages].reverse().find(item => item.workforceCard)?.workforceCard;
-       const mentionText = next.match(/(?:^|\\s)@([a-z0-9_-]+)/i)?.[1] || '';
-       const mentionRemainder = next.trimStart().replace(/^@/, '');
+        const mentionMatch = next.match(/(?:^|\\s)@([a-z0-9_-]+)/i);
+        const mentionText = mentionMatch?.[1] || '';
+        const mentionAt = mentionMatch ? (mentionMatch.index || 0) + mentionMatch[0].lastIndexOf('@') : -1;
+        const mentionRemainder = mentionAt >= 0 ? next.slice(mentionAt + 1) : '';
        const mentionedAgent = activeWorkforce?.agents
          .slice()
          .sort((left, right) => right.name.length - left.name.length)
