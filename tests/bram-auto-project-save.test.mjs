@@ -15,7 +15,7 @@ test('save_project_files is registered for existing Work-mode edits as well as b
 
 test('save_project_files accepts a missing/default project ID and creates an owned project first', () => {
   assert.match(toolSource, /name: 'save_project_files'.*required: \['files'\]/s);
-  assert.match(toolSource, /const needsProject = !suppliedProjectId \|\| suppliedProjectId\.toLowerCase\(\) === 'default'/);
+  assert.match(toolSource, /const needsProject = !validProjectId/);
   assert.match(toolSource, /create_customer_project/);
   assert.match(toolSource, /create_project_with_limit_v2/);
   assert.match(toolSource, /p_actor_user_id: userId/);
