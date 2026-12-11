@@ -239,20 +239,35 @@ export async function generateTextWithTools(
     }
   };
 
+  let continuationRetried = false;
   for (let turn = 0; turn < maxTurns; turn += 1) {
     if (!consumeProviderCall(executionState, 8)) throw new ModelProviderError('Bram reached the bounded provider-continuation limit. Completed tool results were preserved; retry with a shorter request.', 503);
-    const response = await withProviderError('google', resolved.model, () => client.models.generateContent({
-      model: resolved.model,
-      contents,
-      config: {
-        maxOutputTokens,
-        temperature,
-        ...(request.signal ? { abortSignal: request.signal } : {}),
-        ...(system ? { systemInstruction: system } : {}),
-        tools: [{ functionDeclarations: definitions }],
-        ...(request.requiredToolName && callsMade === 0 ? { toolConfig: { functionCallingConfig: { mode: FunctionCallingConfigMode.ANY, allowedFunctionNames: [request.requiredToolName] } } } : {}),
-      },
-    }), request.signal);
+    let response: Awaited<ReturnType<typeof client.models.generateContent>>;
+    try {
+      response = await withProviderError('google', resolved.model, () => client.models.generateContent({
+        model: resolved.model,
+        contents,
+        config: {
+          maxOutputTokens,
+          temperature,
+          ...(request.signal ? { abortSignal: request.signal } : {}),
+          ...(system ? { systemInstruction: system } : {}),
+          tools: [{ functionDeclarations: definitions }],
+          ...(request.requiredToolName && callsMade === 0 ? { toolConfig: { functionCallingConfig: { mode: FunctionCallingConfigMode.ANY, allowedFunctionNames: [request.requiredToolName] } } } : {}),
+        },
+      }), request.signal);
+    } catch (providerError) {
+      if (!executionState.toolResults.length || continuationRetried || request.signal?.aborted) throw providerError;
+      continuationRetried = true;
+      const recovery = await withProviderError('google', resolved.model, () => client.models.generateContent({
+        model: resolved.model,
+        contents: [...contents, { role: 'user', parts: [{ text: 'Write a concise, friendly answer using only the work and results already recorded above. Do not call tools or repeat any actions.' }] }],
+        config: { maxOutputTokens: Math.min(maxOutputTokens, 4096), temperature: 0.2, ...(request.signal ? { abortSignal: request.signal } : {}), ...(system ? { systemInstruction: system } : {}) },
+      }), request.signal);
+      addUsage(recovery);
+      finalText = (recovery.text || recovery.candidates?.[0]?.content?.parts?.filter(part => typeof part.text === 'string').map(part => part.text || '').join('') || '').trim();
+      break;
+    }
     addUsage(response);
     const candidate = response.candidates?.[0];
     const content = candidate?.content;
@@ -261,7 +276,20 @@ export async function generateTextWithTools(
     const calls = parts.filter(part => part.functionCall).map(part => part.functionCall!).filter(call => typeof call.name === 'string');
 
     if (candidate?.finishReason === 'MAX_TOKENS' && !calls.length) {
-      throw new ModelProviderError('Gemini reached the output-token limit before returning a complete answer. Shorten the request or ask for a smaller result.', 502);
+      if (continuationRetried || request.signal?.aborted) {
+        throw new ModelProviderError('The response needs to be shortened before it can be completed.', 502);
+      }
+      continuationRetried = true;
+      if (content) contents.push(content);
+      const continuation = await withProviderError('google', resolved.model, () => client.models.generateContent({
+        model: resolved.model,
+        contents: [...contents, { role: 'user', parts: [{ text: 'Continue the answer from exactly where it stopped. Do not repeat earlier content. Keep the response concise and complete.' }] }],
+        config: { maxOutputTokens: Math.min(maxOutputTokens, 4096), temperature: 0.2, ...(request.signal ? { abortSignal: request.signal } : {}), ...(system ? { systemInstruction: system } : {}) },
+      }), request.signal);
+      addUsage(continuation);
+      const continuationText = (continuation.text || continuation.candidates?.[0]?.content?.parts?.filter(part => typeof part.text === 'string').map(part => part.text || '').join('') || '').trim();
+      finalText = [text, continuationText].filter(Boolean).join('\n\n').trim();
+      break;
     }
     if (!calls.length) {
       finalText = text;
