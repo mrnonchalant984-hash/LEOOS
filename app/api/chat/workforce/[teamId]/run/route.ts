@@ -113,9 +113,9 @@ export async function POST(request: NextRequest, context: { params: Promise<{ te
           ],
         });
         const sourceNotes = (generated.sources || []).map(source => `${source.title || 'Source'}: ${source.uri}`).join('\n');
-        const output = [generated.text.trim(), sourceNotes ? `Sources:\\n${sourceNotes}` : ''].filter(Boolean).join('\n\n');
+        const output = [generated.text.trim(), sourceNotes ? `Sources:\n${sourceNotes}` : ''].filter(Boolean).join('\n\n');
         if (!output.trim()) throw new Error('The specialist returned an empty result.');
-        handoffNotes.push(`### ${agent.name} — ${agent.role}\\n${output}`);
+        handoffNotes.push(`### ${agent.name} — ${agent.role}\n${output}`);
         outputs.push({ agent_id: agent.id, name: agent.name, role: agent.role, output, status: 'completed' });
         await db.from('bram_chat_workforce_agents').update({ status: 'completed', updated_at: new Date().toISOString() }).eq('id', agent.id).eq('user_id', profile.user.id);
         await addEvent(db, { runId: run.id, teamId: team.id, userId: profile.user.id, agentId: agent.id, eventType: 'agent_completed', message: `${agent.name} completed their contribution.`, payload: { output } });
