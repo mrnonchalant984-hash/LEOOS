@@ -37,7 +37,7 @@ test('repository writes remain explicitly gated by request intent, approval flag
 
 test('owner platform status is enabled only through the owner authorization gate', () => {
   assert.match(route, /allowPlatformStatusRead: configuredOwner/);
-  assert.match(orchestrator, /if \(!options\?\.allowPlatformStatusRead \|\| agentPolicy\?\.agentId && agentPolicy\.agentId !== 'bram'\)/);
+  assert.match(orchestrator, /configuredOwner && options\?\.allowPlatformStatusRead === true/);\n  assert.match(orchestrator, /adminOnlyToolNames\.has\(tool\.name\)/);
 });
 
 test('Vercel deployment requires explicit current-message intent and a separate confirmation flag', () => {
