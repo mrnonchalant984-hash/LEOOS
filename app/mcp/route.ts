@@ -468,7 +468,7 @@ export async function POST(request: NextRequest) {
           if (!parsed || typeof parsed.name !== 'string' || typeof parsed.objective !== 'string' || !Array.isArray(parsed.agents)) throw new Error('Invalid team structure.');
           const agents = parsed.agents.slice(0, 5).map((agent: Record<string, unknown>) => ({
             name: String(agent.name || '').trim().slice(0, 40), role: String(agent.role || '').trim().slice(0, 100),
-            description: String(agent.description || '').trim().slice(0, 500), instructions: String(agent.instructions || '').trim().slice(0, 4000),
+            description: String(agent.description || agent.goal || '').trim().slice(0, 500), instructions: String(agent.instructions || agent.goal || agent.description || '').trim().slice(0, 4000),
             capabilities: Array.isArray(agent.capabilities) ? agent.capabilities.filter((value: unknown): value is string => typeof value === 'string').slice(0, 8).map((value: string) => value.slice(0, 40)) : [],
           }));
           if (agents.length < 2 || agents.some((agent: { name: string; role: string; description: string; instructions: string }) => !agent.name || !agent.role || !agent.description || agent.instructions.length < 30)) throw new Error('Incomplete profiles.');
