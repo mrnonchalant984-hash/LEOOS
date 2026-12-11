@@ -283,7 +283,7 @@ function removeRawToolResultJson(content: string) {
   return (output + next.slice(cursor)).replace(/\n{3,}/g, '\n\n').trim();
 }
 function BramMarkdown({ content, onOpenPreview, onSaveCode }: { content: string; onOpenPreview?: (code: string) => void; onSaveCode?: (code: string) => void }) {
-  const normalizedContent = fenceUnwrappedSourceCode(removeRawToolResultJson(content));
+  const normalizedContent = fenceUnwrappedSourceCode(removeRawToolResultJson(content).replace(/\\n/g, '\n'));
   return <div className="leo-markdown min-w-0 break-words text-sm leading-6">
     <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[[rehypeHighlight, { detect: true, ignoreMissing: true }]]}
       components={{
