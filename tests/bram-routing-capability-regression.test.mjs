@@ -221,7 +221,7 @@ test('calendar, reminders and engineering workflow tools are registered only for
 });
 
 test('core builder tools remain registered while write execution stays gated', () => {
-  for (const name of ['create_project','save_project_files','write_project_source_file','create_project_preview','deploy_project','fetch_public_url']) {
+  for (const name of ['create_project','save_project_files','create_project_preview','deploy_project','fetch_public_url']) {
     assert.ok(orchestrator.includes(name), 'missing core tool: ' + name);
   }
   assert.ok(orchestrator.includes('if (!options?.allowDeployment || args.confirm !== true)'));
@@ -256,4 +256,18 @@ test('Bram receives authoritative website, pricing, entitlement and hosting know
   assert.match(prompt, /A preview, queued build, successful build and production deployment are different states/);
   assert.match(pricing, /team: \{/);
   assert.match(pricing, /seats: 5/);
+});
+
+test('Bram exposes one canonical file-save tool and normalizes supported source payload formats', () => {
+  assert.match(orchestrator, /name: 'save_project_files'/);
+  assert.match(orchestrator, /projectId: \{ type: 'string'/);
+  assert.match(orchestrator, /projectName: \{ type: 'string'/);
+  assert.match(orchestrator, /args\.files \?\? args\.sourceFiles \?\? args\.source_files \?\? args\.codeFiles/);
+  assert.match(orchestrator, /Object\.entries\(rawFiles as Record<string, unknown>\)/);
+  assert.doesNotMatch(orchestrator, /name: 'write_project_files'/);
+  assert.doesNotMatch(orchestrator, /name: 'write_project_source_file'/);
+  assert.match(orchestrator, /const needsProject = !validProjectId/);
+  assert.match(route, /bravertonProductContext \+/);
+  assert.doesNotMatch(route, /pricingContext \+/);
+  assert.match(route, /failedToolCallAttempts\.get\(retryKey\) \|\| 0\) >= 2/);
 });
