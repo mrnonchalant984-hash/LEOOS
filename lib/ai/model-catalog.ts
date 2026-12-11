@@ -72,7 +72,7 @@ export function resolveModel(modelName: string): { provider: ModelProvider; mode
     throw new ModelProviderError('The requested model is not in the approved Gemini or Groq fallback registry.', 400);
   }
   if (SUPPORTED_GEMINI_TEXT_MODELS.has(normalized)) return { provider: 'google', model: normalizeGeminiModelId(normalized) };
-  throw new ModelProviderError('Choose a supported model from the Gemini or Groq fallback registry.', 400);
+  throw new ModelProviderError('Choose a supported model from the free-tier Gemini registry or approved Groq fallback registry.', 400);
 }
 
 export function getDefaultTextModel(mode: 'chat' | 'reasoning' | 'research' = 'chat') {
