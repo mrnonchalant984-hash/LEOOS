@@ -55,7 +55,7 @@ export async function GET(request: NextRequest) {
       .eq('user_id', context.user.id).in('team_id', ids).order('created_at', { ascending: false }).limit(ids.length * 3)
     : { data: [], error: null };
   if (runsError) return NextResponse.json({ error: 'Saved team execution history could not be loaded.' }, { status: 503 });
-  const latestRuns = new Map<string, (typeof runs)[number]>();
+  const latestRuns = new Map<string, { id: string; team_id: string; status: string; summary: string | null; created_at: string }>();
   for (const run of runs || []) if (!latestRuns.has(run.team_id)) latestRuns.set(run.team_id, run);
   const runIds = [...latestRuns.values()].map(run => run.id);
   const { data: events, error: eventsError } = runIds.length
