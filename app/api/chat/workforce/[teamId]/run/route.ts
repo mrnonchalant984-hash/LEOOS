@@ -136,7 +136,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ te
       model: getDefaultTextModel(), maxOutputTokens: 2400, temperature: 0.3,
       messages: [
         { role: 'system', content: 'You are Bram, the supervising AI architect at Braverton. Consolidate specialist contributions into one clear, useful answer. Resolve contradictions, call out uncertainty and missing evidence, preserve source URLs, and never claim an action happened unless the specialist output establishes it.' },
-        { role: 'user', content: `Team objective: ${task}\n\nSpecialist contributions:\n${successful.map(item => `### ${item.name} — ${item.role}\n${item.output}`).join('\n\n').slice(0, 24000)}\n\nDeliver the coordinated result and note any specialist that could not complete.` },
+        { role: 'user', content: `Team objective: ${task}\n\nSpecialist contributions:\n${successful.map(item => `### ${item.name} — ${item.role}\n${item.output}`).join('\n\n').slice(0, 24000)}\n\nSpecialists that failed: ${outputs.filter(item => item.status === 'failed').map(item => item.name + ': ' + item.output).join('; ') || 'None'}.\n\nDeliver the coordinated result and accurately note any incomplete work.` },
       ],
     });
     const summary = synthesis.text.trim();
