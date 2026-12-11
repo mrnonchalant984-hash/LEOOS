@@ -17,3 +17,23 @@ test('Bram has one canonical full-screen chat entry at /app, never a site-wide f
   assert.doesNotMatch(appEntry, /GlobalLEOWidget/);
   assert.match(globalLauncher, /fixed bottom-5 right-5/);
 });
+
+test('chat-native workforce has durable run records and reports real specialist activity', async () => {
+  const migration = await read('supabase/migrations/20261211180000_bram_chat_native_workforce.sql');
+  const runApi = await read('app/api/chat/workforce/[teamId]/run/route.ts');
+  const chatApi = await read('app/api/chat/workforce/route.ts');
+  const widget = await read('components/LEOWidget.tsx');
+
+  assert.match(migration, /create table if not exists public\.bram_chat_workforce_runs/);
+  assert.match(migration, /create table if not exists public\.bram_chat_workforce_run_events/);
+  assert.match(migration, /bram_chat_workforce_one_active_run_idx/);
+  assert.match(runApi, /export async function GET/);
+  assert.match(runApi, /export async function POST/);
+  assert.match(runApi, /webSearch: useWeb/);
+  assert.match(runApi, /handoffNotes\.join/);
+  assert.match(runApi, /agent_completed/);
+  assert.match(chatApi, /bram_chat_workforce_runs/);
+  assert.match(widget, /let keepPolling = true/);
+  assert.match(widget, /activity\.agents/);
+  assert.match(widget, /runData\.outputs\.find/);
+});
