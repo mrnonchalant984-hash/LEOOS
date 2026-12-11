@@ -103,7 +103,7 @@ export async function GET(req: NextRequest) {
   // uses the same kobo -> naira rule without floating-point rounding.
   const paymentNgN = (p: Payment) => {
     const reference = `${p.reference || ''} ${p.paystack_reference || ''}`;
-    if (p.livemode === false || /(?:^|\\s)test_[^\\s]*/i.test(reference)) return BigInt(0);
+    if (p.livemode === false || /(?:^|\s)test_[^\s]*/i.test(reference)) return BigInt(0);
     if (p.currency?.toUpperCase() !== 'NGN') return BigInt(0);
     const amountKobo = p.amount_kobo ?? p.amount ?? 0;
     return moneyUnits(String(amountKobo)) / BigInt(100);
