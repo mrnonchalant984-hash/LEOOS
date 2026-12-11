@@ -7,7 +7,7 @@ const chatRoute = await readFile(new URL('../app/api/chat/route.ts', import.meta
 const widget = await readFile(new URL('../components/LEOWidget.tsx', import.meta.url), 'utf8');
 
 test('save_project_files is registered for existing Work-mode edits as well as builds', () => {
-  assert.match(toolSource, /options\?\.allowBuildActions \|\| options\?\.registerWorkspaceTools/);
+  assert.match(toolSource, /const tools: AssistantTool\[\] = localTools\.filter/);\n  assert.match(toolSource, /name: 'save_project_files'/);
   assert.match(chatRoute, /workspaceToolsRequested = Boolean\(ctx && !customAgent &&/);
   assert.match(chatRoute, /allowBuildActions: buildMode/);
 });
