@@ -90,7 +90,7 @@ test('chat composer starts compact and expands within a bounded height', async (
 test('active workforce mentions route directly to the matched teammate persona', async () => {
   const widget = await read('components/LEOWidget.tsx');
   const runApi = await read('app/api/chat/workforce/[teamId]/run/route.ts');
-  assert.match(widget, /mentionText = next\.match\(/);
+  assert.match(widget, /mentionMatch = next\.match\(/);
   assert.match(widget, /respond_as_agent_id: mentionedAgent\.id/);
   assert.match(runApi, /respond_as_agent_id/);
   assert.match(runApi, /Teammate identity: \$\{agent\.name\}/);
