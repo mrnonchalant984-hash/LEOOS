@@ -20,6 +20,7 @@ import { mcpToolGrantedToAgent } from '@/lib/agents/mcp-capabilities';
 import { recordBramExecutionEvent } from '@/lib/bram/execution-events';
 import { getChatIntegrationStatus } from '@/lib/integrations/chat-status';
 import { assertWorkspaceAccess, getWorkspaceManifest, readWorkspaceTextFile, writeWorkspaceTextFile, mergeWorkspaceFiles, WorkspaceSourceError } from '@/lib/workspace-source';
+import { ensureNextJsPreviewScaffold } from '@/lib/cloudflare-preview/static-assets';
 
 type RemoteToolReference = {
   kind: 'remote';
@@ -1116,6 +1117,8 @@ export async function createUserAssistantTools(
         if (!safePath || Object.prototype.hasOwnProperty.call(files, safePath)) return { text: `Files were not saved: "${file.path}" is not a safe, unique project-relative path.`, isError: true };
         files[safePath] = file.content;
       }
+      const scaffold = ensureNextJsPreviewScaffold(files);
+      Object.assign(files, scaffold.addedFiles);
       if (!validateIdeFiles(files)) return { text: 'Files were not saved: one or more paths or file sizes exceed the workspace limits.', isError: true };
 
       const suppliedProjectId = typeof (args.projectId ?? args.project_id) === 'string' ? String(args.projectId ?? args.project_id).trim() : '';

@@ -3,12 +3,13 @@ import JSZip from 'jszip';
 import { adminSupabase, getProfile, isPlatformOwner } from '@/lib/auth';
 import { getEffectiveUserPlan, planAllows } from '@/lib/plan-access';
 import { getProjectAccess } from '@/lib/project-access';
-import { downloadWorkspaceArchive, WorkspaceSourceError } from '@/lib/workspace-source';
+import { downloadWorkspaceArchive, mergeWorkspaceFiles, WorkspaceSourceError } from '@/lib/workspace-source';
 import { getCloudflarePreviewConfig } from '@/lib/cloudflare-preview/config';
 import {
   MAX_CLOUDFLARE_PREVIEW_FILE_BYTES,
   MAX_CLOUDFLARE_PREVIEW_FILES,
   MAX_CLOUDFLARE_PREVIEW_TOTAL_BYTES,
+  ensureNextJsPreviewScaffold,
   validateCloudflareWorkerPreviewFiles,
 } from '@/lib/cloudflare-preview/static-assets';
 
@@ -124,7 +125,14 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
   let previewSource: unknown;
   try { previewSource = await resolvePreviewSource(context.user.id, id, project.files); }
   catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : 'Workspace source could not be loaded for preview.' }, { status: error instanceof WorkspaceSourceError ? error.status : 503 }); }
-  const validation = validateCloudflareWorkerPreviewFiles(previewSource);
+  const scaffold = ensureNextJsPreviewScaffold(previewSource);
+  if (Object.keys(scaffold.addedFiles).length) {
+    try { await mergeWorkspaceFiles(context.user.id, id, scaffold.addedFiles); }
+    catch (error) {
+      return NextResponse.json({ error: error instanceof Error ? error.message : 'Required Next.js preview files could not be saved.' }, { status: error instanceof WorkspaceSourceError ? error.status : 503 });
+    }
+  }
+  const validation = validateCloudflareWorkerPreviewFiles(scaffold.files);
   if (!validation.ok) {
     const error = validation.code === 'missing_index'
       ? 'A root index.html or supported Next.js app entry is required for a preview.'

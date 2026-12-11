@@ -185,6 +185,30 @@ function injectNextPreviewBridge(files: Record<string, string>) {
   return true;
 }
 
+/** Complete minimal App Router projects before persistence or preview validation. */
+export function ensureNextJsPreviewScaffold(value: unknown): { files: Record<string, string>; addedFiles: Record<string, string> } {
+  const files: Record<string, string> = value && typeof value === 'object' && !Array.isArray(value) ? { ...(value as Record<string, string>) } : {};
+  const addedFiles: Record<string, string> = {};
+  const appRoot = ['app/page.tsx','app/page.jsx','app/page.js'].some(path => Object.hasOwn(files, path)) ? 'app' :
+    ['src/app/page.tsx','src/app/page.jsx','src/app/page.js'].some(path => Object.hasOwn(files, path)) ? 'src/app' : '';
+  if (!appRoot) return { files, addedFiles };
+  const add = (path: string, content: string) => {
+    if (typeof files[path] === 'string' && files[path].trim()) return;
+    files[path] = content; addedFiles[path] = content;
+  };
+  let existing: Record<string, any> = {};
+  try { const parsed = JSON.parse(files['package.json'] || ''); if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) existing = parsed; } catch { /* Replace malformed manifests. */ }
+  const required = { next: '^16.3.6', react: '^19.1.0', 'react-dom': '^19.1.0', 'lucide-react': '^0.468.0', 'framer-motion': '^11.18.2', tailwindcss: '^4.1.13' };
+  const dependencies = { ...(existing.dependencies && typeof existing.dependencies === 'object' ? existing.dependencies : {}) };
+  for (const [name, version] of Object.entries(required)) dependencies[name] = dependencies[name] || existing.devDependencies?.[name] || version;
+  const manifest = { ...existing, name: existing.name || 'braverton-preview', private: true, scripts: { dev: 'next dev', build: 'next build', start: 'next start', ...(existing.scripts || {}) }, dependencies };
+  const packageContent = JSON.stringify(manifest, null, 2) + '\n';
+  if (files['package.json'] !== packageContent) { files['package.json'] = packageContent; addedFiles['package.json'] = packageContent; }
+  add(appRoot + '/layout.tsx', "import type { ReactNode } from 'react';\n\nexport const metadata = { title: 'Braverton Project', description: 'A project preview built with Braverton.' };\n\nexport default function RootLayout({ children }: { children: ReactNode }) {\n  return <html lang=\"en\"><body>{children}</body></html>;\n}\n");
+  add('tsconfig.json', '{\n  "compilerOptions": { "target": "ES2017", "lib": ["dom", "dom.iterable", "esnext"], "allowJs": true, "skipLibCheck": true, "strict": false, "noEmit": true, "esModuleInterop": true, "module": "esnext", "moduleResolution": "bundler", "resolveJsonModule": true, "isolatedModules": true, "jsx": "preserve", "incremental": true, "plugins": [{ "name": "next" }] },\n  "include": ["next-env.d.ts", ".next/types/**/*.ts", "**/*.ts", "**/*.tsx"],\n  "exclude": ["node_modules"]\n}\n');
+  add('next.config.mjs', '/** @type {import(\'next\').NextConfig} */\nconst nextConfig = {};\nexport default nextConfig;\n');
+  return { files, addedFiles };
+}
 export function validateCloudflareWorkerPreviewFiles(value: unknown): CloudflareWorkerPreviewValidation {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return { ok: false, code: 'invalid_files' };
   const prototype = Object.getPrototypeOf(value);
