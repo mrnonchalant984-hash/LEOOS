@@ -6,7 +6,7 @@ const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
 test('homepage provides accessible mobile navigation and a trust-by-design section', async () => {
   const landing = await read('components/BravertonLandingExperience.tsx');
-  assert.match(landing, /aria-label="Open navigation"/);
+  assert.match(landing, /aria-label={menuOpen \? "Close navigation" : "Open navigation"}/);
   assert.match(landing, /aria-expanded={menuOpen}/);
   assert.match(landing, /id="braverton-mobile-navigation"/);
   assert.match(landing, /id="trust"/);
