@@ -39,7 +39,7 @@ const moneyText = (scaled: bigint) => {
 const sumMoney = (values: unknown[]) => values.reduce<bigint>((sum, value) => sum + moneyUnits(value), BigInt(0));
 
 type Usage = { id: string; user_id: string; feature: string; model: string | null; prompt_tokens: number; completion_tokens: number; total_tokens: number; credits_used: number; metadata: Record<string, unknown> | null; created_at: string };
-type Payment = { id: string; user_id: string; reference: string | null; paystack_reference: string | null; amount: string | number | null; amount_kobo: number | null; currency: string | null; plan: string | null; billing_period: string | null; status: string | null; paid_at: string | null; verified_at: string | null; refunded_at: string | null; created_at: string };
+type Payment = { id: string; user_id: string; reference: string | null; paystack_reference: string | null; amount: string | number | null; amount_kobo: number | null; livemode: boolean | null; currency: string | null; plan: string | null; billing_period: string | null; status: string | null; paid_at: string | null; verified_at: string | null; refunded_at: string | null; created_at: string };
 type Financial = { ai_usage_id: string; provider: string; model: string | null; service_tier: string; estimated_usd: string | null; actual_usd: string | null; usd_ngn_rate: string | null; estimated_ngn: string | null; actual_ngn: string | null; pricing_status: string; actual_cost_status: string };
 
 export async function GET(req: NextRequest) {
@@ -67,7 +67,7 @@ export async function GET(req: NextRequest) {
   const [usersQ, usageQ, paymentsQ, subsQ, hostingQ, buildsQ, previewsQ, runsQ, toolEventsQ, expensesQ, financialQ, renewalsQ, workflowQ, sitesQ, deployEventsQ, workerHeartbeatsQ, mcpAuditQ, errorsQ, adminLogsQ, creditLedgerQ] = await Promise.all([
     loadAll<any>(db, 'profiles', 'id,email,full_name,role,created_at'),
     loadAll<Usage>(db, 'ai_usage', 'id,user_id,feature,model,prompt_tokens,completion_tokens,total_tokens,credits_used,metadata,created_at'),
-    loadAll<Payment>(db, 'payments', 'id,user_id,reference,paystack_reference,amount,amount_kobo,currency,plan,billing_period,status,paid_at,verified_at,refunded_at,created_at'),
+    loadAll<Payment>(db, 'payments', 'id,user_id,reference,paystack_reference,amount,amount_kobo,livemode,currency,plan,billing_period,status,paid_at,verified_at,refunded_at,created_at'),
     loadAll<any>(db, 'subscriptions', 'id,user_id,plan,billing_period,status,current_period_start,current_period_end,starts_at,ends_at,payment_reference,cancel_at_period_end,canceled_at,created_at'),
     loadAll<any>(db, 'hosting_subscriptions', 'id,website_project_id,client_email,plan,status,starts_at,ends_at,next_renewal_at,paystack_reference,created_at', 'ends_at'),
     loadAll<any>(db, 'project_builds', 'id,website_project_id,owner_user_id,project_type,provider,status,step,error,deployment_id,deployment_url,created_at,started_at,completed_at'),
@@ -98,9 +98,16 @@ export async function GET(req: NextRequest) {
   const payments = paymentsQ.data || [];
   const verifiedRevenuePayments = payments.filter((p: Payment) => ['success','refunded'].includes(String(p.status)) && p.verified_at && inRange(p.paid_at || p.created_at));
   const successfulPayments = payments.filter((p: Payment) => p.status === 'success' && p.verified_at && !p.refunded_at && inRange(p.paid_at || p.created_at));
-  const paymentNgN = (p: Payment) => p.currency?.toUpperCase() === 'NGN'
-    ? (p.amount_kobo !== null ? moneyUnits(String(p.amount_kobo)) / BigInt(100) : moneyUnits(p.amount))
-    : BigInt(0);
+  // Paystack amounts are stored in kobo. Keep the conversion in integer-scaled
+  // arithmetic so every revenue consumer (net revenue, MRR, plans and trends)
+  // uses the same kobo -> naira rule without floating-point rounding.
+  const paymentNgN = (p: Payment) => {
+    const reference = `${p.reference || ''} ${p.paystack_reference || ''}`;
+    if (p.livemode === false || /(?:^|\\s)test_[^\\s]*/i.test(reference)) return BigInt(0);
+    if (p.currency?.toUpperCase() !== 'NGN') return BigInt(0);
+    const amountKobo = p.amount_kobo ?? p.amount ?? 0;
+    return moneyUnits(String(amountKobo)) / BigInt(100);
+  };
   const grossRevenue = sumMoney(verifiedRevenuePayments.map(paymentNgN));
   const refundedRevenue = sumMoney(verifiedRevenuePayments.filter(p => (p.refunded_at && inRange(p.refunded_at)) || p.status === 'refunded').map(paymentNgN));
   const netRevenue = grossRevenue - refundedRevenue;
