@@ -297,7 +297,7 @@ export default function BravertonLandingExperience() {
             tabs[nextIndex]?.click();
           }} className={"rounded-full border px-4 py-2.5 text-xs font-semibold transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 " + (activeFrameworkCategory === category ? "border-cyan-200/40 bg-cyan-200/10 text-cyan-100" : "border-white/10 bg-white/[.03] text-slate-400 hover:border-white/20 hover:text-white")}>{category}</button>)}
         </div>
-        <div id="framework-panel" role="tabpanel" aria-labelledby={"framework-tab-" + ["Web", "Backend", "Systems & Enterprise", "Mobile"].indexOf(activeFrameworkCategory)} className="mt-5 transition-opacity duration-150 motion-reduce:transition-none">
+        <motion.div key={activeFrameworkCategory} id="framework-panel" role="tabpanel" tabIndex={0} aria-labelledby={"framework-tab-" + ["Web", "Backend", "Systems & Enterprise", "Mobile"].indexOf(activeFrameworkCategory)} initial={reduced ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: reduced ? 0 : 0.15 }} className="mt-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {FRAMEWORK_SUPPORT.filter(framework => FRAMEWORK_CATEGORY_IDS[activeFrameworkCategory]?.includes(framework.id)).map(framework => {
               const badge = frameworkBadge(framework.runtimeMode);
@@ -314,7 +314,7 @@ export default function BravertonLandingExperience() {
               </article>;
             })}
           </div>
-        </div>
+        </motion.div>
       </div></section>
 
       <section className="mx-auto max-w-[1440px] px-5 py-24 sm:px-8 lg:px-12 lg:py-32"><div className="grid gap-5 lg:grid-cols-2">
