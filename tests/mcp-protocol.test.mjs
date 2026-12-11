@@ -427,3 +427,52 @@ test('OAuth scope parser accepts only read and optional write permissions', () =
   assert.deepEqual(parseRequestedMcpScopes('mcp:read'), ['mcp:read']);
   assert.equal(parseRequestedMcpScopes(''), null);
 });
+
+test('MCP exposes owner-scoped workforce listing to readers and team creation/execution only to writers', async () => {
+  const calls = [];
+  const reader = createReader({
+    async listWorkforceTeams(userId, sessionId) {
+      calls.push(['list', userId, sessionId]);
+      return { data: { teams: [{ id: 'team-1', agents: [] }] }, error: null };
+    },
+    async createWorkforceTeam(userId, input) {
+      calls.push(['create', userId, input]);
+      return { data: { team: { id: 'team-1', agents: [{ id: 'agent-1' }] } }, error: null };
+    },
+    async runWorkforceTeam(userId, input) {
+      calls.push(['run', userId, input]);
+      return { data: { team_id: input.team_id, status: 'completed', summary: 'Team result' }, error: null };
+    },
+  });
+  const readTransport = new StreamableHTTPClientTransport(new URL('https://mcp.test/mcp'), {
+    fetch: async (input, init) => handleUserMcpRequest(new Request(input, init), 'authenticated-user', [MCP_READ_SCOPE], reader),
+  });
+  const readClient = new Client({ name: 'workforce-read-test', version: '1.0.0' }, { capabilities: {} });
+  try {
+    await readClient.connect(readTransport);
+    const { tools } = await readClient.listTools();
+    assert.ok(tools.some(tool => tool.name === 'list_workforce_teams'));
+    assert.equal(tools.some(tool => tool.name === 'create_workforce_team'), false);
+    assert.equal(tools.some(tool => tool.name === 'run_workforce_team'), false);
+    const listed = await readClient.callTool({ name: 'list_workforce_teams', arguments: {} });
+    assert.equal(JSON.parse(listed.content[0].text).teams[0].id, 'team-1');
+  } finally { await readClient.close(); }
+
+  const writeTransport = new StreamableHTTPClientTransport(new URL('https://mcp.test/mcp'), {
+    fetch: async (input, init) => handleUserMcpRequest(new Request(input, init), 'authenticated-user', [MCP_READ_SCOPE, MCP_WRITE_SCOPE], reader),
+  });
+  const writeClient = new Client({ name: 'workforce-write-test', version: '1.0.0' }, { capabilities: {} });
+  try {
+    await writeClient.connect(writeTransport);
+    const { tools } = await writeClient.listTools();
+    assert.ok(tools.some(tool => tool.name === 'create_workforce_team'));
+    assert.ok(tools.some(tool => tool.name === 'run_workforce_team'));
+    const created = await writeClient.callTool({ name: 'create_workforce_team', arguments: { objective: 'Create a responsive website for a local bakery.', confirm: true } });
+    assert.equal(JSON.parse(created.content[0].text).team.id, 'team-1');
+    const run = await writeClient.callTool({ name: 'run_workforce_team', arguments: { team_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', task: 'Prepare the website implementation.', confirm: true } });
+    assert.equal(JSON.parse(run.content[0].text).status, 'completed');
+    assert.deepEqual(calls.map(call => call[0]), ['list', 'create', 'run']);
+    assert.equal(calls[1][1], 'authenticated-user');
+    assert.equal(calls[2][1], 'authenticated-user');
+  } finally { await writeClient.close(); }
+});
