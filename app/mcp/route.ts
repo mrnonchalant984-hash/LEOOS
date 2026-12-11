@@ -466,11 +466,19 @@ export async function POST(request: NextRequest) {
           const raw = generated.text.replace(/^\uFEFF/, '').replace(/^\s*```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '').trim();
           const parsed = JSON.parse(raw);
           if (!parsed || typeof parsed.name !== 'string' || typeof parsed.objective !== 'string' || !Array.isArray(parsed.agents)) throw new Error('Invalid team structure.');
-          const agents = parsed.agents.slice(0, 5).map((agent: Record<string, unknown>) => ({
-            name: String(agent.name || '').trim().slice(0, 40), role: String(agent.role || '').trim().slice(0, 100),
-            description: String(agent.description || agent.goal || '').trim().slice(0, 500), instructions: String(agent.instructions || agent.goal || agent.description || '').trim().slice(0, 4000),
-            capabilities: Array.isArray(agent.capabilities) ? agent.capabilities.filter((value: unknown): value is string => typeof value === 'string').slice(0, 8).map((value: string) => value.slice(0, 40)) : [],
-          }));
+          const agents = parsed.agents.slice(0, 5).map((agent: Record<string, unknown>, index: number) => {
+            const name = String(agent.name || `Specialist ${index + 1}`).trim().slice(0, 40);
+            const role = String(agent.role || name).trim().slice(0, 100);
+            const description = String(agent.description || agent.goal || `${name} supports the team objective as ${role}.`).trim().slice(0, 500);
+            const instructionSource = String(agent.instructions || agent.goal || agent.description || '').trim().slice(0, 4000);
+            const instructions = instructionSource.length >= 30
+              ? instructionSource
+              : `You are ${name}, the ${role} specialist. ${instructionSource || description} Work toward the team objective, verify important claims, explain assumptions, and provide actionable results within the permissions explicitly provided.`.slice(0, 4000);
+            return {
+              name, role, description, instructions,
+              capabilities: Array.isArray(agent.capabilities) ? agent.capabilities.filter((value: unknown): value is string => typeof value === 'string').slice(0, 8).map((value: string) => value.slice(0, 40)) : [],
+            };
+          });
           if (agents.length < 2 || agents.some((agent: { name: string; role: string; description: string; instructions: string }) => !agent.name || !agent.role || !agent.description || agent.instructions.length < 30)) throw new Error('Incomplete profiles.');
           draft = { name: parsed.name.trim().slice(0, 80) || 'Bram Specialist Team', objective: parsed.objective.trim().slice(0, 2000) || objective.slice(0, 2000), agents };
         } catch { return { data: null, error: 'The model returned an incomplete team design. No team records were saved; retry with a shorter objective.' }; }
