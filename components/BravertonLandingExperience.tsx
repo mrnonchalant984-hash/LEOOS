@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import {
-  Activity, ArrowRight, ArrowUpRight, Bot, Braces, CheckCircle2, Cloud,
+  Activity, ArrowRight, ArrowUpRight, Bot, Braces, CheckCircle2, Cloud, Menu, X,
   Code2, Database, Eye, FileCode2, GitBranch, Globe, Layers, Lock,
   MonitorCheck, Palette, Rocket, Search, Server, ShieldCheck, Sparkles,
   TestTube2, Workflow, Zap, type LucideIcon,
@@ -60,6 +60,7 @@ function reveal(reduced: boolean, delay = 0) {
 
 export default function BravertonLandingExperience() {
   const [prompt, setPrompt] = useState("");
+  const [menuOpen, setMenuOpen] = useState(false);
   const router = useRouter();
   const reduced = useReducedMotion() ?? false;
 
@@ -84,16 +85,25 @@ export default function BravertonLandingExperience() {
             <span className="grid h-10 w-10 place-items-center rounded-2xl bg-gradient-to-br from-cyan-300 via-blue-500 to-violet-600 shadow-lg shadow-blue-500/25 ring-1 ring-white/20"><Sparkles size={19} /></span>
             <span className="text-[17px] font-bold tracking-[-.04em]">braverton<span className="text-cyan-300">.</span><span className="mt-0.5 block text-[9px] font-medium uppercase tracking-[.24em] text-slate-400">Build what you imagine</span></span>
           </Link>
-          <nav className="hidden items-center gap-8 text-[13px] font-medium text-slate-300 lg:flex">
+          <nav className="hidden items-center gap-7 text-[13px] font-medium text-slate-300 lg:flex" aria-label="Main navigation">
             <a href="#workflow" className="transition hover:text-white">How it works</a>
             <a href="#agents" className="transition hover:text-white">AI team</a>
             <a href="#frameworks" className="transition hover:text-white">Frameworks</a>
             <a href="#integrations" className="transition hover:text-white">Integrations</a>
+            <a href="#trust" className="transition hover:text-white">Trust</a>
           </nav>
           <div className="flex items-center gap-2">
             <Link href="/auth" className="hidden rounded-full px-4 py-2.5 text-xs font-semibold text-slate-300 transition hover:bg-white/5 hover:text-white sm:inline-flex">Sign in</Link>
-            <Link href="/app" className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2.5 text-xs font-bold text-slate-950 shadow-lg shadow-white/10 transition hover:-translate-y-0.5 hover:bg-cyan-100 sm:px-5">Open workspace <ArrowUpRight size={14} /></Link>
+            <Link href="/app" className="hidden items-center gap-2 rounded-full bg-white px-4 py-2.5 text-xs font-bold text-slate-950 shadow-lg shadow-white/10 transition hover:-translate-y-0.5 hover:bg-cyan-100 sm:inline-flex">Open workspace <ArrowUpRight size={14} /></Link>
+            <button type="button" onClick={() => setMenuOpen(value => !value)} aria-label={menuOpen ? "Close navigation" : "Open navigation"} aria-expanded={menuOpen} aria-controls="braverton-mobile-navigation" className="grid h-10 w-10 place-items-center rounded-xl border border-white/15 bg-white/[.04] text-white transition hover:bg-white/10 lg:hidden">{menuOpen ? <X size={18}/> : <Menu size={18}/>}</button>
           </div>
+          {menuOpen && <nav id="braverton-mobile-navigation" aria-label="Mobile navigation" className="absolute left-4 right-4 top-[76px] z-30 grid gap-1 rounded-2xl border border-white/15 bg-[#0b1222]/[.98] p-3 shadow-2xl shadow-black/50 backdrop-blur-2xl lg:hidden">
+            {[["How it works","#workflow"],["AI team","#agents"],["Frameworks","#frameworks"],["Integrations","#integrations"],["Trust","#trust"]].map(([label,href]) => <a key={href} href={href} onClick={() => setMenuOpen(false)} className="rounded-xl px-4 py-3 text-sm text-slate-200 transition hover:bg-white/[.07]">{label}</a>)}
+            <div className="mt-1 grid grid-cols-2 gap-2 border-t border-white/10 pt-3">
+              <Link href="/auth" onClick={() => setMenuOpen(false)} className="rounded-xl border border-white/15 px-3 py-3 text-center text-xs font-semibold text-slate-200">Sign in</Link>
+              <Link href="/app" onClick={() => setMenuOpen(false)} className="rounded-xl bg-white px-3 py-3 text-center text-xs font-bold text-slate-950">Open workspace</Link>
+            </div>
+          </nav>}
         </header>
 
         <section className="relative mx-auto grid max-w-[1440px] items-center gap-14 px-5 pb-24 pt-14 sm:px-8 md:pb-32 md:pt-20 lg:grid-cols-[1.02fr_.98fr] lg:gap-8 lg:px-12 lg:pt-24">
@@ -136,6 +146,39 @@ export default function BravertonLandingExperience() {
       </div>
 
       <section id="integrations" className="border-y border-white/[.08] bg-white/[.025]"><div className="mx-auto flex max-w-[1440px] flex-col gap-6 px-5 py-8 sm:px-8 lg:flex-row lg:items-center lg:justify-between lg:px-12"><div><p className="text-[10px] font-bold uppercase tracking-[.2em] text-slate-500">Connected foundations</p><p className="mt-1 text-sm text-slate-300">Your tools. Your code. One workflow.</p></div><div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:flex lg:gap-7">{integrations.map(({ name, note, icon: Icon, tone }) => <div key={name} className="flex items-center gap-2.5"><span className={"grid h-9 w-9 place-items-center rounded-xl " + tone}><Icon size={16} /></span><span><strong className="block text-xs font-semibold text-slate-200">{name}</strong><small className="text-[10px] text-slate-500">{note}</small></span></div>)}</div></div></section>
+
+      <section id="trust" className="mx-auto max-w-[1440px] px-5 py-20 sm:px-8 lg:px-12 lg:py-28">
+        <div className="grid gap-10 lg:grid-cols-[.9fr_1.1fr] lg:items-start">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[.22em] text-emerald-200">Trust by design</p>
+            <h2 className="mt-5 max-w-xl text-4xl font-semibold tracking-[-.055em] sm:text-5xl">Trust should be <span className="bg-gradient-to-r from-emerald-200 via-cyan-200 to-blue-300 bg-clip-text text-transparent">earned in the workflow.</span></h2>
+            <p className="mt-5 max-w-xl text-sm leading-7 text-slate-400 sm:text-base">Braverton is built around visible project context, user-controlled integrations and execution evidence—not inflated claims or invented success metrics.</p>
+            <p className="mt-5 text-xs leading-6 text-slate-500">We distinguish technology integrations from formal partnerships, and previews from production deployments. Provider availability depends on the services you connect and configure.</p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <article className="rounded-2xl border border-white/10 bg-white/[.035] p-5">
+              <div className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-300/10 text-emerald-200"><Lock size={18}/></div>
+              <h3 className="mt-5 text-sm font-semibold text-white">Scoped project access</h3>
+              <p className="mt-2 text-xs leading-6 text-slate-400">Project operations are tied to an authenticated workspace and checked against ownership before server-side actions.</p>
+            </article>
+            <article className="rounded-2xl border border-white/10 bg-white/[.035] p-5">
+              <div className="grid h-10 w-10 place-items-center rounded-xl bg-cyan-300/10 text-cyan-200"><GitBranch size={18}/></div>
+              <h3 className="mt-5 text-sm font-semibold text-white">Your code, your source</h3>
+              <p className="mt-2 text-xs leading-6 text-slate-400">Connect your repository when you want source control. Braverton keeps project work connected to its workspace.</p>
+            </article>
+            <article className="rounded-2xl border border-white/10 bg-white/[.035] p-5">
+              <div className="grid h-10 w-10 place-items-center rounded-xl bg-blue-300/10 text-blue-200"><Activity size={18}/></div>
+              <h3 className="mt-5 text-sm font-semibold text-white">Visible execution status</h3>
+              <p className="mt-2 text-xs leading-6 text-slate-400">Build, validation, preview and deployment are separate states. We aim to show the result returned by the relevant system.</p>
+            </article>
+            <article className="rounded-2xl border border-white/10 bg-white/[.035] p-5">
+              <div className="grid h-10 w-10 place-items-center rounded-xl bg-violet-300/10 text-violet-200"><ShieldCheck size={18}/></div>
+              <h3 className="mt-5 text-sm font-semibold text-white">Honest integrations</h3>
+              <p className="mt-2 text-xs leading-6 text-slate-400">Provider logos indicate supported technology—not endorsement, sponsorship or a formal commercial partnership.</p>
+            </article>
+          </div>
+        </div>
+      </section>
 
       <section id="workflow" className="mx-auto max-w-[1440px] px-5 py-24 sm:px-8 lg:px-12 lg:py-32">
         <motion.div {...reveal(reduced)} className="mx-auto max-w-3xl text-center"><p className="text-[10px] font-bold uppercase tracking-[.22em] text-cyan-200">A better way to build</p><h2 className="mt-5 text-4xl font-semibold tracking-[-.055em] sm:text-5xl lg:text-6xl">One idea. <span className="bg-gradient-to-r from-cyan-200 via-blue-300 to-fuchsia-300 bg-clip-text text-transparent">Every step connected.</span></h2><p className="mx-auto mt-5 max-w-2xl text-sm leading-7 text-slate-400 sm:text-base">Move from a product brief to a maintainable codebase without losing the context, decisions, or evidence along the way.</p></motion.div>
