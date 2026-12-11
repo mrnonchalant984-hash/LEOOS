@@ -34,7 +34,7 @@ test('Bram mobile chat layout constrains bubbles, feed, header and shortcut stri
 test('Bram composer uses a stacked expanding textarea with utility and model controls', () => {
   assert.match(widget, /id="bram-message-input"/);
   assert.match(widget, /<textarea[\s\S]*?placeholder=\{workspaceMode/);
-  assert.match(widget, /Math\.min\(event\.currentTarget\.scrollHeight, 192\)/);
+  assert.match(widget, /Math\.min\(event\.currentTarget\.scrollHeight, 180\)/);
   assert.match(widget, /aria-label="Open Bram tools"/);
   assert.match(widget, /aria-label="Voice to text"/);
   assert.match(widget, /aria-label="Start Bram voice chat"/);
