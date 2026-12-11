@@ -86,7 +86,7 @@ test('a first platform write request cannot expose mutation tools before a separ
   assert.match(route, /const platformWriteIntent = Boolean\(ctx && !customAgent && isPlatformWriteIntent\(message\)\)/);
   assert.match(route, /const platformApprovalFollowUp = affirmativeFollowUp && assistantOfferedPlatformChange/);
   assert.match(route, /const platformWriteWorkflow = Boolean\(ctx && !customAgent && platformApprovalFollowUp\)/);
-  assert.match(orchestrator, /if \(writeKinds\.includes\(reference\.kind\) && \(!options\.allowPlatformWrites \|\| args\.confirm !== true\)\)/);
+  assert.match(orchestrator, /if \(writeKinds\.includes\(reference\.kind\) && \(!options\?\.allowPlatformWrites \|\| args\.confirm !== true\)\)/);
 });
 
 test('platform writes require an exact structured approval marker before token issuance', () => {
