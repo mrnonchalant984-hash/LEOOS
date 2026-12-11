@@ -32,6 +32,11 @@ test('chat-native workforce has durable run records and reports real specialist 
   assert.match(runApi, /webSearch: useWeb/);
   assert.match(runApi, /handoffNotes\.join/);
   assert.match(runApi, /agent_completed/);
+  assert.match(runApi, /createUserAssistantTools/);
+  assert.match(runApi, /safeToolNames/);
+  assert.match(runApi, /allowDeployment: false/);
+  assert.match(runApi, /allowWorkspaceWrites: canWriteProject/);
+  assert.match(runApi, /agent_tool_started/);
   assert.match(chatApi, /bram_chat_workforce_runs/);
   assert.match(widget, /let keepPolling = true/);
   assert.match(widget, /activity\.agents/);
