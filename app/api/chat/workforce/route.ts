@@ -29,7 +29,8 @@ function normalizeAgentDraft(value: unknown, index: number): AgentDraft {
   const role = roleCandidate.length >= 2 ? roleCandidate : name;
   const goal = textField(source, ['goal', 'objective', 'mission'], 1000);
   const description = textField(source, ['description', 'summary', 'purpose'], 500) || goal || `${name} is responsible for ${role.toLowerCase()} and its related team responsibilities.`;
-  const suppliedInstructions = textField(source, ['instructions', 'system_prompt', 'systemPrompt', 'prompt', 'goal', 'objective', 'description'], 4000);
+  const instructionCandidates = ['instructions', 'system_prompt', 'systemPrompt', 'prompt', 'goal', 'objective', 'description'].map(key => textField(source, [key], 4000));
+  const suppliedInstructions = instructionCandidates.find(value => value.length >= 30) || instructionCandidates.find(Boolean) || '';
   const instructions = (suppliedInstructions.length >= 30
     ? suppliedInstructions
     : `You are ${name}, the ${role} specialist. ${description} Your goal is to support the team objective with focused, accurate work; explain assumptions, verify important claims, communicate blockers clearly, and provide actionable results to Bram. Stay within the permissions and tools explicitly provided for this task.`).slice(0, 4000);
