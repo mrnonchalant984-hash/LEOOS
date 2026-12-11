@@ -240,7 +240,7 @@ async function generateGroqTextWithTools(
   if (system && !messages.some(message => message.role === 'system')) messages.unshift({ role: 'system', content: system });
   const maxOutputTokens = Math.max(64, Math.min(20_000, Math.trunc(request.maxOutputTokens || 1200)));
   const temperature = Math.max(0, Math.min(2, request.temperature ?? 0.3));
-  const maxTurns = Math.max(1, Math.min(3, Math.trunc(request.maxToolTurns || 3)));
+  const maxTurns = Math.max(1, Math.min(5, Math.trunc(request.maxToolTurns || 5)));
   const maxCalls = Math.max(1, Math.min(8, Math.trunc(request.maxToolCalls || 6)));
   const toolCalls: Array<{ name: string; success: boolean }> = executionState.toolResults.map(result => ({ name: result.tool_name, success: result.success }));
   let finalText = '';
@@ -347,7 +347,7 @@ export async function generateTextWithTools(
     parametersJsonSchema: tool.inputSchema,
   }));
   const maxCalls = Math.max(1, Math.min(8, Math.trunc(request.maxToolCalls || 6)));
-  const maxTurns = Math.max(1, Math.min(3, Math.trunc(request.maxToolTurns || 3)));
+  const maxTurns = Math.max(1, Math.min(5, Math.trunc(request.maxToolTurns || 5)));
   let callsMade = executionState.toolCallCount;
   let toolErrors = executionState.toolResults.filter(item => !item.success).length;
 
