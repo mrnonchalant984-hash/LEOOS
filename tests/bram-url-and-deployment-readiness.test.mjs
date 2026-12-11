@@ -14,7 +14,8 @@ test('website deployment validator requires only real Next.js application entry 
   assert.match(build, /getMissingGeneratedSiteFiles\(site\.files \|\| \[\], chatbot\)/);
   assert.match(build, /@\/lib\/builders\/site-validation/);
   assert.match(validator, /if \(chatbot\) required\.push\('app\/api\/chat\/route\.ts'\)/);
-  assert.match(chat, /actual required Next\.js entry points package\.json, app\/layout\.tsx, and app\/page\.tsx/);
+  assert.match(validator, /const required = \['package\.json', 'app\/layout\.tsx', 'app\/page\.tsx'\]/);
+  assert.match(validator, /if \(chatbot\) required\.push\('app\/api\/chat\/route\.ts'\)/);
 });
 
 test('URL-only Bram requests use the read-only website research workflow', async () => {
