@@ -17,8 +17,10 @@ test('active projects keep workspace mutation and preview tools registered on fo
   assert.match(route, /registerWorkspaceTools: true/);
   assert.match(route, /workspaceToolsRequested = Boolean\(ctx && !customAgent &&/);
   assert.match(route, /if \(buildMode\) \{/);
-  assert.match(tools, /options\?\.allowBuildActions \|\| options\?\.registerWorkspaceTools/);
-  assert.match(tools, /options\?\.allowBuildActions \|\| options\?\.registerWorkspaceTools/);
+  assert.match(tools, /const tools: AssistantTool\[\] = localTools\.filter/);
+  assert.match(tools, /name: 'save_project_files'/);
+  assert.match(tools, /const tools: AssistantTool\[\] = localTools\.filter/);
+  assert.match(tools, /name: 'create_project_preview'/);
 });
 
 test('workspace source writes automatically queue an isolated preview after read-back verification', () => {

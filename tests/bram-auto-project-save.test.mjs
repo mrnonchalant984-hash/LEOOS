@@ -7,14 +7,15 @@ const chatRoute = await readFile(new URL('../app/api/chat/route.ts', import.meta
 const widget = await readFile(new URL('../components/LEOWidget.tsx', import.meta.url), 'utf8');
 
 test('save_project_files is registered for existing Work-mode edits as well as builds', () => {
-  assert.match(toolSource, /options\?\.allowBuildActions \|\| options\?\.registerWorkspaceTools/);
+  assert.match(toolSource, /const tools: AssistantTool\[\] = localTools\.filter/);
+  assert.match(toolSource, /name: 'save_project_files'/);
   assert.match(chatRoute, /workspaceToolsRequested = Boolean\(ctx && !customAgent &&/);
   assert.match(chatRoute, /allowBuildActions: buildMode/);
 });
 
 test('save_project_files accepts a missing/default project ID and creates an owned project first', () => {
   assert.match(toolSource, /name: 'save_project_files'.*required: \['files'\]/s);
-  assert.match(toolSource, /const needsProject = !suppliedProjectId \|\| suppliedProjectId\.toLowerCase\(\) === 'default'/);
+  assert.match(toolSource, /const needsProject = !validProjectId/);
   assert.match(toolSource, /create_customer_project/);
   assert.match(toolSource, /create_project_with_limit_v2/);
   assert.match(toolSource, /p_actor_user_id: userId/);

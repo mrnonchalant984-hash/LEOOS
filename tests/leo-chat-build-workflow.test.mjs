@@ -71,7 +71,7 @@ test('Bram chat authorizes shared Team workspaces through role-aware workspace a
 test('browser game publication uses its separately authorized static-game adapter', async () => {
   const tools = await source('lib/ai/tool-orchestrator.ts');
   assert.match(tools, /name: 'publish_browser_game'/);
-  assert.match(tools, /options\.allowDeployment && options\.allowBrowserGame/);
+  assert.match(tools, /options\?\.allowDeployment && options\?\.allowBrowserGame/);
   assert.match(tools, /reference\.kind === 'publish_browser_game'/);
 });
 

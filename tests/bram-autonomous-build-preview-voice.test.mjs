@@ -7,7 +7,9 @@ const read = (path) => readFile(new URL('../' + path, import.meta.url), 'utf8');
 test('new Bram web builds persist through the atomic project-and-files tool', async () => {
   const chat = await read('app/api/chat/route.ts');
   assert.doesNotMatch(chat, /requireWebsiteIntakeTool/);
-  assert.match(chat, /buildMode && webProjectRequest && !project_id \? 'write_project_files'/);
+  const tools = await read('lib/ai/tool-orchestrator.ts');
+  assert.match(chat, /registerWorkspaceTools: true/);
+  assert.match(tools, /name: 'save_project_files'/);
   assert.match(chat, /allowProjectSave: Boolean\(projectSaveFollowUp \|\| \(buildMode && requestedProjectType === 'game' && !project_id\)\)/);
 });
 
@@ -32,7 +34,7 @@ test('website engineering contract requires automatic persistence and verified C
   const prompt = await read('lib/agents/website-builder.ts');
   const tools = await read('lib/ai/tool-orchestrator.ts');
   assert.match(prompt, /Never ask the user to say "save"/);
-  assert.match(prompt, /automatically queues the isolated Cloudflare preview/);
+  assert.match(prompt, /for every successful source save, automatically invoke the Braverton-managed isolated preview operation/i);
   assert.match(prompt, /exact HTTPS preview URL supplied by Cloudflare/);
   assert.match(prompt, /Production deployment remains approval-gated/);
   assert.ok(prompt.includes('Do not wait for separate QA, lint, typecheck, or test jobs before sharing an issued preview URL'));

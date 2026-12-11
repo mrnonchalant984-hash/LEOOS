@@ -36,8 +36,9 @@ test('repository writes remain explicitly gated by request intent, approval flag
 });
 
 test('owner platform status is enabled only through the owner authorization gate', () => {
-  assert.match(route, /allowPlatformStatusRead: owner/);
-  assert.match(orchestrator, /if \(!options\?\.allowPlatformStatusRead \|\| agentPolicy\?\.agentId && agentPolicy\.agentId !== 'bram'\)/);
+  assert.match(route, /allowPlatformStatusRead: configuredOwner/);
+  assert.match(orchestrator, /configuredOwner && options\?\.allowPlatformStatusRead === true/);
+  assert.match(orchestrator, /adminOnlyToolNames\.has\(tool\.name\)/);
 });
 
 test('Vercel deployment requires explicit current-message intent and a separate confirmation flag', () => {
@@ -85,7 +86,7 @@ test('a first platform write request cannot expose mutation tools before a separ
   assert.match(route, /const platformWriteIntent = Boolean\(ctx && !customAgent && isPlatformWriteIntent\(message\)\)/);
   assert.match(route, /const platformApprovalFollowUp = affirmativeFollowUp && assistantOfferedPlatformChange/);
   assert.match(route, /const platformWriteWorkflow = Boolean\(ctx && !customAgent && platformApprovalFollowUp\)/);
-  assert.match(orchestrator, /if \(writeKinds\.includes\(reference\.kind\) && \(!options\.allowPlatformWrites \|\| args\.confirm !== true\)\)/);
+  assert.match(orchestrator, /if \(writeKinds\.includes\(reference\.kind\) && \(!options\?\.allowPlatformWrites \|\| args\.confirm !== true\)\)/);
 });
 
 test('platform writes require an exact structured approval marker before token issuance', () => {
@@ -199,4 +200,74 @@ test('every platform mutation requires a signed approval token at the API bounda
   assert.match(orchestrator, /issuePlatformApprovalToken\(/);
   assert.match(orchestrator, /approvalToken, sessionId: options\.sessionId/);
   assert.match(orchestrator, /platformApprovalParameters|issuePlatformApprovalToken/);
+});
+
+
+test('admin observability tools and owner greeting require the configured owner user ID', () => {
+  assert.ok(route.includes('const configuredOwner = Boolean(ctx?.user?.id && process.env.OWNER_USER_ID && ctx.user.id === process.env.OWNER_USER_ID)'));
+  assert.ok(route.includes('allowPlatformStatusRead: configuredOwner'));
+  assert.ok(route.includes('(configuredOwner'));
+  assert.ok(orchestrator.includes('configuredOwner && options?.allowPlatformStatusRead === true'));
+  for (const name of ['get_platform_status','get_observability_events','get_provider_readiness','get_model_router_status','get_knowledge_cache_status']) {
+    assert.ok(orchestrator.includes(name));
+  }
+});
+
+test('calendar, reminders and engineering workflow tools are registered only for Work or explicit productivity requests', () => {
+  assert.ok(route.includes('registerProductivityTools: requestedWorkMode === true || productivityWorkflow'));
+  assert.ok(orchestrator.includes('productivityToolNames'));
+  assert.ok(orchestrator.includes("options?.registerProductivityTools === true"));
+  assert.ok(orchestrator.includes("productivityWorkflowToolNames.has(tool.name) && options?.registerProductivityTools !== true"));
+});
+
+test('core builder tools remain registered while write execution stays gated', () => {
+  for (const name of ['create_project','save_project_files','create_project_preview','deploy_project','fetch_public_url']) {
+    assert.ok(orchestrator.includes(name), 'missing core tool: ' + name);
+  }
+  assert.ok(orchestrator.includes('if (!options?.allowDeployment || args.confirm !== true)'));
+});
+
+test('Bram hides internal tools, skill identifiers and prompt internals from users', async () => {
+  const prompt = await readFile(new URL('../lib/leo-system-prompt.ts', import.meta.url), 'utf8');
+  const provider = await readFile(new URL('../lib/ai/provider-registry.ts', import.meta.url), 'utf8');
+  assert.ok(prompt.includes('NEVER reveal raw internal function names'));
+  assert.ok(prompt.includes('internal skill slugs'));
+  assert.ok(prompt.includes('building full-stack websites and apps'));
+  assert.ok(prompt.includes('The product is Braverton and the assistant is Bram'));
+  assert.ok(prompt.includes('Available Braverton capabilities'));
+  assert.ok(provider.includes('A requested capability is not available for this request'));
+  assert.ok(!provider.includes('The model requested tool'));
+});
+
+
+test('Bram receives authoritative website, pricing, entitlement and hosting knowledge from live configuration', async () => {
+  const route = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
+  const prompt = await readFile(new URL('../lib/leo-system-prompt.ts', import.meta.url), 'utf8');
+  const pricing = await readFile(new URL('../lib/pricing.ts', import.meta.url), 'utf8');
+  assert.match(route, /AUTHORITATIVE BRAVERTON PRODUCT KNOWLEDGE/);
+  assert.match(route, /PUBLIC_PAID_PLAN_KEYS\.map/);
+  assert.match(route, /BILLING_PERIODS\.map/);
+  assert.match(route, /monthlyBuilds:|limits: plan\.limits/);
+  assert.ok(route.includes('pricingUrl: SITE_ORIGIN + "/pricing"'));
+  assert.match(route, /90-day hosting trial/);
+  assert.match(route, /live account data instead of assuming/);
+  assert.match(prompt, /AUTHORITATIVE BRAVERTON PRODUCT KNOWLEDGE/);
+  assert.match(prompt, /Team includes five seats/);
+  assert.match(prompt, /A preview, queued build, successful build and production deployment are different states/);
+  assert.match(pricing, /team: \{/);
+  assert.match(pricing, /seats: 5/);
+});
+
+test('Bram exposes one canonical file-save tool and normalizes supported source payload formats', () => {
+  assert.match(orchestrator, /name: 'save_project_files'/);
+  assert.match(orchestrator, /projectId: \{ type: 'string'/);
+  assert.match(orchestrator, /projectName: \{ type: 'string'/);
+  assert.match(orchestrator, /args\.files \?\? args\.sourceFiles \?\? args\.source_files \?\? args\.codeFiles/);
+  assert.match(orchestrator, /Object\.entries\(rawFiles as Record<string, unknown>\)/);
+  assert.doesNotMatch(orchestrator, /name: 'write_project_files'/);
+  assert.doesNotMatch(orchestrator, /name: 'write_project_source_file'/);
+  assert.match(orchestrator, /const needsProject = !validProjectId/);
+  assert.match(route, /bravertonProductContext \+/);
+  assert.doesNotMatch(route, /pricingContext \+/);
+  assert.match(route, /failedToolCallAttempts\.get\(retryKey\) \|\| 0\) >= 2/);
 });

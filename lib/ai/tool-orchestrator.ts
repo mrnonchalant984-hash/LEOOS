@@ -243,7 +243,7 @@ const localTools: Array<{ name: string; description: string; inputSchema: Record
   },
   {
     name: 'get_observability_events',
-    description: 'Read a bounded, account-scoped summary of recent system events, Leo usage, and agent run states. Never returns prompts, message bodies, credentials, or raw provider payloads.',
+    description: 'Read a bounded, account-scoped summary of recent system events, Braverton usage, and agent run states. Never returns prompts, message bodies, credentials, or raw provider payloads.',
     inputSchema: { type: 'object', properties: { limit: { type: 'integer', description: 'Maximum rows per source, from 1 to 20.' } }, additionalProperties: false },
   },
   {
@@ -258,7 +258,7 @@ const localTools: Array<{ name: string; description: string; inputSchema: Record
   },
   {
     name: 'get_knowledge_cache_status',
-    description: 'Inspect whether the curated Leo knowledge retrieval cache is populated and its TTL. Does not return cached knowledge content.',
+    description: 'Inspect whether the curated Braverton knowledge retrieval cache is populated and its TTL. Does not return cached knowledge content.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   },
   {
@@ -312,6 +312,7 @@ type LeoBuildToolOptions = {
   allowAccountRead?: boolean;
   allowPriceRead?: boolean;
   allowPlatformStatusRead?: boolean;
+  registerProductivityTools?: boolean;
   allowPlatformOperations?: boolean;
   allowPlatformWrites?: boolean;
   approvedPlatformProposal?: string;
@@ -342,12 +343,15 @@ export async function createUserAssistantTools(
     return websiteProject.source_project_id;
   };
   const references = new Map<string, ToolReference>();
-  const tools: AssistantTool[] = localTools.map(tool => {
+  const configuredOwner = Boolean(process.env.OWNER_USER_ID && userId === process.env.OWNER_USER_ID);
+  const adminOnlyToolNames = new Set(['get_platform_status', 'get_observability_events', 'get_provider_readiness', 'get_model_router_status', 'get_knowledge_cache_status']);
+  const productivityToolNames = new Set(['bram_calendar_list_events','bram_calendar_create_event','bram_calendar_update_event','bram_calendar_delete_event','bram_reminder_list','bram_reminder_create','bram_reminder_cancel']);
+  const tools: AssistantTool[] = localTools.filter(tool => (!adminOnlyToolNames.has(tool.name) || (configuredOwner && options?.allowPlatformStatusRead === true)) && (!productivityToolNames.has(tool.name) || options?.registerProductivityTools === true)).map(tool => {
     references.set(tool.name, { kind: tool.name === 'deploy_project' ? 'build_and_deploy_project' : tool.name } as LocalToolReference);
     return tool;
   });
   if (options?.allowAgentExecution) {
-    const tool = { name: 'run_agent', description: 'Start an authorized LeonardX specialist-agent run for the user’s explicitly requested task. Existing plan, entitlement, approval, rate-limit and user-ownership checks remain enforced by the agent execution API. This queues work; it does not mean the work is completed.', inputSchema: { type: 'object', properties: { task: { type: 'string' }, agent_id: { type: 'string' } }, required: ['task'], additionalProperties: false } };
+    const tool = { name: 'run_agent', description: 'Start an authorized Braverton specialist run for the user’s explicitly requested task. Existing plan, entitlement, approval, rate-limit and user-ownership checks remain enforced by the agent execution API. This queues work; it does not mean the work is completed.', inputSchema: { type: 'object', properties: { task: { type: 'string' }, agent_id: { type: 'string' } }, required: ['task'], additionalProperties: false } };
     tools.push(tool as AssistantTool);
     references.set('run_agent', { kind: 'run_agent' });
   }
@@ -409,7 +413,7 @@ export async function createUserAssistantTools(
       references.set('vercel_deployment_status', { kind: 'vercel_deployment_status' });
       references.set('vercel_deployment_logs', { kind: 'vercel_deployment_logs' });
       references.set('vercel_project_settings', { kind: 'vercel_project_settings' });
-      if (options.allowPlatformWrites) {
+      if (options?.allowPlatformWrites) {
         const updateSettings = { name: 'vercel_update_project_settings', description: 'Update only supported non-secret Vercel build settings (framework, rootDirectory, buildCommand, installCommand, devCommand, outputDirectory, nodeVersion, serverlessFunctionRegion). Requires a separate approval of the exact project and settings.', inputSchema: { type: 'object', properties: { projectIdOrName: { type: 'string' }, settings: { type: 'object', properties: { framework: { type: 'string' }, rootDirectory: { type: 'string' }, buildCommand: { type: 'string' }, installCommand: { type: 'string' }, devCommand: { type: 'string' }, outputDirectory: { type: 'string' }, nodeVersion: { type: 'string' }, serverlessFunctionRegion: { type: 'string' } }, additionalProperties: false }, confirm: { type: 'boolean', const: true } }, required: ['projectIdOrName', 'settings', 'confirm'], additionalProperties: false } };
         const promote = { name: 'vercel_promote_deployment', description: 'Promote an existing READY production deployment belonging to the specified Vercel project. This changes production traffic and requires a separate approval of the exact project and deployment IDs.', inputSchema: { type: 'object', properties: { projectId: { type: 'string' }, deploymentId: { type: 'string' }, confirm: { type: 'boolean', const: true } }, required: ['projectId', 'deploymentId', 'confirm'], additionalProperties: false } };
         const rollback = { name: 'vercel_rollback_deployment', description: 'Roll back production traffic to an eligible prior READY production deployment in the specified Vercel project. This changes production traffic and requires a separate approval of the exact project and deployment IDs.', inputSchema: { type: 'object', properties: { projectId: { type: 'string' }, deploymentId: { type: 'string' }, confirm: { type: 'boolean', const: true } }, required: ['projectId', 'deploymentId', 'confirm'], additionalProperties: false } };
@@ -433,13 +437,13 @@ export async function createUserAssistantTools(
       references.set('supabase_inspect_schema', { kind: 'supabase_inspect_schema' });
       references.set('supabase_list_migrations', { kind: 'supabase_list_migrations' });
     }
-    if (connectedProviders.has('supabase') && options.allowPlatformWrites) {
+    if (connectedProviders.has('supabase') && options?.allowPlatformWrites) {
       const migrationTool = { name: 'supabase_apply_migration', description: 'Apply a named SQL migration to the user’s verified Supabase project. Before calling, present the exact migration name, SQL and expected effect; execute only after the user explicitly approves and confirm=true. The operation is audited.', inputSchema: { type: 'object', properties: { migrationName: { type: 'string' }, sql: { type: 'string' }, confirm: { type: 'boolean', const: true } }, required: ['migrationName', 'sql', 'confirm'], additionalProperties: false } };
       tools.push(migrationTool as AssistantTool);
       references.set('supabase_apply_migration', { kind: 'supabase_apply_migration' });
     }
   }
-  if (options?.allowBuildActions || options?.registerWorkspaceTools) {
+  {
     const buildTools: Array<{ name: string; description: string; inputSchema: Record<string, unknown> }> = [
       { name: 'create_project', description: 'Create a real, plan-authorized Braverton website, web-app, SaaS, or browser-game project workspace when the user has requested or approved project creation in the current conversation, including short affirmative follow-ups to an earlier build request. Returns the persisted source project ID.', inputSchema: { type: 'object', properties: { name: { type: 'string' }, project_type: { type: 'string', enum: ['website', 'web_app', 'saas', 'game'] }, brief: { type: 'string' } }, required: ['name', 'project_type'], additionalProperties: false } },
       { name: 'save_website_intake', description: 'Create and persist the user’s actual website, web app, or SaaS project workspace in Supabase. Supply projectName, description, pages, and architectureSummary from the user brief. The server authenticates the current Supabase user, creates the canonical project, reads it back, and returns its real UUID. Never invent an ID.', inputSchema: { type: 'object', properties: { projectName: { type: 'string', minLength: 2, maxLength: 160, description: 'User-provided or clearly inferred project/business name.' }, description: { type: 'string', minLength: 1, maxLength: 4000 }, pages: { type: 'array', minItems: 1, maxItems: 30, items: { type: 'string' } }, architectureSummary: { type: 'string', minLength: 1, maxLength: 4000 }, project_type: { type: 'string', enum: ['website','web_app','saas'] }, website_type: { type: 'string' }, features: { type: 'array', maxItems: 50, items: { type: 'string' } }, design_preferences: { type: 'string' }, chatbot_enabled: { type: 'boolean' }, payment_mode: { type: 'string', enum: ['manual_email','automatic_paystack'] }, intake_id: { type: 'string' } }, required: ['projectName','description','pages','architectureSummary'], additionalProperties: false } },
@@ -453,10 +457,12 @@ export async function createUserAssistantTools(
       { name: 'cancel_engineering_workflow', description: 'Cancel an active persisted engineering workflow for the signed-in user. This does not delete project files or deployments.', inputSchema: { type: 'object', properties: { workflow_id: { type: 'string' } }, required: ['workflow_id'], additionalProperties: false } },
 
     ];
-    if (!options.allowBrowserGame) buildTools.push({ name: 'build_and_deploy_project', description: 'Deploy the supplied generated website files through the existing GitHub/Vercel integration. Available only for an explicit deployment request in the current user message. Requires confirm=true in addition to the request-intent gate, and enforces plan, ownership, provider, idempotency, and verified deployment checks. Never claim success unless confirmed deployed status and a verified liveUrl are returned.', inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, brief: { type: 'string' }, files: { type: 'array', items: { type: 'object', properties: { path: { type: 'string' }, content: { type: 'string' } }, required: ['path', 'content'], additionalProperties: false } }, confirm: { type: 'boolean', const: true, description: 'Set true only after the user explicitly approved this deployment.' } }, required: ['project_id', 'brief', 'files', 'confirm'], additionalProperties: false } });
-    if (!options.allowBrowserGame) buildTools.push({ name: 'deploy_project', description: 'Deploy the supplied generated website files through the existing GitHub/Vercel integration. Available only for an explicit deployment request in the current user message. Requires confirm=true in addition to the request-intent gate, and enforces plan, ownership, provider, idempotency, and verified deployment checks. Never claim success unless confirmed deployed status and a verified liveUrl are returned.', inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, brief: { type: 'string' }, files: { type: 'array', items: { type: 'object', properties: { path: { type: 'string' }, content: { type: 'string' } }, required: ['path', 'content'], additionalProperties: false } }, confirm: { type: 'boolean', const: true, description: 'Set true only after the user explicitly approved this deployment.' } }, required: ['project_id', 'brief', 'files', 'confirm'], additionalProperties: false } });
-    if (options.allowDeployment && options.allowBrowserGame) buildTools.push({ name: 'publish_browser_game', description: 'Publish an owned browser-game project through the connected GitHub and Vercel accounts. Available only for an explicit publish/deploy request in the user message; the server rechecks ownership, game type, connected credentials, file safety, and verified deployment state.', inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, confirm: { type: 'boolean', const: true } }, required: ['project_id', 'confirm'], additionalProperties: false } });
+    if (!options?.allowBrowserGame) buildTools.push({ name: 'build_and_deploy_project', description: 'Deploy the supplied generated website files through the existing GitHub/Vercel integration. Available only for an explicit deployment request in the current user message. Requires confirm=true in addition to the request-intent gate, and enforces plan, ownership, provider, idempotency, and verified deployment checks. Never claim success unless confirmed deployed status and a verified liveUrl are returned.', inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, brief: { type: 'string' }, files: { type: 'array', items: { type: 'object', properties: { path: { type: 'string' }, content: { type: 'string' } }, required: ['path', 'content'], additionalProperties: false } }, confirm: { type: 'boolean', const: true, description: 'Set true only after the user explicitly approved this deployment.' } }, required: ['project_id', 'brief', 'files', 'confirm'], additionalProperties: false } });
+    if (!options?.allowBrowserGame) buildTools.push({ name: 'deploy_project', description: 'Deploy the supplied generated website files through the existing GitHub/Vercel integration. Available only for an explicit deployment request in the current user message. Requires confirm=true in addition to the request-intent gate, and enforces plan, ownership, provider, idempotency, and verified deployment checks. Never claim success unless confirmed deployed status and a verified liveUrl are returned.', inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, brief: { type: 'string' }, files: { type: 'array', items: { type: 'object', properties: { path: { type: 'string' }, content: { type: 'string' } }, required: ['path', 'content'], additionalProperties: false } }, confirm: { type: 'boolean', const: true, description: 'Set true only after the user explicitly approved this deployment.' } }, required: ['project_id', 'brief', 'files', 'confirm'], additionalProperties: false } });
+    if (options?.allowDeployment && options?.allowBrowserGame) buildTools.push({ name: 'publish_browser_game', description: 'Publish an owned browser-game project through the connected GitHub and Vercel accounts. Available only for an explicit publish/deploy request in the user message; the server rechecks ownership, game type, connected credentials, file safety, and verified deployment state.', inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, confirm: { type: 'boolean', const: true } }, required: ['project_id', 'confirm'], additionalProperties: false } });
+    const productivityWorkflowToolNames = new Set(['list_engineering_workflows','create_engineering_workflow','get_engineering_workflow','advance_engineering_workflow','cancel_engineering_workflow']);
     for (const tool of buildTools) {
+      if (productivityWorkflowToolNames.has(tool.name) && options?.registerProductivityTools !== true) continue;
       if (options?.allowBuildActions) {
         if (!options.allowProjectSave && ['save_website_intake', 'create_website_from_intake'].includes(tool.name)) continue;
       } else if (![
@@ -471,18 +477,16 @@ export async function createUserAssistantTools(
     }
   }
 
-  const registerProjectFileSave = true;
-  if (registerProjectFileSave) {
+  {
     const saveProjectFilesTool = {
       name: 'save_project_files',
-      description: 'Save source files into the active owned project. For an existing project, provide its project_id. If project_id is omitted or "default", a new project is created only for an explicit build request. The tool binds the project to the active chat, verifies persistence, and automatically queues or refreshes the isolated live preview after saving; it never deploys to production.',
+      description: 'Save 1–250 source files to the authenticated active project. Use exactly { projectId?, projectName?, files: [{ path, content }] }. Omit projectId for a new project; an invalid or missing projectId is resolved from the active chat project or creates a new authorized project. The server verifies persistence and queues an isolated preview; it never deploys production.',
       inputSchema: {
         type: 'object',
         properties: {
-          project_id: { type: 'string' },
-          project_name: { type: 'string' },
-          project_type: { type: 'string', enum: ['website', 'web_app', 'saas'] },
-          files: { type: 'array', items: { type: 'object', properties: { path: { type: 'string' }, content: { type: 'string' } }, required: ['path', 'content'], additionalProperties: false } },
+          projectId: { type: 'string', description: 'Optional canonical project UUID. Omit for a new project.' },
+          projectName: { type: 'string', description: 'Optional project name used when a new project is created.' },
+          files: { type: 'array', minItems: 1, maxItems: 250, items: { type: 'object', properties: { path: { type: 'string' }, content: { type: 'string' } }, required: ['path', 'content'], additionalProperties: false } },
         },
         required: ['files'],
         additionalProperties: false,
@@ -490,8 +494,6 @@ export async function createUserAssistantTools(
     };
     tools.push(saveProjectFilesTool as AssistantTool);
     references.set('save_project_files', { kind: 'save_project_files' });
-    tools.push({ name: 'write_project_files', description: 'Alias for the authenticated save_project_files operation. Persists project source files and queues the isolated live preview; never deploys production.', inputSchema: saveProjectFilesTool.inputSchema } as AssistantTool);
-    references.set('write_project_files', { kind: 'save_project_files' });
   }
 
   // if (options?.allowBuildActions) is the explicit project-creation/deployment gate; read-only repository access is evaluated separately.
@@ -609,7 +611,7 @@ export async function createUserAssistantTools(
       const agentId = typeof args.agent_id === 'string' ? args.agent_id.trim() : undefined;
       if (!task) return { text: 'Provide a specific task for the specialist agent.', isError: true };
       try {
-        const result = await postAsUser(options.request, '/api/agents/run', { task, ...(agentId ? { agent_id: agentId } : {}), async: true, context: 'Started from Leo Voice using the shared Leo orchestration layer.' });
+        const result = await postAsUser(options.request, '/api/agents/run', { task, ...(agentId ? { agent_id: agentId } : {}), async: true, context: 'Started from Bram voice using the shared Braverton orchestration layer.' });
         return { text: JSON.stringify(result) };
       } catch (error) {
         return { text: error instanceof Error ? error.message : 'The specialist agent could not be started.', isError: true };
@@ -1096,10 +1098,11 @@ export async function createUserAssistantTools(
     }
     if (reference.kind === 'save_project_files') {
       if ((!options?.allowBuildActions && !options?.allowWorkspaceWrites) || !options.request) return { text: 'File writes require an authenticated build or authorized workspace-edit request.', isError: true };
-      const fileEntries = Array.isArray(args.files)
-        ? args.files.filter((file): file is { path: string; content: string } => Boolean(file && typeof file === 'object' && typeof (file as Record<string, unknown>).path === 'string' && typeof (file as Record<string, unknown>).content === 'string'))
-        : args.files && typeof args.files === 'object'
-          ? Object.entries(args.files as Record<string, unknown>).filter((entry): entry is [string, string] => typeof entry[1] === 'string').map(([path, content]) => ({ path, content }))
+      const rawFiles = args.files ?? args.sourceFiles ?? args.source_files ?? args.codeFiles;
+      const fileEntries = Array.isArray(rawFiles)
+        ? rawFiles.filter((file): file is { path: string; content: string } => Boolean(file && typeof file === 'object' && typeof (file as Record<string, unknown>).path === 'string' && typeof (file as Record<string, unknown>).content === 'string'))
+        : rawFiles && typeof rawFiles === 'object'
+          ? Object.entries(rawFiles as Record<string, unknown>).filter((entry): entry is [string, string] => typeof entry[1] === 'string').map(([path, content]) => ({ path, content }))
           : [];
       if (!fileEntries.length || fileEntries.length > 250) return { text: 'Files were not saved: provide between 1 and 250 source files.', isError: true };
       const files: Record<string, string> = {};
@@ -1115,11 +1118,11 @@ export async function createUserAssistantTools(
       }
       if (!validateIdeFiles(files)) return { text: 'Files were not saved: one or more paths or file sizes exceed the workspace limits.', isError: true };
 
-      const suppliedProjectId = typeof args.project_id === 'string' ? args.project_id.trim() : '';
-      const needsProject = !suppliedProjectId || suppliedProjectId.toLowerCase() === 'default';
-      if (!needsProject && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(suppliedProjectId)) {
-        return { text: 'Files were not saved: project_id must be an owned project UUID, omitted, or "default".', isError: true };
-      }
+      const suppliedProjectId = typeof (args.projectId ?? args.project_id) === 'string' ? String(args.projectId ?? args.project_id).trim() : '';
+      const validProjectId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(suppliedProjectId);
+      // Missing, "default", and malformed IDs all resolve through the authenticated
+      // active chat context; if none exists, the normal authorized creation path runs.
+      const needsProject = !validProjectId;
 
       try {
         let sourceId = '';
@@ -1153,7 +1156,7 @@ export async function createUserAssistantTools(
             return { text: 'A new project was not created: this project type is not included in your current plan.', isError: true };
           }
           const inferredName = options.userMessage.split(/\r?\n/)[0].replace(/^\s*(?:please\s+)?(?:build|create|make|develop)\s+(?:me\s+)?/i, '').replace(/[.!?]+$/, '').trim();
-          projectName = (typeof args.project_name === 'string' ? args.project_name : inferredName).trim().slice(0, 120) || 'New Braverton Project';
+          projectName = (typeof (args.projectName ?? args.project_name) === 'string' ? String(args.projectName ?? args.project_name) : inferredName).trim().slice(0, 120) || 'New Braverton Project';
           const { data: websiteId, error: websiteCreateError } = await db.rpc('create_customer_project', {
             p_owner_user_id: userId, p_project_type: projectType,
             p_website_type: projectType === 'website' ? 'company' : projectType,
@@ -1317,7 +1320,7 @@ export async function createUserAssistantTools(
     if (['vercel_deployment_status','vercel_deployment_logs','vercel_project_settings','vercel_update_project_settings','vercel_promote_deployment','vercel_rollback_deployment','vercel_create_project','vercel_deploy_git_repo','vercel_delete_deployment','supabase_inspect_schema','supabase_list_migrations','supabase_apply_migration'].includes(reference.kind)) {
       if (!options?.request || !options.allowPlatformOperations) return { text: 'Vercel and Supabase operations are not enabled for this request.', isError: true };
       const writeKinds = ['vercel_update_project_settings','vercel_promote_deployment','vercel_rollback_deployment','vercel_create_project','vercel_deploy_git_repo','vercel_delete_deployment','supabase_apply_migration'];
-      if (writeKinds.includes(reference.kind) && (!options.allowPlatformWrites || args.confirm !== true)) {
+      if (writeKinds.includes(reference.kind) && (!options?.allowPlatformWrites || args.confirm !== true)) {
         return { text: 'This platform write requires a separate approval of the proposed action and confirm=true. No external change was made.', isError: true };
       }
       let approvalToken: string | undefined;
@@ -1360,8 +1363,11 @@ export async function createUserAssistantTools(
         return { text: error instanceof Error ? error.message : 'The connected platform operation failed.', isError: true };
       }
     }
+    if (['get_observability_events','get_provider_readiness','get_model_router_status','get_knowledge_cache_status'].includes(reference.kind)) {
+      if (!configuredOwner || !options?.allowPlatformStatusRead || agentPolicy?.agentId && agentPolicy.agentId !== 'bram') return { text: 'Braverton operational diagnostics are restricted to the configured platform owner.', isError: true };
+    }
     if (reference.kind === 'get_platform_status') {
-      if (!options?.allowPlatformStatusRead || agentPolicy?.agentId && agentPolicy.agentId !== 'bram') return { text: 'Platform-wide status is restricted to the authenticated Braverton owner.', isError: true };
+      if (!configuredOwner || !options?.allowPlatformStatusRead || agentPolicy?.agentId && agentPolicy.agentId !== 'bram') return { text: 'Platform-wide status is restricted to the configured Braverton owner.', isError: true };
       const checkedAt = new Date().toISOString();
       const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
       const startedAt = Date.now();
@@ -1394,7 +1400,7 @@ export async function createUserAssistantTools(
       ]);
       const merged = [
         ...(events.error ? [] : (events.data || [])),
-        ...(usage.error ? [] : (usage.data || []).map(row => ({ id: `usage-${row.id}`, kind: 'ai', title: `Leo used ${row.feature}`, severity: 'INFO', created_at: row.created_at }))),
+        ...(usage.error ? [] : (usage.data || []).map(row => ({ id: `usage-${row.id}`, kind: 'ai', title: `Bram used ${row.feature}`, severity: 'INFO', created_at: row.created_at }))),
         ...(runs.error ? [] : (runs.data || []).map(row => ({ id: `run-${row.id}`, kind: 'agent', title: `${row.agent_id} run ${row.status}`, severity: row.status === 'failed' ? 'ERROR' : row.status === 'completed' ? 'COMPLETED' : 'RUNNING', created_at: row.created_at }))),
       ].sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at)).slice(0, 40);
       if (events.error && usage.error && runs.error) return { text: 'Account observability is unavailable. Check the observability migrations and database connection.', isError: true };

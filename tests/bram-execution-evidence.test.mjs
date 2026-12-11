@@ -78,10 +78,10 @@ test('new website builds use the authenticated source-write path instead of an i
   assert.ok(systemPrompt.includes('Attempting to save...'), 'system prompt must prohibit simulated save narration');
   assert.match(systemPrompt, /fabricated IDs/);
   assert.doesNotMatch(chatRoute, /requireWebsiteIntakeTool/);
-  assert.ok(chatRoute.includes("buildMode && webProjectRequest && !project_id ? 'write_project_files'"));
+  assert.ok(chatRoute.includes("registerWorkspaceTools: true"));
   assert.ok(chatRoute.includes("allowProjectSave: Boolean(projectSaveFollowUp || (buildMode && requestedProjectType === 'game' && !project_id))"));
   assert.match(websiteBuilder, /Never ask the user to say "save"/);
-  assert.match(websiteBuilder, /call write_project_files with files, project_name, and project_type/);
+  assert.match(websiteBuilder, /call save_project_files with files and optional projectName/);
   assert.match(tools, /name: 'save_website_intake'/);
   assert.match(tools, /name: 'save_project_files'/);
   assert.ok(tools.includes('getProfile(authRequest)'));
@@ -141,7 +141,7 @@ test('explicit website builds create the project workspace and persist source fi
   const tools = await read('lib/ai/tool-orchestrator.ts');
   const prompt = await read('lib/leo-system-prompt.ts');
   assert.doesNotMatch(route, /requireWebsiteIntakeTool/);
-  assert.ok(route.includes("buildMode && webProjectRequest && !project_id ? 'write_project_files'"));
+  assert.ok(route.includes("registerWorkspaceTools: true"));
   assert.match(tools, /if \(!options\.allowProjectSave && \['save_website_intake', 'create_website_from_intake'\]\.includes\(tool\.name\)\) continue/);
   assert.match(tools, /if \(!options\?\.allowBuildActions\) return \{ text: 'Creating a new project requires an explicit build request/);
   assert.match(prompt, /When a user explicitly asks you to build a new website, web app, or SaaS, immediately create the authenticated, plan-authorized project workspace/);

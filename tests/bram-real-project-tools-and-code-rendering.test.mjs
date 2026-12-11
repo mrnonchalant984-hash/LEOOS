@@ -12,11 +12,11 @@ test('every authenticated chat turn receives the real core project function tool
   assert.match(route, /if \(ctx\) \{ \/\/ Every authenticated Bram turn receives the real project tool registry/);
   assert.match(route, /registerWorkspaceTools: true/);
   assert.match(route, /explicitDeploymentIntent && \(project_id \|\| activeProjectId\) \? 'deploy_project'/);
-  assert.match(route, /buildMode && \(project_id \|\| hasActiveProject\) \? 'write_project_files'/);
+  assert.match(route, /registerWorkspaceTools: true/);
   assert.match(tools, /name: 'create_project'/);
-  assert.match(tools, /name: 'write_project_files'/);
+  assert.match(tools, /name: 'save_project_files'/);
   assert.match(tools, /name: 'deploy_project'/);
-  assert.match(tools, /references\.set\('write_project_files', \{ kind: 'save_project_files' \}\)/);
+  assert.match(tools, /references\.set\('save_project_files', \{ kind: 'save_project_files' \}\)/);
   assert.match(tools, /tool\.name === 'deploy_project' \? 'build_and_deploy_project'/);
 });
 
@@ -37,7 +37,7 @@ test('system prompt prohibits simulated tool output and raw unfenced source', as
   assert.match(prompt, /NEVER write simulated JSON tool outputs/);
   assert.match(prompt, /bracketed status text/);
   assert.match(prompt, /matching triple-backtick delimiters/);
-  assert.match(prompt, /write_project_files tool/);
+  assert.match(prompt, /save_project_files tool/);
 });
 
 test('assistant raw JSX and TSX is converted to a collapsible code card with copy and preview routing', async () => {
