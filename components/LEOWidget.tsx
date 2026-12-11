@@ -223,9 +223,11 @@ function friendlyToolActivityLabel(toolName: string, completed = false) {
   const name = toolName.toLowerCase();
   if (/github.*connect|connect.*github/.test(name)) return completed ? "GitHub connected" : "Connecting GitHub";
   if (/web|research|search|browser/.test(name)) return completed ? "Web searched" : "Researching web…";
-  if (/create_project|create_website|website_intake|project_create/.test(name)) return completed ? "Project created" : "Creating project";
+  if (["create_project", "save_project_files", "create_project_preview"].includes(name)) {
+    return completed ? "Project operation completed" : "Preparing project operation…";
+  }
   if (/image/.test(name)) return completed ? "Image generated" : "Generating image…";
-  if (/preview|build/.test(name)) return completed ? "Preview prepared" : "Building preview…";
+  if (/preview|build/.test(name)) return completed ? "Task completed" : "Working…";
   if (/github|repository/.test(name)) return completed ? "Project updated" : "Updating project…";
   if (/project|save_project/.test(name)) return completed ? "Project saved" : "Saving project…";
   if (/read|document|file/.test(name)) return completed ? "Files read" : "Reading files…";
