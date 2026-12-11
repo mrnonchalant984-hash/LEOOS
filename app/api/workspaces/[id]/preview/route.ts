@@ -134,7 +134,7 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
           ? 'Workspace source contains a recognizable credential pattern. Remove sensitive values before creating a public preview.'
         : validation.code === 'file_too_large' || validation.code === 'too_many_files'
           ? 'Preview source exceeds the configured file-count or size limits.'
-          : 'Workspace files are not a valid static or Next.js preview bundle.';
+          : 'Workspace files are not a valid static or Next.js preview bundle. Add a complete root index.html with its client-side assets, or provide a complete supported Next.js app with its package manifest and entrypoint.';
     return NextResponse.json({
       error,
       limits: {
