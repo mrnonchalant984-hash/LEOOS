@@ -59,3 +59,22 @@ test('saved chat teams support direct specialist routing and controlled membersh
   assert.match(widget, /agent_ids: teamRunAgentIds/);
   assert.match(widget, /Mention <span/);
 });
+
+
+test('agent profile drafts normalize prompt aliases and default missing profile details', async () => {
+  const api = await read('app/api/chat/workforce/route.ts');
+  assert.match(api, /function normalizeAgentDraft/);
+  assert.match(api, /\['instructions', 'system_prompt', 'systemPrompt', 'prompt', 'goal', 'objective'\]/);
+  assert.match(api, /\|\| `Specialist \$\{index \+ 1\}`/);
+  assert.match(api, /\|\| 'Specialist Team'/);
+  assert.doesNotMatch(api, /instructions\.length < 30\) throw new Error\('An agent profile was missing required details\.'/);
+});
+
+test('agent and workflow setup does not start the software build progress banner', async () => {
+  const widget = await read('components/LEOWidget.tsx');
+  const chatApi = await read('app/api/chat/route.ts');
+  assert.match(widget, /agentOrWorkflowSetupIntent/);
+  assert.match(widget, /directBuildRequest = !agentOrWorkflowSetupIntent/);
+  assert.match(widget, /buildContinuation = !agentOrWorkflowSetupIntent/);
+  assert.match(chatApi, /const explicitBuildIntent = Boolean\(!agentOrWorkflowSetupIntent/);
+});
