@@ -1065,6 +1065,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         let failedProjectBuildAttempts = 0;
         const countedFailedProjectJobs = new Set<string>();
         const projectOperationByJob = new Map<string, string>();
+        const failedToolCallAttempts = new Map<string, number>();
         const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels, model => generateTextWithTools({
           ...request,
           executionState: toolExecutionState,
@@ -1110,6 +1111,10 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
                 metadata: { tool_name: toolName },
               }).catch(() => undefined);
             };
+            const retryKey = toolName + ':' + JSON.stringify(toolArguments);
+            if ((failedToolCallAttempts.get(retryKey) || 0) >= 2) {
+              return { text: 'This exact operation has already failed twice in this turn. I stopped retrying it to avoid repeating the same failure; correct the inputs or start a new request after resolving the blocker.', isError: true };
+            }
             await recordToolLifecycle('started', 'running');
             const requiresExecutionPlan = requestedWorkMode && ['write_workspace_source_file', 'save_project_files', 'run_project_operation', 'build_and_deploy_project', 'create_project_preview', 'create_project', 'save_website_intake', 'create_website_from_intake', 'github_commit_files', 'github_create_file', 'vercel_deploy_git_repo'].includes(toolName);
             if (requiresExecutionPlan && !executionPlanReported) {
@@ -1124,9 +1129,12 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
             try {
               toolResult = await available.execute(toolName, toolArgs, signal);
             } catch (toolError) {
+              failedToolCallAttempts.set(retryKey, (failedToolCallAttempts.get(retryKey) || 0) + 1);
               await recordToolLifecycle('failed', 'failed');
               throw toolError;
             }
+            if (toolResult.isError) failedToolCallAttempts.set(retryKey, (failedToolCallAttempts.get(retryKey) || 0) + 1);
+            else failedToolCallAttempts.delete(retryKey);
             await recordToolLifecycle(toolResult.isError ? 'failed' : 'completed', toolResult.isError ? 'failed' : 'succeeded');
             if (!toolResult.isError && toolName === 'report_execution_plan') executionPlanReported = true;
             if (!toolResult.isError && toolName === 'run_project_operation') {
@@ -1196,7 +1204,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
             return toolResult;
           },
           maxToolCalls: selectedTool ? 1 : buildMode ? 10 : 8,
-          ...((selectedTool?.name || explicitDeploymentIntent && (project_id || activeProjectId) || buildMode && requestedProjectType === 'game' && !project_id || buildMode && (project_id || hasActiveProject) || buildMode && webProjectRequest && !project_id || webResearchWorkflow || previewCreateWorkflow || previewStatusWorkflow || integrationStatusWorkflow) ? { requiredToolName: selectedTool?.name || (explicitDeploymentIntent && (project_id || activeProjectId) ? 'deploy_project' : buildMode && requestedProjectType === 'game' && !project_id ? 'create_project' : buildMode && (project_id || hasActiveProject) ? 'write_project_files' : buildMode && webProjectRequest && !project_id ? 'write_project_files' : webResearchWorkflow ? 'web_research' : previewCreateWorkflow ? 'create_project_preview' : previewStatusWorkflow ? 'get_project_preview_status' : 'get_project_integrations') } : {}),
+          ...((selectedTool?.name || explicitDeploymentIntent && (project_id || activeProjectId) || buildMode && requestedProjectType === 'game' && !project_id || buildMode && (project_id || hasActiveProject) || buildMode && webProjectRequest && !project_id || webResearchWorkflow || previewCreateWorkflow || previewStatusWorkflow || integrationStatusWorkflow) ? { requiredToolName: selectedTool?.name || (explicitDeploymentIntent && (project_id || activeProjectId) ? 'deploy_project' : buildMode && requestedProjectType === 'game' && !project_id ? 'create_project' : buildMode && (project_id || hasActiveProject) ? 'save_project_files' : buildMode && webProjectRequest && !project_id ? 'save_project_files' : webResearchWorkflow ? 'web_research' : previewCreateWorkflow ? 'create_project_preview' : previewStatusWorkflow ? 'get_project_preview_status' : 'get_project_integrations') } : {}),
         }), undefined, { shouldFallbackOnError: () => !request.signal?.aborted && toolExecutionState.toolCallCount === 0 });
         const response = outcome.result;
         citations = (response.sources || []).flatMap(source => {
