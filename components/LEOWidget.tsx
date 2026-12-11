@@ -2646,8 +2646,8 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             </div>
             <div className="mt-3 flex items-center gap-2 border-t border-white/[.07] pt-2">
               <AgentFaceAvatar seed="bram-supervisor" name="Bram" size={30}/>
-              <div className="min-w-0 flex-1"><p className="text-[10px] font-semibold text-zinc-200">Bram</p><p className="text-[9px] text-zinc-500">Team lead · ready to coordinate specialist work</p></div>
-              <span className="text-[9px] text-sky-300">Ready</span>
+              <div className="min-w-0 flex-1"><p className="text-[10px] font-semibold text-zinc-200">Bram</p><p className="text-[9px] text-zinc-500">{m.workforceCard.runStatus === "working" ? "Supervising specialist execution" : m.workforceCard.runStatus === "completed" ? "Reviewed the team's contributions" : m.workforceCard.runStatus === "failed" ? "Reviewing an execution issue" : "Team lead · ready to coordinate"}</p></div>
+              <span className={`text-[9px] ${m.workforceCard.runStatus === "working" ? "text-sky-300" : m.workforceCard.runStatus === "failed" ? "text-rose-300" : "text-emerald-300"}`}>{m.workforceCard.runStatus === "working" ? "Supervising" : m.workforceCard.runStatus === "failed" ? "Needs attention" : m.workforceCard.runStatus === "completed" ? "Reviewed" : "Ready"}</span>
             </div>
           </section>}
           {m.role === "assistant"
