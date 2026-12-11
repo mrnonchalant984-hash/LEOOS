@@ -52,5 +52,5 @@ test('saved chat teams support direct specialist routing and controlled membersh
   assert.match(widget, /mentionedWorkforceAgents/);
   assert.match(widget, /teamMembershipAction/);
   assert.match(widget, /agent_ids: teamRunAgentIds/);
-  assert.match(widget, /Direct a specialist/);
+  assert.match(widget, /Mention <span/);
 });
