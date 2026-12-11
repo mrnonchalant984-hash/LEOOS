@@ -96,6 +96,7 @@ type Msg = {
     agents: Array<{ id: string; name: string; role: string; description: string; avatar_seed: string; capabilities: string[]; status: string }>;
     runStatus?: "idle" | "working" | "completed" | "failed";
     outputs?: Array<{ agent_id: string; name: string; role: string; output: string; status: "completed" | "failed" }>;
+    events?: Array<{ id: number; event_type: string; message: string; created_at: string }>;
   };
 };
 type ChatHistoryItem = { id: string; title: string; updatedAt: number };
@@ -1266,6 +1267,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
                         ...agent,
                         status: activity.agents.find((live: { id: string; status: string }) => live.id === agent.id)?.status || agent.status,
                       })) : item.workforceCard.agents,
+                      events: Array.isArray(activity.events) ? activity.events.slice(-5) : item.workforceCard.events,
                     },
                   } : item));
                   if (activity.run?.status === "completed" || activity.run?.status === "failed") break;
@@ -2694,6 +2696,10 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
                 <span className={`text-[9px] ${agent.status === "working" ? "text-sky-300" : agent.status === "failed" ? "text-rose-300" : "text-emerald-300"}`}>{agent.status === "working" ? "Working" : agent.status === "failed" ? "Failed" : agent.status === "completed" ? "Completed" : "Available"}</span>
               </div>)}
             </div>
+            {m.workforceCard.events?.length ? <div className="mt-3 space-y-1.5 border-t border-white/[.06] pt-2">
+              <p className="text-[9px] font-semibold uppercase tracking-wide text-zinc-500">Team activity</p>
+              {m.workforceCard.events.slice(-3).map(event => <p key={event.id} className="text-[10px] leading-4 text-zinc-400">{event.message}</p>)}
+            </div> : null}
             <p className="mt-3 text-[10px] leading-4 text-zinc-500">Mention <span className="text-sky-300">@their name</span> to direct one specialist, or <span className="text-sky-300">@team</span> for everyone. Ask Bram to add a specialist, or say “remove @Name” to remove one.</p>
             <div className="mt-3 flex items-center gap-2 border-t border-white/[.07] pt-2">
               <AgentFaceAvatar seed="bram-supervisor" name="Bram" size={30}/>
