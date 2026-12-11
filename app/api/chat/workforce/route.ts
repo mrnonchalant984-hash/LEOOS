@@ -31,6 +31,30 @@ function parseTeamDraft(raw: string): TeamDraft {
   return { name: parsed.name.trim().slice(0, 80), objective: parsed.objective.trim().slice(0, 2000), agents };
 }
 
+
+export async function GET(request: NextRequest) {
+  const context = await getProfile(request);
+  if (!context) return NextResponse.json({ error: 'Sign in to load your chat teams.' }, { status: 401 });
+  const sessionId = request.nextUrl.searchParams.get('session_id');
+  if (!sessionId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(sessionId)) {
+    return NextResponse.json({ error: 'A valid chat session is required.' }, { status: 400 });
+  }
+  const db = adminSupabase();
+  const { data: teams, error } = await db.from('bram_chat_workforce_teams')
+    .select('id,name,objective,status,created_at')
+    .eq('user_id', context.user.id).eq('session_id', sessionId)
+    .neq('status', 'archived').order('created_at', { ascending: true }).limit(12);
+  if (error) return NextResponse.json({ error: 'Saved chat teams could not be loaded.' }, { status: 503 });
+  const ids = (teams || []).map(team => team.id);
+  const { data: agents, error: agentsError } = ids.length
+    ? await db.from('bram_chat_workforce_agents').select('id,team_id,name,role,description,avatar_seed,capabilities,status').eq('user_id', context.user.id).in('team_id', ids).order('created_at', { ascending: true })
+    : { data: [], error: null };
+  if (agentsError) return NextResponse.json({ error: 'Saved specialist profiles could not be loaded.' }, { status: 503 });
+  return NextResponse.json({
+    teams: (teams || []).map(team => ({ ...team, agents: (agents || []).filter(agent => agent.team_id === team.id) })),
+  }, { headers: { 'Cache-Control': 'private, no-store' } });
+}
+
 export async function POST(request: NextRequest) {
   const context = await getProfile(request);
   if (!context) return NextResponse.json({ error: 'Sign in to create a team.' }, { status: 401 });
