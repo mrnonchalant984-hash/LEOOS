@@ -36,7 +36,7 @@ test('framework cards are driven by the real support registry and distinguish so
   ]);
   assert.match(experience, /FRAMEWORK_SUPPORT\.filter[\s\S]*?\.map/);
   assert.match(experience, /frameworkBadge\(framework\.runtimeMode\)/);
-  assert.match(experience, /Source generation/);
+  assert.match(frameworkSupport, /Source generation/);
   assert.match(frameworkSupport, /source_generation_only/);
   assert.match(frameworkSupport, /Python \/ FastAPI/);
   assert.match(frameworkSupport, /PHP \/ Laravel/);
