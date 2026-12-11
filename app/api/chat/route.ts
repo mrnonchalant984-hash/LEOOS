@@ -435,6 +435,9 @@ export async function POST(req: NextRequest) {
     // Historical project context is valid only for a tightly-scoped affirmative
     // continuation of an assistant-offered workspace change. Unrelated questions
     // must never inherit a stale website/app intent from earlier chat messages.
+    const agentOrWorkflowSetupIntent =
+      /\\b(?:create|build|assemble|form|put together|set up)\\b.{0,100}\\b(?:team|group|crew|squad|specialists|bots|agents|teammates|workforce)\\b/i.test(message) ||
+      /\\b(?:create|set up|design|automate)\\b.{0,80}\\b(?:workflow|automation)\\b/i.test(message);
     const requestedProjectType = customAgent ? null : inferProjectType(message) ??
       ((shortBuildContinuation || affirmativeBuildContinuation || projectSaveFollowUp) ? recentProjectType : null);
     const webProjectRequest = requestedProjectType !== null && ['website', 'web_app', 'saas'].includes(requestedProjectType);
@@ -452,9 +455,9 @@ export async function POST(req: NextRequest) {
     // The client must not send these through generic read-only Tools mode.
     const workspaceWriteRequest = Boolean(requestedWorkMode === true && project_id &&
       PROJECT_ID_RE.test(project_id) && (requestedRequestType === 'build' || requestedRequestType === 'repair'));
-    const explicitBuildIntent = Boolean(repairRequest || workspaceWriteRequest || ((webProjectRequest || requestedProjectType === 'game') &&
+    const explicitBuildIntent = Boolean(!agentOrWorkflowSetupIntent && (repairRequest || workspaceWriteRequest || ((webProjectRequest || requestedProjectType === 'game') &&
       (isExplicitBuildIntent(message) || shortBuildContinuation) && !explicitImageIntent) ||
-      explicitDeploymentIntent || affirmativeBuildContinuation || projectSaveFollowUp);
+      explicitDeploymentIntent || affirmativeBuildContinuation || projectSaveFollowUp));
     const buildMode = Boolean(ctx && explicitBuildIntent && !customAgent);
     const workspaceMutationIntent = !customAgent && isWorkspaceMutationIntent(message);
     const hasActiveProject = typeof activeProjectId === 'string' && PROJECT_ID_RE.test(activeProjectId);
