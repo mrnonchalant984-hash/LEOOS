@@ -156,13 +156,19 @@ export async function POST(request: NextRequest) {
     if ((currentAgents || []).length >= MAX_AGENTS) return NextResponse.json({ error: 'A team can contain at most five specialists.' }, { status: 409 });
     const requestText = typeof body.message === 'string' ? body.message.trim() : '';
     if (!requestText || requestText.length > 3000) return NextResponse.json({ error: 'Describe the specialist you want to add.' }, { status: 400 });
-    const generated = await generateText({
-      model: getDefaultTextModel(), maxOutputTokens: 900, temperature: 0.45,
-      messages: [
-        { role: 'system', content: 'Design exactly one additional AI specialist for an existing Braverton team. Return ONLY valid JSON with name, role, description, instructions, capabilities. Make the specialist distinct from the existing team. Do not grant tools, credentials, external-action permissions, payment, publishing, or destructive abilities. Instructions must be 30-4000 characters.' },
-        { role: 'user', content: `Team: ${team.name}\nExisting members: ${(currentAgents || []).map(agent => agent.name + ' — ' + agent.role).join('; ')}\nRequested addition: ${requestText}` },
-      ],
-    });
+    let generated: Awaited<ReturnType<typeof generateText>>;
+    try {
+      const generated = await generateText({
+        model: getDefaultTextModel(), maxOutputTokens: 900, temperature: 0.45,
+        messages: [
+          { role: 'system', content: 'Design exactly one additional AI specialist for an existing Braverton team. Return ONLY valid JSON with name, role, description, instructions, capabilities. Make the specialist distinct from the existing team. Do not grant tools, credentials, external-action permissions, payment, publishing, or destructive abilities. Instructions must be 30-4000 characters.' },
+          { role: 'user', content: `Team: ${team.name}\nExisting members: ${(currentAgents || []).map(agent => agent.name + ' — ' + agent.role).join('; ')}\nRequested addition: ${requestText}` },
+        ],
+      });
+    } catch (error) {
+      console.error('Bram specialist addition failed:', error);
+      return NextResponse.json({ error: 'Bram could not design the additional specialist right now.' }, { status: 503 });
+    }
     const draft = parseSingleAgentDraft(generated.text);
     const avatarSeed = `${team.id.slice(0, 8)}-${Date.now().toString(36)}`;
     const { data: added, error: insertError } = await db.from('bram_chat_workforce_agents')
