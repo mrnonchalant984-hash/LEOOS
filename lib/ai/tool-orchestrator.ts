@@ -437,7 +437,7 @@ export async function createUserAssistantTools(
       references.set('supabase_inspect_schema', { kind: 'supabase_inspect_schema' });
       references.set('supabase_list_migrations', { kind: 'supabase_list_migrations' });
     }
-    if (connectedProviders.has('supabase') && options.allowPlatformWrites) {
+    if (connectedProviders.has('supabase') && options?.allowPlatformWrites) {
       const migrationTool = { name: 'supabase_apply_migration', description: 'Apply a named SQL migration to the user’s verified Supabase project. Before calling, present the exact migration name, SQL and expected effect; execute only after the user explicitly approves and confirm=true. The operation is audited.', inputSchema: { type: 'object', properties: { migrationName: { type: 'string' }, sql: { type: 'string' }, confirm: { type: 'boolean', const: true } }, required: ['migrationName', 'sql', 'confirm'], additionalProperties: false } };
       tools.push(migrationTool as AssistantTool);
       references.set('supabase_apply_migration', { kind: 'supabase_apply_migration' });
@@ -1320,7 +1320,7 @@ export async function createUserAssistantTools(
     if (['vercel_deployment_status','vercel_deployment_logs','vercel_project_settings','vercel_update_project_settings','vercel_promote_deployment','vercel_rollback_deployment','vercel_create_project','vercel_deploy_git_repo','vercel_delete_deployment','supabase_inspect_schema','supabase_list_migrations','supabase_apply_migration'].includes(reference.kind)) {
       if (!options?.request || !options.allowPlatformOperations) return { text: 'Vercel and Supabase operations are not enabled for this request.', isError: true };
       const writeKinds = ['vercel_update_project_settings','vercel_promote_deployment','vercel_rollback_deployment','vercel_create_project','vercel_deploy_git_repo','vercel_delete_deployment','supabase_apply_migration'];
-      if (writeKinds.includes(reference.kind) && (!options.allowPlatformWrites || args.confirm !== true)) {
+      if (writeKinds.includes(reference.kind) && (!options?.allowPlatformWrites || args.confirm !== true)) {
         return { text: 'This platform write requires a separate approval of the proposed action and confirm=true. No external change was made.', isError: true };
       }
       let approvalToken: string | undefined;
