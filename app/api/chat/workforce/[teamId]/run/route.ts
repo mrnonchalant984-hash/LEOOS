@@ -88,6 +88,14 @@ export async function POST(request: NextRequest, context: { params: Promise<{ te
       ],
     });
     const summary = synthesis.text.trim();
+    if (team.session_id) {
+      const { data: chat, error: chatReadError } = await db.from('chats_v2').select('messages').eq('id', team.session_id).eq('user_id', profile.user.id).maybeSingle();
+      if (chatReadError || !chat) throw new Error('The final team result could not be attached to its conversation.');
+      const history = Array.isArray(chat.messages) ? chat.messages.filter((item: unknown) => item && typeof item === 'object') : [];
+      history.push({ role: 'assistant', content: summary });
+      const { error: chatWriteError } = await db.from('chats_v2').update({ messages: history.slice(-100), updated_at: new Date().toISOString() }).eq('id', team.session_id).eq('user_id', profile.user.id);
+      if (chatWriteError) throw new Error('The final team result could not be saved to the conversation.');
+    }
     const finalStatus = outputs.every(item => item.status === 'completed') ? 'completed' : 'failed';
     await db.from('bram_chat_workforce_runs').update({ status: finalStatus, summary, completed_at: new Date().toISOString() }).eq('id', run.id).eq('user_id', profile.user.id);
     await db.from('bram_chat_workforce_teams').update({ status: finalStatus === 'completed' ? 'completed' : 'ready', updated_at: new Date().toISOString() }).eq('id', team.id).eq('user_id', profile.user.id);
