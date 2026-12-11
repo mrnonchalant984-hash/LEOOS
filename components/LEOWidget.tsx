@@ -1106,7 +1106,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       !/\b(?:do not|don't|never|not)\b.{0,32}\b(?:build|create|make|deploy|publish|launch)\b/i.test(item.content)
     );
     const agentOrWorkflowSetupIntent =
-      /\b(?:create|build|assemble|form|put together|set up)\b.{0,100}\b(?:team|group|crew|squad|specialists|bots|agents|teammates|workforce)\b/i.test(next) ||
+      /\b(?:create|build|assemble|form|put together|set up)\b.{0,100}\b(?:team|group|crew|squad|specialists|bots|agents?|teammates?|workforce)\b/i.test(next) ||
       /\b(?:create|set up|design|automate)\b.{0,80}\b(?:workflow|automation)\b/i.test(next);
     const directBuildRequest = !agentOrWorkflowSetupIntent &&
       /\b(build|create|make|develop|generate|need|want|looking for)\b/i.test(next) &&
