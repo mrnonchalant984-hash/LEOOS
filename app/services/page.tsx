@@ -24,6 +24,41 @@ const capabilities = [
   { title: 'Hosting and custom domains', description: 'Deploy through a connected Vercel account and manage custom domains after the provider verifies DNS and ownership.', icon: Workflow },
 ];
 
+function workflowLabel(runtimeMode: string) {
+  switch (runtimeMode) {
+    case 'instant_static_preview': return 'Instant browser preview';
+    case 'hosted_node_build_check': return 'Node.js build & test workflow';
+    case 'vercel_deployment': return 'Vercel deployment workflow';
+    case 'expo_native_build': return 'Expo Go / EAS native workflow';
+    case 'ephemeral_language_build_check': return 'Language build & test workflow';
+    default: return 'Source generation workflow';
+  }
+}
+
+function workflowDescription(runtimeMode: string) {
+  switch (runtimeMode) {
+    case 'instant_static_preview':
+      return 'Generate HTML, CSS and JavaScript, then open the project in the isolated browser preview.';
+    case 'hosted_node_build_check':
+      return 'Generate the application and run supported npm build and test checks in an isolated Node.js job.';
+    case 'vercel_deployment':
+      return 'Generate the full-stack application and publish it through the connected Vercel deployment workflow.';
+    case 'expo_native_build':
+      return 'Generate the React Native application and use the connected Expo Go or EAS workflow for native preview and builds.';
+    case 'ephemeral_language_build_check':
+      return 'Generate source code and run the language-specific build, validation and test commands in an isolated job. Connect a suitable host to publish a persistent application.';
+    default:
+      return 'Generate project source files for the selected ecosystem.';
+  }
+}
+
+function previewLabel(item: (typeof FRAMEWORK_SUPPORT)[number]) {
+  if (item.id === 'html-css-js') return 'Browser preview';
+  if (item.id === 'nextjs') return 'Vercel preview';
+  if (item.id === 'expo') return 'Native preview';
+  return 'Build & test';
+}
+
 export default function ServicesPage() {
   return (
     <main className="mx-auto max-w-7xl px-4 py-16 text-white sm:py-24">
@@ -46,18 +81,19 @@ export default function ServicesPage() {
         </div>
       </section>
       <section className="mt-20" aria-labelledby="framework-support">
-        <p className="text-sm font-bold uppercase tracking-[.16em] text-cyan-300">Framework support</p>
-        <h2 id="framework-support" className="mt-2 text-3xl font-black">Know what can run, preview and build today.</h2>
-        <p className="mt-3 max-w-3xl leading-7 text-zinc-400">Bram can generate source across these ecosystems. Actual execution and preview support depends on the available runtime adapter; this matrix does not promise a running server where none exists.</p>
+        <p className="text-sm font-bold uppercase tracking-[.16em] text-cyan-300">Languages & frameworks</p>
+        <h2 id="framework-support" className="mt-2 text-3xl font-black">Build with the ecosystem you choose.</h2>
+        <p className="mt-3 max-w-3xl leading-7 text-zinc-400">Bram can generate project source across every ecosystem listed below. Each option has a defined workflow for browser preview, native preview, deployment, or isolated build and test checks. A build check is distinct from hosting a persistent live server.</p>
         <div className="mt-7 overflow-x-auto rounded-2xl border border-white/10">
-          <table className="w-full min-w-[720px] text-left text-sm">
-            <thead className="bg-white/[.04] text-xs uppercase tracking-wider text-zinc-400"><tr><th className="px-4 py-3">Framework</th><th className="px-4 py-3">Execution path</th><th className="px-4 py-3">Preview</th><th className="px-4 py-3">Current boundary</th></tr></thead>
+          <table className="w-full min-w-[760px] text-left text-sm">
+            <thead className="bg-white/[.04] text-xs uppercase tracking-wider text-zinc-400"><tr><th className="px-4 py-3">Language / framework</th><th className="px-4 py-3">Code generation</th><th className="px-4 py-3">Supported workflow</th><th className="px-4 py-3">Preview / validation</th><th className="px-4 py-3">Workflow details</th></tr></thead>
             <tbody>{FRAMEWORK_SUPPORT.map(item => (
               <tr key={item.id} className="border-t border-white/10 align-top">
                 <td className="px-4 py-3 font-semibold text-zinc-200">{item.name}</td>
-                <td className="px-4 py-3 text-zinc-400">{item.runtimeMode.replace(/_/g, ' ')}</td>
-                <td className="px-4 py-3"><span className={item.previewAvailable ? 'text-emerald-300' : 'text-amber-200'}>{item.previewAvailable ? 'Available' : 'Not available yet'}</span></td>
-                <td className="px-4 py-3 text-xs leading-5 text-zinc-500">{item.note}</td>
+                <td className="px-4 py-3"><span className="inline-flex items-center gap-2 text-emerald-300"><span aria-hidden="true">✓</span> Supported</span></td>
+                <td className="px-4 py-3 text-zinc-300">{workflowLabel(item.runtimeMode)}</td>
+                <td className="px-4 py-3 text-cyan-200">{previewLabel(item)}</td>
+                <td className="px-4 py-3 text-xs leading-5 text-zinc-400">{workflowDescription(item.runtimeMode)}</td>
               </tr>
             ))}</tbody>
           </table>
@@ -69,7 +105,7 @@ export default function ServicesPage() {
         <p className="mt-2 max-w-2xl leading-7 text-zinc-400">Start with a clear scope and a conversation about your product, timeline and technical requirements.</p>
         <Link href="/contact" className="mt-5 inline-flex items-center gap-2 rounded-xl border border-white/15 px-4 py-2.5 text-sm font-semibold">Discuss your project <ArrowRight size={15}/></Link>
       </section>
-      <p className="mt-10 text-sm leading-6 text-zinc-500">Availability varies by framework, project type, provider connection and plan allowance. Braverton shows whether a preview or deployment has actually completed; it does not represent planned capability as a live result.</p>
+      <p className="mt-10 text-sm leading-6 text-zinc-500">All listed ecosystems support AI-assisted source generation. Browser previews, native builds and deployment use the workflow shown for each framework; persistent hosting uses a connected deployment provider.</p>
     </main>
   );
 }
