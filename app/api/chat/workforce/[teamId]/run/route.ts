@@ -112,8 +112,8 @@ export async function POST(request: NextRequest, context: { params: Promise<{ te
             { role: 'user', content: `Team objective: ${task}\n\nYour role: ${agent.description}\n\nEarlier specialist handoffs (use as context, verify rather than blindly accepting):\n${handoffNotes.join('\n\n').slice(-10000) || 'No earlier handoffs yet.'}\n\nProduce your specialist contribution for Bram to combine with the other specialists.` },
           ],
         });
-        const sourceNotes = (generated.sources || []).map(source => `${source.title || 'Source'}: ${source.uri}`).join('\\n');
-        const output = [generated.text.trim(), sourceNotes ? `Sources:\\n${sourceNotes}` : ''].filter(Boolean).join('\\n\\n');
+        const sourceNotes = (generated.sources || []).map(source => `${source.title || 'Source'}: ${source.uri}`).join('\n');
+        const output = [generated.text.trim(), sourceNotes ? `Sources:\\n${sourceNotes}` : ''].filter(Boolean).join('\n\n');
         if (!output.trim()) throw new Error('The specialist returned an empty result.');
         handoffNotes.push(`### ${agent.name} — ${agent.role}\\n${output}`);
         outputs.push({ agent_id: agent.id, name: agent.name, role: agent.role, output, status: 'completed' });
