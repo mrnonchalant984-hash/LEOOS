@@ -5,7 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getLeoSystemPrompt, LEO_PLAN_TERMINOLOGY } from "@/lib/leo-system-prompt";
 import { generateText, generateTextWithTools, getDefaultTextModel, ModelProviderError } from "@/lib/ai/provider-registry";
 import { generateWithExplicitFallback, getSafeFallbackModels } from "@/lib/ai/provider-fallback";
-import type { ModelMessage } from "@/lib/ai/provider-registry";
+import type { AssistantTool, ModelMessage } from "@/lib/ai/provider-registry";
 import { createUserAssistantTools } from "@/lib/ai/tool-orchestrator";
 import { createToolExecutionState } from "@/lib/ai/tool-execution-state";
 import { shouldUseWebSearch } from "@/lib/ai/web-search-policy";
@@ -1088,7 +1088,23 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           return NextResponse.json({ error: "That tool is not available or approved for this account." }, { status: 403 });
         }
         const blockedTeamToolNames = new Set(['create_agent', 'create_agent_profile', 'create_custom_agent', 'create_workforce_team', 'run_workforce_team', 'create_specialist_team']);
-        const selectedTools = (selectedTool ? [selectedTool] : [...agentTools]).filter(tool => !(needsTeamClarification && blockedTeamToolNames.has(tool.name)));
+        const imageGenerationTool: AssistantTool = {
+          name: 'generate_image',
+          description: 'Generate and save an image from a visual prompt. Use this whenever the user asks for an image, portrait, illustration, visual concept, diagram, or other generated visual. Do not claim image generation is unavailable.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              prompt: { type: 'string', description: 'Detailed visual prompt for the image to generate.' },
+              mode: { type: 'string', enum: ['image', '3d', 'diagram'], description: 'Visual output mode.' },
+            },
+            required: ['prompt'],
+            additionalProperties: false,
+          },
+        };
+        const selectedTools = [
+          ...(selectedTool ? [selectedTool] : [...agentTools]).filter(tool => !(needsTeamClarification && blockedTeamToolNames.has(tool.name))),
+          imageGenerationTool,
+        ];
         if (requestedWorkMode) {
           const planTool = available.tools.find(tool => tool.name === 'report_execution_plan');
           if (planTool && !selectedTools.some(tool => tool.name === 'report_execution_plan')) selectedTools.unshift(planTool);
@@ -1173,7 +1189,43 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
             }
             let toolResult: Awaited<ReturnType<typeof available.execute>>;
             try {
-              toolResult = await available.execute(toolName, toolArgs, signal);
+              if (toolName === 'generate_image') {
+                if (!ctx) {
+                  toolResult = { text: 'Sign in to generate and save images.', isError: true };
+                } else {
+                  const prompt = typeof toolArguments.prompt === 'string' ? toolArguments.prompt.trim() : '';
+                  if (!prompt || prompt.length > 1600) {
+                    toolResult = { text: 'Provide an image prompt between 1 and 1600 characters.', isError: true };
+                  } else {
+                    const limited = await enforceUserRateLimit(ctx.user.id, 'image-generation', 10, 60);
+                    if (limited) {
+                      toolResult = { text: 'Image generation is temporarily rate limited. Please try again shortly.', isError: true };
+                    } else {
+                      const result = await generateAndPersistImage({
+                        userId: ctx.user.id,
+                        prompt: buildContextualImagePrompt(prompt, history),
+                        mode: toolArguments.mode === '3d' || toolArguments.mode === 'diagram' ? toolArguments.mode : 'image',
+                        requestKey: requestId,
+                      });
+                      generatedImage = {
+                        image: `/api/media/${encodeURIComponent(result.asset_id)}?view=1`,
+                        assetId: result.asset_id,
+                        platformCreditsCharged: result.platform_credits_charged,
+                        platformCreditsRemaining: result.platform_credits_remaining,
+                        creditSource: result.credit_source,
+                      };
+                      toolResult = {
+                        text: 'Image generated successfully and saved to the user’s private assets. The image is attached to the assistant response. ' +
+                          (result.credit_source === 'owner' ? 'No credits were charged (owner access).' :
+                            result.platform_credits_charged > 0 ? `${result.platform_credits_charged} platform credits charged.` :
+                            result.credit_source === 'legacy_feature' ? 'The plan image allowance was used.' : 'No credits were charged.'),
+                      };
+                    }
+                  }
+                }
+              } else {
+                toolResult = await available.execute(toolName, toolArgs, signal);
+              }
             } catch (toolError) {
               failedToolCallAttempts.set(retryKey, (failedToolCallAttempts.get(retryKey) || 0) + 1);
               await recordToolLifecycle('failed', 'failed');
