@@ -999,7 +999,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         signal: AbortSignal.timeout(100_000),
         temperature: mode === "deep" ? 0.3 : 0.7,
         maxOutputTokens: buildMode || workspaceWriteRequest || explicitDeploymentIntent ? 16384 : mode === "deep" ? 1200 : 900,
-        maxToolTurns: 3,
+        maxToolTurns: 5,
         persistCheckpoint: async (snapshot: Record<string, unknown>) => {
           if (!ctx || !db || !PROJECT_ID_RE.test(session_id)) return;
           checkpointId = await saveBramExecutionCheckpoint({
