@@ -96,6 +96,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ te
   if (runError || !run) return NextResponse.json({ error: 'The team execution could not be started.' }, { status: 503 });
 
   const outputs: Array<{ agent_id: string; name: string; role: string; output: string; status: 'completed' | 'failed' }> = [];
+  const handoffNotes: string[] = [];
   try {
     await db.from('bram_chat_workforce_teams').update({ status: 'active', updated_at: new Date().toISOString() }).eq('id', team.id).eq('user_id', profile.user.id);
     await addEvent(db, { runId: run.id, teamId: team.id, userId: profile.user.id, eventType: 'team_started', message: `Bram has started ${team.name} and is coordinating ${selectedAgents.length} specialists.` });
@@ -111,8 +112,10 @@ export async function POST(request: NextRequest, context: { params: Promise<{ te
             { role: 'user', content: `Team objective: ${task}\n\nYour role: ${agent.description}\n\nProduce your specialist contribution for Bram to combine with the other specialists.` },
           ],
         });
-        const output = generated.text.trim();
-        if (!output) throw new Error('The specialist returned an empty result.');
+        const sourceNotes = (generated.sources || []).map(source => `${source.title || 'Source'}: ${source.uri}`).join('\\n');
+        const output = [generated.text.trim(), sourceNotes ? `Sources:\\n${sourceNotes}` : ''].filter(Boolean).join('\\n\\n');
+        if (!output.trim()) throw new Error('The specialist returned an empty result.');
+        handoffNotes.push(`### ${agent.name} — ${agent.role}\\n${output}`);
         outputs.push({ agent_id: agent.id, name: agent.name, role: agent.role, output, status: 'completed' });
         await db.from('bram_chat_workforce_agents').update({ status: 'completed', updated_at: new Date().toISOString() }).eq('id', agent.id).eq('user_id', profile.user.id);
         await addEvent(db, { runId: run.id, teamId: team.id, userId: profile.user.id, agentId: agent.id, eventType: 'agent_completed', message: `${agent.name} completed their contribution.`, payload: { output } });
@@ -133,6 +136,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ te
       ],
     });
     const summary = synthesis.text.trim();
+    if (!summary) throw new Error('Bram could not produce a coordinated team summary.');
     if (team.session_id) {
       const { data: chat, error: chatReadError } = await db.from('chats_v2').select('messages').eq('id', team.session_id).eq('user_id', profile.user.id).maybeSingle();
       if (chatReadError || !chat) throw new Error('The final team result could not be attached to its conversation.');
