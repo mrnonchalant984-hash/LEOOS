@@ -1,0 +1,103 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { adminSupabase, getProfile } from '@/lib/auth';
+import { generateText, getDefaultTextModel } from '@/lib/ai/provider-registry';
+import { enforceUserRateLimit } from '@/lib/rate-limit';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+export const maxDuration = 300;
+
+type AgentRow = {
+  id: string; name: string; role: string; description: string; instructions: string;
+  capabilities: string[]; status: string;
+};
+
+async function addEvent(db: ReturnType<typeof adminSupabase>, input: {
+  runId: string; teamId: string; userId: string; agentId?: string | null;
+  eventType: string; message: string; payload?: Record<string, unknown>;
+}) {
+  const { error } = await db.from('bram_chat_workforce_run_events').insert({
+    run_id: input.runId, team_id: input.teamId, user_id: input.userId,
+    agent_id: input.agentId || null, event_type: input.eventType,
+    message: input.message, payload: input.payload || {},
+  });
+  if (error) throw new Error('A workforce activity event could not be saved.');
+}
+
+export async function POST(request: NextRequest, context: { params: Promise<{ teamId: string }> }) {
+  const profile = await getProfile(request);
+  if (!profile) return NextResponse.json({ error: 'Sign in to run this team.' }, { status: 401 });
+  const { teamId } = await context.params;
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(teamId)) {
+    return NextResponse.json({ error: 'Invalid team.' }, { status: 400 });
+  }
+  const limited = await enforceUserRateLimit(profile.user.id, 'bram-chat-workforce-run', 3, 60);
+  if (limited) return limited;
+  const db = adminSupabase();
+  const { data: team, error: teamError } = await db.from('bram_chat_workforce_teams')
+    .select('id,user_id,session_id,name,objective,status').eq('id', teamId).eq('user_id', profile.user.id).maybeSingle();
+  if (teamError) return NextResponse.json({ error: 'Team ownership could not be verified.' }, { status: 503 });
+  if (!team) return NextResponse.json({ error: 'Team not found.' }, { status: 404 });
+  if (team.status === 'active') return NextResponse.json({ error: 'This team is already executing a task.' }, { status: 409 });
+  const { data: agents, error: agentsError } = await db.from('bram_chat_workforce_agents')
+    .select('id,name,role,description,instructions,capabilities,status')
+    .eq('team_id', team.id).eq('user_id', profile.user.id).order('created_at', { ascending: true }).limit(5);
+  if (agentsError || !agents?.length) return NextResponse.json({ error: 'The team has no available specialists.' }, { status: 409 });
+
+  const { data: run, error: runError } = await db.from('bram_chat_workforce_runs').insert({
+    team_id: team.id, user_id: profile.user.id, session_id: team.session_id,
+    objective: team.objective, status: 'running', started_at: new Date().toISOString(),
+  }).select('id').single();
+  if (runError || !run) return NextResponse.json({ error: 'The team execution could not be started.' }, { status: 503 });
+
+  const outputs: Array<{ agent_id: string; name: string; role: string; output: string; status: 'completed' | 'failed' }> = [];
+  try {
+    await db.from('bram_chat_workforce_teams').update({ status: 'active', updated_at: new Date().toISOString() }).eq('id', team.id).eq('user_id', profile.user.id);
+    await addEvent(db, { runId: run.id, teamId: team.id, userId: profile.user.id, eventType: 'team_started', message: `Bram has started ${team.name} and is coordinating ${agents.length} specialists.` });
+    for (const agent of agents as AgentRow[]) {
+      await db.from('bram_chat_workforce_agents').update({ status: 'working', updated_at: new Date().toISOString() }).eq('id', agent.id).eq('user_id', profile.user.id);
+      await addEvent(db, { runId: run.id, teamId: team.id, userId: profile.user.id, agentId: agent.id, eventType: 'agent_started', message: `${agent.name} started work: ${agent.role}.` });
+      try {
+        const useWeb = (agent.capabilities || []).some(value => /web|research|search|source|news/i.test(value)) || /research|analyst|fact.?check/i.test(agent.role);
+        const generated = await generateText({
+          model: getDefaultTextModel(), maxOutputTokens: 1800, temperature: 0.35, webSearch: useWeb,
+          messages: [
+            { role: 'system', content: `You are ${agent.name}, Braverton specialist: ${agent.role}. ${agent.instructions} Work only on the assigned objective. Be specific, distinguish verified facts from assumptions, cite source URLs when web research is used, and return a useful handoff to Bram. You cannot claim to have changed files, contacted people, made purchases, sent messages, deployed software, or performed actions outside this analysis.` },
+            { role: 'user', content: `Team objective: ${team.objective}\n\nYour role: ${agent.description}\n\nProduce your specialist contribution for Bram to combine with the other specialists.` },
+          ],
+        });
+        const output = generated.text.trim();
+        if (!output) throw new Error('The specialist returned an empty result.');
+        outputs.push({ agent_id: agent.id, name: agent.name, role: agent.role, output, status: 'completed' });
+        await db.from('bram_chat_workforce_agents').update({ status: 'completed', updated_at: new Date().toISOString() }).eq('id', agent.id).eq('user_id', profile.user.id);
+        await addEvent(db, { runId: run.id, teamId: team.id, userId: profile.user.id, agentId: agent.id, eventType: 'agent_completed', message: `${agent.name} completed their contribution.`, payload: { output } });
+      } catch (error) {
+        const message = error instanceof Error ? error.message.slice(0, 500) : 'Specialist execution failed.';
+        outputs.push({ agent_id: agent.id, name: agent.name, role: agent.role, output: message, status: 'failed' });
+        await db.from('bram_chat_workforce_agents').update({ status: 'failed', updated_at: new Date().toISOString() }).eq('id', agent.id).eq('user_id', profile.user.id);
+        await addEvent(db, { runId: run.id, teamId: team.id, userId: profile.user.id, agentId: agent.id, eventType: 'agent_failed', message: `${agent.name} could not complete their task.`, payload: { error: message } });
+      }
+    }
+    const successful = outputs.filter(item => item.status === 'completed');
+    if (!successful.length) throw new Error('None of the specialists completed their work.');
+    const synthesis = await generateText({
+      model: getDefaultTextModel(), maxOutputTokens: 2400, temperature: 0.3,
+      messages: [
+        { role: 'system', content: 'You are Bram, the supervising AI architect at Braverton. Consolidate specialist contributions into one clear, useful answer. Resolve contradictions, call out uncertainty and missing evidence, preserve source URLs, and never claim an action happened unless the specialist output establishes it.' },
+        { role: 'user', content: `Team objective: ${team.objective}\n\nSpecialist contributions:\n${successful.map(item => `### ${item.name} — ${item.role}\n${item.output}`).join('\n\n').slice(0, 24000)}\n\nDeliver the coordinated result and note any specialist that could not complete.` },
+      ],
+    });
+    const summary = synthesis.text.trim();
+    const finalStatus = outputs.every(item => item.status === 'completed') ? 'completed' : 'failed';
+    await db.from('bram_chat_workforce_runs').update({ status: finalStatus, summary, completed_at: new Date().toISOString() }).eq('id', run.id).eq('user_id', profile.user.id);
+    await db.from('bram_chat_workforce_teams').update({ status: finalStatus === 'completed' ? 'completed' : 'ready', updated_at: new Date().toISOString() }).eq('id', team.id).eq('user_id', profile.user.id);
+    await addEvent(db, { runId: run.id, teamId: team.id, userId: profile.user.id, eventType: 'team_completed', message: 'Bram has reviewed the specialist contributions and prepared the coordinated result.', payload: { summary, outputs } });
+    return NextResponse.json({ run_id: run.id, status: finalStatus, summary, outputs });
+  } catch (error) {
+    const message = error instanceof Error ? error.message.slice(0, 800) : 'Team execution failed.';
+    await db.from('bram_chat_workforce_runs').update({ status: 'failed', error: message, completed_at: new Date().toISOString() }).eq('id', run.id).eq('user_id', profile.user.id);
+    await db.from('bram_chat_workforce_teams').update({ status: 'ready', updated_at: new Date().toISOString() }).eq('id', team.id).eq('user_id', profile.user.id);
+    await addEvent(db, { runId: run.id, teamId: team.id, userId: profile.user.id, eventType: 'team_failed', message: 'Bram could not complete the team run.', payload: { error: message } }).catch(() => undefined);
+    return NextResponse.json({ error: message, outputs }, { status: 503 });
+  }
+}
