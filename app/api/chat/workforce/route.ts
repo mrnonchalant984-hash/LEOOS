@@ -90,6 +90,15 @@ export async function POST(request: NextRequest) {
       ],
     });
     const draft = parseTeamDraft(generated.text);
+    // The team references its chat session, so create the owner-scoped chat shell first
+    // when this is the first message in a new conversation.
+    if (sessionId && !sessionExists) {
+      const shell = await db.from('chats_v2').insert({
+        id: sessionId, user_id: context.user.id, title: task.slice(0, 60), messages: [], updated_at: new Date().toISOString(),
+      });
+      if (shell.error) throw new Error('The chat session could not be initialized; no team was created.');
+      sessionExists = true;
+    }
     const { data: team, error: teamError } = await db.from('bram_chat_workforce_teams').insert({
       user_id: context.user.id, session_id: sessionId, name: draft.name, objective: draft.objective, status: 'ready',
     }).select('id,name,objective,status,created_at').single();
