@@ -470,7 +470,8 @@ export async function POST(request: NextRequest) {
             const name = String(agent.name || `Specialist ${index + 1}`).trim().slice(0, 40);
             const role = String(agent.role || name).trim().slice(0, 100);
             const description = String(agent.description || agent.goal || `${name} supports the team objective as ${role}.`).trim().slice(0, 500);
-            const instructionSource = String(agent.instructions || agent.goal || agent.description || '').trim().slice(0, 4000);
+            const instructionCandidates = [agent.instructions, agent.goal, agent.description].filter((value): value is string => typeof value === 'string').map(value => value.trim()).filter(Boolean);
+            const instructionSource = (instructionCandidates.find(value => value.length >= 30) || instructionCandidates[0] || '').slice(0, 4000);
             const instructions = instructionSource.length >= 30
               ? instructionSource
               : `You are ${name}, the ${role} specialist. ${instructionSource || description} Work toward the team objective, verify important claims, explain assumptions, and provide actionable results within the permissions explicitly provided.`.slice(0, 4000);
