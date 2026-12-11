@@ -173,7 +173,7 @@ export async function generateWithExplicitFallback<T>(
     }
     const status = safeErrorStatus(lastError) || safeErrorStatus(primaryError) || 503;
     throw new ModelProviderError(
-      `Gemini primary model ${primary.model} and the available free-tier fallback chain failed. Latest provider status: HTTP ${status}.`,
+      `Gemini primary model ${primary.model} and the available Gemini/Groq fallback chain failed. Latest provider status: HTTP ${status}.`,
       status,
     );
   }
