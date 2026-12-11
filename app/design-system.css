@@ -1,9 +1,9 @@
 /* Public LeonardX design system. Deliberately scoped away from LeoX Store,
    developer tools, and authenticated workspace surfaces. */
 .lx-route-scope[data-lx-theme-scope='public'] {
-  --lx-accent: #673ab7;
-  --lx-accent-hover: #512da8;
-  --lx-accent-soft: #f1ebfa;
+  --lx-accent: #2563eb;
+  --lx-accent-hover: #1d4ed8;
+  --lx-accent-soft: #eff6ff;
   --lx-bg: #f8f9fa;
   --lx-surface: #ffffff;
   --lx-surface-muted: #f5f6f8;
@@ -13,8 +13,8 @@
   --lx-text-muted: #80868b;
   --lx-danger: #9b2525; --lx-danger-soft: #fff2f2; --lx-danger-border: #e7a0a0; --lx-success: #23845a;
   --lx-shadow: 0 1px 2px rgba(60,64,67,.08), 0 2px 8px rgba(60,64,67,.05);
-  --gold: var(--lx-accent); --gold-bright: #8057c7; --gold-deep: var(--lx-accent-hover); --gold-rgb: 103,58,183;
-  --cyan: var(--lx-accent); --violet: var(--lx-accent); --blue: #4285f4;
+  --gold: var(--lx-accent); --gold-bright: #60a5fa; --gold-deep: var(--lx-accent-hover); --gold-rgb: 37,99,235;
+  --cyan: #0ea5e9; --violet: #7c3aed; --blue: #2563eb;
   --bg: var(--lx-bg); --surface: var(--lx-surface); --line: var(--lx-line); --muted: var(--lx-text-secondary);
   min-height: 100vh;
   color: var(--lx-text);
@@ -23,9 +23,9 @@
   color-scheme: light;
 }
 html[data-theme='dark'] .lx-route-scope[data-lx-theme-scope='public'] {
-  --lx-accent: #b39ddb;
-  --lx-accent-hover: #d1c4e9;
-  --lx-accent-soft: #302344;
+  --lx-accent: #93c5fd;
+  --lx-accent-hover: #bfdbfe;
+  --lx-accent-soft: #172554;
   --lx-bg: #17151c;
   --lx-surface: #211e27;
   --lx-surface-muted: #292530;
@@ -35,8 +35,8 @@ html[data-theme='dark'] .lx-route-scope[data-lx-theme-scope='public'] {
   --lx-text-muted: #a39aaa;
   --lx-danger: #ffc5c5; --lx-danger-soft: #351f25; --lx-danger-border: #714343; --lx-success: #72d6a4;
   --lx-shadow: 0 1px 2px rgba(0,0,0,.18), 0 8px 24px rgba(0,0,0,.14);
-  --gold: var(--lx-accent); --gold-bright: #d1c4e9; --gold-deep: #9575cd; --gold-rgb: 179,157,219;
-  --cyan: var(--lx-accent); --violet: var(--lx-accent); --blue: #90caf9;
+  --gold: var(--lx-accent); --gold-bright: #bfdbfe; --gold-deep: #60a5fa; --gold-rgb: 147,197,253;
+  --cyan: #67e8f9; --violet: #a5b4fc; --blue: #90caf9;
   --bg: var(--lx-bg); --surface: var(--lx-surface); --line: var(--lx-line); --muted: var(--lx-text-secondary);
   color-scheme: dark;
 }
