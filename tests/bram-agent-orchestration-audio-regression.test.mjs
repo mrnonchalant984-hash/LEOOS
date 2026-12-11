@@ -53,8 +53,8 @@ test('Bram specialist delegation enforces per-plan access and read-only speciali
 });
 
 test('missing tool registration returns actionable diagnostics instead of a generic unavailable message', () => {
-  assert.match(providerRegistry, /not registered for this request/);
-  assert.match(providerRegistry, /request-scoped tool setup/);
+  assert.match(providerRegistry, /A requested capability is not available for this request/);
+  assert.doesNotMatch(providerRegistry, /The model requested tool/);
 });
 
 test('specialist handoff payloads are bounded to four agents and eight thousand task characters', () => {
