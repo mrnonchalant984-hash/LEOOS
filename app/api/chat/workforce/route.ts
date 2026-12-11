@@ -44,10 +44,12 @@ export async function POST(request: NextRequest) {
   if (limited) return limited;
 
   const db = adminSupabase();
+  let sessionExists = false;
   let existingMessages: Array<{ role: 'user' | 'assistant'; content: string }> = [];
   if (sessionId) {
     const { data: session, error } = await db.from('chats_v2').select('id,messages').eq('id', sessionId).eq('user_id', context.user.id).maybeSingle();
     if (error) return NextResponse.json({ error: 'Chat ownership could not be verified.' }, { status: 503 });
+    sessionExists = Boolean(session);
     existingMessages = Array.isArray(session?.messages) ? session.messages.filter((item: unknown): item is { role: 'user' | 'assistant'; content: string } =>
       Boolean(item && typeof item === 'object' && ['user','assistant'].includes(String((item as {role?:unknown}).role)) && typeof (item as {content?:unknown}).content === 'string'),
     ).slice(-80) : [];
@@ -81,7 +83,7 @@ export async function POST(request: NextRequest) {
     const assistantMessage = `I've assembled ${agents.length} specialists for this objective. Their profiles are saved to this conversation, and I will coordinate their work.`;
     if (sessionId) {
       const history = [...existingMessages, { role: 'user' as const, content: task }, { role: 'assistant' as const, content: assistantMessage }].slice(-100);
-      const write = existingMessages.length
+      const write = sessionExists
         ? await db.from('chats_v2').update({ messages: history, updated_at: new Date().toISOString() }).eq('id', sessionId).eq('user_id', context.user.id)
         : await db.from('chats_v2').insert({ id: sessionId, user_id: context.user.id, title: task.slice(0, 60), messages: history, updated_at: new Date().toISOString() });
       if (write.error) {
