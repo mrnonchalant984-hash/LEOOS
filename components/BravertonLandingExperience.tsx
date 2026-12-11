@@ -89,8 +89,7 @@ export default function BravertonLandingExperience() {
   const [prompt, setPrompt] = useState("");
   const [projectMode, setProjectMode] = useState("Web App");
   const [activeFrameworkCategory, setActiveFrameworkCategory] = useState("Web");
-  const roundedBuilderMilestone = Math.floor(USER_COUNT / 500) * 500;
-  const socialProofLabel = roundedBuilderMilestone > 0 ? "Braverton has over " + roundedBuilderMilestone.toLocaleString() + " builders" : "Braverton is growing with builders";
+  const socialProofLabel = "An AI workspace for professional software creation";
   const router = useRouter();
   const reduced = useReducedMotion() ?? false;
 
