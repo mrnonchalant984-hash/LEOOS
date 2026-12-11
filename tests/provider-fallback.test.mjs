@@ -75,7 +75,9 @@ test('does not hide authentication, permission, or model-not-found failures behi
   assert.equal(isRetryableProviderFailure(new ModelProviderError('forbidden', 403)), false);
   assert.equal(isRetryableProviderFailure(new ModelProviderError('model not found', 404)), false);
   assert.equal(isRetryableProviderFailure(new ModelProviderError('rate limited', 429)), true);
+  assert.equal(isRetryableProviderFailure(new ModelProviderError('bad gateway', 502)), true);
   assert.equal(isRetryableProviderFailure(new ModelProviderError('temporary outage', 503)), true);
+  assert.equal(isRetryableProviderFailure(new ModelProviderError('gateway timeout', 504)), true);
 });
 
 test('rejects paid or unapproved model identifiers before calling a provider', async () => {
@@ -107,7 +109,7 @@ test('logs fallback metadata without exposing the primary provider error text', 
         throw new ModelProviderError(model.includes('3.1') ? 'primary unavailable: do-not-log-this' : 'fallback unavailable', 503);
       },
       () => true,
-    ), /primary model gemini-3.8-flash and the available free-tier fallback chain failed/);
+    ), /primary model gemini-3.8-flash and the available Gemini\/Groq fallback chain failed/);
     assert.ok(logs.some(line => line.includes('bram.ai.fallback.failure')));
     assert.ok(logs.every(line => !line.includes('do-not-log-this')));
   } finally { console.info = originalInfo; }
