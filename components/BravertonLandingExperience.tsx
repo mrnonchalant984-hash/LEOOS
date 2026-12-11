@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import {
-  Activity, ArrowRight, ArrowUpRight, Bot, Braces, CheckCircle2, Cloud, Plus, Send,
+  Activity, ArrowRight, ArrowUpRight, Bot, CheckCircle2, Cloud, Plus, Send,
   Code2, Database, Eye, FileCode2, GitBranch, Globe, Layers, Lock,
   MonitorCheck, Palette, Rocket, Search, Server, ShieldCheck, Sparkles,
   TestTube2, Workflow, Zap, type LucideIcon,
@@ -39,24 +39,6 @@ const steps = [
   { number: "03", title: "Build in context", copy: "Create and update project files in a workspace that keeps the work connected.", icon: Code2, color: "text-cyan-200 bg-cyan-400/15" },
   { number: "04", title: "Verify and ship", copy: "Run supported checks, inspect browser evidence, and deploy through connected providers.", icon: Rocket, color: "text-emerald-200 bg-emerald-400/15" },
 ];
-
-function runtimeLabel(mode: string) {
-  if (mode === "instant_static_preview") return "Instant browser preview";
-  if (mode === "hosted_node_build_check") return "Build & test";
-  if (mode === "vercel_deployment") return "Vercel preview & deploy";
-  if (mode === "expo_native_build") return "Native build workflow";
-  if (mode === "ephemeral_language_build_check") return "Language checks";
-  return "Project source";
-}
-
-function frameworkCapability(mode: string) {
-  if (mode === "instant_static_preview") return "Create a self-contained web experience and open it in an isolated browser preview.";
-  if (mode === "hosted_node_build_check") return "Generate the project and run supported package build and test checks.";
-  if (mode === "vercel_deployment") return "Connect a Vercel project to preview and deploy the application.";
-  if (mode === "expo_native_build") return "Create native app projects through the connected Expo workflow.";
-  if (mode === "ephemeral_language_build_check") return "Generate source and run language-specific validation, tests and build checks.";
-  return "Generate project source and connect a supported runtime.";
-}
 
 function reveal(reduced: boolean, delay = 0) {
   if (reduced) return { initial: false as const, transition: { duration: 0 } };
