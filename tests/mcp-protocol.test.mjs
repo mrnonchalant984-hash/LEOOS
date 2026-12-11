@@ -99,6 +99,7 @@ test('Streamable HTTP MCP server initializes, lists tools, and calls a harmless 
       'list_ai_providers',
       'list_available_agents',
       'list_projects',
+      'list_workforce_teams',
       'plan_engineering_workflow',
       'read_project_files',
     ]);
@@ -156,6 +157,9 @@ test('MCP write tools require the write scope and explicit confirmation input', 
     const { tools } = await readClient.listTools();
     assert.equal(tools.some(tool => tool.name === 'create_project'), false);
     assert.equal(tools.some(tool => tool.name === 'save_project_files'), false);
+    assert.equal(tools.some(tool => tool.name === 'create_workforce_team'), false);
+    assert.equal(tools.some(tool => tool.name === 'run_workforce_team'), false);
+    assert.ok(tools.some(tool => tool.name === 'list_workforce_teams'));
     assert.equal(tools.some(tool => tool.name === 'build_and_deploy_project'), false);
     assert.equal(tools.some(tool => tool.name === 'start_cloud_build'), false);
     assert.equal(tools.some(tool => tool.name === 'leo_ai_external_assist'), false);
@@ -185,6 +189,7 @@ test('MCP write tools require the write scope and explicit confirmation input', 
       'create_browser_game',
       'create_engineering_workflow',
       'create_project',
+      'create_workforce_team',
       'discover_application_capabilities',
       'export_browser_game_project',
       'get_account_plan',
@@ -214,6 +219,7 @@ test('MCP write tools require the write scope and explicit confirmation input', 
       'rename_project',
       'retry_cloud_build',
       'run_project_operation',
+      'run_workforce_team',
       'save_project_files',
       'start_cloud_build',
     ]);
@@ -232,6 +238,9 @@ test('MCP write tools require the write scope and explicit confirmation input', 
     assert.equal(tools.find(tool => tool.name === 'get_project_operation_status').annotations?.readOnlyHint, true);
     assert.equal(tools.find(tool => tool.name === 'retry_cloud_build').inputSchema.properties.confirm.const, true);
     assert.equal(tools.find(tool => tool.name === 'cancel_agent_execution').inputSchema.properties.confirm.const, true);
+    assert.equal(tools.find(tool => tool.name === 'create_workforce_team').inputSchema.properties.confirm.const, true);
+    assert.equal(tools.find(tool => tool.name === 'run_workforce_team').inputSchema.properties.confirm.const, true);
+    assert.equal(tools.find(tool => tool.name === 'list_workforce_teams').annotations?.readOnlyHint, true);
     assert.equal(tools.find(tool => tool.name === 'approve_agent_execution').inputSchema.properties.confirm.const, true);
   } finally {
     await writeClient.close();
