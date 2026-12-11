@@ -1125,7 +1125,14 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       const imageIntent = /\b(generate|create|make|draw)\b.{0,40}\b(image|picture|illustration|visual)\b/i.test(next);
       const repositoryIntent = /\b(github|git\s?hub|repository|repo)\b/i.test(next);
       const teamCreationIntent = /\b(?:create|build|assemble|form|put together|set up)\b.{0,100}\b(?:team|group|crew|squad|specialists|bots|agents|teammates|workforce)\b|\b(?:i need|i want|give me)\b.{0,80}\b(?:a team|a group|specialists|multiple agents|bots working together)\b/i.test(next);
-      const shouldStream = workspaceMode !== "work" && !workProject && !selectedPreviewElement && effectiveMode === "normal" && !attachedTool && !attachedAgent && !buildIntent && !imageIntent && !repositoryIntent && !forceWebSearch && !attachedDocuments.length && !attachedImages.length && !isCurrentResearchRequest(next) && !teamCreationIntent;
+      const activeWorkforce = [...messages].reverse().find(item => item.workforceCard)?.workforceCard;
+      const mentionedWorkforceAgents = activeWorkforce?.agents.filter(agent => next.toLowerCase().includes(`@${agent.name.toLowerCase()}`)) || [];
+      const mentionsWholeWorkforce = /@(everyone|team)\b/i.test(next);
+      const teamRunIntent = Boolean(activeWorkforce && (mentionedWorkforceAgents.length > 0 || mentionsWholeWorkforce || /\b(?:ask|tell|direct|assign|have)\b.{0,40}\b(?:the team|the specialists|the agents)\b/i.test(next)));
+      const teamRunAgentIds = activeWorkforce && !mentionsWholeWorkforce && mentionedWorkforceAgents.length
+        ? mentionedWorkforceAgents.map(agent => agent.id)
+        : activeWorkforce?.agents.map(agent => agent.id) || [];
+      const shouldStream = workspaceMode !== "work" && !workProject && !selectedPreviewElement && effectiveMode === "normal" && !attachedTool && !attachedAgent && !buildIntent && !imageIntent && !repositoryIntent && !forceWebSearch && !attachedDocuments.length && !attachedImages.length && !isCurrentResearchRequest(next) && !teamCreationIntent && !teamRunIntent;
       if (shouldStream) {
         const aborter = new AbortController();
         chatAbortController.current = aborter;
@@ -1182,32 +1189,44 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           else sessionStorage.removeItem(retryStorageKey);
         } catch { /* A fresh request ID is safe when session storage is unavailable. */ }
         try { sessionStorage.setItem(retryStorageKey, JSON.stringify({ message: next, request_id: retryRequestId })); } catch { /* The server still accepts request IDs from the request body. */ }
-        if (teamCreationIntent) {
-          const workforceResponse = await fetch("/api/chat/workforce", {
-            method: "POST",
-            headers: { "Content-Type": "application/json", ...(t ? { Authorization: `Bearer ${t}` } : {}) },
-            body: JSON.stringify({ session_id: sidRef.current, message: next }),
-          });
-          const workforceData = await workforceResponse.json().catch(() => ({}));
-          if (!workforceResponse.ok || !workforceData.team) {
-            throw new Error(workforceData.error || "Bram could not create the requested team.");
+        if (teamCreationIntent || teamRunIntent) {
+          let targetTeam = activeWorkforce;
+          if (teamCreationIntent) {
+            const workforceResponse = await fetch("/api/chat/workforce", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", ...(t ? { Authorization: `Bearer ${t}` } : {}) },
+              body: JSON.stringify({ session_id: sidRef.current, message: next }),
+            });
+            const workforceData = await workforceResponse.json().catch(() => ({}));
+            if (!workforceResponse.ok || !workforceData.team) {
+              throw new Error(workforceData.error || "Bram could not create the requested team.");
+            }
+            targetTeam = workforceData.team as NonNullable<Msg["workforceCard"]>;
+            setMessages(current => [...current, {
+              role: "assistant",
+              content: typeof workforceData.message === "string" ? workforceData.message : "Your team has been created. Bram is assigning its first task.",
+              workforceCard: { ...targetTeam, runStatus: "working", agents: targetTeam.agents.map(agent => ({ ...agent, status: "working" })) },
+            }]);
           }
-          const createdTeam = workforceData.team as NonNullable<Msg["workforceCard"]>;
-          setMessages(current => [...current, {
-            role: "assistant",
-            content: typeof workforceData.message === "string" ? workforceData.message : "Your team has been created. Bram is starting the specialists.",
-            workforceCard: { ...createdTeam, runStatus: "working", agents: createdTeam.agents.map(agent => ({ ...agent, status: "working" })) },
-          }]);
+          if (!targetTeam) throw new Error("No saved specialist team is available in this conversation.");
+          const targetTeamId = targetTeam.id;
+          if (!teamCreationIntent) {
+            setMessages(current => current.map(item => item.workforceCard?.id === targetTeamId ? {
+              ...item,
+              content: `Bram assigned a new task to ${teamRunAgentIds.length} specialist${teamRunAgentIds.length === 1 ? "" : "s"}.`,
+              workforceCard: { ...item.workforceCard, runStatus: "working", agents: item.workforceCard.agents.map(agent => teamRunAgentIds.includes(agent.id) ? { ...agent, status: "working" } : agent) },
+            } : item));
+          }
           let keepPolling = true;
           const pollActivity = (async () => {
             while (keepPolling) {
               try {
-                const activityResponse = await fetch(`/api/chat/workforce/${encodeURIComponent(createdTeam.id)}/run`, {
+                const activityResponse = await fetch(`/api/chat/workforce/${encodeURIComponent(targetTeamId)}/run`, {
                   headers: t ? { Authorization: `Bearer ${t}` } : {}, cache: "no-store",
                 });
                 const activity = await activityResponse.json().catch(() => ({}));
                 if (activityResponse.ok) {
-                  setMessages(current => current.map(item => item.workforceCard?.id === createdTeam.id ? {
+                  setMessages(current => current.map(item => item.workforceCard?.id === targetTeamId ? {
                     ...item,
                     workforceCard: {
                       ...item.workforceCard,
@@ -1225,14 +1244,14 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             }
           })();
           try {
-            const runResponse = await fetch(`/api/chat/workforce/${encodeURIComponent(createdTeam.id)}/run`, {
+            const runResponse = await fetch(`/api/chat/workforce/${encodeURIComponent(targetTeamId)}/run`, {
               method: "POST",
               headers: { "Content-Type": "application/json", ...(t ? { Authorization: `Bearer ${t}` } : {}) },
-              body: JSON.stringify({}),
+              body: JSON.stringify(teamCreationIntent ? {} : { task: next, agent_ids: teamRunAgentIds }),
             });
             const runData = await runResponse.json().catch(() => ({}));
-            if (!runResponse.ok) throw new Error(runData.error || "The team could not complete its first task.");
-            setMessages(current => current.map(item => item.workforceCard?.id === createdTeam.id ? {
+            if (!runResponse.ok) throw new Error(runData.error || "The team could not complete its task.");
+            setMessages(current => current.map(item => item.workforceCard?.id === targetTeamId ? {
               ...item,
               content: typeof runData.summary === "string" ? runData.summary : "The team completed its work.",
               workforceCard: {
@@ -1249,9 +1268,9 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             } : item));
           } catch (runError) {
             const runMessage = runError instanceof Error ? runError.message : "The team could not complete its task.";
-            setMessages(current => current.map(item => item.workforceCard?.id === createdTeam.id ? {
-              ...item, content: `The team was created, but execution did not complete: ${runMessage}`,
-              workforceCard: { ...item.workforceCard, runStatus: "failed", agents: item.workforceCard.agents.map(agent => ({ ...agent, status: "failed" })) },
+            setMessages(current => current.map(item => item.workforceCard?.id === targetTeamId ? {
+              ...item, content: `The team could not complete this task: ${runMessage}`,
+              workforceCard: { ...item.workforceCard, runStatus: "failed", agents: item.workforceCard.agents.map(agent => teamRunAgentIds.includes(agent.id) || teamCreationIntent ? { ...agent, status: "failed" } : agent) },
             } : item));
           } finally {
             keepPolling = false;
