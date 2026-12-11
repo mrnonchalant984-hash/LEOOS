@@ -2663,6 +2663,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
                 <span className={`text-[9px] ${agent.status === "working" ? "text-sky-300" : agent.status === "failed" ? "text-rose-300" : "text-emerald-300"}`}>{agent.status === "working" ? "Working" : agent.status === "failed" ? "Failed" : agent.status === "completed" ? "Completed" : "Available"}</span>
               </div>)}
             </div>
+            <p className="mt-3 text-[10px] leading-4 text-zinc-500">Direct a specialist with <span className="text-sky-300">@their name</span>, or use <span className="text-sky-300">@team</span> to assign work to everyone.</p>
             <div className="mt-3 flex items-center gap-2 border-t border-white/[.07] pt-2">
               <AgentFaceAvatar seed="bram-supervisor" name="Bram" size={30}/>
               <div className="min-w-0 flex-1"><p className="text-[10px] font-semibold text-zinc-200">Bram</p><p className="text-[9px] text-zinc-500">{m.workforceCard.runStatus === "working" ? "Supervising specialist execution" : m.workforceCard.runStatus === "completed" ? "Reviewed the team's contributions" : m.workforceCard.runStatus === "failed" ? "Reviewing an execution issue" : "Team lead · ready to coordinate"}</p></div>
