@@ -37,3 +37,20 @@ test('chat-native workforce has durable run records and reports real specialist 
   assert.match(widget, /activity\.agents/);
   assert.match(widget, /runData\.outputs\.find/);
 });
+
+test('saved chat teams support direct specialist routing and controlled membership changes', async () => {
+  const api = await read('app/api/chat/workforce/route.ts');
+  const runApi = await read('app/api/chat/workforce/[teamId]/run/route.ts');
+  const widget = await read('components/LEOWidget.tsx');
+
+  assert.match(api, /body\.action === 'add_agent'/);
+  assert.match(api, /body\.action === 'remove_agent'/);
+  assert.match(api, /A team must keep at least one specialist/);
+  assert.match(api, /at most five specialists/);
+  assert.match(runApi, /requestedAgentIds/);
+  assert.match(runApi, /requestedAgentIds\.includes\(agent\.id\)/);
+  assert.match(widget, /mentionedWorkforceAgents/);
+  assert.match(widget, /teamMembershipAction/);
+  assert.match(widget, /agent_ids: teamRunAgentIds/);
+  assert.match(widget, /Direct a specialist/);
+});
