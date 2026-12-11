@@ -471,7 +471,7 @@ export async function POST(req: NextRequest) {
       (hasActiveProject || requestedWorkMode === true || workspaceMutationIntent || buildMode));
     // An explicit build request authorizes routine project creation and source persistence.
     // Keep deployment and irreversible external actions separately gated.
-    // New web projects are created and bound atomically by write_project_files; no intake-only detour.
+    // New web projects are created and bound atomically by save_project_files; no intake-only detour.
     const repositoryWorkflow = Boolean(ctx && !customAgent && isRepositoryTask(message));
     const websiteWriteWorkflow = Boolean(ctx && !customAgent && isWebsiteWriteIntent(message));
     const webResearchWorkflow = Boolean(ctx && !customAgent && (isWebsiteResearchIntent(message) || websiteWriteWorkflow || requestedWebSearch === true));
