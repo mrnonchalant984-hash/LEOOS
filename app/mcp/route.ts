@@ -463,7 +463,7 @@ export async function POST(request: NextRequest) {
         });
         let draft: { name: string; objective: string; agents: Array<{ name: string; role: string; description: string; instructions: string; capabilities: string[] }> };
         try {
-          const raw = generated.text.replace(/^\\uFEFF/, '').replace(/^\\s*```(?:json)?\\s*/i, '').replace(/\\s*```\\s*$/, '').trim();
+          const raw = generated.text.replace(/^\uFEFF/, '').replace(/^\s*```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '').trim();
           const parsed = JSON.parse(raw);
           if (!parsed || typeof parsed.name !== 'string' || typeof parsed.objective !== 'string' || !Array.isArray(parsed.agents)) throw new Error('Invalid team structure.');
           const agents = parsed.agents.slice(0, 5).map((agent: Record<string, unknown>) => ({
