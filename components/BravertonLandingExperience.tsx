@@ -149,7 +149,7 @@ export default function BravertonLandingExperience() {
 
         <section className="relative mx-auto max-w-[1440px] px-5 pb-24 pt-16 text-center sm:px-8 md:pb-28 md:pt-20 lg:px-12 lg:pt-24">
           <motion.div {...reveal(reduced)} className="mx-auto flex max-w-5xl flex-col items-center">
-            <div aria-label={socialProofLabel} className="mb-8 inline-flex max-w-full items-center gap-3 rounded-full border border-white/15 bg-white/[.055] px-3 py-2.5 shadow-[0_12px_50px_rgba(0,0,0,.25)] backdrop-blur-xl">
+            <div role="group" aria-label={socialProofLabel} className="mb-8 inline-flex max-w-full items-center gap-3 rounded-full border border-white/15 bg-white/[.055] px-3 py-2.5 shadow-[0_12px_50px_rgba(0,0,0,.25)] backdrop-blur-xl">
               <AvatarStack items={[
                 { src: "/avatars/avatar-1.webp", alt: "Braverton builder" },
                 { src: "/avatars/avatar-2.webp", alt: "Braverton builder" },
