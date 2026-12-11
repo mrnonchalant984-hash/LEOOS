@@ -37,10 +37,12 @@ export function getSafeFallbackModels(
   requiredCapability?: string,
 ): string[] {
   const primary = resolveModel(primaryModel);
-  if (!configured('google')) return [];
+  if (!configured('google') && !configured('groq')) return [];
   const canonical = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-hydrogen'];
+  const groqFallbacks = ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b'];
   const candidates: string[] = [];
   candidates.push(...canonical.map(model => `google/${model}`));
+  if (configured('groq')) candidates.push(...groqFallbacks);
   if (configuredFallback) candidates.push(configuredFallback);
   const seen = new Set([primary.model]);
   return candidates.flatMap(candidate => {
@@ -48,9 +50,9 @@ export function getSafeFallbackModels(
       const fallback = resolveModel(candidate);
       const key = `${fallback.provider}/${fallback.model}`;
       const entry = getModelProviderStatus().find(model => model.provider === fallback.provider && model.model === fallback.model);
-      if (fallback.provider !== 'google' || seen.has(fallback.model) || !entry ||
+      if (!['google', 'groq'].includes(fallback.provider) || !configured(fallback.provider) || seen.has(key) || !entry ||
           (requiredCapability && !entry.capabilities.includes(requiredCapability))) return [];
-      seen.add(fallback.model);
+      seen.add(key);
       return [key];
     } catch { return []; }
   });
@@ -100,13 +102,13 @@ export async function generateWithExplicitFallback<T>(
     try {
       const resolved = resolveModel(candidate);
       const id = `${resolved.provider}/${resolved.model}`;
-      if (resolved.provider === 'google' && !seen.has(id) && configured(resolved.provider)) {
+      if (['google', 'groq'].includes(resolved.provider) && !seen.has(id) && configured(resolved.provider)) {
         seen.add(id);
         candidates.push(id);
       }
     } catch { /* Ignore unsupported fallback IDs; never send unvalidated model names upstream. */ }
   }
-  const maxFallbackAttempts = Math.max(0, Math.min(3, Math.trunc(options.maxFallbackAttempts ?? (Array.isArray(fallbackModel) ? candidates.length : 1))));
+  const maxFallbackAttempts = Math.max(0, Math.min(6, Math.trunc(options.maxFallbackAttempts ?? (Array.isArray(fallbackModel) ? candidates.length : 1))));
   const candidateAttempts = Array.isArray(fallbackModel)
     ? candidates.slice(0, maxFallbackAttempts)
     : Array.from({ length: candidates.length ? maxFallbackAttempts : 0 }, () => candidates[0]);
