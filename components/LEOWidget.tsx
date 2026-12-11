@@ -17,7 +17,6 @@ import {
   Video,
   Sparkles,
   Lightbulb,
-  Rocket,
   Wrench,
   Code2,
   X,
@@ -68,7 +67,6 @@ import { ProjectImportCard } from "@/components/bram/ProjectImportCard";
 import { IntegrationDeploymentCard, type IntegrationCardData } from "@/components/bram/IntegrationDeploymentCard";
 import { AgentFaceAvatar } from "@/components/bram/AgentFaceAvatar";
 
-type BuildProgressState = { status: string; step: string; message: string; liveUrl?: string | null; events?: Array<{ id: string; message: string; status: string; created_at: string }> };
 type ChatDocument = {
   assetId: string;
   fileName: string;
@@ -363,9 +361,6 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
   const [localContextEnabled, setLocalContextEnabled] = useState(true);
   const [toolActivityEvents, setToolActivityEvents] = useState<BramToolActivity[]>([]);
   const [toolActivitySince, setToolActivitySince] = useState("");
-  const [buildProgress, setBuildProgress] = useState<BuildProgressState | null>(null);
-  const [trackBuildProgress, setTrackBuildProgress] = useState(false);
-  const [buildTrackingSince, setBuildTrackingSince] = useState("");
   const [toolOptions, setToolOptions] = useState<ToolOption[]>([]);
   const [customAgentOptions, setCustomAgentOptions] = useState<CustomAgentOption[]>([]);
   const [modelOptions, setModelOptions] = useState<ModelOption[]>([]);
@@ -555,30 +550,6 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       window.removeEventListener("offline", updateNetworkState);
     };
   }, []);
-  useEffect(() => {
-    if (!trackBuildProgress) return;
-    let cancelled = false;
-    const startedAt = Date.now();
-    const poll = async () => {
-      try {
-        const t = await token();
-        const response = await fetch(`/api/chat/build-progress?since=${encodeURIComponent(buildTrackingSince)}`, { headers: t ? { Authorization: `Bearer ${t}` } : {}, cache: 'no-store' });
-        if (!response.ok) return;
-        const data = await response.json();
-        if (cancelled || !data.job) return;
-        const job = data.job as { status?: string; error_code?: string; attempts?: number };
-        const build = data.build as { status?: string; step?: string; error?: string; deployment_url?: string | null } | null;
-        const events = Array.isArray(data.events) ? data.events.filter((event: { message?: unknown }) => typeof event.message === 'string').slice(0, 6).map((event: { id: string; message: string; status: string; created_at: string }) => ({ id: event.id, message: event.message, status: event.status, created_at: event.created_at })) : [];
-        const terminal = ['succeeded', 'failed'].includes(String(job.status)) || (!['queued', 'running'].includes(String(job.status)) && ['live', 'build_failed', 'deploy_failed'].includes(String(build?.status)));
-        const queueRetrying = job.status === 'queued' && Number(job.attempts || 0) > 1;
-        setBuildProgress({ status: ['queued', 'running'].includes(String(job.status)) ? String(job.status) : String(build?.status || job.status || 'queued'), step: String(job.status === 'queued' ? (queueRetrying ? 'Retry scheduled' : 'Waiting for a background worker') : job.status === 'running' ? (build?.step || 'Worker is processing the build') : (build?.step || 'Build status')), message: String(job.status === 'queued' && queueRetrying ? 'A transient provider failure was recorded. A bounded retry is scheduled.' : build?.error || (job.status === 'failed' ? `Build failed (${job.error_code || 'unknown error'}).` : events[0]?.message || 'Waiting for the next persisted build event.')), liveUrl: build?.deployment_url || null, events });
-        if (terminal || Date.now() - startedAt > 10 * 60 * 1000) setTrackBuildProgress(false);
-      } catch { /* transient polling failures do not cancel the durable job */ }
-    };
-    void poll();
-    const timer = window.setInterval(() => { void poll(); }, 3000);
-    return () => { cancelled = true; window.clearInterval(timer); };
-  }, [trackBuildProgress, buildTrackingSince]);
   useEffect(() => {
     try {
       const stored = window.localStorage.getItem(OFFLINE_DRAFT_KEY);
@@ -1105,28 +1076,6 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
     setMessages((m) => [...m, { role: "user", content: next, ...(attachedDocuments.length ? { documents: attachedDocuments } : {}), ...(attachedImages.length ? { images: attachedImages } : {}), ...((attachedTool || attachedAgent) ? { selectedToolLabel: attachedTool?.name || attachedAgent?.name } : {}) }]);
     setSelectedTool(null);
     setSelectedAgent(null);
-    const negatesBuild = /\b(?:do not|don't|never|not)\b.{0,32}\b(?:build|create|make|deploy|publish|launch)\b/i.test(next);
-    const priorBuildRequest = messages.slice(-12).some((item) =>
-      item.role === "user" &&
-      /\b(build|create|make|develop|generate|need|want|looking for)\b/i.test(item.content) &&
-      /\b(website|web\s?site|web\s?app|saas|game|project|site)\b/i.test(item.content) &&
-      !/\b(?:do not|don't|never|not)\b.{0,32}\b(?:build|create|make|deploy|publish|launch)\b/i.test(item.content)
-    );
-    const agentOrWorkflowSetupIntent =
-      /\b(?:create|build|assemble|form|put together|set up)\b.{0,100}\b(?:team|group|crew|squad|specialists|bots|agents?|teammates?|workforce)\b/i.test(next) ||
-      /\b(?:create|set up|design|automate)\b.{0,80}\b(?:workflow|automation)\b/i.test(next);
-    const directBuildRequest = !agentOrWorkflowSetupIntent &&
-      /\b(build|create|make|develop|generate|need|want|looking for)\b/i.test(next) &&
-      /\b(website|web\s?site|web\s?app|saas|game|project|site)\b/i.test(next);
-    const previousAssistantMessage = [...messages].reverse().find(item => item.role === 'assistant')?.content || '';
-    const assistantOfferedWorkspaceChange =
-      /\b(?:would you like me to|shall i|should i|want me to|can i|may i)\b[\s\S]{0,700}\b(?:upgrade|build|modify|edit|repair|fix|implement|create|convert|refactor|update|write|add|remove)\b/i.test(previousAssistantMessage) &&
-      /\b(?:workspace|project|code|files|website|application|app|preview|build)\b/i.test(previousAssistantMessage) &&
-      !/\b(?:generate|create|make|draw)\b.{0,40}\b(?:image|picture|illustration|visual)\b/i.test(previousAssistantMessage);
-    const buildContinuation = !agentOrWorkflowSetupIntent && priorBuildRequest && assistantOfferedWorkspaceChange &&
-      /^(?:yes(?:[.!?\s]+(?:do all|do it|please|that|this|now))?|yeah|yep|sure|okay|ok|please do(?: all| it)?|do all|go ahead(?: and do all)?|proceed(?: with it)?|continue|do it|build it|create it|deploy|publish|launch|put it live|approved|start now)[.!?\s]*$/i.test(next);
-    const buildIntent = !negatesBuild && (directBuildRequest || buildContinuation);
-    if (buildIntent) { setBuildTrackingSince(new Date().toISOString()); setBuildProgress({ status: 'preparing', step: 'Preparing your build request', message: 'Bram is preparing the project and will show persisted build events here.' }); setTrackBuildProgress(true); }
     setActivityLabel("Thinking");
     setToolActivityEvents([]);
     setToolActivitySince(new Date().toISOString());
@@ -2798,16 +2747,6 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           {m.assetId && !m.image && <a href={`/api/media/${encodeURIComponent(m.assetId)}?download=1`} className="mt-2 inline-block text-xs text-[var(--gold)] underline">Download saved private asset</a>}
         </div>
       ))}
-      {buildProgress && (
-        <div className="max-w-[92%] rounded-2xl border border-[var(--gold)]/25 bg-black/35 p-3 text-sm" role="status" aria-live="polite">
-          <div className="flex items-center gap-2 font-semibold text-[var(--gold)]"><Rocket size={15} /> Build progress · {buildProgress.status.replaceAll('_', ' ')}</div>
-          <p className="mt-1 text-zinc-200">{buildProgress.step}</p>
-          <p className="mt-1 text-xs text-zinc-400">{buildProgress.message}</p>
-          {buildProgress.events?.slice(0, 4).map((event) => <p key={event.id} className="mt-1 text-xs text-zinc-500">{event.message}</p>)}
-          {buildProgress.liveUrl && <a href={buildProgress.liveUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex rounded-lg bg-[var(--gold)] px-3 py-2 text-xs font-bold text-black">Open verified live website</a>}
-          {trackBuildProgress && <p className="mt-2 text-[10px] text-zinc-600">Updating from saved build events…</p>}
-        </div>
-      )}
       {toolActivityEvents.length > 0 && <section className="max-w-[92%] rounded-xl border border-white/10 bg-black/25 p-3" aria-label="Confirmed tool activity">
         <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">Tool activity · confirmed events</p>
         <ol className="space-y-1.5">{toolActivityEvents.slice(-8).map(event => <li key={event.id} className="flex items-center justify-between gap-3 text-[11px]"><span className="min-w-0 truncate text-zinc-300">{friendlyToolActivityLabel(event.tool_name)}</span><span className={event.status === "succeeded" ? "shrink-0 text-emerald-400" : event.status === "failed" ? "shrink-0 text-rose-400" : "shrink-0 text-amber-300"}>{event.event_type === "started" ? "Started" : event.event_type === "completed" ? "Completed" : "Failed"}</span></li>)}</ol>
@@ -2855,7 +2794,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         <div className={`leo-chat-workspace flex ${embedded ? "h-full min-h-0" : "h-[100dvh] min-h-[480px]"} overflow-hidden bg-[#0b0b0b]`}>
           <aside className={`${embedded ? "hidden" : `${sidebarOpen ? "w-[240px]" : "w-[60px]"} hidden shrink-0 flex-col border-r border-[#252525] bg-[#101010] transition-[width] duration-200 md:flex`}`}>
             <div className="flex h-14 items-center justify-between gap-2 border-b border-white/10 px-3">
-              {sidebarOpen && <div className="flex items-center gap-2"><div className="flex h-8 w-8 items-center justify-center"><CodaAvatar mood={error ? "oops" : loading ? "thinking" : buildProgress?.status === "completed" || buildProgress?.status === "success" ? "excited" : messages.length === 0 ? "idle" : "default"} size={30}/></div><div><b className="text-sm">Bram</b><p className="text-[10px] text-zinc-500">Your workspace</p></div></div>}
+              {sidebarOpen && <div className="flex items-center gap-2"><div className="flex h-8 w-8 items-center justify-center"><CodaAvatar mood={error ? "oops" : loading ? "thinking" : messages.length === 0 ? "idle" : "default"} size={30}/></div><div><b className="text-sm">Bram</b><p className="text-[10px] text-zinc-500">Your workspace</p></div></div>}
               <button type="button" onClick={() => setSidebarOpen((value) => !value)} className="rounded-lg p-2 text-zinc-400 hover:bg-white/5 hover:text-white" aria-label={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}><PanelLeftClose size={16}/></button>
             </div>
             <div className="space-y-0.5 p-2">
