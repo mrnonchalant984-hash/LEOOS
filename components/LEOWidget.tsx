@@ -94,6 +94,8 @@ type Msg = {
   workforceCard?: {
     id: string; name: string; objective: string; status: string;
     agents: Array<{ id: string; name: string; role: string; description: string; avatar_seed: string; capabilities: string[]; status: string }>;
+    runStatus?: "idle" | "working" | "completed" | "failed";
+    outputs?: Array<{ agent_id: string; name: string; role: string; output: string; status: "completed" | "failed" }>;
   };
 };
 type ChatHistoryItem = { id: string; title: string; updatedAt: number };
@@ -1190,11 +1192,32 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           if (!workforceResponse.ok || !workforceData.team) {
             throw new Error(workforceData.error || "Bram could not create the requested team.");
           }
+          const createdTeam = workforceData.team as NonNullable<Msg["workforceCard"]>;
           setMessages(current => [...current, {
             role: "assistant",
-            content: typeof workforceData.message === "string" ? workforceData.message : "Your team has been created.",
-            workforceCard: workforceData.team,
+            content: typeof workforceData.message === "string" ? workforceData.message : "Your team has been created. Bram is starting the specialists.",
+            workforceCard: { ...createdTeam, runStatus: "working", agents: createdTeam.agents.map(agent => ({ ...agent, status: "working" })) },
           }]);
+          try {
+            const runResponse = await fetch(`/api/chat/workforce/${encodeURIComponent(createdTeam.id)}/run`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json", ...(t ? { Authorization: `Bearer ${t}` } : {}) },
+              body: JSON.stringify({}),
+            });
+            const runData = await runResponse.json().catch(() => ({}));
+            if (!runResponse.ok) throw new Error(runData.error || "The team could not complete its first task.");
+            setMessages(current => current.map(item => item.workforceCard?.id === createdTeam.id ? {
+              ...item,
+              content: typeof runData.summary === "string" ? runData.summary : "The team completed its work.",
+              workforceCard: { ...item.workforceCard, runStatus: runData.status === "completed" ? "completed" : "failed", outputs: Array.isArray(runData.outputs) ? runData.outputs : [], agents: item.workforceCard.agents.map(agent => ({ ...agent, status: "completed" })) },
+            } : item));
+          } catch (runError) {
+            const runMessage = runError instanceof Error ? runError.message : "The team could not complete its task.";
+            setMessages(current => current.map(item => item.workforceCard?.id === createdTeam.id ? {
+              ...item, content: `The team was created, but execution did not complete: ${runMessage}`,
+              workforceCard: { ...item.workforceCard, runStatus: "failed", agents: item.workforceCard.agents.map(agent => ({ ...agent, status: "failed" })) },
+            } : item));
+          }
           return;
         }
         const chatRequestBody = { session_id: sidRef.current, message: next, design_preset: designPreset, work_mode: workspaceMode === "work", ...(workspaceMode === "work" && workProject ? { project_id: workProject.id } : {}), ...(previewElementForRequest && workProject ? { selected_element: previewElementForRequest } : {}), mode: effectiveMode, request_id: retryRequestId, ...(attachedTool ? { tool_name: attachedTool.name } : {}), ...(attachedAgent ? { custom_agent_id: attachedAgent.id } : {}), ...(selectedModel !== 'auto' && selectedModel !== 'unavailable' ? { model: selectedModel } : {}), ...(forceWebSearch ? { web_search: true } : {}), ...(attachedDocuments.length ? { document_asset_ids: attachedDocuments.map(document => document.assetId) } : {}), ...(attachedImages.length ? { image_asset_ids: attachedImages.map(image => image.assetId) } : {}), local_context: { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", local_datetime: new Date().toString(), ...(localContextEnabled && localLocation ? { location: localLocation } : {}) } };
@@ -2572,14 +2595,14 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           {m.role === "assistant" && m.workforceCard && <section className="mt-3 w-full max-w-[min(100%,520px)] overflow-hidden rounded-2xl border border-sky-400/20 bg-[#0c111b] p-3 shadow-[0_8px_30px_rgba(0,0,0,.18)]">
             <div className="mb-2 flex items-center justify-between gap-2">
               <div className="min-w-0"><p className="truncate text-xs font-semibold text-white">{m.workforceCard.name}</p><p className="text-[10px] text-zinc-500">{m.workforceCard.agents.length} specialist teammates</p></div>
-              <span className="shrink-0 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2 py-1 text-[9px] font-semibold text-emerald-300">Created</span>
+              <span className={`shrink-0 rounded-full border px-2 py-1 text-[9px] font-semibold ${m.workforceCard.runStatus === "working" ? "border-sky-400/20 bg-sky-400/10 text-sky-300" : m.workforceCard.runStatus === "failed" ? "border-rose-400/20 bg-rose-400/10 text-rose-300" : "border-emerald-400/20 bg-emerald-400/10 text-emerald-300"}`}>{m.workforceCard.runStatus === "working" ? "Working" : m.workforceCard.runStatus === "failed" ? "Needs attention" : m.workforceCard.runStatus === "completed" ? "Completed" : "Created"}</span>
             </div>
             <p className="mb-3 line-clamp-2 text-[11px] leading-5 text-zinc-400">{m.workforceCard.objective}</p>
             <div className="space-y-2">
               {m.workforceCard.agents.map(agent => <div key={agent.id} className="flex items-center gap-2.5 rounded-xl border border-white/[.06] bg-white/[.025] px-2.5 py-2">
                 <AgentFaceAvatar seed={agent.avatar_seed} name={agent.name} size={36}/>
                 <div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold text-zinc-100">{agent.name}</p><p className="truncate text-[10px] text-zinc-500">{agent.role}</p></div>
-                <span className="text-[9px] text-emerald-300">Available</span>
+                <span className={`text-[9px] ${agent.status === "working" ? "text-sky-300" : agent.status === "failed" ? "text-rose-300" : "text-emerald-300"}`}>{agent.status === "working" ? "Working" : agent.status === "failed" ? "Failed" : agent.status === "completed" ? "Completed" : "Available"}</span>
               </div>)}
             </div>
             <div className="mt-3 flex items-center gap-2 border-t border-white/[.07] pt-2">
