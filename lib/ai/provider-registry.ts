@@ -335,6 +335,7 @@ export async function generateTextStream(
   const system = request.messages.filter(message => message.role === 'system' || message.role === 'developer').map(message => message.content).join('\n\n');
   const maxOutputTokens = Math.max(64, Math.min(20_000, Math.trunc(request.maxOutputTokens || 1200)));
   const temperature = Math.max(0, Math.min(2, request.temperature ?? 0.3));
+  let emittedText = '';
   try {
     const streamed = await retryStreamBeforeFirstChunk(async emit => {
       const stream = await client.models.generateContentStream({
@@ -349,7 +350,7 @@ export async function generateTextStream(
       for await (const chunk of stream) {
         if (request.signal?.aborted) throw request.signal.reason ?? new Error('Request aborted');
         const text = chunk.text || '';
-        if (text) { fullText += text; emit(text); }
+        if (text) { fullText += text; emittedText += text; emit(text); }
         const reason = chunk.candidates?.[0]?.finishReason;
         if (reason) finishReason = String(reason);
         if (chunk.usageMetadata?.promptTokenCount !== undefined) inputTokens = chunk.usageMetadata.promptTokenCount;
@@ -369,9 +370,8 @@ export async function generateTextStream(
     const safeStatus = status >= 400 && status <= 599 ? status : 502;
     recordModelHealth(resolved.model, false, safeStatus);
     try {
-      const partial = ''; // Stream callbacks already delivered any partial text to the client.
-      const retryMessages = partial
-        ? [...request.messages, { role: 'assistant' as const, content: partial }, { role: 'user' as const, content: 'Continue the response from where it stopped. Do not repeat earlier content.' }]
+      const retryMessages = emittedText.trim()
+        ? [...request.messages, { role: 'assistant' as const, content: emittedText }, { role: 'user' as const, content: 'Continue the response from exactly where it stopped. Do not repeat earlier content.' }]
         : request.messages;
       const retry = await generateText({ ...request, messages: retryMessages, maxOutputTokens });
       if (retry.text) onText(retry.text);
