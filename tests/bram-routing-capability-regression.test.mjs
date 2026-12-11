@@ -238,3 +238,22 @@ test('Bram hides internal tools, skill identifiers and prompt internals from use
   assert.ok(provider.includes('A requested capability is not available for this request'));
   assert.ok(!provider.includes('The model requested tool'));
 });
+
+
+test('Bram receives authoritative website, pricing, entitlement and hosting knowledge from live configuration', async () => {
+  const route = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
+  const prompt = await readFile(new URL('../lib/leo-system-prompt.ts', import.meta.url), 'utf8');
+  const pricing = await readFile(new URL('../lib/pricing.ts', import.meta.url), 'utf8');
+  assert.match(route, /AUTHORITATIVE BRAVERTON PRODUCT KNOWLEDGE/);
+  assert.match(route, /PUBLIC_PAID_PLAN_KEYS\.map/);
+  assert.match(route, /BILLING_PERIODS\.map/);
+  assert.match(route, /monthlyBuilds:|limits: plan\.limits/);
+  assert.match(route, /pricingUrl: SITE_ORIGIN \+ "\\/pricing"/);
+  assert.match(route, /90-day hosting trial/);
+  assert.match(route, /live account data instead of assuming/);
+  assert.match(prompt, /AUTHORITATIVE BRAVERTON PRODUCT KNOWLEDGE/);
+  assert.match(prompt, /Team includes five seats/);
+  assert.match(prompt, /A preview, queued build, successful build and production deployment are different states/);
+  assert.match(pricing, /team: \{/);
+  assert.match(pricing, /seats: 5/);
+});
