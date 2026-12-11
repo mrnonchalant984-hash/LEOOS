@@ -219,6 +219,19 @@ function MarkdownCodeBlock({ children, onOpenPreview, onSaveCode }: { children: 
     </div>
   </details>;
 }
+function friendlyToolActivityLabel(toolName: string, completed = false) {
+  const name = toolName.toLowerCase();
+  if (/github.*connect|connect.*github/.test(name)) return completed ? "GitHub connected" : "Connecting GitHub";
+  if (/web|research|search|browser/.test(name)) return completed ? "Web searched" : "Researching web…";
+  if (/create_project|create_website|website_intake|project_create/.test(name)) return completed ? "Project created" : "Creating project";
+  if (/image/.test(name)) return completed ? "Image generated" : "Generating image…";
+  if (/preview|build/.test(name)) return completed ? "Preview prepared" : "Building preview…";
+  if (/github|repository/.test(name)) return completed ? "Project updated" : "Updating project…";
+  if (/project|save_project/.test(name)) return completed ? "Project saved" : "Saving project…";
+  if (/read|document|file/.test(name)) return completed ? "Files read" : "Reading files…";
+  return completed ? "Task completed" : "Working…";
+}
+
 function removeRawToolResultJson(content: string) {
   const isToolResult = (value: unknown) => {
     if (Array.isArray(value)) return value.length === 0 || value.every(item => item && typeof item === 'object' && ('project_name' in item || 'access_scope' in item));
@@ -463,30 +476,8 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         setToolActivityEvents(current => [...current, ...events].slice(-30));
         const latest = events[events.length - 1];
         if (latest.event_type === "started") {
-          const name = latest.tool_name.toLowerCase();
-          const githubLabels: Record<string, string> = {
-            github_list_repositories: "Inspecting authorized repositories",
-            github_repository_tree: "Inspecting repository structure",
-            github_read_file: "Reading source file",
-            github_create_branch: "Creating working branch",
-            github_create_file: "Creating repository file",
-            github_apply_changes: "Updating repository files",
-            github_commit_files: "Committing repository changes",
-            github_commit_status: "Checking CI results",
-            github_actions_runs: "Checking GitHub Actions",
-            github_commit_diff: "Reviewing commit diff",
-            github_compare_refs: "Comparing branches",
-            github_commit_history: "Inspecting commit history",
-            github_branch_list: "Inspecting branches",
-            github_pull_requests: "Inspecting pull requests",
-            github_pull_request_details: "Reading pull request details",
-            github_pull_request_files: "Inspecting changed files",
-            github_pull_request_diff: "Reviewing pull request diff",
-            github_create_pull_request: "Creating pull request",
-            github_update_pull_request: "Updating pull request",
-          };
-          setActivityLabel(githubLabels[name] || (/image/.test(name) ? "Generating image…" : /web|research|search|browser/.test(name) ? "Researching web…" : /preview|build/.test(name) ? "Building preview…" : /github|repository/.test(name) ? "Updating project…" : /project|save_project/.test(name) ? "Saving project…" : /read|document|file/.test(name) ? "Reading files…" : "Working…"));
-        } else if (latest.event_type === "completed") setActivityLabel("Preparing response");
+          setActivityLabel(friendlyToolActivityLabel(latest.tool_name));
+        } else if (latest.event_type === "completed") setActivityLabel(friendlyToolActivityLabel(latest.tool_name, true));
         else if (latest.event_type === "failed") setActivityLabel("Checking tool error");
       } catch { /* Activity polling is supplemental; the chat request remains authoritative. */ }
     };
