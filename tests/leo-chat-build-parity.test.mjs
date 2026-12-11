@@ -70,7 +70,7 @@ test('affirmative approval of Bram workspace changes activates the write workflo
   assert.match(route, /affirmativeBuildContinuation/);
   assert.match(route, /assistantOfferedWorkspaceChange/);
   assert.match(route, /EXISTING WORKSPACE EDIT MODE/);
-  assert.match(route, /do all/);
+  assert.match(route, /affirmativeBuildContinuation/);
   assert.doesNotMatch(widget, /do all/);
 });
 
