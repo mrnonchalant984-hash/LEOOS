@@ -6,7 +6,7 @@ import { enforceUserRateLimit } from '@/lib/rate-limit';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const EXPLICIT_TEAM_INTENT = /\b(?:create|build|assemble|form|put together|set up)\b.{0,100}\b(?:team|group|crew|squad|specialists|bots|agents|teammates|workforce)\b|\b(?:i need|i want|give me)\b.{0,80}\b(?:a team|a group|specialists|multiple agents|bots working together)\b/i;
+const EXPLICIT_TEAM_INTENT = /\b(?:create|build|assemble|form|put together|set up)\b.{0,100}\b(?:team|group|crew|squad|specialists|bots|agents?|teammates?|workforce)\b|\b(?:i need|i want|give me)\b.{0,80}\b(?:a team|a group|specialists|multiple agents|bots working together)\b/i;
 const MAX_AGENTS = 5;
 
 type AgentDraft = { name: string; role: string; description: string; instructions: string; capabilities: string[] };
@@ -23,8 +23,10 @@ function textField(source: Record<string, unknown>, keys: string[], maxLength: n
 function normalizeAgentDraft(value: unknown, index: number): AgentDraft {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('An agent profile was invalid.');
   const source = value as Record<string, unknown>;
-  const name = textField(source, ['name', 'agent_name', 'title'], 40) || `Specialist ${index + 1}`;
-  const role = textField(source, ['role', 'specialty', 'function', 'position'], 100) || name;
+  const nameCandidate = textField(source, ['name', 'agent_name', 'title'], 40);
+  const name = nameCandidate.length >= 2 ? nameCandidate : `Specialist ${index + 1}`;
+  const roleCandidate = textField(source, ['role', 'specialty', 'function', 'position'], 100);
+  const role = roleCandidate.length >= 2 ? roleCandidate : name;
   const goal = textField(source, ['goal', 'objective', 'mission'], 1000);
   const description = textField(source, ['description', 'summary', 'purpose'], 500) || goal || `${name} is responsible for ${role.toLowerCase()} and its related team responsibilities.`;
   const suppliedInstructions = textField(source, ['instructions', 'system_prompt', 'systemPrompt', 'prompt', 'goal', 'objective'], 4000);
@@ -43,7 +45,8 @@ function parseTeamDraft(raw: string): TeamDraft {
   if (!Array.isArray(parsed.agents)) throw new Error('The team design was incomplete.');
   const agents = parsed.agents.slice(0, MAX_AGENTS).map(normalizeAgentDraft);
   if (agents.length < 2) throw new Error('A team needs at least two specialist agents.');
-  const name = textField(parsed, ['name', 'team_name', 'title'], 80) || 'Specialist Team';
+  const teamName = textField(parsed, ['name', 'team_name', 'title'], 80);
+  const name = teamName.length >= 2 ? teamName : 'Specialist Team';
   const objective = textField(parsed, ['objective', 'goal', 'description', 'purpose'], 2000) || 'Coordinate the specialists to complete the user-requested objective.';
   return { name, objective, agents };
 }
