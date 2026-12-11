@@ -35,9 +35,9 @@ test('build state transitions persist deployment_events and chat can poll accoun
   assert.match(progressRoute, /getProfile\(req\)/);
   assert.match(progressRoute, /\.eq\('user_id', ctx\.user\.id\)/);
   assert.match(progressRoute, /deployment_events/);
-  assert.match(widget, /api\/chat\/build-progress/);
-  assert.match(widget, /Updating from saved build events/);
-  assert.match(widget, /Open verified live website/);
+  assert.doesNotMatch(widget, /api\\/chat\\/build-progress/);
+  assert.doesNotMatch(widget, /Updating from saved build events/);
+  assert.doesNotMatch(widget, /Build progress card/);
 });
 
 test('GitHub Actions worker is serialized and protected by deployment secrets', () => {
