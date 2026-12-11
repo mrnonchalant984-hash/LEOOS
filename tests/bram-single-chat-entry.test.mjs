@@ -73,9 +73,8 @@ test('agent profile drafts normalize prompt aliases and default missing profile 
 test('agent and workflow setup does not start the software build progress banner', async () => {
   const widget = await read('components/LEOWidget.tsx');
   const chatApi = await read('app/api/chat/route.ts');
-  assert.match(widget, /agentOrWorkflowSetupIntent/);
-  assert.match(widget, /directBuildRequest = !agentOrWorkflowSetupIntent/);
-  assert.match(widget, /buildContinuation = !agentOrWorkflowSetupIntent/);
+  assert.doesNotMatch(widget, /build-progress|Build progress|Building your project/);
+  assert.match(chatApi, /const agentOrWorkflowSetupIntent/);
   assert.match(chatApi, /const explicitBuildIntent = Boolean\(!agentOrWorkflowSetupIntent/);
 });
 
