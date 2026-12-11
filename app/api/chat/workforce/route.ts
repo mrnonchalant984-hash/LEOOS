@@ -50,8 +50,35 @@ export async function GET(request: NextRequest) {
     ? await db.from('bram_chat_workforce_agents').select('id,team_id,name,role,description,avatar_seed,capabilities,status').eq('user_id', context.user.id).in('team_id', ids).order('created_at', { ascending: true })
     : { data: [], error: null };
   if (agentsError) return NextResponse.json({ error: 'Saved specialist profiles could not be loaded.' }, { status: 503 });
+  const { data: runs, error: runsError } = ids.length
+    ? await db.from('bram_chat_workforce_runs').select('id,team_id,status,summary,created_at')
+      .eq('user_id', context.user.id).in('team_id', ids).order('created_at', { ascending: false }).limit(ids.length * 3)
+    : { data: [], error: null };
+  if (runsError) return NextResponse.json({ error: 'Saved team execution history could not be loaded.' }, { status: 503 });
+  const latestRuns = new Map<string, (typeof runs)[number]>();
+  for (const run of runs || []) if (!latestRuns.has(run.team_id)) latestRuns.set(run.team_id, run);
+  const runIds = [...latestRuns.values()].map(run => run.id);
+  const { data: events, error: eventsError } = runIds.length
+    ? await db.from('bram_chat_workforce_run_events').select('run_id,agent_id,event_type,payload')
+      .eq('user_id', context.user.id).in('run_id', runIds).eq('event_type', 'agent_completed').limit(40)
+    : { data: [], error: null };
+  if (eventsError) return NextResponse.json({ error: 'Saved team results could not be loaded.' }, { status: 503 });
   return NextResponse.json({
-    teams: (teams || []).map(team => ({ ...team, agents: (agents || []).filter(agent => agent.team_id === team.id) })),
+    teams: (teams || []).map(team => {
+      const run = latestRuns.get(team.id);
+      const outputs = (events || []).filter(event => event.run_id === run?.id).map(event => {
+        const agent = (agents || []).find(item => item.id === event.agent_id);
+        const output = event.payload && typeof event.payload === 'object' && typeof (event.payload as Record<string, unknown>).output === 'string'
+          ? String((event.payload as Record<string, unknown>).output) : '';
+        return agent && output ? { agent_id: agent.id, name: agent.name, role: agent.role, output, status: 'completed' as const } : null;
+      }).filter(Boolean);
+      return {
+        ...team,
+        runStatus: run?.status === 'running' ? 'working' : run?.status === 'completed' ? 'completed' : run?.status === 'failed' ? 'failed' : 'idle',
+        outputs,
+        agents: (agents || []).filter(agent => agent.team_id === team.id),
+      };
+    }),
   }, { headers: { 'Cache-Control': 'private, no-store' } });
 }
 
