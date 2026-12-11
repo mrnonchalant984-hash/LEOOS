@@ -1132,7 +1132,15 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       const teamRunAgentIds = activeWorkforce && !mentionsWholeWorkforce && mentionedWorkforceAgents.length
         ? mentionedWorkforceAgents.map(agent => agent.id)
         : activeWorkforce?.agents.map(agent => agent.id) || [];
-      const shouldStream = workspaceMode !== "work" && !workProject && !selectedPreviewElement && effectiveMode === "normal" && !attachedTool && !attachedAgent && !buildIntent && !imageIntent && !repositoryIntent && !forceWebSearch && !attachedDocuments.length && !attachedImages.length && !isCurrentResearchRequest(next) && !teamCreationIntent && !teamRunIntent;
+      const addSpecialistIntent = Boolean(activeWorkforce && /\b(?:add|bring in|include)\b.{0,60}\b(?:specialist|agent|member|teammate|strategist|designer|researcher|developer|analyst|writer)\b/i.test(next));
+      const specialistToRemove = activeWorkforce?.agents.find(agent =>
+        new RegExp(`\\\\b(?:remove|drop)\\\\s+@?${agent.name.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\      const teamRunAgentIds = activeWorkforce && !mentionsWholeWorkforce && mentionedWorkforceAgents.length
+        ? mentionedWorkforceAgents.map(agent => agent.id)
+        : activeWorkforce?.agents.map(agent => agent.id) || [];
+      const shouldStream = workspaceMode !== "work" && !workProject && !selectedPreviewElement && effectiveMode === "normal" && !attachedTool && !attachedAgent && !buildIntent && !imageIntent && !repositoryIntent && !forceWebSearch && !attachedDocuments.length && !attachedImages.length && !isCurrentResearchRequest(next) && !teamCreationIntent && !teamRunIntent;')}\\\\b`, 'i').test(next),
+      );
+      const teamMembershipAction = Boolean(activeWorkforce && (addSpecialistIntent || specialistToRemove));
+      const shouldStream = workspaceMode !== "work" && !workProject && !selectedPreviewElement && effectiveMode === "normal" && !attachedTool && !attachedAgent && !buildIntent && !imageIntent && !repositoryIntent && !forceWebSearch && !attachedDocuments.length && !attachedImages.length && !isCurrentResearchRequest(next) && !teamCreationIntent && !teamRunIntent && !teamMembershipAction;
       if (shouldStream) {
         const aborter = new AbortController();
         chatAbortController.current = aborter;
@@ -1189,6 +1197,29 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           else sessionStorage.removeItem(retryStorageKey);
         } catch { /* A fresh request ID is safe when session storage is unavailable. */ }
         try { sessionStorage.setItem(retryStorageKey, JSON.stringify({ message: next, request_id: retryRequestId })); } catch { /* The server still accepts request IDs from the request body. */ }
+        if (teamMembershipAction && activeWorkforce) {
+          const action = specialistToRemove ? "remove_agent" : "add_agent";
+          const response = await fetch("/api/chat/workforce", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", ...(t ? { Authorization: `Bearer ${t}` } : {}) },
+            body: JSON.stringify({
+              action,
+              session_id: sidRef.current,
+              team_id: activeWorkforce.id,
+              ...(specialistToRemove ? { agent_id: specialistToRemove.id } : { message: next }),
+            }),
+          });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok || !data.team) throw new Error(data.error || "The team membership could not be updated.");
+          setMessages(current => current.map(item => item.workforceCard?.id === activeWorkforce.id ? {
+            ...item,
+            content: action === "add_agent"
+              ? `Added ${data.agent?.name || "a new specialist"} to ${activeWorkforce.name}.`
+              : `Removed ${specialistToRemove?.name || "the specialist"} from ${activeWorkforce.name}.`,
+            workforceCard: { ...item.workforceCard, agents: data.team.agents },
+          } : item));
+          return;
+        }
         if (teamCreationIntent || teamRunIntent) {
           let targetTeam = activeWorkforce;
           if (teamCreationIntent) {
