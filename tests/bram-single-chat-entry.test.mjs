@@ -82,7 +82,7 @@ test('agent and workflow setup does not start the software build progress banner
 
 test('chat composer starts compact and expands within a bounded height', async () => {
   const widget = await read('components/LEOWidget.tsx');
-  assert.match(widget, /id="bram-message-input"[\\s\\S]{0,100}rows=\{1\}/);
+  assert.match(widget, /id="bram-message-input"[\s\S]{0,100}rows=\{1\}/);
   assert.match(widget, /min-h-\[44px\] max-h-\[180px\]/);
   assert.match(widget, /transition-\[height\]/);
 });
@@ -104,5 +104,5 @@ test('jump-to-latest only appears more than 120px from the bottom', async () => 
 
 test('MCP workforce agent profiles accept goal or description as instructions aliases', async () => {
   const route = await read('app/mcp/route.ts');
-  assert.match(route, /agent\.instructions \|\| agent\.goal \|\| agent\.description/);
+  assert.match(route, /instructionCandidates = \[agent\.instructions, agent\.goal, agent\.description\]/);
 });
