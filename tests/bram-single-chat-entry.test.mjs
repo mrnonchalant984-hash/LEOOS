@@ -106,3 +106,11 @@ test('MCP workforce agent profiles accept goal or description as instructions al
   const route = await read('app/mcp/route.ts');
   assert.match(route, /instructionCandidates = \[agent\.instructions, agent\.goal, agent\.description\]/);
 });
+
+
+test('MCP create_agent accepts instructions, goal, or description as its prompt', async () => {
+  const server = await read('lib/mcp/server.ts');
+  assert.match(server, /goal: z\.string\(\)\.trim\(\)\.max\(4000\)\.optional\(\)/);
+  assert.match(server, /const instructionCandidates = \[instructions, goal, description\]/);
+  assert.match(server, /const normalizedInstructions = suppliedInstructions\.length >= 30/);
+});
