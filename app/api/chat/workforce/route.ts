@@ -6,7 +6,7 @@ import { enforceUserRateLimit } from '@/lib/rate-limit';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const EXPLICIT_TEAM_INTENT = /\\b(?:create|build|assemble|form|put together|set up)\\b.{0,100}\\b(?:team|group|crew|squad|specialists|bots|agents|teammates|workforce)\\b|\\b(?:i need|i want|give me)\\b.{0,80}\\b(?:a team|a group|specialists|multiple agents|bots working together)\\b/i;
+const EXPLICIT_TEAM_INTENT = /\b(?:create|build|assemble|form|put together|set up)\b.{0,100}\b(?:team|group|crew|squad|specialists|bots|agents|teammates|workforce)\b|\b(?:i need|i want|give me)\b.{0,80}\b(?:a team|a group|specialists|multiple agents|bots working together)\b/i;
 const MAX_AGENTS = 5;
 
 type AgentDraft = { name: string; role: string; description: string; instructions: string; capabilities: string[] };
