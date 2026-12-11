@@ -180,6 +180,7 @@ export default function BravertonLandingExperience() {
             </div>
           </motion.div>
         </section>
+      </div>
 
       <section id="proof" className="relative overflow-hidden border-b border-white/10 bg-[#0a1020] px-5 py-24 sm:px-8 lg:px-12 lg:py-32">
         <div aria-hidden="true" className="pointer-events-none absolute -left-40 top-10 h-[420px] w-[420px] rounded-full bg-cyan-500/10 blur-[120px]" />
