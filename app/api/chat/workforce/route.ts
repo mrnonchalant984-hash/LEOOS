@@ -97,6 +97,19 @@ function parseSingleAgentDraft(raw: string): AgentDraft {
   };
 }
 
+
+async function appendWorkforceChatPair(db: ReturnType<typeof adminSupabase>, sessionId: string, userId: string, userMessage: string, assistantMessage: string) {
+  const { data: chat, error: readError } = await db.from('chats_v2').select('messages')
+    .eq('id', sessionId).eq('user_id', userId).maybeSingle();
+  if (readError || !chat) return false;
+  const history = Array.isArray(chat.messages) ? chat.messages.filter((item: unknown) => item && typeof item === 'object') : [];
+  history.push({ role: 'user', content: userMessage }, { role: 'assistant', content: assistantMessage });
+  const { error: writeError } = await db.from('chats_v2').update({
+    messages: history.slice(-100), updated_at: new Date().toISOString(),
+  }).eq('id', sessionId).eq('user_id', userId);
+  return !writeError;
+}
+
 export async function POST(request: NextRequest) {
   const context = await getProfile(request);
   if (!context) return NextResponse.json({ error: 'Sign in to create a team.' }, { status: 401 });
@@ -133,7 +146,12 @@ export async function POST(request: NextRequest) {
       const { data: remaining, error: remainingError } = await db.from('bram_chat_workforce_agents')
         .select('id,name,role,description,avatar_seed,capabilities,status').eq('team_id', team.id).eq('user_id', context.user.id).order('created_at', { ascending: true });
       if (remainingError) return NextResponse.json({ error: 'The updated team could not be loaded.' }, { status: 503 });
-      return NextResponse.json({ team: { id: team.id, name: team.name, agents: remaining || [] }, action: 'removed', removed_agent_id: agentId });
+      const historySaved = await appendWorkforceChatPair(db, sessionId, context.user.id, typeof body.message === 'string' ? body.message : `Remove ${target.name} from the team.`, `Removed ${target.name} from ${team.name}.`);
+      return NextResponse.json({
+        team: { id: team.id, name: team.name, agents: remaining || [] }, action: 'removed', removed_agent_id: agentId,
+        message: historySaved ? `Removed ${target.name} from ${team.name}.` : 'The team was updated, but this change could not be saved to conversation history.',
+        history_saved: historySaved,
+      });
     }
     if ((currentAgents || []).length >= MAX_AGENTS) return NextResponse.json({ error: 'A team can contain at most five specialists.' }, { status: 409 });
     const requestText = typeof body.message === 'string' ? body.message.trim() : '';
@@ -151,7 +169,12 @@ export async function POST(request: NextRequest) {
       .insert({ team_id: team.id, user_id: context.user.id, ...draft, avatar_seed: avatarSeed })
       .select('id,name,role,description,avatar_seed,capabilities,status').single();
     if (insertError || !added) return NextResponse.json({ error: 'The new specialist could not be saved.' }, { status: 503 });
-    return NextResponse.json({ team: { id: team.id, name: team.name, agents: [...(currentAgents || []), added] }, action: 'added', agent: added });
+    const historySaved = await appendWorkforceChatPair(db, sessionId, context.user.id, requestText, `Added ${added.name} to ${team.name}.`);
+    return NextResponse.json({
+      team: { id: team.id, name: team.name, agents: [...(currentAgents || []), added] }, action: 'added', agent: added,
+      message: historySaved ? `Added ${added.name} to ${team.name}.` : 'The team was updated, but this change could not be saved to conversation history.',
+      history_saved: historySaved,
+    });
   }
   const task = typeof body?.message === 'string' ? body.message.trim() : '';
   if (!task || task.length > 8000) return NextResponse.json({ error: 'A team request between 1 and 8,000 characters is required.' }, { status: 400 });
