@@ -6,11 +6,11 @@ const researchRoute = await readFile(new URL('../app/api/research/route.ts', imp
 const projectSetupRoute = await readFile(new URL('../app/api/setup/projects/route.ts', import.meta.url), 'utf8');
 const fallback = await readFile(new URL('../lib/ai/provider-fallback.ts', import.meta.url), 'utf8');
 
-test('research retries transient Gemini failures using the approved Gemini-only fallback', () => {
+test('research retries transient Gemini failures through the approved Gemini-first fallback chain', () => {
   assert.match(researchRoute, /generateWithExplicitFallback/);
   assert.match(researchRoute, /getSafeFallbackModel/);
   assert.match(researchRoute, /const result = outcome\.result/);
-  assert.match(fallback, /fallback\.provider !== 'google'/);
+  assert.match(fallback, /\['google', 'groq'\]\.includes\(fallback\.provider\)/);
   assert.match(fallback, /isRetryableProviderFailure/);
 });
 
