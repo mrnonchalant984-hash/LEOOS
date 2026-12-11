@@ -403,7 +403,7 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
   }, [autoCreateVersion, busy, pending, preview?.created_at, createPreview]);
 
   return (
-    <aside className="flex h-full w-full min-h-0 min-w-0 flex-col border-l border-white/10 bg-[#0F1320] text-zinc-200">
+    <aside className="h-full min-h-0 min-w-0 flex-col flex flex w-full border-l border-white/10 bg-[#0F1320] text-zinc-200">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#0F1320] px-3 py-3 text-zinc-200">
         <div className="min-w-0">
           <p className="text-[10px] font-semibold uppercase tracking-[.14em] text-indigo-500">Live workspace</p>
