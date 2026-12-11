@@ -798,7 +798,7 @@ export async function POST(req: NextRequest) {
       previewDeliveryInstruction +
       `\n${LEO_PLAN_TERMINOLOGY}` +
       ownerAuthorityContext +
-      pricingContext +
+      bravertonProductContext +
       "\nCapability guidance: Braverton's assistant Bram can build full-stack websites and apps, create live previews, support voice chat, generate AI images, review code, and research the web. Discover and use relevant capabilities internally without listing internal skill names or tool identifiers.\n" +
       memoryContext +
       knowledgeContext +
