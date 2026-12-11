@@ -1213,7 +1213,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           if (!response.ok || !data.team) throw new Error(data.error || "The team membership could not be updated.");
           setMessages(current => current.map(item => item.workforceCard?.id === activeWorkforce.id ? {
             ...item,
-            content: action === "add_agent"
+            content: typeof data.message === "string" ? data.message : action === "add_agent"
               ? `Added ${data.agent?.name || "a new specialist"} to ${activeWorkforce.name}.`
               : `Removed ${specialistToRemove?.name || "the specialist"} from ${activeWorkforce.name}.`,
             workforceCard: { ...item.workforceCard, agents: data.team.agents },
