@@ -60,8 +60,9 @@ test('natural-language website requests and short follow-ups stay in the same Br
   assert.ok(route.includes('hasRecentBuildRequest'));
   assert.ok(route.includes('shortBuildContinuation'));
   assert.ok(route.includes('history.slice(-12)'));
-  assert.match(widget, /priorBuildRequest/);
-  assert.match(widget, /buildContinuation/);
+  assert.doesNotMatch(widget, /priorBuildRequest/);
+  assert.match(route, /shortBuildContinuation/);
+  assert.match(route, /hasRecentBuildRequest/);
 });
 
 
@@ -70,7 +71,7 @@ test('affirmative approval of Bram workspace changes activates the write workflo
   assert.match(route, /assistantOfferedWorkspaceChange/);
   assert.match(route, /EXISTING WORKSPACE EDIT MODE/);
   assert.match(route, /do all/);
-  assert.match(widget, /do all/);
+  assert.doesNotMatch(widget, /do all/);
 });
 
 test('Bram replies never render a separate project setup card or navigation CTA', async () => {
