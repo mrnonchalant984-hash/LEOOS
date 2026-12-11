@@ -177,7 +177,7 @@ async function groqChatCompletion(
           messages,
           max_completion_tokens: options.maxOutputTokens,
           temperature: options.temperature,
-          ...(options.reasoning ? { reasoning_effort: options.reasoning.effort } : {}),
+          ...(options.reasoning && model.startsWith('openai/gpt-oss-') ? { reasoning_effort: options.reasoning.effort } : {}),
           ...(options.tools?.length ? {
             tools: options.tools.map(tool => ({ type: 'function', function: { name: tool.name, description: tool.description, parameters: tool.inputSchema } })),
             tool_choice: options.requiredToolName
@@ -188,7 +188,7 @@ async function groqChatCompletion(
       });
       const payload = await result.json().catch(() => ({})) as GroqChatResponse & { error?: { message?: string } };
       if (!result.ok) {
-        throw new ModelProviderError(`Groq model ${model} ${payload.error?.message || 'request failed'} (HTTP ${result.status}).`, result.status);
+        throw new ModelProviderError(`Groq model ${model} request failed (HTTP ${result.status}).`, result.status);
       }
       return payload;
     }, { signal, maxAttempts: 2, baseDelayMs: 400, maxDelayMs: 1_800 });
