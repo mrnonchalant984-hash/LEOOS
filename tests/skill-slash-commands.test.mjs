@@ -19,7 +19,7 @@ test('slash skill commands explicitly request the server-side load_skill tool', 
   const route = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
   const orchestrator = await readFile(new URL('../lib/ai/tool-orchestrator.ts', import.meta.url), 'utf8');
   assert.match(composer, /load_skill with name/);
-  assert.match(route, /Available skills \(metadata only; instructions load on demand\)/);
+  assert.match(route, /tool_name: requestedToolName/);
   assert.doesNotMatch(route, /Available Leo Skills|Available skills \\(metadata only/);
   assert.match(orchestrator, /name: 'load_skill'/);
   assert.match(orchestrator, /loadSkill\(String\(args\.name/);
