@@ -1378,7 +1378,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         window.localStorage.removeItem(OFFLINE_DRAFT_KEY);
       }
     } catch (e) {
-      const hasUsefulPartial = Boolean(partialResponseRef.current.trim()) || (messages.length > 0 && messages[messages.length - 1]?.role === "assistant" && Boolean(messages[messages.length - 1]?.content.trim()));
+      const hasUsefulPartial = Boolean(partialResponseRef.current.trim());
       setMessages((current) => current.filter((item, index) => !(index === current.length - 1 && item.role === "assistant" && !item.content)));
       if (!(e instanceof DOMException && e.name === "AbortError")) {
         if (hasUsefulPartial) setError("");
