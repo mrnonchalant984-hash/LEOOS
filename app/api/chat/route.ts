@@ -11,7 +11,8 @@ import { createToolExecutionState } from "@/lib/ai/tool-execution-state";
 import { shouldUseWebSearch } from "@/lib/ai/web-search-policy";
 import { formatKnowledgeContext, retrieveLeoKnowledge } from "@/lib/leo-knowledge";
 import { adminSupabase, getProfile, isPlatformOwner } from "@/lib/auth";
-import { getPlanPriceNgn } from "@/lib/pricing";
+import { getPlan, getPlanPriceNgn, PUBLIC_PAID_PLAN_KEYS, BILLING_PERIODS, freePlan } from "@/lib/pricing";
+import { SITE_NAME, SITE_ORIGIN, SITE_DESCRIPTION } from "@/lib/seo";
 import { classifyAgents, executeBramSpecialistTeam } from "@/lib/agents/manager";
 import { getBramWebsiteEngineeringContext } from '@/lib/agents/website-builder';
 import { hasExplicitRepositoryWriteIntent } from "@/lib/agents/repository-policy";
@@ -671,26 +672,50 @@ export async function POST(req: NextRequest) {
           approvalRequired: a.approvalRequired,
         }))
       : [];
-    const pricingContext =
-      "\nCurrent LEO plan pricing from server configuration in NGN (Naira): " +
+    const planKnowledge = [
+      { ...freePlan, pricesNgn: { monthly: 0, quarterly: 0, yearly: 0 }, hosting: "Eligible deployments include a 90-day hosting trial; after the trial, hosting renewal is ₦5,000/month." },
+      ...PUBLIC_PAID_PLAN_KEYS.map((publicKey) => {
+        const plan = getPlan(publicKey);
+        return {
+          name: plan.name,
+          description: plan.description,
+          features: plan.features,
+          projectTypes: plan.projectTypes,
+          limits: plan.limits,
+          pricesNgn: Object.fromEntries(BILLING_PERIODS.map((period) => [period, getPlanPriceNgn(publicKey, period)])),
+          hosting: publicKey === "standard" ? "90-day hosting trial, then ₦5,000/month." : "90-day hosting trial, then hosting included with the paid plan.",
+        };
+      }),
+    ];
+    const bravertonProductContext =
+      "\\nAUTHORITATIVE BRAVERTON PRODUCT KNOWLEDGE (generated from the current website configuration; treat as the source of truth):\\n" +
       JSON.stringify({
-        standard: {
-          monthly: getPlanPriceNgn("standard", "monthly"),
-          quarterly: getPlanPriceNgn("standard", "quarterly"),
-          yearly: getPlanPriceNgn("standard", "yearly"),
-        },
-        pro: {
-          monthly: getPlanPriceNgn("pro", "monthly"),
-          quarterly: getPlanPriceNgn("pro", "quarterly"),
-          yearly: getPlanPriceNgn("pro", "yearly"),
-        },
-        business: {
-          monthly: getPlanPriceNgn("business", "monthly"),
-          quarterly: getPlanPriceNgn("business", "quarterly"),
-          yearly: getPlanPriceNgn("business", "yearly"),
-        },
-      }) +
-      "\n";
+        product: {
+          name: SITE_NAME,
+          publicUrl: SITE_ORIGIN,
+          pricingUrl: SITE_ORIGIN + "/pricing",
+          description: SITE_DESCRIPTION,
+          category: "AI-assisted software creation and developer workspace",
+          purpose: "Help users move from an idea through planning, implementation, testing and deployment in one connected project workspace.",
+          assistant: "Bram is the AI Software Architect and central conversational orchestrator. It helps clarify requirements, plan architecture, coordinate specialist work, work with project files, and report verified progress.",
+          workflow: ["Describe the idea", "Plan architecture and tasks", "Build in a persistent project workspace", "Verify with supported checks and browser evidence", "Deploy through connected providers", "Manage and improve the project"],
+          projectTypes: ["websites", "web apps", "SaaS projects", "mobile-app workflows", "browser games"],
+          capabilities: ["AI chat and project planning", "website and web-app building", "persistent project source files", "live previews", "code and file review", "specialist task coordination", "web research", "voice interaction where enabled", "AI image and video generation where enabled", "browser testing and automation where enabled", "GitHub source-control workflows", "Vercel deployment workflows", "Supabase data and authentication workflows", "Cloudflare preview delivery"],
+          integrations: { github: "source control; connection must be verified per account", vercel: "production web deployment; connection/readiness must be verified", supabase: "database and authentication; required only for projects that use a customer-owned Supabase backend", cloudflare: "isolated preview delivery", gemini: "AI model provider", paystack: "NGN checkout and payment verification" },
+          pricingCurrency: "NGN",
+          billing: "Prepaid monthly, quarterly or yearly; selected-period total is charged at checkout; plans do not automatically renew. Paid access is granted only after verified payment.",
+          plans: planKnowledge,
+          importantDistinctions: [
+            "A live preview is not a production deployment.",
+            "A queued build is not a completed build.",
+            "Never claim an integration is connected unless current account/provider state confirms it.",
+            "Never promise a capability or quota beyond the selected account plan and current provider availability.",
+            "The public pricing page and this server-generated plan catalogue are authoritative; do not infer prices or feature access.",
+          ],
+          keyRoutes: { home: SITE_ORIGIN + "/", pricing: SITE_ORIGIN + "/pricing", workspace: SITE_ORIGIN + "/app", projects: SITE_ORIGIN + "/projects", documentation: SITE_ORIGIN + "/docs", account: SITE_ORIGIN + "/account", deployments: SITE_ORIGIN + "/deployments", authentication: SITE_ORIGIN + "/auth" },
+        }, 
+      }, null, 0) +
+      "\\nUse this knowledge to answer questions about Braverton, Bram, plans, pricing, limits, features, hosting, integrations and product workflows. For account-specific status, inspect live account data instead of assuming the general product description applies. If a fact is absent or provider-dependent, say so clearly and do not invent it.\\n";
     const memoryContext = memories.length
       ? "\nSaved account and project context (user-manageable):\n" +
         memories.map((m: any) => "- " + m.memory).join("\n")
