@@ -566,18 +566,30 @@ export function createUserMcpServer(userId: string, scopes: string[], projects: 
     if (projects.isPlatformOwner) {
       server.registerTool('create_agent', {
         title: 'Register a safe text agent',
-        description: 'Create a disabled owner-managed text-only agent record. It receives no tools, shell access, database permissions, deployment privileges, or credentials. Enable it explicitly after review.',
+        description: 'Create a disabled owner-managed text-only agent record. Provide instructions, goal, or description as the agent prompt; the handler normalizes these aliases and supplies a safe default when needed. It receives no tools, shell access, database permissions, deployment privileges, or credentials. Enable it explicitly after review.',
         inputSchema: {
           name: z.string().trim().min(3).max(50),
           category: z.enum(['core', 'development', 'website', 'creative', 'knowledge', 'productivity', 'business', 'computer']),
-          description: z.string().trim().min(1).max(200),
-          instructions: z.string().trim().min(30).max(4000),
+          description: z.string().trim().max(500).optional(),
+          goal: z.string().trim().max(4000).optional(),
+          instructions: z.string().trim().max(4000).optional(),
           confirm: z.literal(true),
         },
         annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
-      }, async ({ name, category, description, instructions }) => {
+      }, async ({ name, category, description, goal, instructions }) => {
         if (!projects.createRegisteredAgent) return toolError('Owner agent registration is unavailable in this deployment.');
-        const { data, error } = await projects.createRegisteredAgent(userId, { name, category, description, instructions });
+        const instructionCandidates = [instructions, goal, description]
+          .filter((value): value is string => typeof value === 'string')
+          .map(value => value.trim())
+          .filter(Boolean);
+        const suppliedInstructions = instructionCandidates.find(value => value.length >= 30) || instructionCandidates[0] || '';
+        const normalizedDescription = (description?.trim() || goal?.trim() || suppliedInstructions || `${name} specialist`).slice(0, 200);
+        const normalizedInstructions = suppliedInstructions.length >= 30
+          ? suppliedInstructions.slice(0, 4000)
+          : `You are ${name}, a Braverton ${category} specialist. ${suppliedInstructions || normalizedDescription} Work toward the user's stated goal, explain assumptions, verify important claims, and stay within the permissions explicitly provided.`.slice(0, 4000);
+        const { data, error } = await projects.createRegisteredAgent(userId, {
+          name, category, description: normalizedDescription, instructions: normalizedInstructions,
+        });
         if (error) return toolError(typeof error === 'string' ? error : 'Owner agent could not be registered.');
         return { content: [{ type: 'text', text: JSON.stringify(data) }] };
       });
