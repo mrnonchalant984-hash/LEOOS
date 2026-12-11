@@ -15,7 +15,7 @@ test('Bram preview instructions require a working root index.html and compact fi
     assert.match(source, /Tailwind CSS CDN/);
     assert.match(source, /Lucide icons/);
     assert.match(source, /vanilla JavaScript or Alpine\.js/);
-    assert.match(source, /5–8 realistic CBT questions/);
+    assert.match(source, /5–8 realistic questions/);
     assert.match(source, /preserve complete Next\.js/i);
   }
   assert.match(tools, /partial \.tsx files alone are not a valid preview bundle/);
