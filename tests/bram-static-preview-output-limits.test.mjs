@@ -8,6 +8,8 @@ test('Bram requires a complete root index.html fallback for instant previews wit
   const builder = await read('lib/agents/website-builder.ts');
   const system = await read('lib/leo-system-prompt.ts');
   const validator = await read('lib/cloudflare-preview/static-assets.ts');
+  const previewRoute = await read('app/api/workspaces/[id]/preview/route.ts');
+  const tools = await read('lib/ai/tool-orchestrator.ts');
   assert.match(builder, /complete, self-contained root-level `index\.html`/);
   assert.match(builder, /Tailwind CSS via its CDN/);
   assert.match(builder, /Lucide icons via a browser-compatible CDN or inline SVG/);
@@ -18,6 +20,8 @@ test('Bram requires a complete root index.html fallback for instant previews wit
   assert.match(system, /compact index\.html first/);
   assert.match(validator, /if \(Object\.hasOwn\(files, 'index\.html'\)\)/);
   assert.match(validator, /if \(hasNext && \(\(hasAppPage && hasAppLayout\) \|\| hasPagesIndex\)\)/);
+  assert.match(previewRoute, /Add a complete root index\.html/);
+  assert.match(tools, /Before calling, ensure the saved source has a complete root index\.html fallback/);
 });
 
 test('all Gemini generation paths cap output at the supported 16,384-token ceiling', async () => {
