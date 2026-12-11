@@ -1413,8 +1413,9 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
       }).catch(() => console.warn('Bram execution completion event could not be persisted.'));
     }
     const safeReply = sanitizeBramOutput(
-      history.length === 0 && !/^(hello|hi|hey|welcome back|good morning|good afternoon|good evening)\b/i.test(reply.trim())
-        ? \`\${configuredOwner ? 'Welcome back Boss Leonard 👑' : 'Hello!'}\n\n\${reply}\`        : reply,
+      history.length === 0 && !/^(hello|hi|hey|welcome back|good morning|good afternoon|good evening)\\b/i.test(reply.trim())
+        ? (configuredOwner ? 'Welcome back Boss Leonard 👑' : 'Hello!') + '\\n\\n' + reply
+        : reply,
       verifiedToolUrls,
     );
     const toolStatuses = toolExecutionState.toolResults.flatMap(result => {
