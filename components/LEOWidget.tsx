@@ -224,7 +224,12 @@ function removeRawToolResultJson(content: string) {
     if (Array.isArray(value)) return value.length === 0 || value.every(item => item && typeof item === 'object' && ('project_name' in item || 'access_scope' in item));
     return Boolean(value && typeof value === 'object' && (('status' in value && (value as Record<string, unknown>).status === 'plan_recorded') || ('tool_name' in value && ['list_projects', 'report_execution_plan'].includes(String((value as Record<string, unknown>).tool_name)))));
   };
-  let next = content.replace(/```(?:json)?\s*([\s\S]*?)\s*```/gi, (block, body: string) => {
+  let next = content
+    .replace(/(?:^|\n)\[(?:Completed|Failed)\]\s+[a-z0-9_]+\s*\n[\s\S]*?(?=\n\[(?:Completed|Failed)\]\s+|$)/gi, '')
+    .replace(/Bram couldn't finish the final response[^\n]*/gi, '')
+    .replace(/Gemini reached the output-token limit[^\n]*/gi, '')
+    .replace(/HTTP\s+50[023][^\n]*/gi, '');
+  next = next.replace(/\x60\x60\x60(?:json)?\s*([\s\S]*?)\s*\x60\x60\x60/gi, (block, body: string) => {
     try { return isToolResult(JSON.parse(body.trim())) ? '' : block; } catch { return block; }
   });
   try { if (isToolResult(JSON.parse(next.trim()))) return ''; } catch {}
