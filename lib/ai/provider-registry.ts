@@ -229,7 +229,7 @@ export async function generateTextWithTools(
   await persistCheckpoint('provider_ready');
   await recoverPendingToolCalls();
   const temperature = Math.max(0, Math.min(2, request.temperature ?? 0.3));
-  const maxOutputTokens = Math.max(64, Math.min(20_000, Math.trunc(request.maxOutputTokens || 1200)));
+  const maxOutputTokens = Math.max(64, Math.min(16_384, Math.trunc(request.maxOutputTokens || 1200)));
   const addUsage = (response: { usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number } | null }) => {
     const usage = response.usageMetadata;
     if (usage?.promptTokenCount !== undefined && usage.candidatesTokenCount !== undefined) {
@@ -333,7 +333,7 @@ export async function generateTextStream(
 
   const client = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim() || '', httpOptions: { timeout: 30_000 } });
   const system = request.messages.filter(message => message.role === 'system' || message.role === 'developer').map(message => message.content).join('\n\n');
-  const maxOutputTokens = Math.max(64, Math.min(20_000, Math.trunc(request.maxOutputTokens || 1200)));
+  const maxOutputTokens = Math.max(64, Math.min(16_384, Math.trunc(request.maxOutputTokens || 1200)));
   const temperature = Math.max(0, Math.min(2, request.temperature ?? 0.3));
   try {
     const streamed = await retryStreamBeforeFirstChunk(async emit => {
@@ -380,7 +380,7 @@ export async function generateText(request: TextGenerationRequest): Promise<Text
 
   const client = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim() || '', httpOptions: { timeout: 30_000 } });
   const system = request.messages.filter(message => message.role === 'system' || message.role === 'developer').map(message => message.content).join('\n\n');
-  const maxOutputTokens = Math.max(64, Math.min(20_000, Math.trunc(request.maxOutputTokens || 1200)));
+  const maxOutputTokens = Math.max(64, Math.min(16_384, Math.trunc(request.maxOutputTokens || 1200)));
   const temperature = Math.max(0, Math.min(2, request.temperature ?? 0.3));
   const response = await withProviderError('google', resolved.model, () => client.models.generateContent({
     model: resolved.model,
