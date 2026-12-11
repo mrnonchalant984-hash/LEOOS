@@ -66,6 +66,7 @@ import { ChatGeneratedImage } from "@/components/bram/ChatGeneratedImage";
 import type { DesignPresetId } from "@/lib/design-presets";
 import { ProjectImportCard } from "@/components/bram/ProjectImportCard";
 import { IntegrationDeploymentCard, type IntegrationCardData } from "@/components/bram/IntegrationDeploymentCard";
+import { AgentFaceAvatar } from "@/components/bram/AgentFaceAvatar";
 
 type BuildProgressState = { status: string; step: string; message: string; liveUrl?: string | null; events?: Array<{ id: string; message: string; status: string; created_at: string }> };
 type ChatDocument = {
@@ -90,6 +91,13 @@ type Msg = {
   images?: ChatImage[];
   citations?: ChatCitation[];
   integrationCard?: IntegrationCardData | null;
+  workforceCard?: {
+    id: string; name: string; objective: string; status: string;
+    agents: Array<{ id: string; name: string; role: string; description: string; avatar_seed: string; capabilities: string[]; status: string }>;
+    runStatus?: "idle" | "working" | "completed" | "failed";
+    outputs?: Array<{ agent_id: string; name: string; role: string; output: string; status: "completed" | "failed" }>;
+    events?: Array<{ id: number; event_type: string; message: string; created_at: string }>;
+  };
 };
 type ChatHistoryItem = { id: string; title: string; updatedAt: number };
 type MemoryItem = { id: string; memory: string; source?: string; created_at?: string };
@@ -680,6 +688,16 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             setMessages(Array.isArray(parsed) ? parsed : []);
           } catch { setMessages([]); }
         }
+        try {
+          const workforceResponse = await fetch(`/api/chat/workforce?session_id=${encodeURIComponent(sid)}`, { cache: 'no-store' });
+          const workforceData = await workforceResponse.json().catch(() => ({}));
+          const savedTeams = Array.isArray(workforceData.teams) ? workforceData.teams : [];
+          if (workforceResponse.ok && savedTeams.length) {
+            setMessages(current => [...current, ...savedTeams.map((team: NonNullable<Msg['workforceCard']>) => ({
+              role: 'assistant' as const, content: '', workforceCard: team,
+            }))]);
+          }
+        } catch { /* Saved team cards can be restored on the next conversation refresh. */ }
         const oauthReturn = Boolean(new URLSearchParams(window.location.search).get('oauth'));
         if (oauthReturn || serverMessages.some((item: Msg) => Boolean(item.integrationCard))) {
           try {
@@ -1107,7 +1125,23 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       const t = await token();
       const imageIntent = /\b(generate|create|make|draw)\b.{0,40}\b(image|picture|illustration|visual)\b/i.test(next);
       const repositoryIntent = /\b(github|git\s?hub|repository|repo)\b/i.test(next);
-      const shouldStream = workspaceMode !== "work" && !workProject && !selectedPreviewElement && effectiveMode === "normal" && !attachedTool && !attachedAgent && !buildIntent && !imageIntent && !repositoryIntent && !forceWebSearch && !attachedDocuments.length && !attachedImages.length && !isCurrentResearchRequest(next);
+      const teamCreationIntent = /\b(?:create|build|assemble|form|put together|set up)\b.{0,100}\b(?:team|group|crew|squad|specialists|bots|agents|teammates|workforce)\b|\b(?:i need|i want|give me)\b.{0,80}\b(?:a team|a group|specialists|multiple agents|bots working together)\b/i.test(next);
+      const activeWorkforce = [...messages].reverse().find(item => item.workforceCard)?.workforceCard;
+      const mentionedWorkforceAgents = activeWorkforce?.agents.filter(agent => next.toLowerCase().includes(`@${agent.name.toLowerCase()}`)) || [];
+      const mentionsWholeWorkforce = /@(everyone|team)\b/i.test(next);
+      const teamRunIntent = Boolean(activeWorkforce && (mentionedWorkforceAgents.length > 0 || mentionsWholeWorkforce || /\b(?:ask|tell|direct|assign|have)\b.{0,40}\b(?:the team|the specialists|the agents)\b/i.test(next)));
+      const teamRunAgentIds = activeWorkforce && !mentionsWholeWorkforce && mentionedWorkforceAgents.length
+        ? mentionedWorkforceAgents.map(agent => agent.id)
+        : activeWorkforce?.agents.map(agent => agent.id) || [];
+      const addSpecialistIntent = Boolean(activeWorkforce && /\b(?:add|bring in|include)\b.{0,60}\b(?:specialist|agent|member|teammate|strategist|designer|researcher|developer|analyst|writer)\b/i.test(next));
+      const lowerNext = next.toLowerCase();
+      const specialistToRemove = activeWorkforce?.agents.find(agent => {
+        const name = agent.name.toLowerCase();
+        return lowerNext.includes(`remove ${name}`) || lowerNext.includes(`remove @${name}`)
+          || lowerNext.includes(`drop ${name}`) || lowerNext.includes(`drop @${name}`);
+      });
+      const teamMembershipAction = Boolean(activeWorkforce && (addSpecialistIntent || specialistToRemove));
+      const shouldStream = workspaceMode !== "work" && !workProject && !selectedPreviewElement && effectiveMode === "normal" && !attachedTool && !attachedAgent && !buildIntent && !imageIntent && !repositoryIntent && !forceWebSearch && !attachedDocuments.length && !attachedImages.length && !isCurrentResearchRequest(next) && !teamCreationIntent && !teamRunIntent && !teamMembershipAction;
       if (shouldStream) {
         const aborter = new AbortController();
         chatAbortController.current = aborter;
@@ -1164,6 +1198,123 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           else sessionStorage.removeItem(retryStorageKey);
         } catch { /* A fresh request ID is safe when session storage is unavailable. */ }
         try { sessionStorage.setItem(retryStorageKey, JSON.stringify({ message: next, request_id: retryRequestId })); } catch { /* The server still accepts request IDs from the request body. */ }
+        if (teamMembershipAction && activeWorkforce) {
+          const action = specialistToRemove ? "remove_agent" : "add_agent";
+          const response = await fetch("/api/chat/workforce", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", ...(t ? { Authorization: `Bearer ${t}` } : {}) },
+            body: JSON.stringify({
+              action,
+              session_id: sidRef.current,
+              team_id: activeWorkforce.id,
+              ...(specialistToRemove ? { agent_id: specialistToRemove.id } : { message: next }),
+            }),
+          });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok || !data.team) throw new Error(data.error || "The team membership could not be updated.");
+          setMessages(current => current.map(item => item.workforceCard?.id === activeWorkforce.id ? {
+            ...item,
+            content: typeof data.message === "string" ? data.message : action === "add_agent"
+              ? `Added ${data.agent?.name || "a new specialist"} to ${activeWorkforce.name}.`
+              : `Removed ${specialistToRemove?.name || "the specialist"} from ${activeWorkforce.name}.`,
+            workforceCard: { ...item.workforceCard, agents: data.team.agents },
+          } : item));
+          return;
+        }
+        if (teamCreationIntent || teamRunIntent) {
+          let targetTeam = activeWorkforce;
+          if (teamCreationIntent) {
+            const workforceResponse = await fetch("/api/chat/workforce", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", ...(t ? { Authorization: `Bearer ${t}` } : {}) },
+              body: JSON.stringify({ session_id: sidRef.current, message: next }),
+            });
+            const workforceData = await workforceResponse.json().catch(() => ({}));
+            if (!workforceResponse.ok || !workforceData.team) {
+              throw new Error(workforceData.error || "Bram could not create the requested team.");
+            }
+            if (typeof workforceData.team.id !== "string" || !workforceData.team.id) {
+              throw new Error("Bram created a team response without a valid team ID.");
+            }
+            const createdTeam = { ...workforceData.team, id: workforceData.team.id } as NonNullable<Msg["workforceCard"]>;
+            targetTeam = createdTeam;
+            setMessages(current => [...current, {
+              role: "assistant",
+              content: typeof workforceData.message === "string" ? workforceData.message : "Your team has been created. Bram is assigning its first task.",
+              workforceCard: { ...createdTeam, runStatus: "working", agents: createdTeam.agents.map(agent => ({ ...agent, status: "working" })) },
+            }]);
+          }
+          if (!targetTeam) throw new Error("No saved specialist team is available in this conversation.");
+          const targetTeamId = targetTeam.id;
+          if (!teamCreationIntent) {
+            setMessages(current => current.map(item => item.workforceCard?.id === targetTeamId ? {
+              ...item,
+              content: `Bram assigned a new task to ${teamRunAgentIds.length} specialist${teamRunAgentIds.length === 1 ? "" : "s"}.`,
+              workforceCard: { ...item.workforceCard, runStatus: "working", agents: item.workforceCard.agents.map(agent => teamRunAgentIds.includes(agent.id) ? { ...agent, status: "working" } : agent) },
+            } : item));
+          }
+          let keepPolling = true;
+          const pollActivity = (async () => {
+            while (keepPolling) {
+              try {
+                const activityResponse = await fetch(`/api/chat/workforce/${encodeURIComponent(targetTeamId)}/run`, {
+                  headers: t ? { Authorization: `Bearer ${t}` } : {}, cache: "no-store",
+                });
+                const activity = await activityResponse.json().catch(() => ({}));
+                if (activityResponse.ok) {
+                  setMessages(current => current.map(item => item.workforceCard?.id === targetTeamId ? {
+                    ...item,
+                    workforceCard: {
+                      ...item.workforceCard,
+                      runStatus: activity.run?.status === "completed" ? "completed" : activity.run?.status === "failed" ? "failed" : activity.run?.status === "running" ? "working" : item.workforceCard.runStatus,
+                      agents: Array.isArray(activity.agents) ? item.workforceCard.agents.map(agent => ({
+                        ...agent,
+                        status: activity.agents.find((live: { id: string; status: string }) => live.id === agent.id)?.status || agent.status,
+                      })) : item.workforceCard.agents,
+                      events: Array.isArray(activity.events) ? activity.events.slice(-5) : item.workforceCard.events,
+                    },
+                  } : item));
+                  if (activity.run?.status === "completed" || activity.run?.status === "failed") break;
+                }
+              } catch { /* Polling is best-effort; the final POST response remains authoritative. */ }
+              await new Promise(resolve => setTimeout(resolve, 1100));
+            }
+          })();
+          try {
+            const runResponse = await fetch(`/api/chat/workforce/${encodeURIComponent(targetTeamId)}/run`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json", ...(t ? { Authorization: `Bearer ${t}` } : {}) },
+              body: JSON.stringify(teamCreationIntent ? {} : { task: next, agent_ids: teamRunAgentIds }),
+            });
+            const runData = await runResponse.json().catch(() => ({}));
+            if (!runResponse.ok) throw new Error(runData.error || "The team could not complete its task.");
+            setMessages(current => current.map(item => item.workforceCard?.id === targetTeamId ? {
+              ...item,
+              content: typeof runData.summary === "string" ? runData.summary : "The team completed its work.",
+              workforceCard: {
+                ...item.workforceCard,
+                runStatus: runData.status === "completed" ? "completed" : "failed",
+                outputs: Array.isArray(runData.outputs) ? runData.outputs : [],
+                agents: item.workforceCard.agents.map(agent => ({
+                  ...agent,
+                  status: Array.isArray(runData.outputs)
+                    ? runData.outputs.find((output: { agent_id: string; status: string }) => output.agent_id === agent.id)?.status || agent.status
+                    : agent.status,
+                })),
+              },
+            } : item));
+          } catch (runError) {
+            const runMessage = runError instanceof Error ? runError.message : "The team could not complete its task.";
+            setMessages(current => current.map(item => item.workforceCard?.id === targetTeamId ? {
+              ...item, content: `The team could not complete this task: ${runMessage}`,
+              workforceCard: { ...item.workforceCard, runStatus: "failed", agents: item.workforceCard.agents.map(agent => teamRunAgentIds.includes(agent.id) || teamCreationIntent ? { ...agent, status: "failed" } : agent) },
+            } : item));
+          } finally {
+            keepPolling = false;
+            await pollActivity;
+          }
+          return;
+        }
         const chatRequestBody = { session_id: sidRef.current, message: next, design_preset: designPreset, work_mode: workspaceMode === "work", ...(workspaceMode === "work" && workProject ? { project_id: workProject.id } : {}), ...(previewElementForRequest && workProject ? { selected_element: previewElementForRequest } : {}), mode: effectiveMode, request_id: retryRequestId, ...(attachedTool ? { tool_name: attachedTool.name } : {}), ...(attachedAgent ? { custom_agent_id: attachedAgent.id } : {}), ...(selectedModel !== 'auto' && selectedModel !== 'unavailable' ? { model: selectedModel } : {}), ...(forceWebSearch ? { web_search: true } : {}), ...(attachedDocuments.length ? { document_asset_ids: attachedDocuments.map(document => document.assetId) } : {}), ...(attachedImages.length ? { image_asset_ids: attachedImages.map(image => image.assetId) } : {}), local_context: { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", local_datetime: new Date().toString(), ...(localContextEnabled && localLocation ? { location: localLocation } : {}) } };
         const r = await fetch("/api/chat", {
           method: "POST",
@@ -2536,6 +2687,30 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
               </div>}
             </details>)}
           </div> : null}
+          {m.role === "assistant" && m.workforceCard && <section className="mt-3 w-full max-w-[min(100%,520px)] overflow-hidden rounded-2xl border border-sky-400/20 bg-[#0c111b] p-3 shadow-[0_8px_30px_rgba(0,0,0,.18)]">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <div className="min-w-0"><p className="truncate text-xs font-semibold text-white">{m.workforceCard.name}</p><p className="text-[10px] text-zinc-500">{m.workforceCard.agents.length} specialist teammates</p></div>
+              <span className={`shrink-0 rounded-full border px-2 py-1 text-[9px] font-semibold ${m.workforceCard.runStatus === "working" ? "border-sky-400/20 bg-sky-400/10 text-sky-300" : m.workforceCard.runStatus === "failed" ? "border-rose-400/20 bg-rose-400/10 text-rose-300" : "border-emerald-400/20 bg-emerald-400/10 text-emerald-300"}`}>{m.workforceCard.runStatus === "working" ? "Working" : m.workforceCard.runStatus === "failed" ? "Needs attention" : m.workforceCard.runStatus === "completed" ? "Completed" : "Created"}</span>
+            </div>
+            <p className="mb-3 line-clamp-2 text-[11px] leading-5 text-zinc-400">{m.workforceCard.objective}</p>
+            <div className="space-y-2">
+              {m.workforceCard.agents.map(agent => <div key={agent.id} className="flex items-center gap-2.5 rounded-xl border border-white/[.06] bg-white/[.025] px-2.5 py-2">
+                <AgentFaceAvatar seed={agent.avatar_seed} name={agent.name} size={36}/>
+                <div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold text-zinc-100">{agent.name}</p><p className="truncate text-[10px] text-zinc-500">{agent.role}</p></div>
+                <span className={`text-[9px] ${agent.status === "working" ? "text-sky-300" : agent.status === "failed" ? "text-rose-300" : "text-emerald-300"}`}>{agent.status === "working" ? "Working" : agent.status === "failed" ? "Failed" : agent.status === "completed" ? "Completed" : "Available"}</span>
+              </div>)}
+            </div>
+            {m.workforceCard.events?.length ? <div className="mt-3 space-y-1.5 border-t border-white/[.06] pt-2">
+              <p className="text-[9px] font-semibold uppercase tracking-wide text-zinc-500">Team activity</p>
+              {m.workforceCard.events.slice(-3).map(event => <p key={event.id} className="text-[10px] leading-4 text-zinc-400">{event.message}</p>)}
+            </div> : null}
+            <p className="mt-3 text-[10px] leading-4 text-zinc-500">Mention <span className="text-sky-300">@their name</span> to direct one specialist, or <span className="text-sky-300">@team</span> for everyone. Ask Bram to add a specialist, or say “remove @Name” to remove one.</p>
+            <div className="mt-3 flex items-center gap-2 border-t border-white/[.07] pt-2">
+              <AgentFaceAvatar seed="bram-supervisor" name="Bram" size={30}/>
+              <div className="min-w-0 flex-1"><p className="text-[10px] font-semibold text-zinc-200">Bram</p><p className="text-[9px] text-zinc-500">{m.workforceCard.runStatus === "working" ? "Supervising specialist execution" : m.workforceCard.runStatus === "completed" ? "Reviewed the team's contributions" : m.workforceCard.runStatus === "failed" ? "Reviewing an execution issue" : "Team lead · ready to coordinate"}</p></div>
+              <span className={`text-[9px] ${m.workforceCard.runStatus === "working" ? "text-sky-300" : m.workforceCard.runStatus === "failed" ? "text-rose-300" : "text-emerald-300"}`}>{m.workforceCard.runStatus === "working" ? "Supervising" : m.workforceCard.runStatus === "failed" ? "Needs attention" : m.workforceCard.runStatus === "completed" ? "Reviewed" : "Ready"}</span>
+            </div>
+          </section>}
           {m.role === "assistant"
             ? <BramMarkdown content={m.content} onSaveCode={workProject && workManifest ? (code) => void saveAssistantCode(code) : undefined} onOpenPreview={(code) => { setWorkspaceMode("work"); const codeRequest = workProject ? "Save this source code into the correct file in my active project, verify persistence, and refresh its Live Preview." : "Create a new project from this source code, save the files, verify persistence, and open its Live Preview."; void send(codeRequest + "\n\nSource code:\n```tsx\n" + code + "\n```", "normal"); }} />
             : <div className="whitespace-pre-wrap break-words text-sm leading-6">{m.content}</div>}
