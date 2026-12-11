@@ -16,6 +16,7 @@ test('Bram shows contextual activity labels instead of a fixed working label', (
   assert.match(source, /if \(latest\.event_type === "started"\)/);
   assert.match(source, /latest\.event_type === "completed"/);
   assert.match(source, /latest\.event_type === "failed"/);
+  assert.match(source, /function friendlyToolActivityLabel\(toolName: string, completed = false\)/);
   assert.match(source, /Connecting GitHub/);
   assert.match(source, /Web searched/);
   assert.match(source, /Creating project/);
