@@ -7,6 +7,7 @@ import {
   resolveModel,
 } from '../lib/ai/model-catalog.ts';
 import { getExternalModelBuilderAvailability } from '../lib/builders/providers.ts';
+import { generateText, generateTextWithTools } from '../lib/ai/provider-registry.ts';
 
 test('provider registry accepts approved Gemini and Groq fallback models and rejects unknown providers', () => {
   assert.deepEqual(resolveModel('google/gemini-3.8-flash'), { provider: 'google', model: 'gemini-3.8-flash' });
@@ -199,4 +200,86 @@ test('legacy local models fail closed and realtime voice uses the shared server-
   assert.doesNotMatch(realtimeRoute, /getOpenAI|clientSecrets\.create|api\.openai\.com/);
   assert.match(meetingRealtimeRoute, /GEMINI_AUDIO_WORKFLOW_NOT_VERIFIED/);
   assert.doesNotMatch(meetingRealtimeRoute, /getOpenAI|clientSecrets\.create|api\.openai\.com/);
+});
+
+test('Groq text adapter sends the exact base model ID to the official API endpoint', async () => {
+  const previousKey = process.env.GROQ_API_KEY;
+  const originalFetch = globalThis.fetch;
+  let capturedUrl = '';
+  let capturedInit;
+  process.env.GROQ_API_KEY = 'test-groq-key';
+  globalThis.fetch = async (url, init) => {
+    capturedUrl = String(url);
+    capturedInit = init;
+    return new Response(JSON.stringify({
+      choices: [{ message: { role: 'assistant', content: 'Groq response' } }],
+      usage: { prompt_tokens: 11, completion_tokens: 7 },
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+  try {
+    const result = await generateText({
+      model: 'groq/openai/gpt-oss-120b',
+      messages: [
+        { role: 'system', content: 'Be precise.' },
+        { role: 'user', content: 'Test the fallback.' },
+      ],
+    });
+    assert.equal(capturedUrl, 'https://api.groq.com/openai/v1/chat/completions');
+    assert.equal(capturedInit.headers.Authorization, 'Bearer test-groq-key');
+    const body = JSON.parse(capturedInit.body);
+    assert.equal(body.model, 'openai/gpt-oss-120b');
+    assert.deepEqual(body.messages.map(message => message.role), ['system', 'user']);
+    assert.equal(result.provider, 'groq');
+    assert.equal(result.model, 'openai/gpt-oss-120b');
+    assert.equal(result.text, 'Groq response');
+    assert.deepEqual(result.usage, { inputTokens: 11, outputTokens: 7, totalTokens: 18 });
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (previousKey === undefined) delete process.env.GROQ_API_KEY;
+    else process.env.GROQ_API_KEY = previousKey;
+  }
+});
+
+test('Groq tool adapter executes approved tool calls and returns a synthesized answer', async () => {
+  const previousKey = process.env.GROQ_API_KEY;
+  const originalFetch = globalThis.fetch;
+  const requestBodies = [];
+  const responses = [
+    {
+      choices: [{ message: { role: 'assistant', content: null, tool_calls: [
+        { id: 'call_1', function: { name: 'lookup_record', arguments: '{"recordId":"r-1"}' } },
+      ] } }],
+      usage: { prompt_tokens: 8, completion_tokens: 4 },
+    },
+    {
+      choices: [{ message: { role: 'assistant', content: 'The record is available.' } }],
+      usage: { prompt_tokens: 10, completion_tokens: 6 },
+    },
+  ];
+  process.env.GROQ_API_KEY = 'test-groq-key';
+  globalThis.fetch = async (_url, init) => {
+    requestBodies.push(JSON.parse(init.body));
+    return new Response(JSON.stringify(responses.shift()), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+  try {
+    const result = await generateTextWithTools({
+      model: 'groq/qwen/qwen3.8-27b',
+      messages: [{ role: 'user', content: 'Look up record r-1.' }],
+      tools: [{ name: 'lookup_record', description: 'Read a record.', inputSchema: { type: 'object', properties: { recordId: { type: 'string' } }, required: ['recordId'] } }],
+      executeTool: async (name, args) => ({ text: `${name}:${String(args.recordId)}` }),
+      maxToolTurns: 2,
+    });
+    assert.equal(result.provider, 'groq');
+    assert.equal(result.model, 'qwen/qwen3.8-27b');
+    assert.equal(result.text, 'The record is available.');
+    assert.deepEqual(result.toolCalls, [{ name: 'lookup_record', success: true }]);
+    assert.equal(requestBodies.length, 2);
+    assert.equal(requestBodies[0].model, 'qwen/qwen3.8-27b');
+    assert.ok(requestBodies[0].tools.some(tool => tool.function.name === 'lookup_record'));
+    assert.ok(requestBodies[1].messages.some(message => message.role === 'tool' && message.tool_call_id === 'call_1'));
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (previousKey === undefined) delete process.env.GROQ_API_KEY;
+    else process.env.GROQ_API_KEY = previousKey;
+  }
 });
