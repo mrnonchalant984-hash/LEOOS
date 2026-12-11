@@ -43,6 +43,29 @@ export const maxDuration = 110;
 const PROJECT_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const CHAT_REQUEST_ID_RE = /^[A-Za-z0-9._:-]{1,128}$/;
 
+/** Keep old assistant tool payloads out of provider prompts while retaining useful conversation context. */
+function compactHistoricalMessage(role: 'user' | 'assistant', content: string) {
+  const value = typeof content === 'string' ? content.trim() : '';
+  if (!value) return '';
+  if (role === 'assistant') {
+    const looksLikeStructuredToolPayload = /^[{[]/.test(value) &&
+      /"(?:tool|tool_name|tool_call|tool_result|function_call|arguments|output|result|status)"\s*:/i.test(value);
+    if (looksLikeStructuredToolPayload) {
+      try {
+        const parsed = JSON.parse(value);
+        const keys = parsed && typeof parsed === 'object' ? Object.keys(parsed).slice(0, 8) : [];
+        return '[Earlier tool output omitted to keep this request compact.' +
+          (keys.length ? ' Recorded fields: ' + keys.join(', ') + '.' : '') + ']';
+      } catch {
+        return '[Earlier structured tool output omitted to keep this request compact.]';
+      }
+    }
+  }
+  const maxChars = role === 'assistant' ? 4_000 : 3_000;
+  if (value.length <= maxChars) return value;
+  return value.slice(0, maxChars) + '\n\n[Earlier message shortened to keep the current request responsive.]';
+}
+
 function buildContextualImagePrompt(message: string, history: Array<{ role: 'user' | 'assistant'; content: string }>) {
   const request = message.trim();
   if (request.length > 1600 || !/\b(this|that|it|same|above|previous|we discussed|described)\b/i.test(request)) return request;
@@ -954,18 +977,24 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
     } else if (explicitBuildIntent && requestedProjectType && projectBuilder && !buildMode) {
       reply = `I can help with a ${requestedProjectType.replaceAll("_", " ")} project. ${projectBuilder.message} I have not created or deployed a project yet.`;
     } else {
+      const recentConversation: ModelMessage[] = [
+        ...history.map(({ role, content, document_asset_ids }) => ({
+          role,
+          content: compactHistoricalMessage(role, withDocumentContext(content, document_asset_ids)),
+        })),
+        { role: "user", content: withDocumentContext(message, documentAssetIds) },
+      ].filter(item => item.content.trim()).slice(-8);
       const messages: ModelMessage[] = [
-          { role: "system", content: system },
-          ...history.slice(-20).map(({ role, content, document_asset_ids }) => ({ role, content: withDocumentContext(content, document_asset_ids) })),
-          { role: "user", content: withDocumentContext(message, documentAssetIds) },
-        ];
+        { role: "system", content: system },
+        ...recentConversation,
+      ];
       const request = {
         model: selectedModel,
         messages,
         signal: AbortSignal.timeout(100_000),
         temperature: mode === "deep" ? 0.3 : 0.7,
         maxOutputTokens: buildMode || workspaceWriteRequest || explicitDeploymentIntent ? 16384 : mode === "deep" ? 1200 : 900,
-        maxToolTurns: buildMode ? 8 : 5,
+        maxToolTurns: 3,
         persistCheckpoint: async (snapshot: Record<string, unknown>) => {
           if (!ctx || !db || !PROJECT_ID_RE.test(session_id)) return;
           checkpointId = await saveBramExecutionCheckpoint({

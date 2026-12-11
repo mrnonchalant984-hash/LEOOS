@@ -76,7 +76,7 @@ function logFallbackEvent(event: string, fields: Record<string, string | number 
   console.info(JSON.stringify({ time: new Date().toISOString(), level: 'info', event, ...fields }));
 }
 
-const TRANSIENT_OVERLOAD_STATUSES = new Set([429, 502, 503]);
+const TRANSIENT_OVERLOAD_STATUSES = new Set([429, 502, 503, 504]);
 const OVERLOAD_RETRY_DELAY_MS = 1500;
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
