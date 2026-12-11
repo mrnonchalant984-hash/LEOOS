@@ -65,7 +65,7 @@ test('agent profile drafts normalize prompt aliases and default missing profile 
   const api = await read('app/api/chat/workforce/route.ts');
   assert.match(api, /function normalizeAgentDraft/);
   assert.match(api, /'instructions', 'system_prompt', 'systemPrompt', 'prompt', 'goal', 'objective'/);
-  assert.match(api, /\|\| `Specialist \$\{index \+ 1\}`/);
+  assert.match(api, /: `Specialist \$\{index \+ 1\}`;/);
   assert.match(api, /\|\| 'Specialist Team'/);
   assert.doesNotMatch(api, /instructions\.length < 30\) throw new Error\('An agent profile was missing required details\.'/);
 });
