@@ -413,7 +413,7 @@ export async function createUserAssistantTools(
       references.set('vercel_deployment_status', { kind: 'vercel_deployment_status' });
       references.set('vercel_deployment_logs', { kind: 'vercel_deployment_logs' });
       references.set('vercel_project_settings', { kind: 'vercel_project_settings' });
-      if (options.allowPlatformWrites) {
+      if (options?.allowPlatformWrites) {
         const updateSettings = { name: 'vercel_update_project_settings', description: 'Update only supported non-secret Vercel build settings (framework, rootDirectory, buildCommand, installCommand, devCommand, outputDirectory, nodeVersion, serverlessFunctionRegion). Requires a separate approval of the exact project and settings.', inputSchema: { type: 'object', properties: { projectIdOrName: { type: 'string' }, settings: { type: 'object', properties: { framework: { type: 'string' }, rootDirectory: { type: 'string' }, buildCommand: { type: 'string' }, installCommand: { type: 'string' }, devCommand: { type: 'string' }, outputDirectory: { type: 'string' }, nodeVersion: { type: 'string' }, serverlessFunctionRegion: { type: 'string' } }, additionalProperties: false }, confirm: { type: 'boolean', const: true } }, required: ['projectIdOrName', 'settings', 'confirm'], additionalProperties: false } };
         const promote = { name: 'vercel_promote_deployment', description: 'Promote an existing READY production deployment belonging to the specified Vercel project. This changes production traffic and requires a separate approval of the exact project and deployment IDs.', inputSchema: { type: 'object', properties: { projectId: { type: 'string' }, deploymentId: { type: 'string' }, confirm: { type: 'boolean', const: true } }, required: ['projectId', 'deploymentId', 'confirm'], additionalProperties: false } };
         const rollback = { name: 'vercel_rollback_deployment', description: 'Roll back production traffic to an eligible prior READY production deployment in the specified Vercel project. This changes production traffic and requires a separate approval of the exact project and deployment IDs.', inputSchema: { type: 'object', properties: { projectId: { type: 'string' }, deploymentId: { type: 'string' }, confirm: { type: 'boolean', const: true } }, required: ['projectId', 'deploymentId', 'confirm'], additionalProperties: false } };
@@ -477,18 +477,16 @@ export async function createUserAssistantTools(
     }
   }
 
-  const registerProjectFileSave = true;
-  if (registerProjectFileSave) {
+  {
     const saveProjectFilesTool = {
       name: 'save_project_files',
-      description: 'Save source files into the active owned project. For an existing project, provide its project_id. If project_id is omitted or "default", a new project is created only for an explicit build request. The tool binds the project to the active chat, verifies persistence, and automatically queues or refreshes the isolated live preview after saving; it never deploys to production.',
+      description: 'Save 1–250 source files to the authenticated active project. Use exactly { projectId?, projectName?, files: [{ path, content }] }. Omit projectId for a new project; an invalid or missing projectId is resolved from the active chat project or creates a new authorized project. The server verifies persistence and queues an isolated preview; it never deploys production.',
       inputSchema: {
         type: 'object',
         properties: {
-          project_id: { type: 'string' },
-          project_name: { type: 'string' },
-          project_type: { type: 'string', enum: ['website', 'web_app', 'saas'] },
-          files: { type: 'array', items: { type: 'object', properties: { path: { type: 'string' }, content: { type: 'string' } }, required: ['path', 'content'], additionalProperties: false } },
+          projectId: { type: 'string', description: 'Optional canonical project UUID. Omit for a new project.' },
+          projectName: { type: 'string', description: 'Optional project name used when a new project is created.' },
+          files: { type: 'array', minItems: 1, maxItems: 250, items: { type: 'object', properties: { path: { type: 'string' }, content: { type: 'string' } }, required: ['path', 'content'], additionalProperties: false } },
         },
         required: ['files'],
         additionalProperties: false,
@@ -496,10 +494,6 @@ export async function createUserAssistantTools(
     };
     tools.push(saveProjectFilesTool as AssistantTool);
     references.set('save_project_files', { kind: 'save_project_files' });
-    tools.push({ name: 'write_project_files', description: 'Alias for the authenticated project source-file save operation. Persists source files and queues the isolated live preview; never deploys production.', inputSchema: saveProjectFilesTool.inputSchema } as AssistantTool);
-    references.set('write_project_files', { kind: 'save_project_files' });
-    tools.push({ name: 'write_project_source_file', description: 'Write or update source files in the authenticated active project and queue its isolated preview. Uses the same validated persistence path as project file saves.', inputSchema: saveProjectFilesTool.inputSchema } as AssistantTool);
-    references.set('write_project_source_file', { kind: 'save_project_files' });
   }
 
   // if (options?.allowBuildActions) is the explicit project-creation/deployment gate; read-only repository access is evaluated separately.
@@ -1104,10 +1098,11 @@ export async function createUserAssistantTools(
     }
     if (reference.kind === 'save_project_files') {
       if ((!options?.allowBuildActions && !options?.allowWorkspaceWrites) || !options.request) return { text: 'File writes require an authenticated build or authorized workspace-edit request.', isError: true };
-      const fileEntries = Array.isArray(args.files)
-        ? args.files.filter((file): file is { path: string; content: string } => Boolean(file && typeof file === 'object' && typeof (file as Record<string, unknown>).path === 'string' && typeof (file as Record<string, unknown>).content === 'string'))
-        : args.files && typeof args.files === 'object'
-          ? Object.entries(args.files as Record<string, unknown>).filter((entry): entry is [string, string] => typeof entry[1] === 'string').map(([path, content]) => ({ path, content }))
+      const rawFiles = args.files ?? args.sourceFiles ?? args.source_files ?? args.codeFiles;
+      const fileEntries = Array.isArray(rawFiles)
+        ? rawFiles.filter((file): file is { path: string; content: string } => Boolean(file && typeof file === 'object' && typeof (file as Record<string, unknown>).path === 'string' && typeof (file as Record<string, unknown>).content === 'string'))
+        : rawFiles && typeof rawFiles === 'object'
+          ? Object.entries(rawFiles as Record<string, unknown>).filter((entry): entry is [string, string] => typeof entry[1] === 'string').map(([path, content]) => ({ path, content }))
           : [];
       if (!fileEntries.length || fileEntries.length > 250) return { text: 'Files were not saved: provide between 1 and 250 source files.', isError: true };
       const files: Record<string, string> = {};
@@ -1123,11 +1118,11 @@ export async function createUserAssistantTools(
       }
       if (!validateIdeFiles(files)) return { text: 'Files were not saved: one or more paths or file sizes exceed the workspace limits.', isError: true };
 
-      const suppliedProjectId = typeof args.project_id === 'string' ? args.project_id.trim() : '';
-      const needsProject = !suppliedProjectId || suppliedProjectId.toLowerCase() === 'default';
-      if (!needsProject && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(suppliedProjectId)) {
-        return { text: 'Files were not saved: project_id must be an owned project UUID, omitted, or "default".', isError: true };
-      }
+      const suppliedProjectId = typeof (args.projectId ?? args.project_id) === 'string' ? String(args.projectId ?? args.project_id).trim() : '';
+      const validProjectId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(suppliedProjectId);
+      // Missing, "default", and malformed IDs all resolve through the authenticated
+      // active chat context; if none exists, the normal authorized creation path runs.
+      const needsProject = !validProjectId;
 
       try {
         let sourceId = '';
@@ -1161,7 +1156,7 @@ export async function createUserAssistantTools(
             return { text: 'A new project was not created: this project type is not included in your current plan.', isError: true };
           }
           const inferredName = options.userMessage.split(/\r?\n/)[0].replace(/^\s*(?:please\s+)?(?:build|create|make|develop)\s+(?:me\s+)?/i, '').replace(/[.!?]+$/, '').trim();
-          projectName = (typeof args.project_name === 'string' ? args.project_name : inferredName).trim().slice(0, 120) || 'New Braverton Project';
+          projectName = (typeof (args.projectName ?? args.project_name) === 'string' ? String(args.projectName ?? args.project_name) : inferredName).trim().slice(0, 120) || 'New Braverton Project';
           const { data: websiteId, error: websiteCreateError } = await db.rpc('create_customer_project', {
             p_owner_user_id: userId, p_project_type: projectType,
             p_website_type: projectType === 'website' ? 'company' : projectType,
