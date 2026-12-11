@@ -1133,12 +1133,12 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         ? mentionedWorkforceAgents.map(agent => agent.id)
         : activeWorkforce?.agents.map(agent => agent.id) || [];
       const addSpecialistIntent = Boolean(activeWorkforce && /\b(?:add|bring in|include)\b.{0,60}\b(?:specialist|agent|member|teammate|strategist|designer|researcher|developer|analyst|writer)\b/i.test(next));
-      const specialistToRemove = activeWorkforce?.agents.find(agent =>
-        new RegExp(`\\\\b(?:remove|drop)\\\\s+@?${agent.name.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\      const teamRunAgentIds = activeWorkforce && !mentionsWholeWorkforce && mentionedWorkforceAgents.length
-        ? mentionedWorkforceAgents.map(agent => agent.id)
-        : activeWorkforce?.agents.map(agent => agent.id) || [];
-      const shouldStream = workspaceMode !== "work" && !workProject && !selectedPreviewElement && effectiveMode === "normal" && !attachedTool && !attachedAgent && !buildIntent && !imageIntent && !repositoryIntent && !forceWebSearch && !attachedDocuments.length && !attachedImages.length && !isCurrentResearchRequest(next) && !teamCreationIntent && !teamRunIntent;')}\\\\b`, 'i').test(next),
-      );
+      const lowerNext = next.toLowerCase();
+      const specialistToRemove = activeWorkforce?.agents.find(agent => {
+        const name = agent.name.toLowerCase();
+        return lowerNext.includes(`remove ${name}`) || lowerNext.includes(`remove @${name}`)
+          || lowerNext.includes(`drop ${name}`) || lowerNext.includes(`drop @${name}`);
+      });
       const teamMembershipAction = Boolean(activeWorkforce && (addSpecialistIntent || specialistToRemove));
       const shouldStream = workspaceMode !== "work" && !workProject && !selectedPreviewElement && effectiveMode === "normal" && !attachedTool && !attachedAgent && !buildIntent && !imageIntent && !repositoryIntent && !forceWebSearch && !attachedDocuments.length && !attachedImages.length && !isCurrentResearchRequest(next) && !teamCreationIntent && !teamRunIntent && !teamMembershipAction;
       if (shouldStream) {
