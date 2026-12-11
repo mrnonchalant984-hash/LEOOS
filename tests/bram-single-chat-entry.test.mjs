@@ -78,3 +78,31 @@ test('agent and workflow setup does not start the software build progress banner
   assert.match(widget, /buildContinuation = !agentOrWorkflowSetupIntent/);
   assert.match(chatApi, /const explicitBuildIntent = Boolean\(!agentOrWorkflowSetupIntent/);
 });
+
+
+test('chat composer starts compact and expands within a bounded height', async () => {
+  const widget = await read('components/LEOWidget.tsx');
+  assert.match(widget, /id="bram-message-input"[\\s\\S]{0,100}rows=\{1\}/);
+  assert.match(widget, /min-h-\[44px\] max-h-\[180px\]/);
+  assert.match(widget, /transition-\[height\]/);
+});
+
+test('active workforce mentions route directly to the matched teammate persona', async () => {
+  const widget = await read('components/LEOWidget.tsx');
+  const runApi = await read('app/api/chat/workforce/[teamId]/run/route.ts');
+  assert.match(widget, /mentionText = next\.match\(/);
+  assert.match(widget, /respond_as_agent_id: mentionedAgent\.id/);
+  assert.match(runApi, /respond_as_agent_id/);
+  assert.match(runApi, /Teammate identity: \$\{agent\.name\}/);
+  assert.match(runApi, /You are \$\{agent\.name\}, Braverton specialist/);
+});
+
+test('jump-to-latest only appears more than 120px from the bottom', async () => {
+  const widget = await read('components/LEOWidget.tsx');
+  assert.match(widget, /distanceFromBottom > 120 && messages\.length > 0/);
+});
+
+test('MCP workforce agent profiles accept goal or description as instructions aliases', async () => {
+  const route = await read('app/mcp/route.ts');
+  assert.match(route, /agent\.instructions \|\| agent\.goal \|\| agent\.description/);
+});
