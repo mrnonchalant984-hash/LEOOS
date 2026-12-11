@@ -66,6 +66,7 @@ import { ChatGeneratedImage } from "@/components/bram/ChatGeneratedImage";
 import type { DesignPresetId } from "@/lib/design-presets";
 import { ProjectImportCard } from "@/components/bram/ProjectImportCard";
 import { IntegrationDeploymentCard, type IntegrationCardData } from "@/components/bram/IntegrationDeploymentCard";
+import { AgentFaceAvatar } from "@/components/bram/AgentFaceAvatar";
 
 type BuildProgressState = { status: string; step: string; message: string; liveUrl?: string | null; events?: Array<{ id: string; message: string; status: string; created_at: string }> };
 type ChatDocument = {
@@ -90,6 +91,10 @@ type Msg = {
   images?: ChatImage[];
   citations?: ChatCitation[];
   integrationCard?: IntegrationCardData | null;
+  workforceCard?: {
+    id: string; name: string; objective: string; status: string;
+    agents: Array<{ id: string; name: string; role: string; description: string; avatar_seed: string; capabilities: string[]; status: string }>;
+  };
 };
 type ChatHistoryItem = { id: string; title: string; updatedAt: number };
 type MemoryItem = { id: string; memory: string; source?: string; created_at?: string };
@@ -1107,7 +1112,8 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       const t = await token();
       const imageIntent = /\b(generate|create|make|draw)\b.{0,40}\b(image|picture|illustration|visual)\b/i.test(next);
       const repositoryIntent = /\b(github|git\s?hub|repository|repo)\b/i.test(next);
-      const shouldStream = workspaceMode !== "work" && !workProject && !selectedPreviewElement && effectiveMode === "normal" && !attachedTool && !attachedAgent && !buildIntent && !imageIntent && !repositoryIntent && !forceWebSearch && !attachedDocuments.length && !attachedImages.length && !isCurrentResearchRequest(next);
+      const teamCreationIntent = /\\b(?:create|build|assemble|form|put together|set up)\\b.{0,100}\\b(?:team|group|crew|squad|specialists|bots|agents|teammates|workforce)\\b|\\b(?:i need|i want|give me)\\b.{0,80}\\b(?:a team|a group|specialists|multiple agents|bots working together)\\b/i.test(next);
+      const shouldStream = workspaceMode !== "work" && !workProject && !selectedPreviewElement && effectiveMode === "normal" && !attachedTool && !attachedAgent && !buildIntent && !imageIntent && !repositoryIntent && !forceWebSearch && !attachedDocuments.length && !attachedImages.length && !isCurrentResearchRequest(next) && !teamCreationIntent;
       if (shouldStream) {
         const aborter = new AbortController();
         chatAbortController.current = aborter;
@@ -1164,6 +1170,23 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           else sessionStorage.removeItem(retryStorageKey);
         } catch { /* A fresh request ID is safe when session storage is unavailable. */ }
         try { sessionStorage.setItem(retryStorageKey, JSON.stringify({ message: next, request_id: retryRequestId })); } catch { /* The server still accepts request IDs from the request body. */ }
+        if (teamCreationIntent) {
+          const workforceResponse = await fetch("/api/chat/workforce", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", ...(t ? { Authorization: `Bearer ${t}` } : {}) },
+            body: JSON.stringify({ session_id: sidRef.current, message: next }),
+          });
+          const workforceData = await workforceResponse.json().catch(() => ({}));
+          if (!workforceResponse.ok || !workforceData.team) {
+            throw new Error(workforceData.error || "Bram could not create the requested team.");
+          }
+          setMessages(current => [...current, {
+            role: "assistant",
+            content: typeof workforceData.message === "string" ? workforceData.message : "Your team has been created.",
+            workforceCard: workforceData.team,
+          }]);
+          return;
+        }
         const chatRequestBody = { session_id: sidRef.current, message: next, design_preset: designPreset, work_mode: workspaceMode === "work", ...(workspaceMode === "work" && workProject ? { project_id: workProject.id } : {}), ...(previewElementForRequest && workProject ? { selected_element: previewElementForRequest } : {}), mode: effectiveMode, request_id: retryRequestId, ...(attachedTool ? { tool_name: attachedTool.name } : {}), ...(attachedAgent ? { custom_agent_id: attachedAgent.id } : {}), ...(selectedModel !== 'auto' && selectedModel !== 'unavailable' ? { model: selectedModel } : {}), ...(forceWebSearch ? { web_search: true } : {}), ...(attachedDocuments.length ? { document_asset_ids: attachedDocuments.map(document => document.assetId) } : {}), ...(attachedImages.length ? { image_asset_ids: attachedImages.map(image => image.assetId) } : {}), local_context: { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", local_datetime: new Date().toString(), ...(localContextEnabled && localLocation ? { location: localLocation } : {}) } };
         const r = await fetch("/api/chat", {
           method: "POST",
@@ -2536,6 +2559,25 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
               </div>}
             </details>)}
           </div> : null}
+          {m.role === "assistant" && m.workforceCard && <section className="mt-3 w-full max-w-[min(100%,520px)] overflow-hidden rounded-2xl border border-sky-400/20 bg-[#0c111b] p-3 shadow-[0_8px_30px_rgba(0,0,0,.18)]">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <div className="min-w-0"><p className="truncate text-xs font-semibold text-white">{m.workforceCard.name}</p><p className="text-[10px] text-zinc-500">{m.workforceCard.agents.length} specialist teammates</p></div>
+              <span className="shrink-0 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2 py-1 text-[9px] font-semibold text-emerald-300">Created</span>
+            </div>
+            <p className="mb-3 line-clamp-2 text-[11px] leading-5 text-zinc-400">{m.workforceCard.objective}</p>
+            <div className="space-y-2">
+              {m.workforceCard.agents.map(agent => <div key={agent.id} className="flex items-center gap-2.5 rounded-xl border border-white/[.06] bg-white/[.025] px-2.5 py-2">
+                <AgentFaceAvatar seed={agent.avatar_seed} name={agent.name} size={36}/>
+                <div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold text-zinc-100">{agent.name}</p><p className="truncate text-[10px] text-zinc-500">{agent.role}</p></div>
+                <span className="text-[9px] text-emerald-300">Available</span>
+              </div>)}
+            </div>
+            <div className="mt-3 flex items-center gap-2 border-t border-white/[.07] pt-2">
+              <AgentFaceAvatar seed="bram-supervisor" name="Bram" size={30}/>
+              <div className="min-w-0 flex-1"><p className="text-[10px] font-semibold text-zinc-200">Bram</p><p className="text-[9px] text-zinc-500">Team supervisor · coordinates specialist work</p></div>
+              <span className="text-[9px] text-sky-300">Supervising</span>
+            </div>
+          </section>}
           {m.role === "assistant"
             ? <BramMarkdown content={m.content} onSaveCode={workProject && workManifest ? (code) => void saveAssistantCode(code) : undefined} onOpenPreview={(code) => { setWorkspaceMode("work"); const codeRequest = workProject ? "Save this source code into the correct file in my active project, verify persistence, and refresh its Live Preview." : "Create a new project from this source code, save the files, verify persistence, and open its Live Preview."; void send(codeRequest + "\n\nSource code:\n```tsx\n" + code + "\n```", "normal"); }} />
             : <div className="whitespace-pre-wrap break-words text-sm leading-6">{m.content}</div>}
