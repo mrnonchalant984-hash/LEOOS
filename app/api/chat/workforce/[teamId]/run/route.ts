@@ -109,7 +109,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ te
           model: getDefaultTextModel(), maxOutputTokens: 1800, temperature: 0.35, webSearch: useWeb,
           messages: [
             { role: 'system', content: `You are ${agent.name}, Braverton specialist: ${agent.role}. ${agent.instructions} Work only on the assigned objective. Be specific, distinguish verified facts from assumptions, cite source URLs when web research is used, and return a useful handoff to Bram. You cannot claim to have changed files, contacted people, made purchases, sent messages, deployed software, or performed actions outside this analysis.` },
-            { role: 'user', content: `Team objective: ${task}\n\nYour role: ${agent.description}\n\nProduce your specialist contribution for Bram to combine with the other specialists.` },
+            { role: 'user', content: `Team objective: ${task}\n\nYour role: ${agent.description}\n\nEarlier specialist handoffs (use as context, verify rather than blindly accepting):\n${handoffNotes.join('\n\n').slice(-10000) || 'No earlier handoffs yet.'}\n\nProduce your specialist contribution for Bram to combine with the other specialists.` },
           ],
         });
         const sourceNotes = (generated.sources || []).map(source => `${source.title || 'Source'}: ${source.uri}`).join('\\n');
