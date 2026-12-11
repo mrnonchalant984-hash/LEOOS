@@ -80,7 +80,6 @@ type ChatImage = { assetId: string; fileName: string; mimeType: string; previewU
 type Msg = {
   role: "user" | "assistant";
   content: string;
-  toolStatuses?: Array<{ id: string; label: string; detail?: string; steps?: string[] }>;
   selectedToolLabel?: string;
   image?: string;
   video?: string;
@@ -195,22 +194,6 @@ function getRemoteDeviceId() {
     return id;
   } catch { return "web-device"; }
 }
-
-function friendlyToolActivityLabel(name: string) {
-  const value = name.toLowerCase();
-  if (/save_website_intake|create_website_from_intake/.test(value)) return 'Saving project brief';
-  if (/save_project_files|write_workspace_source_file|github_commit_files/.test(value)) return 'Saving project files';
-  if (/get_project_files|read_workspace_source_file|github_read_file/.test(value)) return 'Reading project files';
-  if (/run_project_operation|project_operation_status/.test(value)) return 'Running project checks';
-  if (/build|deploy|publish/.test(value)) return 'Build or deployment';
-  if (/test|typecheck|lint|install/.test(value)) return 'Project validation';
-  if (/web_research|search/.test(value)) return 'Research';
-  if (/supabase/.test(value)) return 'Database operation';
-  if (/github|repository/.test(value)) return 'Repository operation';
-  if (/project|workspace/.test(value)) return 'Project workspace';
-  return 'Connected operation';
-}
-
 
 function fenceUnwrappedSourceCode(content: string) {
   return content.split(/(```[\s\S]*?```)/g).map(segment => {
@@ -571,6 +554,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
   const [activeVideoJobId, setActiveVideoJobId] = useState("");
   const [videoStatus, setVideoStatus] = useState("");
   const [error, setError] = useState("");
+  const [failedChatPrompt, setFailedChatPrompt] = useState("");
   const [sharingAssetId, setSharingAssetId] = useState("");
   const [sharedAssetStatus, setSharedAssetStatus] = useState<{ id: string; message: string } | null>(null);
   const sidRef = useRef("");
@@ -1079,6 +1063,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
     setActivityLabel("Thinking");
     setToolActivityEvents([]);
     setToolActivitySince(new Date().toISOString());
+    setFailedChatPrompt("");
     setLoading(true);
     setError("");
     try {
@@ -1296,21 +1281,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         });
         const d = await r.json();
         if (!r.ok) {
-            const partialResults: Array<{ tool_name: string; success: boolean; result: string }> = Array.isArray(d.partial_results)
-            ? d.partial_results.filter((item: unknown): item is { tool_name: string; success: boolean; result: string } =>
-                Boolean(item && typeof item === 'object' &&
-                  typeof (item as { tool_name?: unknown }).tool_name === 'string' &&
-                  typeof (item as { success?: unknown }).success === 'boolean' &&
-                  typeof (item as { result?: unknown }).result === 'string'))
-            : [];
-          if (partialResults.length) {
-            const preserved = [
-              "Bram couldn't finish the final response, but these tool results were preserved:",
-              ...partialResults.map((item: { tool_name: string; success: boolean; result: string }) => `\n\n[${item.success ? 'Completed' : 'Failed'}] ${item.tool_name}\n${item.result.slice(0, 2_500)}`),
-            ].join('');
-            setMessages(current => [...current, { role: 'assistant', content: preserved }]);
-          }
-        if (/github app|github integration|connect github|install.*github/i.test(String(d.error || ''))) {
+          if (/github app|github integration|connect github|install.*github/i.test(String(d.error || ''))) {
             try {
               sessionStorage.setItem('bram:pending-oauth-request', JSON.stringify({
                 session_id: chatRequestBody.session_id,
@@ -1341,7 +1312,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           const updated = incomingIntegrationCard && hasCard
             ? current.map(item => item.integrationCard ? { ...item, integrationCard: incomingIntegrationCard } : item)
             : current;
-          return [...updated, { role: "assistant", content: d.reply, ...(Array.isArray(d.toolStatuses) ? { toolStatuses: d.toolStatuses.filter((item: any) => item && typeof item.id === "string" && typeof item.label === "string").slice(0, 6) } : {}), ...(typeof d.image === "string" ? { image: d.image } : {}), ...(typeof d.assetId === "string" ? { assetId: d.assetId } : {}), ...(citations.length ? { citations } : {}), ...(incomingIntegrationCard && !hasCard ? { integrationCard: incomingIntegrationCard } : {}) }];
+          return [...updated, { role: "assistant", content: d.reply, ...(typeof d.image === "string" ? { image: d.image } : {}), ...(typeof d.assetId === "string" ? { assetId: d.assetId } : {}), ...(citations.length ? { citations } : {}), ...(incomingIntegrationCard && !hasCard ? { integrationCard: incomingIntegrationCard } : {}) }];
         });
         if (d.integrationCard?.project?.id && /^[0-9a-f-]{36}$/i.test(d.integrationCard.project.id)) { setWorkProject({ id: d.integrationCard.project.id, name: d.integrationCard.project.name || "Current project" }); setWorkspaceMode("work"); }
         if (d.projectContext && typeof d.projectContext.projectId === "string" && /^[0-9a-f-]{36}$/i.test(d.projectContext.projectId)) {
@@ -1404,9 +1375,14 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         window.localStorage.removeItem(OFFLINE_DRAFT_KEY);
       }
     } catch (e) {
+      const hasUsefulPartial = messages.length > 0 && messages[messages.length - 1]?.role === "assistant" && Boolean(messages[messages.length - 1]?.content.trim());
       setMessages((current) => current.filter((item, index) => !(index === current.length - 1 && item.role === "assistant" && !item.content)));
       if (!(e instanceof DOMException && e.name === "AbortError")) {
-        setError(e instanceof Error ? e.message : "Bram is temporarily unavailable.");
+        if (hasUsefulPartial) setError("");
+        else {
+          setFailedChatPrompt(next);
+          setError("That took a bit too much detail at once—tap Try again or ask me to break it into shorter parts.");
+        }
       }
     } finally {
       chatAbortController.current = null;
@@ -2651,15 +2627,6 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           }
         >
           {m.role === "user" && m.selectedToolLabel && <p className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-black/20 bg-black/10 px-2.5 py-1 text-[11px] font-semibold"><Wrench size={12}/> {m.selectedToolLabel}</p>}
-          {m.role === "assistant" && m.toolStatuses?.length ? <div className="mb-2 flex flex-wrap gap-2">
-            {m.toolStatuses.map((status, statusIndex) => <details key={`${status.id}-${statusIndex}`} className="max-w-full rounded-full border border-emerald-400/20 bg-emerald-400/[.06] text-[11px] text-emerald-200">
-              <summary className="cursor-pointer list-none px-3 py-1.5 font-medium">✓ {status.label}</summary>
-              {(status.detail || status.steps?.length) && <div className="max-w-[min(80vw,360px)] px-3 pb-2 pt-0.5 text-[10px] leading-5 text-zinc-400">
-                {status.detail && <p>{status.detail}</p>}
-                {status.steps?.length ? <ol className="mt-1 list-decimal pl-4">{status.steps.map((step, index) => <li key={index}>{step}</li>)}</ol> : null}
-              </div>}
-            </details>)}
-          </div> : null}
           {m.role === "assistant" && m.workforceCard && <section className="mt-3 w-full max-w-[min(100%,520px)] overflow-hidden rounded-2xl border border-sky-400/20 bg-[#0c111b] p-3 shadow-[0_8px_30px_rgba(0,0,0,.18)]">
             <div className="mb-2 flex items-center justify-between gap-2">
               <div className="min-w-0"><p className="truncate text-xs font-semibold text-white">{m.workforceCard.name}</p><p className="text-[10px] text-zinc-500">{m.workforceCard.agents.length} specialist teammates</p></div>
@@ -2747,10 +2714,13 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           {m.assetId && !m.image && <a href={`/api/media/${encodeURIComponent(m.assetId)}?download=1`} className="mt-2 inline-block text-xs text-[var(--gold)] underline">Download saved private asset</a>}
         </div>
       ))}
-      {toolActivityEvents.length > 0 && <section className="max-w-[92%] rounded-xl border border-white/10 bg-black/25 p-3" aria-label="Confirmed tool activity">
-        <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">Tool activity · confirmed events</p>
-        <ol className="space-y-1.5">{toolActivityEvents.slice(-8).map(event => <li key={event.id} className="flex items-center justify-between gap-3 text-[11px]"><span className="min-w-0 truncate text-zinc-300">{friendlyToolActivityLabel(event.tool_name)}</span><span className={event.status === "succeeded" ? "shrink-0 text-emerald-400" : event.status === "failed" ? "shrink-0 text-rose-400" : "shrink-0 text-amber-300"}>{event.event_type === "started" ? "Started" : event.event_type === "completed" ? "Completed" : "Failed"}</span></li>)}</ol>
-      </section>}
+      {!loading && toolActivityEvents.length > 0 && (() => {
+        const latest = toolActivityEvents[toolActivityEvents.length - 1];
+        if (latest.event_type !== "completed" || latest.status !== "succeeded" || latest.is_error) return null;
+        const name = latest.tool_name.toLowerCase();
+        const label = /web_research|search/.test(name) ? "Researched live sources" : /image/.test(name) ? "Generated image" : /build|preview/.test(name) ? "Prepared preview" : /write|save_project_files/.test(name) ? "Saved project changes" : "Completed task";
+        return <p className="max-w-fit px-1 py-1 text-[10px] text-zinc-500" role="status">✓ {label}</p>;
+      })()}
       {loading && (
         <div className="flex max-w-fit items-center gap-3 rounded-3xl bg-black/40 p-3 text-sm text-zinc-400" role="status" aria-live="polite">
           <style jsx>{`
@@ -2778,11 +2748,9 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         </div>
       )}
       {error && (
-        <div
-          role="alert"
-          className="rounded-2xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-200"
-        >
-          {error}
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[.04] p-3 text-sm text-zinc-300">
+          <span>{error}</span>
+          {failedChatPrompt && <button type="button" onClick={() => { const prompt = failedChatPrompt; setError(""); setFailedChatPrompt(""); void send(prompt); }} className="shrink-0 rounded-lg border border-white/15 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/10">Try again</button>}
         </div>
       )}
     </div>
