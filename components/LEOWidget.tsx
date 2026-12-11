@@ -685,6 +685,16 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             setMessages(Array.isArray(parsed) ? parsed : []);
           } catch { setMessages([]); }
         }
+        try {
+          const workforceResponse = await fetch(`/api/chat/workforce?session_id=${encodeURIComponent(sid)}`, { cache: 'no-store' });
+          const workforceData = await workforceResponse.json().catch(() => ({}));
+          const savedTeams = Array.isArray(workforceData.teams) ? workforceData.teams : [];
+          if (workforceResponse.ok && savedTeams.length) {
+            setMessages(current => [...current, ...savedTeams.map((team: NonNullable<Msg['workforceCard']>) => ({
+              role: 'assistant' as const, content: '', workforceCard: team,
+            }))]);
+          }
+        } catch { /* Saved team cards can be restored on the next conversation refresh. */ }
         const oauthReturn = Boolean(new URLSearchParams(window.location.search).get('oauth'));
         if (oauthReturn || serverMessages.some((item: Msg) => Boolean(item.integrationCard))) {
           try {
