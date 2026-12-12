@@ -1063,7 +1063,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           allowPlatformOperations: platformOperationsWorkflow,
           allowPlatformWrites: platformWriteWorkflow,
           approvedPlatformProposal: platformWriteWorkflow ? lastAssistantMessage : undefined,
-          allowComputerUse: browserWorkflow || recoveredProjectBrowserWorkflow || buildMode,
+          allowComputerUse: browserWorkflow || recoveredProjectBrowserWorkflow || buildMode || repairRequest,
           activeProjectId: typeof project_id === 'string' && PROJECT_ID_RE.test(project_id) ? project_id : typeof activeProjectId === 'string' && PROJECT_ID_RE.test(activeProjectId) ? activeProjectId : undefined,
           allowSpecialistExecution: agentOrchestrationWorkflow,
           runSpecialists: agentOrchestrationWorkflow ? (specialistTask, agentIds) => {
