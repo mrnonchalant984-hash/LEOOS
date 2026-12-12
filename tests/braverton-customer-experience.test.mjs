@@ -6,7 +6,7 @@ const read = path => readFile(new URL('../' + path, import.meta.url), 'utf8');
 
 test('services page explains customer benefits and routes each action to an existing destination', async () => {
   const page = await read('app/services/page.tsx');
-  for (const route of ['/app', '/studio', '/app?intent=projects', '/integrations', '/pricing']) {
+  for (const route of ['/app', '/studio', '/app?intent=projects', '/integrations', '/pricing', '/templates']) {
     assert.ok(page.includes(`href: '${route}'`) || page.includes(`href="${route}"`), `missing customer destination ${route}`);
   }
   assert.match(page, /Tell Bram your idea/);
