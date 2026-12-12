@@ -30,7 +30,7 @@ type RemoteToolReference = {
   accessLevel: 'read' | 'write';
 };
 
-type LocalToolReference = { kind: 'fetch_public_url' } | { kind: 'report_execution_plan' } | { kind: 'run_agent' } | { kind: 'run_specialist_team' } | { kind: 'gmail_list_messages' } | { kind: 'gmail_get_message' } | { kind: 'gmail_send_message' } | { kind: 'list_projects' } | { kind: 'get_project_status' } | { kind: 'get_project_files' } | { kind: 'get_workspace_source_manifest' } | { kind: 'read_workspace_source_file' } | { kind: 'write_workspace_source_file' } | { kind: 'load_skill' } | { kind: 'read_skill_file' } | { kind: 'get_observability_events' } | { kind: 'get_provider_readiness' } | { kind: 'get_model_router_status' } | { kind: 'get_knowledge_cache_status' } | { kind: 'get_build_status' } | { kind: 'create_project_preview' } | { kind: 'get_project_preview_status' } | { kind: 'run_project_operation' } | { kind: 'get_project_operation_status' } | { kind: 'review_project_source' } | { kind: 'list_engineering_workflows' } | { kind: 'create_engineering_workflow' } | { kind: 'get_engineering_workflow' } | { kind: 'advance_engineering_workflow' } | { kind: 'cancel_engineering_workflow' } | { kind: 'create_project' } | { kind: 'save_website_intake' } | { kind: 'create_website_from_intake' } | { kind: 'save_project_files' } | { kind: 'build_and_deploy_project' } | { kind: 'github_repository_tree' } | { kind: 'github_read_file' } | { kind: 'github_commit_status' } | { kind: 'github_commit_files' } | { kind: 'github_create_repository' } | { kind: 'github_create_branch' } | { kind: 'github_create_file' } | { kind: 'github_compare_refs' } | { kind: 'github_pull_request_details' } | { kind: 'github_pull_request_files' } | { kind: 'github_actions_runs' } | { kind: 'web_research' } | { kind: 'publish_browser_game' } | { kind: 'bram_computer_use' } | { kind: 'bram_computer_use_status' } | { kind: 'bram_computer_use_history' } | { kind: 'get_my_account_billing' } | { kind: 'list_braverton_prices' } | { kind: 'get_platform_status' } | { kind: 'vercel_deployment_status' } | { kind: 'vercel_deployment_logs' } | { kind: 'vercel_project_settings' } | { kind: 'vercel_update_project_settings' } | { kind: 'vercel_promote_deployment' } | { kind: 'vercel_rollback_deployment' } | { kind: 'vercel_create_project' } | { kind: 'vercel_deploy_git_repo' } | { kind: 'vercel_delete_deployment' } | { kind: 'supabase_inspect_schema' } | { kind: 'supabase_list_migrations' } | { kind: 'supabase_apply_migration' } | { kind: 'bram_calendar_list_events' } | { kind: 'bram_calendar_create_event' } | { kind: 'bram_calendar_update_event' } | { kind: 'bram_calendar_delete_event' } | { kind: 'bram_reminder_list' } | { kind: 'bram_reminder_create' } | { kind: 'bram_reminder_cancel' } | { kind: 'get_project_integrations' };
+type LocalToolReference = { kind: 'fetch_public_url' } | { kind: 'report_execution_plan' } | { kind: 'run_agent' } | { kind: 'run_specialist_team' } | { kind: 'gmail_list_messages' } | { kind: 'gmail_get_message' } | { kind: 'gmail_send_message' } | { kind: 'list_projects' } | { kind: 'get_project_status' } | { kind: 'get_project_files' } | { kind: 'get_workspace_source_manifest' } | { kind: 'read_workspace_source_file' } | { kind: 'write_workspace_source_file' } | { kind: 'load_skill' } | { kind: 'read_skill_file' } | { kind: 'get_observability_events' } | { kind: 'get_provider_readiness' } | { kind: 'get_model_router_status' } | { kind: 'get_knowledge_cache_status' } | { kind: 'get_build_status' } | { kind: 'create_project_preview' } | { kind: 'get_project_preview_status' } | { kind: 'run_project_operation' } | { kind: 'get_project_operation_status' } | { kind: 'review_project_source' } | { kind: 'list_engineering_workflows' } | { kind: 'create_engineering_workflow' } | { kind: 'get_engineering_workflow' } | { kind: 'advance_engineering_workflow' } | { kind: 'cancel_engineering_workflow' } | { kind: 'create_project' } | { kind: 'save_website_intake' } | { kind: 'create_website_from_intake' } | { kind: 'save_project_files' } | { kind: 'build_and_deploy_project' } | { kind: 'github_repository_tree' } | { kind: 'github_read_file' } | { kind: 'github_commit_status' } | { kind: 'github_commit_files' } | { kind: 'github_create_repository' } | { kind: 'github_create_branch' } | { kind: 'github_create_file' } | { kind: 'github_compare_refs' } | { kind: 'github_pull_request_details' } | { kind: 'github_pull_request_files' } | { kind: 'github_actions_runs' } | { kind: 'web_research' } | { kind: 'publish_browser_game' } | { kind: 'bram_computer_use' } | { kind: 'bram_computer_use_status' } | { kind: 'bram_computer_use_history' } | { kind: 'bram_computer_use_approve' } | { kind: 'get_my_account_billing' } | { kind: 'list_braverton_prices' } | { kind: 'get_platform_status' } | { kind: 'vercel_deployment_status' } | { kind: 'vercel_deployment_logs' } | { kind: 'vercel_project_settings' } | { kind: 'vercel_update_project_settings' } | { kind: 'vercel_promote_deployment' } | { kind: 'vercel_rollback_deployment' } | { kind: 'vercel_create_project' } | { kind: 'vercel_deploy_git_repo' } | { kind: 'vercel_delete_deployment' } | { kind: 'supabase_inspect_schema' } | { kind: 'supabase_list_migrations' } | { kind: 'supabase_apply_migration' } | { kind: 'bram_calendar_list_events' } | { kind: 'bram_calendar_create_event' } | { kind: 'bram_calendar_update_event' } | { kind: 'bram_calendar_delete_event' } | { kind: 'bram_reminder_list' } | { kind: 'bram_reminder_create' } | { kind: 'bram_reminder_cancel' } | { kind: 'get_project_integrations' };
 type ToolReference = RemoteToolReference | LocalToolReference;
 
 function schemaObject(input: unknown, depth = 0): Record<string, unknown> | null {
@@ -133,6 +133,20 @@ async function postAsUser(request: Request, path: string, body: Record<string, u
   }
   const data = await response.json().catch(() => ({})) as Record<string, unknown>;
   if (!response.ok) throw new Error(typeof data.error === 'string' ? data.error : `The authorized operation failed with HTTP ${response.status}.`);
+  return data;
+}
+
+async function putAsUser(request: Request, path: string, body: Record<string, unknown>) {
+  const headers = new Headers(request.headers);
+  headers.delete('content-length');
+  headers.set('content-type', 'application/json');
+  const url = new URL(path, request.url);
+  const internalRequest = new NextRequest(url, { method: 'PUT', headers, body: JSON.stringify(body) });
+  if (url.pathname !== '/api/agents/computer-use') throw new Error('Unsupported authenticated approval operation.');
+  const { PUT } = await import('@/app/api/agents/computer-use/route');
+  const response = await PUT(internalRequest);
+  const data = await response.json().catch(() => ({})) as Record<string, unknown>;
+  if (!response.ok) throw new Error(typeof data.error === 'string' ? data.error : `Browser approval failed with HTTP ${response.status}.`);
   return data;
 }
 
@@ -391,6 +405,9 @@ export async function createUserAssistantTools(
     references.set('bram_computer_use_status', { kind: 'bram_computer_use_status' });
     tools.push(history as AssistantTool);
     references.set('bram_computer_use_history', { kind: 'bram_computer_use_history' });
+    const approval = { name: 'bram_computer_use_approve', description: 'Approve or deny one pending request for Bram to navigate to an additional public hostname during the current browser job. This does not authorize logins, credential entry, form submission, purchases, payments, deletion, publishing, messaging, or account/security changes. Use only after the signed-in user explicitly says approve or deny for the exact hostname shown in the pending approval request; pass confirm=true.', inputSchema: { type: 'object', properties: { job_id: { type: 'string' }, approval_id: { type: 'string' }, decision: { type: 'string', enum: ['approve', 'deny'] }, confirm: { type: 'boolean' } }, required: ['job_id', 'approval_id', 'decision', 'confirm'], additionalProperties: false } };
+    tools.push(approval as AssistantTool);
+    references.set('bram_computer_use_approve', { kind: 'bram_computer_use_approve' });
 
   }
   if (options?.allowEmailRead) {
@@ -1069,6 +1086,20 @@ export async function createUserAssistantTools(
       const projectId = typeof args.project_id === 'string' ? args.project_id : '';
       try { return { text: JSON.stringify(await getAsUser(options.request, `/api/runtime/jobs?limit=${limit}${projectId ? `&project_id=${encodeURIComponent(projectId)}` : ''}`)) }; }
       catch (error) { return { text: error instanceof Error ? error.message : 'Browser history could not be loaded.', isError: true }; }
+    }
+    if (reference.kind === 'bram_computer_use_approve') {
+      if (!options?.request || !options.allowComputerUse || (agentPolicy?.agentId && agentPolicy.agentId !== 'bram')) return { text: 'Browser approval is available only to Bram for the signed-in account.', isError: true };
+      const jobId = typeof args.job_id === 'string' ? args.job_id : '';
+      const approvalId = typeof args.approval_id === 'string' ? args.approval_id : '';
+      const decision = args.decision === 'approve' || args.decision === 'deny' ? args.decision : '';
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(jobId) ||
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(approvalId) ||
+          !decision || args.confirm !== true) return { text: 'A valid job ID, approval ID, decision, and explicit confirm=true are required.', isError: true };
+      try {
+        return { text: JSON.stringify(await putAsUser(options.request, '/api/agents/computer-use', { jobId, approvalId, decision, confirm: true })) };
+      } catch (error) {
+        return { text: error instanceof Error ? error.message : 'Browser approval could not be saved.', isError: true };
+      }
     }
     if (reference.kind === 'bram_computer_use_status') {
       if (!options?.request || !options.allowComputerUse || (agentPolicy?.agentId && agentPolicy.agentId !== 'bram')) return { text: 'Browser job status is available only to Bram for the signed-in account.', isError: true };
