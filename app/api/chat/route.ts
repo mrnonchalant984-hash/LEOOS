@@ -1147,9 +1147,10 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           executionState: toolExecutionState,
           model,
           tools: selectedTools,
-          requiredToolName: buildMode && !requestedWorkMode && !toolExecutionState.toolResults.some(result =>
-            result.success && isVerifiedWorkspacePersistence(result.tool_name, result.result)
-          ) ? 'save_project_files' : undefined,
+          requiredToolSequence: buildMode ? [
+            ...(requestedWorkMode && selectedTools.some(tool => tool.name === 'report_execution_plan') ? ['report_execution_plan'] : []),
+            'save_project_files',
+          ] : undefined,
           executeTool: async (toolName, toolArgs, signal) => {
             const eventSessionId = typeof session_id === 'string' && PROJECT_ID_RE.test(session_id) ? session_id : '';
             const eventRequestId = PROJECT_ID_RE.test(requestId) ? requestId : executionId;
