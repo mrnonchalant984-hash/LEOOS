@@ -202,8 +202,8 @@ export class ProjectPreview extends DurableObject {
     const extracted = await unpack.output();
     if (extracted.exitCode !== 0) throw new Error("Project source archive failed path and size validation.");
     const command = "set +e; " + setupCommand(runtime) +
-      "; code=$?; printf '%s' \"$code\" > /tmp/braverton-setup.exit; exit \"$code\"";
-    await container.exec(["bash", "-lc", command], { cwd: "/workspace" });
+      " > /tmp/braverton-setup.log 2>&1; code=$?; printf '%s' \"$code\" > /tmp/braverton-setup.exit; exit \"$code\"";
+    await container.exec(["bash", "-lc", command], { cwd: "/workspace", stdout: "ignore", stderr: "ignore" });
     await this.ctx.storage.put("status", "installing");
     await this.ctx.storage.put("ready_checks", 0);
     await this.ctx.storage.setAlarm(Date.now() + 2500);
@@ -225,7 +225,7 @@ export class ProjectPreview extends DurableObject {
 
   async readLog() {
     try {
-      const process = await this.ctx.container.exec(["bash", "-lc", "tail -c 3000 /tmp/braverton-preview.log 2>/dev/null || true"], { cwd: "/workspace" });
+      const process = await this.ctx.container.exec(["bash", "-lc", "(tail -c 1500 /tmp/braverton-setup.log 2>/dev/null; tail -c 1500 /tmp/braverton-preview.log 2>/dev/null) || true"], { cwd: "/workspace" });
       const output = await process.output();
       return decoder.decode(output.stdout).slice(0, 3000);
     } catch { return ""; }
@@ -235,7 +235,7 @@ export class ProjectPreview extends DurableObject {
     const runtime = await this.ctx.storage.get("runtime");
     const command = serverCommand(runtime);
     const launch = "nohup bash -lc " + shellQuote(command) + " > /tmp/braverton-preview.log 2>&1 </dev/null & echo $! > /tmp/braverton-app.pid";
-    await this.ctx.container.exec(["bash", "-lc", launch], { cwd: "/workspace" });
+    await this.ctx.container.exec(["bash", "-lc", launch], { cwd: "/workspace", stdout: "ignore", stderr: "ignore" });
     await this.ctx.storage.put("status", "starting");
     await this.ctx.storage.put("ready_checks", 0);
     await this.ctx.storage.setAlarm(Date.now() + 2000);
@@ -321,6 +321,11 @@ export class ProjectPreview extends DurableObject {
     const revision = await this.ctx.storage.get("revision");
     const currentStatus = await this.ctx.storage.get("status");
     if (ready && currentStatus !== "ready") await this.ctx.storage.put("status", "ready");
+    if (!ready && currentStatus === "ready") {
+      await this.ctx.storage.put("status", "starting");
+      await this.ctx.storage.put("ready_checks", 0);
+      await this.ctx.storage.setAlarm(Date.now() + 2000);
+    }
     const latestStatus = await this.ctx.storage.get("status");
     const errorCode = await this.ctx.storage.get("error_code");
     const errorDetail = await this.ctx.storage.get("error_detail");
