@@ -52,7 +52,7 @@ export function buildBramConversationContext(
     ...importantUserTurns.slice(-10).map(item => item.index),
     ...olderHistory.slice(-8).map((_, index) => olderHistory.length - Math.min(8, olderHistory.length) + index),
   ]);
-  const older = [...selectedIndices].sort((left, right) => left - right).slice(-SUMMARY_TURNS).map(index => olderHistory[index]);
+  const older = [...selectedIndices].sort((left, right) => left - right).map(index => olderHistory[index]);
   const perTurnBudget = Math.max(240, Math.floor(MAX_BRAM_HISTORY_CONTEXT_CHARS / Math.max(1, older.length)));
   const summaryParts = older.map((turn, index) => {
     const label = turn.role === 'user' ? 'Earlier user requirement' : 'Earlier assistant outcome';
