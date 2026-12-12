@@ -21,6 +21,23 @@ test('long current project briefs remain intact while older conversation is summ
   assert.match(result.summary, /preserve account permissions/);
 });
 
+test('long conversations retain the original brief and important requirements from earlier turns', () => {
+  const history = Array.from({ length: 120 }, (_, index) => ({
+    role: index % 2 ? 'assistant' : 'user',
+    content: index === 0
+      ? 'Original project brief: Build a customer portal with saved accounts and project history.'
+      : index === 10
+        ? 'Important requirement: Never expose customer records across accounts.'
+        : index === 80
+          ? 'Latest requirement: Keep the mobile layout accessible and responsive.'
+          : `Conversation turn ${index} with routine progress notes.`,
+  }));
+  const result = buildBramConversationContext(history, 'Continue the same project.');
+  assert.match(result.summary, /Original project brief/);
+  assert.match(result.summary, /Never expose customer records/);
+  assert.match(result.summary, /mobile layout accessible/);
+});
+
 test('the message limit is explicit and never silently truncates user input', () => {
   const tooLong = 'x'.repeat(MAX_BRAM_MESSAGE_CHARS + 1);
   assert.throws(() => buildBramConversationContext([], tooLong), /current 80,000-character request limit/);
