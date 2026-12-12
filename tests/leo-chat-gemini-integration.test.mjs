@@ -50,10 +50,10 @@ test('Bram autonomously executes explicit research and website-build requests wi
   assert.match(systemPrompt, /A direct request is the instruction to act/);
   assert.match(systemPrompt, /call the registered web_research tool before answering/);
   assert.doesNotMatch(route, /requireWebsiteIntakeTool/);
-  assert.ok(route.includes("buildMode && webProjectRequest && !project_id ? 'save_project_files'"));
+  assert.ok(route.includes("buildMode ? 'save_project_files'"));
   assert.match(route, /requiredToolName: selectedTool\?\.name \|\|/);
   assert.ok(route.includes("webResearchWorkflow ? 'web_research'"));
-  assert.ok(route.includes("buildMode && webProjectRequest && !project_id ? 'save_project_files'"));
+  assert.ok(route.includes("buildMode ? 'save_project_files'"));
   assert.match(route, /REQUEST-SCOPED EXECUTION TOOLS \(authoritative for this turn\)/);
   assert.match(route, /maxToolCalls: selectedTool \? 1 : buildMode \? 10 : 8/);
   assert.match(toolOrchestrator, /if \(options\?\.allowWebResearch\)/);
