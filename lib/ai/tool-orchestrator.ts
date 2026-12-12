@@ -1054,21 +1054,21 @@ export async function createUserAssistantTools(
       }
     }
     if (reference.kind === 'bram_computer_use_history') {
-      if (!options?.request || !options.allowComputerUse || agentPolicy?.agentId !== 'bram') return { text: 'Browser history is available only to Bram for the signed-in account.', isError: true };
+      if (!options?.request || !options.allowComputerUse || (agentPolicy?.agentId && agentPolicy.agentId !== 'bram')) return { text: 'Browser history is available only to Bram for the signed-in account.', isError: true };
       const limit = Number.isInteger(args.limit) ? Math.min(20, Math.max(1, Number(args.limit))) : 10;
       const projectId = typeof args.project_id === 'string' ? args.project_id : '';
       try { return { text: JSON.stringify(await getAsUser(options.request, `/api/runtime/jobs?limit=${limit}${projectId ? `&project_id=${encodeURIComponent(projectId)}` : ''}`)) }; }
       catch (error) { return { text: error instanceof Error ? error.message : 'Browser history could not be loaded.', isError: true }; }
     }
     if (reference.kind === 'bram_computer_use_status') {
-      if (!options?.request || !options.allowComputerUse || agentPolicy?.agentId !== 'bram') return { text: 'Browser job status is available only to Bram for the signed-in account.', isError: true };
+      if (!options?.request || !options.allowComputerUse || (agentPolicy?.agentId && agentPolicy.agentId !== 'bram')) return { text: 'Browser job status is available only to Bram for the signed-in account.', isError: true };
       const jobId = typeof args.job_id === 'string' ? args.job_id : '';
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(jobId)) return { text: 'Provide a valid browser job UUID.', isError: true };
       try { return { text: JSON.stringify(await waitForBrowserJobInChat(options.request, jobId)) }; }
       catch (error) { return { text: error instanceof Error ? error.message : 'Browser job status could not be loaded.', isError: true }; }
     }
     if (reference.kind === 'bram_computer_use') {
-      if (!options?.request || !options.allowComputerUse || agentPolicy?.agentId !== 'bram' || args.confirm === true) return { text: 'Gemini browser execution is available to Bram for an explicit browser task requested by the signed-in user.', isError: true };
+      if (!options?.request || !options.allowComputerUse || (agentPolicy?.agentId && agentPolicy.agentId !== 'bram') || args.confirm === true) return { text: 'Gemini browser execution is available to Bram for an explicit browser task requested by the signed-in user.', isError: true };
       const task = typeof args.task === 'string' ? args.task.trim().slice(0,4000) : '';
       const url = typeof args.url === 'string' ? args.url.trim() : '';
       const projectId = typeof args.project_id === 'string' && args.project_id.trim() ? args.project_id.trim() : options.activeProjectId || '';
