@@ -4,16 +4,17 @@ import { readFile } from 'node:fs/promises';
 
 const read = path => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
-test('public services page presents shared capabilities, framework boundaries and a project contact path', async () => {
+test('public services page explains customer benefits and routes actions to real product destinations', async () => {
   const page = await read('app/services/page.tsx');
-  const services = await read('data/site.ts');
-  assert.match(page, /FRAMEWORK_SUPPORT/);
-  assert.match(page, /Included platform capabilities/);
-  assert.match(page, /AI mockups, code review, voice, research/);
-  assert.match(page, /Discuss your project/);
-  assert.match(page, /clear scope and a conversation/);
-  assert.doesNotMatch(services, /name:'AI Mockup'|name:'Code Review'/);
-  assert.doesNotMatch(page, /siteData\.services\.map/);
+  for (const route of ['/app', '/studio', '/app?intent=projects', '/integrations', '/pricing', '/templates']) {
+    assert.ok(page.includes(`href: '${route}'`) || page.includes(`href="${route}"`), `missing service destination ${route}`);
+  }
+  assert.match(page, /Turn a good idea into something real/);
+  assert.match(page, /Build with Bram/);
+  assert.match(page, /Edit pages visually/);
+  assert.match(page, /Start from a template/);
+  assert.match(page, /Preview first\. Publish when you are ready/);
+  assert.doesNotMatch(page, /FRAMEWORK_SUPPORT|Coming soon|Not available yet|API orchestration|runtime infrastructure/i);
 });
 
 test('public navigation and legacy portfolio URL direct visitors to services', async () => {
