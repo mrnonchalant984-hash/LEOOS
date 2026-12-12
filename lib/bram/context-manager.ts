@@ -7,21 +7,21 @@ const SUMMARY_TURNS = 16;
 
 function normalizeTurn(turn: BramHistoryTurn): BramHistoryTurn | null {
   if ((turn.role !== 'user' && turn.role !== 'assistant') || typeof turn.content !== 'string') return null;
-  const content = turn.content.replace(/\\u0000/g, '').trim();
+  const content = turn.content.replace(/\u0000/g, '').trim();
   return content ? { role: turn.role, content } : null;
 }
 
 function compactOlderTurn(turn: BramHistoryTurn, maxChars: number): string {
-  const content = turn.content.replace(/\\r/g, '').trim();
+  const content = turn.content.replace(/\r/g, '').trim();
   if (content.length <= maxChars) return content;
-  const lines = content.split('\\n').map(line => line.trim()).filter(Boolean);
+  const lines = content.split('\n').map(line => line.trim()).filter(Boolean);
   const important = lines.filter(line =>
-    /^(?:#{1,6}\\s|[-*]\\s|\\d+[.)]\\s)|\\b(?:must|must not|should|should not|required|requirement|important|never|always|do not|don't|definition of done|acceptance|goal|objective|constraint)\\b/i.test(line),
+    /^(?:#{1,6}\s|[-*]\s|\d+[.)]\s)|\b(?:must|must not|should|should not|required|requirement|important|never|always|do not|don't|definition of done|acceptance|goal|objective|constraint)\b/i.test(line),
   );
   const selected = [...new Set([...important, lines[0] || '', lines.at(-1) || ''])];
-  let summary = selected.join('\\n').slice(0, maxChars);
+  let summary = selected.join('\n').slice(0, maxChars);
   if (!summary) summary = content.slice(0, maxChars);
-  return summary + '\\n[Earlier message compacted; the full conversation remains saved.]';
+  return summary + '\n[Earlier message compacted; the full conversation remains saved.]';
 }
 
 /**
@@ -46,9 +46,9 @@ export function buildBramConversationContext(
   const perTurnBudget = Math.max(240, Math.floor(MAX_BRAM_HISTORY_CONTEXT_CHARS / Math.max(1, older.length)));
   const summaryParts = older.map((turn, index) => {
     const label = turn.role === 'user' ? 'Earlier user requirement' : 'Earlier assistant outcome';
-    return `[${index + 1}] ${label}:\\n${compactOlderTurn(turn, perTurnBudget)}`;
+    return `[${index + 1}] ${label}:\n${compactOlderTurn(turn, perTurnBudget)}`;
   });
-  let summary = summaryParts.join('\\n\\n');
+  let summary = summaryParts.join('\n\n');
   if (summary.length > MAX_BRAM_HISTORY_CONTEXT_CHARS) {
     summary = summary.slice(-MAX_BRAM_HISTORY_CONTEXT_CHARS);
   }
