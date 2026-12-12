@@ -1,0 +1,64 @@
+export type BramHistoryTurn = { role: 'user' | 'assistant'; content: string };
+
+export const MAX_BRAM_MESSAGE_CHARS = 80_000;
+export const MAX_BRAM_HISTORY_CONTEXT_CHARS = 24_000;
+const RECENT_TURNS = 8;
+const SUMMARY_TURNS = 16;
+
+function normalizeTurn(turn: BramHistoryTurn): BramHistoryTurn | null {
+  if ((turn.role !== 'user' && turn.role !== 'assistant') || typeof turn.content !== 'string') return null;
+  const content = turn.content.replace(/\\u0000/g, '').trim();
+  return content ? { role: turn.role, content } : null;
+}
+
+function compactOlderTurn(turn: BramHistoryTurn, maxChars: number): string {
+  const content = turn.content.replace(/\\r/g, '').trim();
+  if (content.length <= maxChars) return content;
+  const lines = content.split('\\n').map(line => line.trim()).filter(Boolean);
+  const important = lines.filter(line =>
+    /^(?:#{1,6}\\s|[-*]\\s|\\d+[.)]\\s)|\\b(?:must|must not|should|should not|required|requirement|important|never|always|do not|don't|definition of done|acceptance|goal|objective|constraint)\\b/i.test(line),
+  );
+  const selected = [...new Set([...important, lines[0] || '', lines.at(-1) || ''])];
+  let summary = selected.join('\\n').slice(0, maxChars);
+  if (!summary) summary = content.slice(0, maxChars);
+  return summary + '\\n[Earlier message compacted; the full conversation remains saved.]';
+}
+
+/**
+ * Keeps the current user instruction intact, carries recent turns verbatim,
+ * and compresses older turns into a bounded context note. This is deterministic
+ * and does not ask a model to invent or reinterpret user requirements.
+ */
+export function buildBramConversationContext(
+  rawHistory: BramHistoryTurn[],
+  currentMessage: string,
+): { summary: string; recent: BramHistoryTurn[]; currentMessage: string } {
+  if (typeof currentMessage !== 'string' || !currentMessage.trim()) {
+    throw new TypeError('A non-empty current message is required.');
+  }
+  if (currentMessage.length > MAX_BRAM_MESSAGE_CHARS) {
+    throw new RangeError(`This message is longer than Braverton's current ${MAX_BRAM_MESSAGE_CHARS.toLocaleString()}-character request limit. Your text has not been processed or shortened.`);
+  }
+
+  const history = rawHistory.map(normalizeTurn).filter((turn): turn is BramHistoryTurn => Boolean(turn));
+  const recent = history.slice(-RECENT_TURNS);
+  const older = history.slice(0, Math.max(0, history.length - RECENT_TURNS)).slice(-SUMMARY_TURNS);
+  const perTurnBudget = Math.max(240, Math.floor(MAX_BRAM_HISTORY_CONTEXT_CHARS / Math.max(1, older.length)));
+  const summaryParts = older.map((turn, index) => {
+    const label = turn.role === 'user' ? 'Earlier user requirement' : 'Earlier assistant outcome';
+    return `[${index + 1}] ${label}:\\n${compactOlderTurn(turn, perTurnBudget)}`;
+  });
+  let summary = summaryParts.join('\\n\\n');
+  if (summary.length > MAX_BRAM_HISTORY_CONTEXT_CHARS) {
+    summary = summary.slice(-MAX_BRAM_HISTORY_CONTEXT_CHARS);
+  }
+  return { summary, recent, currentMessage };
+}
+
+export function getBramProviderErrorMessage(statusCode: number, originalMessage = ''): string {
+  if (statusCode === 429) return 'Bram is temporarily receiving too many requests from the AI provider. Your instruction has not been deliberately shortened. Please wait briefly and continue in this conversation; saved project changes remain subject to Bram’s file-save verification.';
+  if (statusCode === 502 || statusCode === 503 || statusCode === 504) return 'Bram’s AI provider is temporarily unavailable or took too long to respond. The request may be resumable from its saved execution checkpoint. No build is marked complete unless the workspace files are verified.';
+  if (statusCode === 413) return 'This request is larger than the current service limit. The message was not silently shortened. Reduce attached material or split only the source files, while keeping your complete project requirements in the conversation.';
+  if (statusCode === 400 && /context|token|too long|maximum/i.test(originalMessage)) return 'The AI provider rejected the amount of context in this request. Bram preserved the conversation and will not claim the work was completed.';
+  return 'Bram could not complete this request. The conversation remains available; any project changes must be verified before they are treated as saved.';
+}
