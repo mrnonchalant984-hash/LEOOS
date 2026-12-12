@@ -483,7 +483,7 @@ export async function POST(req: NextRequest) {
       (isExplicitBuildIntent(message) || shortBuildContinuation) && !explicitImageIntent) ||
       explicitDeploymentIntent || affirmativeBuildContinuation || projectSaveFollowUp));
     const buildMode = Boolean(ctx && explicitBuildIntent && !customAgent);
-    const reviewRequest = Boolean(ctx && !customAgent && /\b(?:code review|review (?:my |the )?(?:project|code|workspace|repository)|audit (?:my |the )?(?:project|code|workspace|repository)|security review)\b/i.test(message));
+    const reviewRequest = Boolean(ctx && !customAgent && /\b(?:code review|review (?:my |the |this )?(?:project|code|workspace|repository|app|website)|audit (?:my |the |this )?(?:project|code|workspace|repository|app|website)|security (?:review|audit))\b/i.test(message));
     const workspaceMutationIntent = !customAgent && isWorkspaceMutationIntent(message);
     const hasActiveProject = typeof activeProjectId === 'string' && PROJECT_ID_RE.test(activeProjectId);
     // Preview requests are operational workspace actions even when the user says
