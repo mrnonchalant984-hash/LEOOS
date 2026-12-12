@@ -1046,6 +1046,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           allowBuildActions: buildMode,
           allowProjectSave: Boolean(projectSaveFollowUp || (buildMode && requestedProjectType === 'game' && !project_id)),
           allowProjectExecution: buildMode || repairRequest,
+          allowEngineeringWorkflowUpdates: buildMode || repairRequest,
           registerWorkspaceTools: true,
           allowWorkspaceReads: workspaceToolsRequested && hasActiveProject,
           allowWorkspaceWrites: Boolean(workspaceMutationIntent || workspaceEditIntent || selectedElement || buildMode || repairRequest),
