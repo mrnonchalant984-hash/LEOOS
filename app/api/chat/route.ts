@@ -1,5 +1,6 @@
 import { recordAiUsageFinancials } from '@/lib/ai/usage-financials';
 import { captureConversationMemories } from '@/lib/bram/memory-intelligence';
+import { buildBramConversationContext, getBramProviderErrorMessage, MAX_BRAM_MESSAGE_CHARS } from '@/lib/bram/context-manager';
 import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from "next/server";
 import { getLeoSystemPrompt, LEO_PLAN_TERMINOLOGY } from "@/lib/leo-system-prompt";
@@ -254,6 +255,7 @@ export async function POST(req: NextRequest) {
         { error: "Missing session or message" },
         { status: 400 },
       );
+    if (message.length > MAX_BRAM_MESSAGE_CHARS) return NextResponse.json({ error: getBramProviderErrorMessage(413), code: 'message_too_large', max_characters: MAX_BRAM_MESSAGE_CHARS }, { status: 413 });
     if (request_id !== undefined && typeof request_id !== "string") return NextResponse.json({ error: "Invalid request ID." }, { status: 400 });
     if (requestedWorkMode !== undefined && typeof requestedWorkMode !== "boolean") return NextResponse.json({ error: "Work mode must be enabled or disabled explicitly." }, { status: 400 });
     const localContext = requestedLocalContext && typeof requestedLocalContext === 'object' && !Array.isArray(requestedLocalContext) ? requestedLocalContext as Record<string, unknown> : {};
@@ -983,20 +985,19 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
     } else if (explicitBuildIntent && requestedProjectType && projectBuilder && !buildMode) {
       reply = `I can help with a ${requestedProjectType.replaceAll("_", " ")} project. ${projectBuilder.message} I have not created or deployed a project yet.`;
     } else {
-      const recentConversation = history.reduce<ModelMessage[]>((messages, item) => {
-        messages.push({
-          role: item.role === "user" ? "user" : "assistant",
-          content: compactHistoricalMessage(item.role, withDocumentContext(item.content, item.document_asset_ids)),
-        });
-        return messages;
-      }, []);
-      recentConversation.push({ role: "user", content: withDocumentContext(message, documentAssetIds) });
-      const boundedRecentConversation: ModelMessage[] = recentConversation
-        .filter((item: ModelMessage) => item.content.trim())
-        .slice(-8);
+      const conversationContext = buildBramConversationContext(history, message);
+      const recentConversation: ModelMessage[] = conversationContext.recent.map(item => ({
+        role: item.role,
+        content: compactHistoricalMessage(item.role, withDocumentContext(item.content, history.find(turn => turn.role === item.role && turn.content === item.content)?.document_asset_ids)),
+      })).filter(item => item.content.trim());
+      const contextSummary: ModelMessage[] = conversationContext.summary
+        ? [{ role: 'system', content: 'EARLIER CONVERSATION SUMMARY (context only; preserve the user’s original goals and constraints, and prefer the current instruction if anything conflicts):\\n' + conversationContext.summary }]
+        : [];
       const messages: ModelMessage[] = [
         { role: "system", content: system },
-        ...boundedRecentConversation,
+        ...contextSummary,
+        ...recentConversation,
+        { role: "user", content: withDocumentContext(conversationContext.currentMessage, documentAssetIds) },
       ];
       const request = {
         model: selectedModel,
@@ -1391,8 +1392,10 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
       if (error instanceof ModelProviderError) {
         if (checkpointId && ctx) await releaseCheckpoint(false).catch(() => undefined);
         return NextResponse.json({
-          error: "That took a bit too much detail at once—tap Try again or ask me to break it into shorter parts.",
+          error: getBramProviderErrorMessage(error.statusCode, error.message),
+          code: 'bram_provider_error',
           request_id: requestId,
+          resumable: Boolean(checkpointId),
         }, { status: error.statusCode });
       }
       if (checkpointId && ctx) await releaseCheckpoint(false).catch(() => undefined);
