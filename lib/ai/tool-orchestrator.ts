@@ -30,7 +30,7 @@ type RemoteToolReference = {
   accessLevel: 'read' | 'write';
 };
 
-type LocalToolReference = { kind: 'fetch_public_url' } | { kind: 'report_execution_plan' } | { kind: 'run_agent' } | { kind: 'run_specialist_team' } | { kind: 'gmail_list_messages' } | { kind: 'gmail_get_message' } | { kind: 'gmail_send_message' } | { kind: 'list_projects' } | { kind: 'get_project_status' } | { kind: 'get_project_files' } | { kind: 'get_workspace_source_manifest' } | { kind: 'read_workspace_source_file' } | { kind: 'write_workspace_source_file' } | { kind: 'load_skill' } | { kind: 'read_skill_file' } | { kind: 'get_observability_events' } | { kind: 'get_provider_readiness' } | { kind: 'get_model_router_status' } | { kind: 'get_knowledge_cache_status' } | { kind: 'get_build_status' } | { kind: 'create_project_preview' } | { kind: 'get_project_preview_status' } | { kind: 'run_project_operation' } | { kind: 'get_project_operation_status' } | { kind: 'list_engineering_workflows' } | { kind: 'create_engineering_workflow' } | { kind: 'get_engineering_workflow' } | { kind: 'advance_engineering_workflow' } | { kind: 'cancel_engineering_workflow' } | { kind: 'create_project' } | { kind: 'save_website_intake' } | { kind: 'create_website_from_intake' } | { kind: 'save_project_files' } | { kind: 'build_and_deploy_project' } | { kind: 'github_repository_tree' } | { kind: 'github_read_file' } | { kind: 'github_commit_status' } | { kind: 'github_commit_files' } | { kind: 'github_create_repository' } | { kind: 'github_create_branch' } | { kind: 'github_create_file' } | { kind: 'github_compare_refs' } | { kind: 'github_pull_request_details' } | { kind: 'github_pull_request_files' } | { kind: 'github_actions_runs' } | { kind: 'web_research' } | { kind: 'publish_browser_game' } | { kind: 'bram_computer_use' } | { kind: 'bram_computer_use_status' } | { kind: 'bram_computer_use_history' } | { kind: 'get_my_account_billing' } | { kind: 'list_braverton_prices' } | { kind: 'get_platform_status' } | { kind: 'vercel_deployment_status' } | { kind: 'vercel_deployment_logs' } | { kind: 'vercel_project_settings' } | { kind: 'vercel_update_project_settings' } | { kind: 'vercel_promote_deployment' } | { kind: 'vercel_rollback_deployment' } | { kind: 'vercel_create_project' } | { kind: 'vercel_deploy_git_repo' } | { kind: 'vercel_delete_deployment' } | { kind: 'supabase_inspect_schema' } | { kind: 'supabase_list_migrations' } | { kind: 'supabase_apply_migration' } | { kind: 'bram_calendar_list_events' } | { kind: 'bram_calendar_create_event' } | { kind: 'bram_calendar_update_event' } | { kind: 'bram_calendar_delete_event' } | { kind: 'bram_reminder_list' } | { kind: 'bram_reminder_create' } | { kind: 'bram_reminder_cancel' } | { kind: 'get_project_integrations' };
+type LocalToolReference = { kind: 'fetch_public_url' } | { kind: 'report_execution_plan' } | { kind: 'run_agent' } | { kind: 'run_specialist_team' } | { kind: 'gmail_list_messages' } | { kind: 'gmail_get_message' } | { kind: 'gmail_send_message' } | { kind: 'list_projects' } | { kind: 'get_project_status' } | { kind: 'get_project_files' } | { kind: 'get_workspace_source_manifest' } | { kind: 'read_workspace_source_file' } | { kind: 'write_workspace_source_file' } | { kind: 'load_skill' } | { kind: 'read_skill_file' } | { kind: 'get_observability_events' } | { kind: 'get_provider_readiness' } | { kind: 'get_model_router_status' } | { kind: 'get_knowledge_cache_status' } | { kind: 'get_build_status' } | { kind: 'create_project_preview' } | { kind: 'get_project_preview_status' } | { kind: 'run_project_operation' } | { kind: 'get_project_operation_status' } | { kind: 'review_project_source' } | { kind: 'list_engineering_workflows' } | { kind: 'create_engineering_workflow' } | { kind: 'get_engineering_workflow' } | { kind: 'advance_engineering_workflow' } | { kind: 'cancel_engineering_workflow' } | { kind: 'create_project' } | { kind: 'save_website_intake' } | { kind: 'create_website_from_intake' } | { kind: 'save_project_files' } | { kind: 'build_and_deploy_project' } | { kind: 'github_repository_tree' } | { kind: 'github_read_file' } | { kind: 'github_commit_status' } | { kind: 'github_commit_files' } | { kind: 'github_create_repository' } | { kind: 'github_create_branch' } | { kind: 'github_create_file' } | { kind: 'github_compare_refs' } | { kind: 'github_pull_request_details' } | { kind: 'github_pull_request_files' } | { kind: 'github_actions_runs' } | { kind: 'web_research' } | { kind: 'publish_browser_game' } | { kind: 'bram_computer_use' } | { kind: 'bram_computer_use_status' } | { kind: 'bram_computer_use_history' } | { kind: 'get_my_account_billing' } | { kind: 'list_braverton_prices' } | { kind: 'get_platform_status' } | { kind: 'vercel_deployment_status' } | { kind: 'vercel_deployment_logs' } | { kind: 'vercel_project_settings' } | { kind: 'vercel_update_project_settings' } | { kind: 'vercel_promote_deployment' } | { kind: 'vercel_rollback_deployment' } | { kind: 'vercel_create_project' } | { kind: 'vercel_deploy_git_repo' } | { kind: 'vercel_delete_deployment' } | { kind: 'supabase_inspect_schema' } | { kind: 'supabase_list_migrations' } | { kind: 'supabase_apply_migration' } | { kind: 'bram_calendar_list_events' } | { kind: 'bram_calendar_create_event' } | { kind: 'bram_calendar_update_event' } | { kind: 'bram_calendar_delete_event' } | { kind: 'bram_reminder_list' } | { kind: 'bram_reminder_create' } | { kind: 'bram_reminder_cancel' } | { kind: 'get_project_integrations' };
 type ToolReference = RemoteToolReference | LocalToolReference;
 
 function schemaObject(input: unknown, depth = 0): Record<string, unknown> | null {
@@ -91,7 +91,7 @@ async function postAsUser(request: Request, path: string, body: Record<string, u
   } else if (url.pathname === '/api/setup/projects') {
     const { POST } = await import('@/app/api/setup/projects/route');
     response = await POST(internalRequest);
-  } else if (url.pathname === '/api/research') {
+  } else if (url.pathname === '/api/bram/review') {\n    const { POST } = await import('@/app/api/bram/review/route');\n    response = await POST(internalRequest);\n  } else if (url.pathname === '/api/research') {
     const { POST } = await import('@/app/api/research/route');
     response = await POST(internalRequest);
   } else if (url.pathname === '/api/agents/computer-use') {
@@ -206,6 +206,11 @@ const localTools: Array<{ name: string; description: string; inputSchema: Record
     name: 'get_project_status',
     description: 'Read the status and progress of one project owned by this account.',
     inputSchema: { type: 'object', properties: { project_id: { type: 'string', description: 'UUID of the project.' } }, required: ['project_id'], additionalProperties: false },
+  },
+  {
+    name: 'review_project_source',
+    description: 'Run a bounded, read-only Gemini code review over the saved source files of an account-owned project. Returns findings grounded only in supplied files; it does not run tests or modify source.',
+    inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, paths: { type: 'array', maxItems: 20, items: { type: 'string' } }, focus: { type: 'string', maxLength: 1200 } }, required: ['project_id'], additionalProperties: false },
   },
   {
     name: 'get_project_files',
@@ -1307,6 +1312,14 @@ export async function createUserAssistantTools(
       const combined = [...new Map([...(personal || []), ...shared].map(project => [project.id, project])).values()]
         .sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at)).slice(0, limit);
       return { text: JSON.stringify(combined.map(project => ({ ...project, access_scope: project.organization_id ? 'team' : 'personal' }))) };
+    }
+    if (reference.kind === 'review_project_source') {
+      if (!options?.request || !(options.allowProjectExecution || options.allowWorkspaceReads)) return { text: 'Project code review is available only in an authorized build, repair, or workspace-read request.', isError: true };
+      const projectId = typeof args.project_id === 'string' && args.project_id.trim() ? args.project_id.trim() : options.activeProjectId || '';
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId)) return { text: 'Provide the saved project ID before requesting a source review.', isError: true };
+      try {
+        return { text: JSON.stringify(await postAsUser(options.request, '/api/bram/review', { project_id: projectId, paths: args.paths, focus: args.focus })) };
+      } catch (error) { return { text: error instanceof Error ? error.message : 'Project source review failed.', isError: true }; }
     }
     if (reference.kind === 'get_project_status') {
       const projectId = typeof args.project_id === 'string' ? args.project_id : '';
