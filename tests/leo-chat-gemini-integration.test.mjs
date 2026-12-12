@@ -125,6 +125,7 @@ test('main Bram build and repair turns can run detected framework operations and
   assert.match(toolOrchestrator, /agentPolicy\?\.agentId && agentPolicy\.agentId !== 'bram'/);
   assert.match(runtimeRoute, /detectWorkspaceRuntime\(manifest\.files\.map/);
   assert.match(runtimeRoute, /resolveWorkspaceRuntimeOperation/);
+  assert.match(await readFile(new URL('../lib/agents/website-builder.ts', import.meta.url), 'utf8'), /Queue the matching bounded build and test operations/);
   assert.match(runtimeRoute, /detected_runtime: detectedRuntime\.id/);
   assert.match(runtimeAdapter, /framework_build/);
   assert.match(runtimeAdapter, /framework_test/);
