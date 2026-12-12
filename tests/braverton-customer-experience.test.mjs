@@ -42,6 +42,13 @@ test('customer integration errors explain real setup blockers instead of claimin
   assert.match(integrations, /available GitHub sign-in option/);
 });
 
+test('MCP connection errors identify setup blockers without false coming-soon claims', async () => {
+  const manager = await read('components/McpConnectionManager.tsx');
+  assert.doesNotMatch(manager, /This connection is coming soon/);
+  assert.match(manager, /No connection was created/);
+  assert.match(manager, /Secure storage is not configured/);
+});
+
 test('the chat route keeps the complete current instruction and summarizes older conversation', async () => {
   const route = await read('app/api/chat/route.ts');
   assert.match(route, /buildBramConversationContext\(history, message\)/);
