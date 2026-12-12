@@ -24,7 +24,7 @@ const capabilities = [
     benefit: 'Move from a brief to organised project files.',
     href: '/app',
     action: 'Create a project',
-    icon: Layers3,
+    icon: Layers,
   },
   {
     title: 'Design and visuals',
@@ -72,7 +72,7 @@ const capabilities = [
     benefit: 'Review the result before sharing it publicly.',
     href: '/app?intent=projects',
     action: 'View my projects',
-    icon: MonitorPlay,
+    icon: MonitorCheck,
   },
   {
     title: 'Connect the tools you use',
