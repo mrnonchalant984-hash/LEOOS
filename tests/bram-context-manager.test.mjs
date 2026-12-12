@@ -1,0 +1,44 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  buildBramConversationContext,
+  getBramProviderErrorMessage,
+  MAX_BRAM_MESSAGE_CHARS,
+} from '../lib/bram/context-manager.ts';
+
+test('long current project briefs remain intact while older conversation is summarized', () => {
+  const history = Array.from({ length: 20 }, (_, index) => ({
+    role: index % 2 ? 'assistant' : 'user',
+    content: index % 2
+      ? `Earlier assistant result ${index}. The project remains in progress.`
+      : `Earlier user requirement ${index}: The dashboard must preserve account permissions and saved project state.`,
+  }));
+  const current = '# Complete application brief\\n'.repeat(1200);
+  const result = buildBramConversationContext(history, current);
+  assert.equal(result.currentMessage, current);
+  assert.equal(result.recent.length, 8);
+  assert.match(result.summary, /Earlier user requirement/);
+  assert.match(result.summary, /preserve account permissions/);
+});
+
+test('the message limit is explicit and never silently truncates user input', () => {
+  const tooLong = 'x'.repeat(MAX_BRAM_MESSAGE_CHARS + 1);
+  assert.throws(() => buildBramConversationContext([], tooLong), /current 80,000-character request limit/);
+});
+
+test('recent history is retained verbatim and in order', () => {
+  const history = [
+    { role: 'user', content: 'First requirement' },
+    { role: 'assistant', content: 'First response' },
+    { role: 'user', content: 'Second requirement' },
+  ];
+  const result = buildBramConversationContext(history, 'Continue');
+  assert.deepEqual(result.recent, history);
+  assert.equal(result.currentMessage, 'Continue');
+});
+
+test('provider errors explain transient availability and preserve save-verification truth', () => {
+  assert.match(getBramProviderErrorMessage(429), /temporarily receiving too many requests/);
+  assert.match(getBramProviderErrorMessage(503), /No build is marked complete unless the workspace files are verified/);
+  assert.match(getBramProviderErrorMessage(413), /not silently shortened/);
+});
