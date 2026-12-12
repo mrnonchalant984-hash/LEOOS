@@ -5,6 +5,7 @@ import {
   createEngineeringWorkflow,
   canRetryStage,
   getRunnableWorkflowStages,
+  getStageDependencies,
   MAX_CONCURRENT_WORKFLOW_STAGES,
   isWorkflowStageRunnable,
   deriveWorkflowStatus,
@@ -314,6 +315,10 @@ export function serializeWorkflow(workflow: EngineeringWorkflow) {
       maxConcurrentStages: MAX_CONCURRENT_WORKFLOW_STAGES,
       runningStages,
       runnableStages,
+      stageDependencies: workflow.stages.filter((stage) => stage.applicable).map((stage) => ({
+        id: stage.id,
+        dependsOn: getStageDependencies(stage.id, workflow.stages),
+      })),
     },
   };
 }
