@@ -489,6 +489,8 @@ export async function generateTextWithTools(
       while (continuationFinishReason === 'MAX_TOKENS' && continuationCount < 3 && !request.signal?.aborted) {
         continuationCount += 1;
         contents.push({ role: 'user', parts: [{ text: 'Continue the answer from exactly where it stopped. Do not repeat earlier content. Preserve all requirements and finish the remaining work.' }] });
+        executionState.conversation = contents;
+        await persistCheckpoint('response_continuation_requested');
         const continuation = await withProviderError('google', resolved.model, () => client.models.generateContent({
           model: resolved.model,
           contents,
@@ -500,6 +502,8 @@ export async function generateTextWithTools(
         const continuationText = (continuation.text || continuationContent?.parts?.filter(part => typeof part.text === 'string').map(part => part.text || '').join('') || '').trim();
         if (continuationText) continuationParts.push(continuationText);
         if (continuationContent) contents.push(continuationContent);
+        executionState.conversation = contents;
+        await persistCheckpoint('response_continuation_received');
         continuationFinishReason = continuationCandidate?.finishReason;
       }
       finalText = continuationParts.join('\n\n').trim();
