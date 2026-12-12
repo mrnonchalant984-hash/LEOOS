@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Braverton — AI Software Creation & Developer Workspace',
+    title: 'Braverton — Build Websites and Apps with AI',
     description: 'Turn your idea into a website or app with Bram. Plan your project, create it, review your work and publish through supported services.',
     images: [SOCIAL_IMAGE_PATH],
   },
