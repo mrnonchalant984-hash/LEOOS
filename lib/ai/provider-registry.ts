@@ -307,7 +307,7 @@ async function generateGroqTextWithTools(
   }
   const missingRequiredTool = requiredToolNames.find(name => !executionState.toolResults.some(result => result.tool_name === name && result.success));
   if (missingRequiredTool) {
-    throw new ModelProviderError('The selected tool was not called successfully. Retry or choose another approved tool.', 502);
+    throw new ModelProviderError(`The required project step ${missingRequiredTool} was not completed successfully.`, 422);
   }
   if (!finalText && executionState.toolResults.length) {
     if (!consumeProviderCall(executionState, 8)) throw new ModelProviderError('Bram preserved completed tool results but reached its provider-continuation limit.', 503);
