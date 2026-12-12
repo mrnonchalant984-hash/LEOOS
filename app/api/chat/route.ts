@@ -1115,6 +1115,10 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           ...(selectedTool ? [selectedTool] : [...agentTools]).filter(tool => !(needsTeamClarification && blockedTeamToolNames.has(tool.name))),
           imageGenerationTool,
         ];
+        if (buildMode) {
+          const saveProjectFilesTool = available.tools.find(tool => tool.name === 'save_project_files');
+          if (saveProjectFilesTool && !selectedTools.some(tool => tool.name === 'save_project_files')) selectedTools.unshift(saveProjectFilesTool);
+        }
         if (requestedWorkMode) {
           const planTool = available.tools.find(tool => tool.name === 'report_execution_plan');
           if (planTool && !selectedTools.some(tool => tool.name === 'report_execution_plan')) selectedTools.unshift(planTool);
