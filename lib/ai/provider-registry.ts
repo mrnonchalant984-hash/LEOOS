@@ -472,7 +472,7 @@ export async function generateTextWithTools(
           ...(request.signal ? { abortSignal: request.signal } : {}),
           ...(system ? { systemInstruction: system } : {}),
           tools: [{ functionDeclarations: definitions }],
-          ...(request.requiredToolName ? { toolConfig: { functionCallingConfig: { mode: FunctionCallingConfigMode.ANY, allowedFunctionNames: [request.requiredToolName] } } } : {}),
+          ...(nextRequiredToolName() ? { toolConfig: { functionCallingConfig: { mode: FunctionCallingConfigMode.ANY, allowedFunctionNames: [nextRequiredToolName()!] } } } : {}),
         },
       }), request.signal);
     }
