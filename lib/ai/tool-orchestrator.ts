@@ -470,7 +470,7 @@ export async function createUserAssistantTools(
         'create_project', 'build_and_deploy_project', 'deploy_project', 'create_project_preview', 'get_project_preview_status',
         'list_engineering_workflows', 'create_engineering_workflow', 'get_engineering_workflow',
         'advance_engineering_workflow', 'cancel_engineering_workflow',
-      ].includes(tool.name)) {
+      ].includes(tool.name) && !(options?.allowProjectExecution && ['run_project_operation', 'get_project_operation_status'].includes(tool.name))) {
         continue;
       }
       tools.push(tool as AssistantTool);
