@@ -1,29 +1,39 @@
 # Braverton
 
-> Braverton is an AI-assisted software creation platform built by Leonard Udoh. It gives developers and creators a workspace to plan, build, test, and deploy websites, web apps, and software — from idea to production.
+> Braverton helps people turn ideas into websites, apps and digital products with AI. Describe what you want to make, work with Bram to shape and build your project, review the available results, and publish through supported services when you are ready.
 
 ## What Braverton does
 
-- **Bram**: An AI assistant that turns plain-language descriptions into structured build plans and coordinates development
-- **Braverton OS**: An AI workspace combining project management, agent assistance, and deployment
-- **BraverCode**: A developer tool and VS Code extension for AI-assisted coding
-- **Services**: Professional services including AI Mockups, Code Reviews, and custom software builds
-- **Integrations**: Vercel, Supabase, GitHub, Google Gemini, Paystack
+- **Bram**: An AI building partner that helps you understand an idea, make a plan, create and improve a project, and explain what has actually been completed.
+- **Braverton workspace**: A place to keep projects, files, decisions and improvements together.
+- **Website and app creation**: Build and refine websites and applications in a real project workspace.
+- **Creative tools**: Explore visual ideas and create supporting assets with the tools available on your plan.
+- **Project review**: Review source files and run supported checks. Results are reported only when the relevant check has actually run.
+- **Connections**: Connect supported services such as GitHub and Vercel when your project needs them. Some platform services are managed by Braverton and are not customer connections.
 
 ## Who it is for
 
-Developers, indie builders, and businesses in Nigeria and Africa who want to go from idea to working software.
+Founders, entrepreneurs, creators, freelancers, businesses, beginners and software professionals who want to move from an idea to a useful digital product. You can describe your goal in everyday language; advanced controls remain available when you need them.
+
+## Important product boundaries
+
+- A saved project, a working preview, a successful test and a published website are separate milestones.
+- Preview, testing and publishing support depends on project type and connected services.
+- A website is not described as published until the hosting provider confirms a real live URL.
+- External accounts and credentials must be connected by the account owner when required.
 
 ## Key pages
 
 - Homepage: https://leoos-omega.vercel.app/
 - Services: https://leoos-omega.vercel.app/services
 - Pricing: https://leoos-omega.vercel.app/pricing
-- Bram AI: https://leoos-omega.vercel.app/coda
-- Developer docs: https://leoos-omega.vercel.app/docs
+- Bram: https://leoos-omega.vercel.app/coda
+- Projects: https://leoos-omega.vercel.app/projects
+- Integrations: https://leoos-omega.vercel.app/integrations
 - About: https://leoos-omega.vercel.app/about
 - Contact: https://leoos-omega.vercel.app/contact
+- Developer documentation: https://leoos-omega.vercel.app/docs
 
 ## Founder
 
-Leonard Udoh — developer, founder, building Braverton in public.
+Leonard Udoh — founder of Braverton.
