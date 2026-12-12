@@ -43,4 +43,6 @@ test('archive-backed edits require the exact path and a verified revision', () =
 test('chat completion guard consumes the structured persistence verifier', () => {
   const route = fs.readFileSync(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
   assert.match(route, /isVerifiedWorkspacePersistence\(result\.tool_name, result\.result\)/);
+  assert.match(route, /requiredToolName: buildMode && !requestedWorkMode/);
+  assert.match(route, /'save_project_files' : undefined/);
 });
