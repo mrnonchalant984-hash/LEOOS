@@ -42,6 +42,17 @@ test('the chat route keeps the complete current instruction and summarizes older
   assert.doesNotMatch(route, /That took a bit too much detail at once/);
 });
 
+test('Bram enforces planning before source persistence and resumes the next required tool', async () => {
+  const route = await read('app/api/chat/route.ts');
+  const provider = await read('lib/ai/provider-registry.ts');
+  assert.match(route, /requiredToolSequence: buildMode/);
+  assert.match(route, /report_execution_plan/);
+  assert.match(route, /save_project_files/);
+  assert.match(provider, /request\.requiredToolSequence/);
+  assert.match(provider, /nextRequiredToolName\(\)/);
+  assert.match(provider, /missingRequiredTool/);
+});
+
 test('Gemini output continuation is bounded and does not replay tools', async () => {
   const provider = await read('lib/ai/provider-registry.ts');
   assert.match(provider, /while \(continuationFinishReason === 'MAX_TOKENS' && continuationCount < 3/);
