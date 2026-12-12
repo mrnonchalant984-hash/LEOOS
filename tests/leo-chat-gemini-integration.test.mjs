@@ -127,6 +127,7 @@ test('main Bram build and repair turns can run detected framework operations and
   assert.match(runtimeRoute, /detectWorkspaceRuntime\(manifest\.files\.map/);
   assert.match(runtimeRoute, /resolveWorkspaceRuntimeOperation/);
   assert.match(websiteBuilder, /Queue the matching bounded build and test operations/);
+  assert.match(websiteBuilder, /review_project_source for a bounded read-only source audit/);
   assert.match(runtimeRoute, /detected_runtime: detectedRuntime\.id/);
   assert.match(runtimeAdapter, /framework_build/);
   assert.match(runtimeAdapter, /framework_test/);
