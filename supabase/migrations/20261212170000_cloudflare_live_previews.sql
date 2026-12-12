@@ -6,7 +6,7 @@ create table if not exists public.cloudflare_live_previews (
   revision bigint not null check (revision >= 1),
   preview_url text not null,
   preview_token_hash text not null,
-  status text not null default 'queued' check (status in ('queued','installing','starting','ready','failed','stopped')),
+  status text not null default 'queued' check (status in ('queued','preparing','installing','starting','ready','failed','stopped')),
   error_code text,
   source_file_count integer not null default 0 check (source_file_count between 0 and 250),
   source_total_bytes bigint not null default 0 check (source_total_bytes between 0 and 8388608),
