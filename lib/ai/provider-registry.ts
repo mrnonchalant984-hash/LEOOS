@@ -481,19 +481,31 @@ export async function generateTextWithTools(
     const calls = parts.filter(part => part.functionCall).map(part => part.functionCall!).filter(call => typeof call.name === 'string');
 
     if (candidate?.finishReason === 'MAX_TOKENS' && !calls.length) {
-      if (continuationRetried || request.signal?.aborted) {
-        throw new ModelProviderError('The response needs to be shortened before it can be completed.', 502);
-      }
-      continuationRetried = true;
+      if (request.signal?.aborted) throw new ModelProviderError('The response was interrupted before it could continue.', 504);
+      const continuationParts = [text].filter(Boolean);
       if (content) contents.push(content);
-      const continuation = await withProviderError('google', resolved.model, () => client.models.generateContent({
-        model: resolved.model,
-        contents: [...contents, { role: 'user', parts: [{ text: 'Continue the answer from exactly where it stopped. Do not repeat earlier content. Keep the response concise and complete.' }] }],
-        config: { maxOutputTokens: Math.min(maxOutputTokens, 4096), temperature: 0.2, ...(request.signal ? { abortSignal: request.signal } : {}), ...(system ? { systemInstruction: system } : {}) },
-      }), request.signal);
-      addUsage(continuation);
-      const continuationText = (continuation.text || continuation.candidates?.[0]?.content?.parts?.filter(part => typeof part.text === 'string').map(part => part.text || '').join('') || '').trim();
-      finalText = [text, continuationText].filter(Boolean).join('\n\n').trim();
+      let continuationFinishReason: string | undefined = candidate.finishReason;
+      let continuationCount = 0;
+      while (continuationFinishReason === 'MAX_TOKENS' && continuationCount < 3 && !request.signal?.aborted) {
+        continuationCount += 1;
+        contents.push({ role: 'user', parts: [{ text: 'Continue the answer from exactly where it stopped. Do not repeat earlier content. Preserve all requirements and finish the remaining work.' }] });
+        const continuation = await withProviderError('google', resolved.model, () => client.models.generateContent({
+          model: resolved.model,
+          contents,
+          config: { maxOutputTokens: Math.min(maxOutputTokens, 4096), temperature: 0.2, ...(request.signal ? { abortSignal: request.signal } : {}), ...(system ? { systemInstruction: system } : {}) },
+        }), request.signal);
+        addUsage(continuation);
+        const continuationCandidate = continuation.candidates?.[0];
+        const continuationContent = continuationCandidate?.content;
+        const continuationText = (continuation.text || continuationContent?.parts?.filter(part => typeof part.text === 'string').map(part => part.text || '').join('') || '').trim();
+        if (continuationText) continuationParts.push(continuationText);
+        if (continuationContent) contents.push(continuationContent);
+        continuationFinishReason = continuationCandidate?.finishReason;
+      }
+      finalText = continuationParts.join('\\n\\n').trim();
+      if (continuationFinishReason === 'MAX_TOKENS') {
+        finalText += '\\n\\nI have reached the response-length boundary. The work and results recorded so far are preserved; the remaining response has not been marked complete.';
+      }
       break;
     }
     if (!calls.length) {
