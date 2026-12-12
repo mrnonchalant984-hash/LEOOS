@@ -1,0 +1,35 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "braverton-non-node-live-preview",
+  "main": "src/index.mjs",
+  "compatibility_date": "2026-12-12",
+  "compatibility_flags": ["enable_ctx_exports"],
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  "containers": [
+    {
+      "class_name": "ProjectPreview",
+      "scheduling_policy": "durable_object",
+      "images": {
+        "python": { "dockerfile": "./Dockerfile.python", "build_context": "." },
+        "php": { "dockerfile": "./Dockerfile.php", "build_context": "." },
+        "java": { "dockerfile": "./Dockerfile.java", "build_context": "." },
+        "dotnet": { "dockerfile": "./Dockerfile.dotnet", "build_context": "." },
+        "go": { "dockerfile": "./Dockerfile.go", "build_context": "." },
+        "rust": { "dockerfile": "./Dockerfile.rust", "build_context": "." }
+      },
+      "observability": { "enabled": true }
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      { "name": "PROJECT_PREVIEWS", "class_name": "ProjectPreview" }
+    ]
+  },
+  "exports": {
+    "ProjectPreview": { "type": "durable-object", "storage": "sqlite" }
+  },
+  "r2_buckets": [
+    { "binding": "PROJECT_SOURCES", "bucket_name": "braverton-live-preview-sources" }
+  ]
+}
