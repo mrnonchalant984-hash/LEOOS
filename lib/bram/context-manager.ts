@@ -45,7 +45,7 @@ export function buildBramConversationContext(
   const olderHistory = history.slice(0, Math.max(0, history.length - RECENT_TURNS));
   const priority = olderHistory.map((turn, index) => ({ turn, index })).filter(({ turn, index }) =>
     index < 2 || index >= olderHistory.length - 12 ||
-    (turn.role === 'user' && /\\b(must|must not|required|requirement|important|never|always|goal|objective|definition of done|acceptance|project brief|build specification)\\b/i.test(turn.content)),
+    (turn.role === 'user' && /\b(must|must not|required|requirement|important|never|always|goal|objective|definition of done|acceptance|project brief|build specification)\b/i.test(turn.content)),
   );
   const selected = priority.length <= SUMMARY_TURNS
     ? priority
