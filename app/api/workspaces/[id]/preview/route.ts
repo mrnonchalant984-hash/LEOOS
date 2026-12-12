@@ -5,6 +5,7 @@ import { getEffectiveUserPlan, planAllows } from '@/lib/plan-access';
 import { getProjectAccess } from '@/lib/project-access';
 import { downloadWorkspaceArchive, mergeWorkspaceFiles, WorkspaceSourceError } from '@/lib/workspace-source';
 import { getCloudflarePreviewConfig } from '@/lib/cloudflare-preview/config';
+import { detectLivePreviewRuntime } from '@/lib/cloudflare-preview/live-runtime';
 import {
   MAX_CLOUDFLARE_PREVIEW_FILE_BYTES,
   MAX_CLOUDFLARE_PREVIEW_FILES,
@@ -38,7 +39,7 @@ async function resolvePreviewSource(userId: string, projectId: string, fallback:
       if (!path || path.split('/').some(part => !part || part.startsWith('.') || part === '..')) continue;
       const fileName = path.slice(path.lastIndexOf('/') + 1);
       const extension = fileName.slice(fileName.lastIndexOf('.')).toLowerCase();
-      if (!new Set(['.css','.scss','.sass','.html','.js','.jsx','.ts','.tsx','.mjs','.cjs','.json','.md','.mdx','.svg','.txt','.xml','.webmanifest','.yaml','.yml','.toml']).has(extension)) continue;
+      if (!new Set(['.css','.scss','.sass','.html','.js','.jsx','.ts','.tsx','.mjs','.cjs','.json','.md','.mdx','.svg','.txt','.xml','.webmanifest','.yaml','.yml','.toml','.py','.php','.java','.cs','.go','.rs','.sh','.sql','.properties','.gradle','.kts','.mod','.sum','.csproj','.sln','.ini','.conf','.lock']).has(extension) && fileName.toLowerCase() !== 'artisan') continue;
       const bytes = await entry.async('nodebuffer');
       if (bytes.includes(0)) continue;
       files[path] = bytes.toString('utf8');
@@ -85,6 +86,12 @@ export async function GET(req: NextRequest, { params }: RouteContext) {
   if (!UUID_PATTERN.test(id)) return NextResponse.json({ error: 'Workspace ID is invalid.' }, { status: 400 });
   const access = await getProjectAccess(context.user.id, context.profile, id, 'read');
   if (!access) return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
+  const { data: livePreview } = await adminSupabase().from('cloudflare_live_previews')
+    .select('id').eq('project_id', id).eq('owner_id', context.user.id).maybeSingle();
+  if (livePreview) {
+    const { GET: getLivePreview } = await import('../live-preview/route');
+    return getLivePreview(req, { params });
+  }
   const { data: preview, error } = await adminSupabase().from('cloudflare_preview_jobs')
     .select('id,status,branch_name,deployment_url,error_code,created_at,completed_at')
     .eq('project_id', id)
@@ -125,6 +132,14 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
   let previewSource: unknown;
   try { previewSource = await resolvePreviewSource(context.user.id, id, project.files); }
   catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : 'Workspace source could not be loaded for preview.' }, { status: error instanceof WorkspaceSourceError ? error.status : 503 }); }
+  const liveRuntime = previewSource && typeof previewSource === 'object'
+    ? detectLivePreviewRuntime(Object.keys(previewSource as Record<string, unknown>))
+    : null;
+  if (liveRuntime) {
+    const { POST: createLivePreview } = await import('../live-preview/route');
+    return createLivePreview(req, { params });
+  }
+
   const scaffold = ensureNextJsPreviewScaffold(previewSource);
   if (Object.keys(scaffold.addedFiles).length) {
     try { await mergeWorkspaceFiles(context.user.id, id, scaffold.addedFiles); }
