@@ -74,3 +74,36 @@ test('browser history lists only the signed-in user’s runs and signs private s
   assert.match(orchestrator, /\/api\/runtime\/jobs\?limit=/);
   assert.match(orchestrator, /project_id: \{ type: 'string', description: 'Optional project UUID to scope history\.' \}/);
 });
+
+
+test('browser navigation approvals are owner-scoped and can be resumed by the waiting runner', async () => {
+  const route = await read('app/api/agents/computer-use/route.ts');
+  const approval = await read('app/api/internal/runtime/approval/route.ts');
+  const runtime = await read('scripts/browser-computer-use.mjs');
+  const workflow = await read('.github/workflows/workspace-runtime.yml');
+  const orchestrator = await read('lib/ai/tool-orchestrator.ts');
+  assert.match(route, /approval_request/);
+  assert.match(route, /eq\('owner_id', ctx\.user\.id\)/);
+  assert.match(route, /eq\('status', 'running'\)/);
+  assert.match(route, /confirm !== true/);
+  assert.match(approval, /timingSafeEqual/);
+  assert.match(approval, /mode === 'request'/);
+  assert.match(approval, /mode === 'poll'/);
+  assert.match(runtime, /requestNavigationApproval/);
+  assert.match(runtime, /approval_status/);
+  assert.match(runtime, /hosts\.add\(next\.hostname\.toLowerCase\(\)\)/);
+  assert.match(workflow, /JOB_ID: \$\{\{ inputs\.job_id \}\}/);
+  assert.match(workflow, /USER_ID: \$\{\{ inputs\.user_id \}\}/);
+  assert.match(orchestrator, /bram_computer_use_approve/);
+  assert.match(orchestrator, /putAsUser/);
+});
+
+test('browser approval cannot authorize consequential browser actions', async () => {
+  const route = await read('app/api/agents/computer-use/route.ts');
+  const runtime = await read('scripts/browser-computer-use.mjs');
+  const orchestrator = await read('lib/ai/tool-orchestrator.ts');
+  assert.match(runtime, /Sensitive actions are blocked rather than executed/);
+  assert.match(runtime, /blocked_for_approval/);
+  assert.match(orchestrator, /does not authorize logins, credential entry, form submission, purchases, payments, deletion, publishing/);
+  assert.match(route, /pending\.type !== 'navigation'/);
+});
