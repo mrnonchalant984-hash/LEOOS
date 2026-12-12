@@ -992,7 +992,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         content: compactHistoricalMessage(item.role, withDocumentContext(item.content, recentSourceHistory[index]?.document_asset_ids)),
       })).filter(item => item.content.trim());
       const contextSummary: ModelMessage[] = conversationContext.summary
-        ? [{ role: 'system', content: 'EARLIER CONVERSATION SUMMARY (context only; preserve the user’s original goals and constraints, and prefer the current instruction if anything conflicts):\\n' + conversationContext.summary }]
+        ? [{ role: 'system', content: 'EARLIER CONVERSATION SUMMARY (context only; preserve the user’s original goals and constraints, and prefer the current instruction if anything conflicts):\n' + conversationContext.summary }]
         : [];
       const messages: ModelMessage[] = [
         { role: "system", content: system },
