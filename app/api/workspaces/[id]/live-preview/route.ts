@@ -73,10 +73,11 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
     if (!sanitized.ok) return NextResponse.json({ error: sanitized.error }, { status: sanitized.status });
     const { data: sourceRecord, error: sourceError } = await db.from('project_workspace_sources')
       .select('revision').eq('project_id', id).eq('user_id', auth.user.id).maybeSingle();
-    if (sourceError || !sourceRecord || !Number.isSafeInteger(sourceRecord.revision) || sourceRecord.revision < 1) {
+    const sourceRevision = Number(sourceRecord?.revision);
+    if (sourceError || !sourceRecord || !Number.isSafeInteger(sourceRevision) || sourceRevision < 1) {
       return NextResponse.json({ error: 'A persisted workspace source revision is required before starting a live preview.' }, { status: 409 });
     }
-    const revision = Number(sourceRecord.revision);
+    const revision = sourceRevision;
     const token = randomBytes(24).toString('base64url');
     const workerOrigin = new URL(config.workerUrl).origin;
     const expectedPreviewUrl = workerOrigin + '/p/' + id + '/' + token + '/';
