@@ -13,7 +13,7 @@ test('long current project briefs remain intact while older conversation is summ
       ? `Earlier assistant result ${index}. The project remains in progress.`
       : `Earlier user requirement ${index}: The dashboard must preserve account permissions and saved project state.`,
   }));
-  const current = '# Complete application brief\\n'.repeat(1200);
+  const current = '# Complete application brief\n'.repeat(1200);
   const result = buildBramConversationContext(history, current);
   assert.equal(result.currentMessage, current);
   assert.equal(result.recent.length, 8);
