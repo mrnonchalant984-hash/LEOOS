@@ -25,7 +25,10 @@ export async function POST(req: NextRequest, { params }: Context) {
     const manifest = await getWorkspaceManifest(auth.user.id, id);
     if (!manifest.files.length) return NextResponse.json({ error: 'Upload project source files before running a workspace operation.' }, { status: 409 });
     const detectedRuntime = detectWorkspaceRuntime(manifest.files.map((file) => file.path));
-    const operation = resolveWorkspaceRuntimeOperation(detectedRuntime.id, body.operation as 'install' | 'test' | 'typecheck' | 'lint' | 'build');
+    const directOperations = new Set(['inspect', 'framework_build', 'framework_test', 'framework_check', 'git_status', 'git_diff']);
+    const operation = directOperations.has(body.operation)
+      ? { supported: true, operation: body.operation }
+      : resolveWorkspaceRuntimeOperation(detectedRuntime.id, body.operation as 'install' | 'test' | 'typecheck' | 'lint' | 'build');
     if (!operation.supported) {
       return NextResponse.json({
         error: operation.reason || 'This operation is not supported by the detected project runtime.',
