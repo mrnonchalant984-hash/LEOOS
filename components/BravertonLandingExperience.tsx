@@ -85,6 +85,7 @@ function frameworkBadge(mode: string) {
 
 export default function BravertonLandingExperience() {
   const [prompt, setPrompt] = useState("");
+  const [promptHandoffError, setPromptHandoffError] = useState("");
   const [projectMode, setProjectMode] = useState("Web App");
   const [activeFrameworkCategory, setActiveFrameworkCategory] = useState("Web");
   const socialProofLabel = "5,000+ builders";
@@ -93,11 +94,15 @@ export default function BravertonLandingExperience() {
 
   function openWorkspaceWithPrompt(value: string) {
     const brief = value.trim();
-    if (brief) {
-      try { window.sessionStorage.setItem("braverton:initial-prompt", brief); }
-      catch { /* The workspace remains available if browser storage is disabled. */ }
+    setPromptHandoffError("");
+    if (!brief) { router.push("/app"); return; }
+    try {
+      window.sessionStorage.setItem("braverton:initial-prompt", brief);
+      router.push("/app");
+    } catch {
+      if (brief.length <= 4000) router.push("/app?prompt=" + encodeURIComponent(brief));
+      else setPromptHandoffError("Your browser blocked temporary storage, so the full brief could not be transferred. Your text is still here; allow site storage and try again.");
     }
-    router.push("/app");
   }
 
   function start(event: FormEvent<HTMLFormElement>) {
@@ -154,7 +159,7 @@ export default function BravertonLandingExperience() {
             <p className="mx-auto mt-6 max-w-2xl text-sm leading-7 text-slate-300/85 sm:text-base sm:leading-8">From your first idea to a project you can shape, review and share—with Bram guiding the way.</p>
             <form onSubmit={start} className="mt-9 w-full max-w-4xl rounded-[26px] border border-white/15 bg-[#10172a]/80 p-3 text-left shadow-[0_25px_100px_rgba(0,0,0,.38)] backdrop-blur-2xl transition focus-within:border-cyan-200/40 focus-within:shadow-[0_25px_100px_rgba(34,211,238,.09)]">
               <label htmlFor="braverton-idea" className="sr-only">Describe what you want to build</label>
-              <textarea id="braverton-idea" value={prompt} onChange={event => setPrompt(event.target.value)} rows={3} maxLength={80000} placeholder="Describe what you want to build… (large project briefs welcome)" className="min-h-[72px] w-full resize-y bg-transparent px-4 py-3 text-sm leading-6 text-white outline-none placeholder:text-slate-500 focus-visible:outline-none" />
+              <textarea id="braverton-idea" value={prompt} onChange={event => { setPrompt(event.target.value); setPromptHandoffError(""); }} rows={3} maxLength={80000} placeholder="Describe what you want to build… (large project briefs welcome)" className="min-h-[72px] w-full resize-y bg-transparent px-4 py-3 text-sm leading-6 text-white outline-none placeholder:text-slate-500 focus-visible:outline-none" />
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 px-1 pt-3">
                 <button type="button" onClick={() => router.push("/app")} aria-label="Open workspace to attach files" title="Open workspace to attach files" className="grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/[.05] text-slate-300 transition hover:border-cyan-200/40 hover:bg-cyan-200/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"><Plus size={18} /></button>
                 <div className="ml-auto flex items-center gap-2">
@@ -167,6 +172,7 @@ export default function BravertonLandingExperience() {
               </div>
             </form>
             <p className="mt-3 text-[10px] text-slate-500">Preview, build checks and production deployment remain separate steps.</p>
+            {promptHandoffError && <p role="alert" className="mt-3 rounded-xl border border-amber-300/20 bg-amber-300/5 px-3 py-2 text-xs text-amber-100">{promptHandoffError}</p>}
             <div className="mt-10 w-full max-w-5xl">
               <div className="mb-4 flex items-center justify-center gap-3 text-xs font-semibold text-slate-300"><span className="h-px flex-1 bg-white/10" /><span>Pick a template to start from</span><span className="h-px flex-1 bg-white/10" /></div>
               <div className="grid gap-3 text-left sm:grid-cols-3">
