@@ -159,7 +159,7 @@ export function overallProgress(stages: WorkflowStageRecord[]): {
   const blocked = applicable.filter((stage) => stage.status === 'BLOCKED').map((stage) => stage.id);
   const failed = applicable.filter((stage) => stage.status === 'FAILED').map((stage) => stage.id);
   const running = applicable.find((stage) => stage.status === 'RUNNING' || stage.status === 'WAITING_FOR_USER');
-  const nextPending = applicable.find((stage) => stage.status === 'PENDING');
+  const nextPending = getRunnableWorkflowStages(stages).find((stage) => stage.status === 'PENDING');
   const percent = applicable.length === 0 ? 0 : Math.round((completed / applicable.length) * 100);
   let nextAction: string | null = null;
   if (failed.length) nextAction = `Resolve failed stage ${failed[0]} before continuing.`;
@@ -171,6 +171,56 @@ export function overallProgress(stages: WorkflowStageRecord[]): {
 }
 
 const DESTRUCTIVE_STAGES = new Set<WorkflowStageId>(['MIGRATION_EXECUTION', 'DEPLOYMENT']);
+
+const STAGE_DEPENDENCIES: Partial<Record<WorkflowStageId, WorkflowStageId[]>> = {
+  REQUIREMENTS_DISCOVERY: ['REQUEST_RECEIVED'],
+  REPOSITORY_INSPECTION: ['REQUEST_RECEIVED'],
+  PROJECT_STRATEGY: ['REQUIREMENTS_DISCOVERY', 'REPOSITORY_INSPECTION'],
+  USER_APPROVAL_WHEN_REQUIRED: ['PROJECT_STRATEGY'],
+  IMPLEMENTATION_PLANNING: ['PROJECT_STRATEGY', 'USER_APPROVAL_WHEN_REQUIRED'],
+  CHECKPOINT_CREATED: ['IMPLEMENTATION_PLANNING'],
+  CODE_IMPLEMENTATION: ['CHECKPOINT_CREATED'],
+  STATIC_VALIDATION: ['CODE_IMPLEMENTATION'],
+  ENVIRONMENT_CONFIGURATION: ['STATIC_VALIDATION'],
+  INTEGRATION_VALIDATION: ['STATIC_VALIDATION', 'ENVIRONMENT_CONFIGURATION'],
+  DATABASE_VALIDATION: ['STATIC_VALIDATION', 'ENVIRONMENT_CONFIGURATION'],
+  MIGRATION_EXECUTION: ['DATABASE_VALIDATION', 'ENVIRONMENT_CONFIGURATION'],
+  AUTOMATED_TESTING: ['STATIC_VALIDATION', 'ENVIRONMENT_CONFIGURATION', 'INTEGRATION_VALIDATION', 'DATABASE_VALIDATION', 'MIGRATION_EXECUTION'],
+  PRODUCTION_BUILD: ['AUTOMATED_TESTING'],
+  DEPLOYMENT: ['PRODUCTION_BUILD'],
+  POST_DEPLOYMENT_VERIFICATION: ['DEPLOYMENT'],
+};
+
+export const MAX_CONCURRENT_WORKFLOW_STAGES = 3;
+
+/** Resolve dependencies against the stages actually applicable to this workflow. */
+export function getStageDependencies(stageId: WorkflowStageId, stages: WorkflowStageRecord[]): WorkflowStageId[] {
+  const applicable = new Set(stages.filter((stage) => stage.applicable).map((stage) => stage.id));
+  if (stageId === 'COMPLETION_REPORT') {
+    return [...applicable].filter((id) => id !== stageId);
+  }
+  return (STAGE_DEPENDENCIES[stageId] || []).filter((dependency) => applicable.has(dependency));
+}
+
+export function areStageDependenciesComplete(stageId: WorkflowStageId, stages: WorkflowStageRecord[]): boolean {
+  const byId = new Map(stages.map((stage) => [stage.id, stage]));
+  return getStageDependencies(stageId, stages).every((dependency) => byId.get(dependency)?.status === 'COMPLETED');
+}
+
+export function getRunnableWorkflowStages(stages: WorkflowStageRecord[]): WorkflowStageRecord[] {
+  const runningCount = stages.filter((stage) => stage.applicable && stage.status === 'RUNNING').length;
+  if (runningCount >= MAX_CONCURRENT_WORKFLOW_STAGES) return [];
+  return stages.filter((stage) => {
+    if (!stage.applicable || !areStageDependenciesComplete(stage.id, stages)) return false;
+    if (stage.status === 'PENDING' || stage.status === 'WAITING_FOR_USER') return true;
+    return canRetryStage(stage);
+  });
+}
+
+export function isWorkflowStageRunnable(stages: WorkflowStageRecord[], stageId: WorkflowStageId): boolean {
+  return getRunnableWorkflowStages(stages).some((stage) => stage.id === stageId);
+}
+
 
 export function canRetryStage(stage: WorkflowStageRecord): boolean {
   if (!stage.applicable) return false;
@@ -225,14 +275,14 @@ export function deriveWorkflowStatus(stages: WorkflowStageRecord[]): {
   if (failed) return { status: 'FAILED', currentStage: failed.id };
   const blocked = applicable.find((stage) => stage.status === 'BLOCKED');
   if (blocked) return { status: 'BLOCKED', currentStage: blocked.id };
-  const waiting = applicable.find((stage) => stage.status === 'WAITING_FOR_USER');
-  if (waiting) return { status: 'WAITING_FOR_USER', currentStage: waiting.id };
   const running = applicable.find((stage) => stage.status === 'RUNNING');
   if (running) return { status: 'RUNNING', currentStage: running.id };
+  const waiting = applicable.find((stage) => stage.status === 'WAITING_FOR_USER');
+  if (waiting) return { status: 'WAITING_FOR_USER', currentStage: waiting.id };
   if (applicable.every((stage) => stage.status === 'COMPLETED')) {
     return { status: 'COMPLETED', currentStage: 'COMPLETION_REPORT' };
   }
-  const next = applicable.find((stage) => stage.status === 'PENDING');
+  const next = getRunnableWorkflowStages(stages)[0] || applicable.find((stage) => stage.status === 'PENDING');
   return { status: 'PENDING', currentStage: next?.id || null };
 }
 
