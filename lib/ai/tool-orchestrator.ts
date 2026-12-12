@@ -1255,6 +1255,16 @@ export async function createUserAssistantTools(
         }
 
         const saved = await mergeWorkspaceFiles(userId, sourceId, files);
+        if (saved.persisted !== true || saved.readback_verified !== true ||
+            !Array.isArray(saved.verified_files) || saved.verified_files.length === 0 ||
+            saved.verified_files.length !== saved.files_saved) {
+          return { text: JSON.stringify({
+            success: false, projectId: sourceId, persisted: saved.persisted === true,
+            readback_verified: saved.readback_verified === true,
+            files_saved: saved.files_saved || 0, verified_files: saved.verified_files || [],
+            error: 'The workspace did not confirm every saved file. The build remains incomplete.',
+          }), isError: true };
+        }
         let preview: Record<string, unknown>;
         try {
           preview = await postAsUser(options.request!, `/api/workspaces/${encodeURIComponent(sourceId)}/preview`, {});
