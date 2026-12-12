@@ -984,7 +984,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
     } else {
       const recentConversation: ModelMessage[] = [
         ...history.map(({ role, content, document_asset_ids }) => ({
-          role,
+          role: role as ModelMessage['role'],
           content: compactHistoricalMessage(role, withDocumentContext(content, document_asset_ids)),
         })),
         { role: "user", content: withDocumentContext(message, documentAssetIds) },
