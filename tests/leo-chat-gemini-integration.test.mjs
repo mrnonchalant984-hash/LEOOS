@@ -116,6 +116,8 @@ test('Leo chat includes retrieved knowledge context without trusting retrieved c
 test('main Bram build and repair turns can run detected framework operations and evidence-backed browser QA', () => {
   assert.match(route, /allowProjectExecution: buildMode \|\| repairRequest/);
   assert.match(route, /registerProductivityTools: requestedWorkMode === true \|\| productivityWorkflow \|\| buildMode \|\| repairRequest/);
+  assert.match(route, /allowEngineeringWorkflowUpdates: buildMode \|\| repairRequest/);
+  assert.match(toolOrchestrator, /allowBuildActions \|\| options\.allowEngineeringWorkflowUpdates/);
   assert.match(route, /allowComputerUse: browserWorkflow \|\| recoveredProjectBrowserWorkflow \|\| buildMode \|\| repairRequest/);
   assert.match(route, /bram_computer_use/);
   assert.match(toolOrchestrator, /allowProjectExecution && \['run_project_operation', 'get_project_operation_status'\]/);
