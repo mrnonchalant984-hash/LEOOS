@@ -31,7 +31,6 @@ function workerHeaders(config: ReturnType<typeof getCloudflareLivePreviewConfig>
   return {
     'x-braverton-runtime': runtimeId,
     'x-braverton-revision': String(revision),
-    'x-braverton-revision': String(revision),
     'x-braverton-preview-token': token,
     'x-braverton-timestamp': timestamp,
     'x-braverton-body-sha256': bodyHash,
