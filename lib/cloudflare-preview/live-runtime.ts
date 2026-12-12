@@ -22,7 +22,9 @@ const SECRET_PATTERNS = [
 ];
 
 export function getCloudflareLivePreviewConfig(): LivePreviewConfig {
-  const workerUrl = (process.env.BRAVERTON_LIVE_PREVIEW_WORKER_URL || '').trim().replace(/\/+$/, '');
+  const rawWorkerUrl = (process.env.BRAVERTON_LIVE_PREVIEW_WORKER_URL || '').trim();
+  let workerUrl = '';
+  try { workerUrl = new URL(rawWorkerUrl).origin; } catch { workerUrl = ''; }
   const secret = process.env.BRAVERTON_LIVE_PREVIEW_CONTROL_SECRET || '';
   const validUrl = /^https:\/\//i.test(workerUrl);
   return {
@@ -46,7 +48,7 @@ export function signLivePreviewRequest(
     .digest('hex');
 }
 
-function detectLiveRuntime(paths: string[]): LivePreviewRuntime | null {
+export function detectLivePreviewRuntime(paths: string[]): LivePreviewRuntime | null {
   const root = new Set(paths.filter(path => !path.includes('/')).map(path => path.toLowerCase()));
   if (root.has('artisan') && root.has('composer.json')) return 'php';
   if ([...root].some(path => path.endsWith('.csproj') || path.endsWith('.sln'))) return 'dotnet';
