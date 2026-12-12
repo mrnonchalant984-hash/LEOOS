@@ -25,7 +25,7 @@ test('homepage accepts large project briefs and uses plain-language product copy
   assert.match(landing, /sessionStorage\.setItem\("braverton:initial-prompt"/);
   assert.match(landing, /promptHandoffError/);
   assert.match(landing, /Your browser blocked temporary storage/);
-  assert.match(landing, /if \(brief.length <= 4000\) router\.push\("\\/app\\?prompt=/);
+  assert.match(landing, /if \(brief.length <= 4000\) router\.push\("\/app\?prompt=/);
   const widget = await read('components/LEOWidget.tsx');
   assert.match(widget, /sessionStorage\.getItem\("braverton:initial-prompt"/);
   assert.match(widget, /initialPrompt\.slice\(0, 80000\)/);
