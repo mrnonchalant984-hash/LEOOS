@@ -502,9 +502,9 @@ export async function generateTextWithTools(
         if (continuationContent) contents.push(continuationContent);
         continuationFinishReason = continuationCandidate?.finishReason;
       }
-      finalText = continuationParts.join('\\n\\n').trim();
+      finalText = continuationParts.join('\n\n').trim();
       if (continuationFinishReason === 'MAX_TOKENS') {
-        finalText += '\\n\\nI have reached the response-length boundary. The work and results recorded so far are preserved; the remaining response has not been marked complete.';
+        finalText += '\n\nI have reached the response-length boundary. The work and results recorded so far are preserved; the remaining response has not been marked complete.';
       }
       break;
     }
