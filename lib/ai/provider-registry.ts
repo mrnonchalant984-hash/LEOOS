@@ -1,11 +1,11 @@
 import { GoogleGenAI } from '@google/genai';
 import { ModelProviderError, isProviderConfigured, recordModelHealth, resolveModel, type ModelMessage, type ModelProvider } from './model-catalog.ts';
 import { FunctionCallingConfigMode, type Content, type Part } from '@google/genai';
-import { retryProviderRequest, retryStreamBeforeFirstChunk } from './provider-retry';
-import { createToolExecutionState, consumeProviderCall, executeToolOnce, type PendingToolCall, type ToolExecutionState } from './tool-execution-state';
+import { retryProviderRequest, retryStreamBeforeFirstChunk } from './provider-retry.ts';
+import { createToolExecutionState, consumeProviderCall, executeToolOnce, type PendingToolCall, type ToolExecutionState } from './tool-execution-state.ts';
 
-export { getDefaultTextModel, getModelProviderStatus, ModelProviderError, resolveModel } from './model-catalog';
-export type { ModelMessage, ModelProvider } from './model-catalog';
+export { getDefaultTextModel, getModelProviderStatus, ModelProviderError, resolveModel } from './model-catalog.ts';
+export type { ModelMessage, ModelProvider } from './model-catalog.ts';
 export type TextGenerationRequest = {
   model: string;
   messages: ModelMessage[];
