@@ -113,6 +113,7 @@ export class ProjectPreview extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.lifecycle = null;
+    this.starting = null;
     if (ctx.container?.running) {
       void ctx.blockConcurrencyWhile(() => ctx.container.setInactivityTimeout(INACTIVITY_TIMEOUT_MS));
     }
@@ -150,6 +151,7 @@ export class ProjectPreview extends DurableObject {
       this.ctx.storage.put("error_code", null),
       this.ctx.storage.put("ready_checks", 0),
       this.ctx.storage.put("snapshot_id", null),
+      this.ctx.storage.put("snapshot_image", null),
     ]);
     try {
       await this.startContainer(body.runtime);
@@ -165,33 +167,29 @@ export class ProjectPreview extends DurableObject {
   }
 
   async startContainer(runtime, snapshotId = null) {
-    const container = this.ctx.container;
-    if (!container) throw new Error("Cloudflare Container binding is unavailable.");
-    if (container.running) return;
-    if (snapshotId) {
-      container.start({
-        containerSnapshot: { id: snapshotId },
-        entrypoint: ["bash", "-lc", "cp /etc/cloudflare/certs/cloudflare-containers-ca.crt /usr/local/share/ca-certificates/cloudflare-containers-ca.crt 2>/dev/null || true; update-ca-certificates >/dev/null 2>&1 || true; exec sleep infinity"],
-        enableInternet: false,
-        instance: "standard-2",
-      });
-    } else {
-      for (const host of PACKAGE_HOSTS) {
-        await container.interceptOutboundHttp(host, this.ctx.exports.RegistryEgress);
-        await container.interceptOutboundHttps(host, this.ctx.exports.RegistryEgress);
+    if (this.starting) return this.starting;
+    this.starting = (async () => {
+      const container = this.ctx.container;
+      if (!container) throw new Error("Cloudflare Container binding is unavailable.");
+      if (container.running) { await container.setInactivityTimeout(INACTIVITY_TIMEOUT_MS); return; }
+      const entrypoint = ["bash", "-lc", "cp /etc/cloudflare/certs/cloudflare-containers-ca.crt /usr/local/share/ca-certificates/cloudflare-containers-ca.crt 2>/dev/null || true; update-ca-certificates >/dev/null 2>&1 || true; exec sleep infinity"];
+      const instance = ["java", "dotnet"].includes(runtime) ? "standard-1" : "basic";
+      if (snapshotId) {
+        container.start({ containerSnapshot: { id: snapshotId }, entrypoint, enableInternet: false, instance });
+      } else {
+        const registry = this.ctx.exports.RegistryEgress({ props: {} });
+        for (const host of PACKAGE_HOSTS) {
+          await container.interceptOutboundHttp(host, registry);
+          await container.interceptOutboundHttps(host, registry);
+        }
+        const image = container.images?.[runtime];
+        if (!image) throw new Error("The selected language image is not deployed.");
+        container.start({ image, entrypoint, enableInternet: false, instance });
       }
-      const image = container.images?.[runtime];
-      if (!image) throw new Error("The selected language image is not deployed.");
-      container.start({
-        image,
-        entrypoint: ["bash", "-lc", "cp /etc/cloudflare/certs/cloudflare-containers-ca.crt /usr/local/share/ca-certificates/cloudflare-containers-ca.crt 2>/dev/null || true; update-ca-certificates >/dev/null 2>&1 || true; exec sleep infinity"],
-        enableInternet: false,
-        instance: "standard-2",
-      });
-    }
-    await container.setInactivityTimeout(INACTIVITY_TIMEOUT_MS);
+      await container.setInactivityTimeout(INACTIVITY_TIMEOUT_MS);
+    })();
+    try { await this.starting; } finally { this.starting = null; }
   }
-
   async prepareSourceAndSetup() {
     const runtime = await this.ctx.storage.get("runtime");
     const sourceKey = await this.ctx.storage.get("source_key");
@@ -214,8 +212,9 @@ export class ProjectPreview extends DurableObject {
   async lockPackageEgress() {
     const container = this.ctx.container;
     for (const host of PACKAGE_HOSTS) {
-      await container.interceptOutboundHttp(host, this.ctx.exports.DenyEgress);
-      await container.interceptOutboundHttps(host, this.ctx.exports.DenyEgress);
+      const deny = this.ctx.exports.DenyEgress({ props: {} });
+      await container.interceptOutboundHttp(host, deny);
+      await container.interceptOutboundHttps(host, deny);
     }
   }
 
@@ -296,6 +295,8 @@ export class ProjectPreview extends DurableObject {
       try {
         const snapshot = await this.ctx.container.snapshotContainer({ name: "braverton-live-preview-" + String(await this.ctx.storage.get("revision")) });
         await this.ctx.storage.put("snapshot_id", snapshot.id);
+        const runtime = await this.ctx.storage.get("runtime");
+        await this.ctx.storage.put("snapshot_image", this.ctx.container.images?.[runtime] || null);
       } catch {
         await this.ctx.storage.put("snapshot_id", null);
       }
@@ -323,6 +324,7 @@ export class ProjectPreview extends DurableObject {
   async ensureServer() {
     const runtime = await this.ctx.storage.get("runtime");
     const snapshotId = await this.ctx.storage.get("snapshot_id");
+    const snapshotImage = await this.ctx.storage.get("snapshot_image");
     const status = await this.ctx.storage.get("status");
     const container = this.ctx.container;
     if (container.running) {
@@ -330,13 +332,15 @@ export class ProjectPreview extends DurableObject {
       return;
     }
     if (status === "failed" || status === "stopped") return;
-    if (snapshotId) {
+    const currentImage = this.ctx.container.images?.[runtime] || null;
+    if (snapshotId && snapshotImage && snapshotImage === currentImage) {
       try {
         await this.startContainer(runtime, snapshotId);
         await this.launchServer();
         return;
       } catch {
         await this.ctx.storage.put("snapshot_id", null);
+        await this.ctx.storage.put("snapshot_image", null);
       }
     }
     await this.startContainer(runtime);
@@ -380,7 +384,13 @@ export class ProjectPreview extends DurableObject {
     const stored = await this.ctx.storage.get("preview_token");
     if (!stored || token !== stored) return new Response("Not found", { status: 404 });
     await this.ensureServer();
-    if (!this.ctx.container.running || !(await this.isReady())) {
+    const ready = this.ctx.container.running && await this.isReady();
+    if (!ready) {
+      if (await this.ctx.storage.get("status") === "ready") {
+        await this.ctx.storage.put("status", "starting");
+        await this.ctx.storage.put("ready_checks", 0);
+        await this.ctx.storage.setAlarm(Date.now() + 2000);
+      }
       return new Response("Preview is starting. Retry shortly.", { status: 503, headers: { "Retry-After": "2", "Cache-Control": "no-store" } });
     }
     await this.ctx.container.setInactivityTimeout(INACTIVITY_TIMEOUT_MS);
