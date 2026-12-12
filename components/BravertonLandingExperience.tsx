@@ -88,7 +88,7 @@ export default function BravertonLandingExperience() {
   const [promptHandoffError, setPromptHandoffError] = useState("");
   const [projectMode, setProjectMode] = useState("Web App");
   const [activeFrameworkCategory, setActiveFrameworkCategory] = useState("Web");
-  const socialProofLabel = "5,000+ builders";
+  const socialProofLabel = "For founders, creators and builders";
   const router = useRouter();
   const reduced = useReducedMotion() ?? false;
 
