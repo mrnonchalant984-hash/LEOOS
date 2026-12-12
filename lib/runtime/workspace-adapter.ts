@@ -12,11 +12,7 @@ export type WorkspaceRuntimeOperation = {
   reason?: string;
 };
 
-const ROOT_MANIFESTS = new Set([
-  'package.json', 'pyproject.toml', 'requirements.txt', 'composer.json',
-  'pom.xml', 'build.gradle', 'build.gradle.kts', 'go.mod', 'cargo.toml',
-  'global.json', 'directory.build.props', 'index.html',
-]);
+
 
 /**
  * Match the same root-level manifest precedence used by the isolated
