@@ -56,7 +56,7 @@ test('chat and provider execution persist, claim, restore, and release checkpoin
   assert.match(route, /releaseCheckpoint\(true\)/);
   assert.match(route, /releaseCheckpoint\(false\)/);
   assert.match(provider, /persistCheckpoint\('tool_calls_received'\)/);
-  assert.match(provider, /persistCheckpoint\('tool_running'\)/);
+  assert.match(provider, /batch\.length > 1 \? 'parallel_tools_running' : 'tool_running'/);
   assert.match(provider, /persistCheckpoint\('tool_result_saved'\)/);
   assert.match(provider, /did not repeat it because it may already have completed/);
   assert.match(migration, /lease_expires_at/);
