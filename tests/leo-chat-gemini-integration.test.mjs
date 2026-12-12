@@ -14,6 +14,7 @@ const systemPrompt = await readFile(new URL('../lib/leo-system-prompt.ts', impor
 const toolOrchestrator = await readFile(new URL('../lib/ai/tool-orchestrator.ts', import.meta.url), 'utf8');
 const runtimeRoute = await readFile(new URL('../app/api/workspaces/[id]/runtime/route.ts', import.meta.url), 'utf8');
 const runtimeAdapter = await readFile(new URL('../lib/runtime/workspace-adapter.ts', import.meta.url), 'utf8');
+const projectReviewRoute = await readFile(new URL('../app/api/bram/review/route.ts', import.meta.url), 'utf8');
 
 test('Leo chat sends its server-generated system prompt and bounded conversation history to the selected provider', () => {
   assert.match(route, /getLeoSystemPrompt\(/);
@@ -135,4 +136,15 @@ test('Bram workflow tool instructions describe dependency-ready bounded orchestr
   assert.match(toolOrchestrator, /orchestration\.stageDependencies/);
   assert.match(toolOrchestrator, /at most three stages to be marked RUNNING/);
   assert.match(toolOrchestrator, /Start only a listed runnable stage/);
+});
+
+test('Bram exposes a bounded read-only Gemini project review endpoint', () => {
+  assert.match(toolOrchestrator, /review_project_source/);
+  assert.match(toolOrchestrator, /\\/api\\/bram\\/review/);
+  assert.match(projectReviewRoute, /getWorkspaceManifest/);
+  assert.match(projectReviewRoute, /readWorkspaceTextFile/);
+  assert.match(projectReviewRoute, /generateText/);
+  assert.match(projectReviewRoute, /read_only: true/);
+  assert.match(projectReviewRoute, /MAX_REVIEW_TOTAL_BYTES/);
+  assert.match(projectReviewRoute, /REDACTED_SECRET/);
 });
