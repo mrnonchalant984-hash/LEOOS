@@ -15,6 +15,7 @@ const toolOrchestrator = await readFile(new URL('../lib/ai/tool-orchestrator.ts'
 const runtimeRoute = await readFile(new URL('../app/api/workspaces/[id]/runtime/route.ts', import.meta.url), 'utf8');
 const runtimeAdapter = await readFile(new URL('../lib/runtime/workspace-adapter.ts', import.meta.url), 'utf8');
 const projectReviewRoute = await readFile(new URL('../app/api/bram/review/route.ts', import.meta.url), 'utf8');
+const websiteBuilder = await readFile(new URL('../lib/agents/website-builder.ts', import.meta.url), 'utf8');
 
 test('Leo chat sends its server-generated system prompt and bounded conversation history to the selected provider', () => {
   assert.match(route, /getLeoSystemPrompt\(/);
@@ -125,7 +126,7 @@ test('main Bram build and repair turns can run detected framework operations and
   assert.match(toolOrchestrator, /agentPolicy\?\.agentId && agentPolicy\.agentId !== 'bram'/);
   assert.match(runtimeRoute, /detectWorkspaceRuntime\(manifest\.files\.map/);
   assert.match(runtimeRoute, /resolveWorkspaceRuntimeOperation/);
-  assert.match(await readFile(new URL('../lib/agents/website-builder.ts', import.meta.url), 'utf8'), /Queue the matching bounded build and test operations/);
+  assert.match(websiteBuilder, /Queue the matching bounded build and test operations/);
   assert.match(runtimeRoute, /detected_runtime: detectedRuntime\.id/);
   assert.match(runtimeAdapter, /framework_build/);
   assert.match(runtimeAdapter, /framework_test/);
