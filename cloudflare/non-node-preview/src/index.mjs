@@ -43,7 +43,7 @@ function setupCommand(runtime) {
 function serverCommand(runtime) {
   switch (runtime) {
     case "python":
-      return "if [ -f manage.py ]; then exec .venv/bin/python manage.py runserver 0.0.0.0:8080; elif [ -f app.py ]; then exec .venv/bin/python -m uvicorn app:app --host 0.0.0.0 --port 8080; else exec .venv/bin/python -m uvicorn main:app --host 0.0.0.0 --port 8080; fi";
+      return "if [ -f manage.py ]; then exec .venv/bin/python manage.py runserver 0.0.0.0:8080; elif grep -qi \"^flask\" requirements.txt 2>/dev/null; then MODULE=$( [ -f app.py ] && echo app || echo main ); exec .venv/bin/python -m flask --app \"$MODULE\" run --host 0.0.0.0 --port 8080; elif [ -f app.py ]; then exec .venv/bin/python -m uvicorn app:app --host 0.0.0.0 --port 8080; else exec .venv/bin/python -m uvicorn main:app --host 0.0.0.0 --port 8080; fi";
     case "php":
       return "exec php artisan serve --host=0.0.0.0 --port=8080";
     case "java":
@@ -236,7 +236,7 @@ export class ProjectPreview extends DurableObject {
     const runtime = await this.ctx.storage.get("runtime");
     const command = serverCommand(runtime);
     const launch = "nohup bash -lc " + shellQuote(command) + " > /tmp/braverton-preview.log 2>&1 </dev/null & echo $! > /tmp/braverton-app.pid";
-    await this.ctx.container.exec(["bash", "-lc", launch], { cwd: "/workspace", stdout: "ignore", stderr: "ignore" });
+    await this.ctx.container.exec(["bash", "-lc", launch], { cwd: "/workspace", env: { PORT: "8080", HOST: "0.0.0.0", ASPNETCORE_URLS: "http://0.0.0.0:8080" }, stdout: "ignore", stderr: "ignore" });
     await this.ctx.storage.put("status", "starting");
     await this.ctx.storage.put("ready_checks", 0);
     await this.ctx.storage.setAlarm(Date.now() + 2000);
