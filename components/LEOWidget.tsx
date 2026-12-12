@@ -417,12 +417,20 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
   const [remoteEvents, setRemoteEvents] = useState<RemoteEvent[]>([]);
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const initialPrompt = params.get("prompt");
+    const queryPrompt = params.get("prompt");
+    let stagedPrompt = "";
+    try {
+      stagedPrompt = window.sessionStorage.getItem("braverton:initial-prompt") || "";
+      window.sessionStorage.removeItem("braverton:initial-prompt");
+    } catch { /* Query-based handoffs from older links remain supported. */ }
+    const initialPrompt = queryPrompt || stagedPrompt;
     if (!initialPrompt) return;
-    const timer = window.setTimeout(() => setInput(initialPrompt.slice(0, 4000)), 0);
-    params.delete("prompt");
-    const query = params.toString();
-    window.history.replaceState({}, "", `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`);
+    const timer = window.setTimeout(() => setInput(initialPrompt.slice(0, 80000)), 0);
+    if (queryPrompt) {
+      params.delete("prompt");
+      const query = params.toString();
+      window.history.replaceState({}, "", `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`);
+    }
     return () => window.clearTimeout(timer);
   }, []);
   useEffect(() => {
