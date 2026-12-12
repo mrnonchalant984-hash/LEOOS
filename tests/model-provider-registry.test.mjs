@@ -7,35 +7,45 @@ import {
   resolveModel,
 } from '../lib/ai/model-catalog.ts';
 import { getExternalModelBuilderAvailability } from '../lib/builders/providers.ts';
+import { generateText, generateTextWithTools } from '../lib/ai/provider-registry.ts';
 
-test('provider registry accepts Gemini models and rejects alternative model providers', () => {
+test('provider registry accepts approved Gemini and Groq fallback models and rejects unknown providers', () => {
   assert.deepEqual(resolveModel('google/gemini-3.8-flash'), { provider: 'google', model: 'gemini-3.8-flash' });
   assert.deepEqual(resolveModel('gemini-3.8-flash'), { provider: 'google', model: 'gemini-3.8-flash' });
   assert.deepEqual(resolveModel('gemini-3.5-flash-lite'), { provider: 'google', model: 'gemini-3.5-flash-lite' });
   assert.throws(() => resolveModel('gemini-3.1-flash-lite'), /free-tier/i);
   assert.throws(() => resolveModel('gemini-2.5-flash'), /free-tier/i);
-  assert.throws(() => resolveModel('openai/gpt-4o-mini'), /approved Gemini|only Gemini/i);
+  assert.deepEqual(resolveModel('openai/gpt-oss-120b'), { provider: 'groq', model: 'openai/gpt-oss-120b' });
+  assert.deepEqual(resolveModel('qwen/qwen3.8-27b'), { provider: 'groq', model: 'qwen/qwen3.8-27b' });
+  assert.deepEqual(resolveModel('openai/gpt-oss-20b'), { provider: 'groq', model: 'openai/gpt-oss-20b' });
+  assert.throws(() => resolveModel('openai/gpt-4o-mini'), /approved|registry/i);
   assert.throws(() => resolveModel('anthropic/claude-3-5-haiku-latest'), /approved Gemini|only Gemini/i);
   assert.throws(() => resolveModel('local/qwen-local'), /approved Gemini|only Gemini/i);
   assert.throws(() => resolveModel('gemini-2.0-flash'), /supported model/i);
 });
 
-test('LEO model options resolve to distinct catalogued Google models', () => {
+test('model catalogue lists Gemini primaries followed by the three Groq fallback models', () => {
   const models = getModelProviderStatus();
   assert.deepEqual(models.map(({ model }) => model), [
     'gemini-3.5-flash-lite',
     'gemini-3.8-flash',
     'gemini-4-hydrogen',
+    'openai/gpt-oss-120b',
+    'qwen/qwen3.8-27b',
+    'openai/gpt-oss-20b',
   ]);
   assert.deepEqual(models.map(({ name }) => name), [
     'Gemini 3.5 Flash-Lite (Free tier)',
     'Gemini 3.8 Flash (Free tier)',
     'Gemini 4 Hydrogen (Free tier fallback)',
+    'Groq GPT-OSS 120B (primary fallback)',
+    'Groq Qwen 3.8 27B (secondary fallback)',
+    'Groq GPT-OSS 20B (lightweight fallback)',
   ]);
-  assert.equal(new Set(models.map(({ model }) => model)).size, 3);
-  assert.ok(models.every(({ tier }) => tier === 'free'));
+  assert.equal(new Set(models.map(({ model }) => model)).size, 6);
+  assert.deepEqual(models.map(({ tier }) => tier), ['free', 'free', 'free', 'fallback', 'fallback', 'fallback']);
   for (const model of models) {
-    assert.deepEqual(resolveModel(model.id), { provider: 'google', model: model.model });
+    assert.deepEqual(resolveModel(model.id), { provider: model.provider, model: model.model });
     assert.ok(model.capabilities.includes('text'));
   }
 });
@@ -61,10 +71,10 @@ test('unsupported configured default falls back to the single Gemini default whe
   }
 });
 
-test('provider status advertises only Gemini and never returns configured secrets', () => {
+test('provider status advertises the Gemini and Groq catalog without returning configured secrets', () => {
   const status = getModelProviderStatus();
-  assert.equal(status.length, 3);
-  assert.ok(status.every(({ provider }) => provider === 'google'));
+  assert.equal(status.length, 6);
+  assert.deepEqual(status.map(({ provider }) => provider), ['google', 'google', 'google', 'groq', 'groq', 'groq']);
   assert.ok(status.every(({ configured }) => typeof configured === 'boolean'));
   assert.doesNotMatch(JSON.stringify(status), /sk-[A-Za-z0-9_-]{12,}|api.?key/i);
 });
@@ -125,7 +135,7 @@ test('valid explicit fallback is normalized and requires a configured provider',
   );
 });
 
-test('Gemini is the only automatic fallback, including for a Gemini primary', () => {
+test('Groq fallback remains disabled unless its server key is configured', () => {
   const configured = provider => provider === 'google';
   assert.equal(getSafeFallbackModel('google/gemini-3.8-flash', 'bad/model', true, configured), 'google/gemini-3.5-flash-lite');
   assert.equal(getSafeFallbackModel('google/gemini-3.5-flash-lite', 'bad/model', false, configured), 'google/gemini-3.8-flash');
@@ -170,6 +180,7 @@ test('central execution registry contains no direct alternative-provider SDK pat
   const source = await readFile(new URL('../lib/ai/provider-registry.ts', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /from ['"]openai['"]|from ['"]@anthropic-ai\/sdk['"]|getOpenAI\(|getTextOpenAI\(/);
   assert.doesNotMatch(source, /client\.chat\.completions|client\.responses\.create|client\.messages\.create/);
+  assert.match(source, /https:\/\/api\.groq\.com\/openai\/v1\/chat\/completions/);
   assert.match(source, /Only Gemini model execution is enabled/);
   const legacyAdapter = await readFile(new URL('../lib/leo-system-prompt.ts', import.meta.url), 'utf8');
   assert.doesNotMatch(legacyAdapter, /from ['\"]openai['\"]|new OpenAI|chat\.completions|responses\.create/);
@@ -189,4 +200,86 @@ test('legacy local models fail closed and realtime voice uses the shared server-
   assert.doesNotMatch(realtimeRoute, /getOpenAI|clientSecrets\.create|api\.openai\.com/);
   assert.match(meetingRealtimeRoute, /GEMINI_AUDIO_WORKFLOW_NOT_VERIFIED/);
   assert.doesNotMatch(meetingRealtimeRoute, /getOpenAI|clientSecrets\.create|api\.openai\.com/);
+});
+
+test('Groq text adapter sends the exact base model ID to the official API endpoint', async () => {
+  const previousKey = process.env.GROQ_API_KEY;
+  const originalFetch = globalThis.fetch;
+  let capturedUrl = '';
+  let capturedInit;
+  process.env.GROQ_API_KEY = 'test-groq-key';
+  globalThis.fetch = async (url, init) => {
+    capturedUrl = String(url);
+    capturedInit = init;
+    return new Response(JSON.stringify({
+      choices: [{ message: { role: 'assistant', content: 'Groq response' } }],
+      usage: { prompt_tokens: 11, completion_tokens: 7 },
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+  try {
+    const result = await generateText({
+      model: 'groq/openai/gpt-oss-120b',
+      messages: [
+        { role: 'system', content: 'Be precise.' },
+        { role: 'user', content: 'Test the fallback.' },
+      ],
+    });
+    assert.equal(capturedUrl, 'https://api.groq.com/openai/v1/chat/completions');
+    assert.equal(capturedInit.headers.Authorization, 'Bearer test-groq-key');
+    const body = JSON.parse(capturedInit.body);
+    assert.equal(body.model, 'openai/gpt-oss-120b');
+    assert.deepEqual(body.messages.map(message => message.role), ['system', 'user']);
+    assert.equal(result.provider, 'groq');
+    assert.equal(result.model, 'openai/gpt-oss-120b');
+    assert.equal(result.text, 'Groq response');
+    assert.deepEqual(result.usage, { inputTokens: 11, outputTokens: 7, totalTokens: 18 });
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (previousKey === undefined) delete process.env.GROQ_API_KEY;
+    else process.env.GROQ_API_KEY = previousKey;
+  }
+});
+
+test('Groq tool adapter executes approved tool calls and returns a synthesized answer', async () => {
+  const previousKey = process.env.GROQ_API_KEY;
+  const originalFetch = globalThis.fetch;
+  const requestBodies = [];
+  const responses = [
+    {
+      choices: [{ message: { role: 'assistant', content: null, tool_calls: [
+        { id: 'call_1', function: { name: 'lookup_record', arguments: '{"recordId":"r-1"}' } },
+      ] } }],
+      usage: { prompt_tokens: 8, completion_tokens: 4 },
+    },
+    {
+      choices: [{ message: { role: 'assistant', content: 'The record is available.' } }],
+      usage: { prompt_tokens: 10, completion_tokens: 6 },
+    },
+  ];
+  process.env.GROQ_API_KEY = 'test-groq-key';
+  globalThis.fetch = async (_url, init) => {
+    requestBodies.push(JSON.parse(init.body));
+    return new Response(JSON.stringify(responses.shift()), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+  try {
+    const result = await generateTextWithTools({
+      model: 'groq/qwen/qwen3.8-27b',
+      messages: [{ role: 'user', content: 'Look up record r-1.' }],
+      tools: [{ name: 'lookup_record', description: 'Read a record.', inputSchema: { type: 'object', properties: { recordId: { type: 'string' } }, required: ['recordId'] } }],
+      executeTool: async (name, args) => ({ text: `${name}:${String(args.recordId)}` }),
+      maxToolTurns: 2,
+    });
+    assert.equal(result.provider, 'groq');
+    assert.equal(result.model, 'qwen/qwen3.8-27b');
+    assert.equal(result.text, 'The record is available.');
+    assert.deepEqual(result.toolCalls, [{ name: 'lookup_record', success: true }]);
+    assert.equal(requestBodies.length, 2);
+    assert.equal(requestBodies[0].model, 'qwen/qwen3.8-27b');
+    assert.ok(requestBodies[0].tools.some(tool => tool.function.name === 'lookup_record'));
+    assert.ok(requestBodies[1].messages.some(message => message.role === 'tool' && message.tool_call_id === 'call_1'));
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (previousKey === undefined) delete process.env.GROQ_API_KEY;
+    else process.env.GROQ_API_KEY = previousKey;
+  }
 });

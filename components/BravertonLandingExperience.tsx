@@ -1,11 +1,12 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { AvatarStack } from "@/components/AvatarStack";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import {
-  Activity, ArrowRight, ArrowUpRight, Bot, Braces, CheckCircle2, Cloud,
+  Activity, ArrowRight, ArrowUpRight, Bot, CheckCircle2, Cloud, Plus, Send,
   Code2, Database, Eye, FileCode2, GitBranch, Globe, Layers, Lock,
   MonitorCheck, Palette, Rocket, Search, Server, ShieldCheck, Sparkles,
   TestTube2, Workflow, Zap, type LucideIcon,
@@ -39,15 +40,6 @@ const steps = [
   { number: "04", title: "Verify and ship", copy: "Run supported checks, inspect browser evidence, and deploy through connected providers.", icon: Rocket, color: "text-emerald-200 bg-emerald-400/15" },
 ];
 
-function runtimeLabel(mode: string) {
-  if (mode === "instant_static_preview") return "Instant preview";
-  if (mode === "hosted_node_build_check") return "Build & checks";
-  if (mode === "vercel_deployment") return "Vercel deployment";
-  if (mode === "expo_native_build") return "Native workflow";
-  if (mode === "ephemeral_language_build_check") return "Language build & tests";
-  return "Source generation";
-}
-
 function reveal(reduced: boolean, delay = 0) {
   if (reduced) return { initial: false as const, transition: { duration: 0 } };
   return {
@@ -58,15 +50,52 @@ function reveal(reduced: boolean, delay = 0) {
   };
 }
 
+const FRAMEWORK_CATEGORY_IDS: Record<string, string[]> = {
+  "Web": ["html-css-js", "react-vite", "vue-vite", "svelte-vite", "astro", "nextjs"],
+  "Backend": ["node-express", "python-fastapi", "python-django", "php-laravel"],
+  "Systems & Enterprise": ["java-spring", "go", "rust", "dotnet"],
+  "Mobile": ["expo"],
+};
+
+const FRAMEWORK_DESCRIPTIONS: Record<string, string> = {
+  "html-css-js": "Static HTML, CSS and JavaScript with isolated browser preview.",
+  "react-vite": "Component-based interfaces built with Vite tooling.",
+  "vue-vite": "Progressive user interfaces developed with Vite.",
+  "svelte-vite": "Compile-first components powered by Svelte and Vite.",
+  "astro": "Content-focused websites with Astro islands architecture.",
+  "nextjs": "Full-stack React applications through connected Vercel delivery.",
+  "node-express": "Server-side JavaScript APIs and application services.",
+  "python-fastapi": "Python APIs with asynchronous request handling.",
+  "python-django": "Python web applications with batteries-included tooling.",
+  "php-laravel": "PHP applications built with Laravel conventions.",
+  "java-spring": "Java services and enterprise application backends.",
+  "go": "Efficient services and command-line applications in Go.",
+  "rust": "Memory-safe systems and performance-focused software.",
+  "dotnet": "C# applications and ASP.NET Core services.",
+  "expo": "Cross-platform mobile apps built with React Native.",
+};
+
+function frameworkBadge(mode: string) {
+  if (mode === "instant_static_preview") return "Instant preview";
+  if (mode === "hosted_node_build_check") return "Build & checks";
+  if (mode === "vercel_deployment") return "Vercel deployment";
+  if (mode === "expo_native_build") return "Native workflow";
+  return "Language build & tests";
+}
+
 export default function BravertonLandingExperience() {
   const [prompt, setPrompt] = useState("");
+  const [projectMode, setProjectMode] = useState("Web App");
+  const [activeFrameworkCategory, setActiveFrameworkCategory] = useState("Web");
+  const socialProofLabel = "5,000+ builders";
   const router = useRouter();
   const reduced = useReducedMotion() ?? false;
 
   function start(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const value = prompt.trim();
-    router.push(value ? "/app?prompt=" + encodeURIComponent(value) : "/app");
+    const modePrompt = value && projectMode !== "Web App" ? projectMode + ": " + value : value;
+    router.push(modePrompt ? "/app?prompt=" + encodeURIComponent(modePrompt) : "/app");
   }
 
   return (
@@ -85,6 +114,7 @@ export default function BravertonLandingExperience() {
             <span className="text-[17px] font-bold tracking-[-.04em]">braverton<span className="text-cyan-300">.</span><span className="mt-0.5 block text-[9px] font-medium uppercase tracking-[.24em] text-slate-400">Build what you imagine</span></span>
           </Link>
           <nav className="hidden items-center gap-8 text-[13px] font-medium text-slate-300 lg:flex">
+            <a href="#proof" className="transition hover:text-white">Product tour</a>
             <a href="#workflow" className="transition hover:text-white">How it works</a>
             <a href="#agents" className="transition hover:text-white">AI team</a>
             <a href="#frameworks" className="transition hover:text-white">Frameworks</a>
@@ -96,46 +126,111 @@ export default function BravertonLandingExperience() {
           </div>
         </header>
 
-        <section className="relative mx-auto grid max-w-[1440px] items-center gap-14 px-5 pb-24 pt-14 sm:px-8 md:pb-32 md:pt-20 lg:grid-cols-[1.02fr_.98fr] lg:gap-8 lg:px-12 lg:pt-24">
-          <motion.div {...reveal(reduced)} className="relative z-10">
-            <div className="inline-flex items-center gap-2 rounded-full border border-cyan-200/20 bg-cyan-300/[.08] px-3.5 py-2 text-[10px] font-bold uppercase tracking-[.19em] text-cyan-100 shadow-[0_0_40px_rgba(34,211,238,.08)]">
-              <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-300 opacity-60" /><span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-300" /></span>
-              Your AI software creation workspace
+        <section className="relative mx-auto max-w-[1440px] px-5 pb-24 pt-16 text-center sm:px-8 md:pb-28 md:pt-20 lg:px-12 lg:pt-24">
+          <motion.div {...reveal(reduced)} className="mx-auto flex max-w-5xl flex-col items-center">
+            <div role="group" aria-label={socialProofLabel} className="mb-8 inline-flex max-w-full items-center gap-3 rounded-full border border-white/15 bg-white/[.055] px-3 py-2.5 shadow-[0_12px_50px_rgba(0,0,0,.25)] backdrop-blur-xl">
+              <AvatarStack items={[
+                { src: "/avatars/avatar-1.jpg", alt: "Builder portrait" },
+                { src: "/avatars/avatar-2.jpg", alt: "Builder portrait" },
+                { src: "/avatars/avatar-3.jpg", alt: "Builder portrait" },
+                { src: "/avatars/avatar-4.jpg", alt: "Builder portrait" },
+                { src: "/avatars/avatar-5.jpg", alt: "Builder portrait" },
+              ]} />
+              <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-300 shadow-[0_0_12px_rgba(110,231,183,.75)] motion-safe:animate-pulse" />
+              <span className="max-w-[220px] text-left text-[11px] font-medium leading-4 text-slate-200 sm:max-w-none sm:text-xs">{socialProofLabel}</span>
             </div>
-            <h1 className="mt-8 max-w-[760px] text-[clamp(3.3rem,7.3vw,6.8rem)] font-semibold leading-[.99] tracking-[-.075em]">
-              Turn your next
-              <span className="block bg-gradient-to-r from-cyan-200 via-blue-300 to-fuchsia-300 bg-clip-text pb-2 text-transparent">big idea into</span>
-              <span className="block">real software.</span>
+            <h1 className="max-w-5xl text-balance text-[clamp(3rem,8vw,7.1rem)] font-semibold leading-[.98] tracking-[-.075em]">
+              Build what you <span className="bg-gradient-to-r from-cyan-200 via-blue-300 to-fuchsia-300 bg-clip-text text-transparent">imagine.</span>
             </h1>
-            <p className="mt-7 max-w-[610px] text-base leading-8 text-slate-300/80 sm:text-lg">Meet Bram, your AI Software Architect. Plan the system, build in a persistent workspace, coordinate specialist agents, test with real evidence, and ship through the tools you connect.</p>
-            <form onSubmit={start} className="mt-9 max-w-[650px] rounded-[26px] border border-white/15 bg-[#10172a]/85 p-3 shadow-[0_25px_100px_rgba(0,0,0,.4)] backdrop-blur-2xl">
+            <p className="mx-auto mt-6 max-w-2xl text-sm leading-7 text-slate-300/85 sm:text-base sm:leading-8">From first idea to tested software, with Bram as your AI development partner.</p>
+            <form onSubmit={start} className="mt-9 w-full max-w-4xl rounded-[26px] border border-white/15 bg-[#10172a]/80 p-3 text-left shadow-[0_25px_100px_rgba(0,0,0,.38)] backdrop-blur-2xl transition focus-within:border-cyan-200/40 focus-within:shadow-[0_25px_100px_rgba(34,211,238,.09)]">
               <label htmlFor="braverton-idea" className="sr-only">Describe what you want to build</label>
-              <textarea id="braverton-idea" value={prompt} onChange={event => setPrompt(event.target.value)} rows={2} maxLength={4000} placeholder="Describe the product you want to bring to life…" className="min-h-[78px] w-full resize-y bg-transparent px-4 py-3 text-sm leading-6 text-white outline-none placeholder:text-slate-500" />
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 px-2 pt-3"><span className="text-[11px] text-slate-500">Start with an idea. Bram helps shape the plan.</span><button type="submit" className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-300 via-blue-400 to-violet-400 px-5 py-3 text-xs font-extrabold text-[#07101f] shadow-lg shadow-blue-500/20 transition hover:-translate-y-0.5 hover:shadow-blue-500/40">Start building <ArrowRight size={15} /></button></div>
-            </form>
-            <div className="mt-4 flex flex-wrap gap-2">{["A SaaS dashboard", "A marketplace with payments", "A Next.js product site"].map(item => <button key={item} type="button" onClick={() => router.push("/app?prompt=" + encodeURIComponent(item))} className="rounded-full border border-white/10 bg-white/[.04] px-3.5 py-2 text-[11px] text-slate-300 transition hover:border-cyan-200/40 hover:bg-cyan-200/10 hover:text-white">{item}</button>)}</div>
-            <div className="mt-8 flex flex-wrap gap-x-7 gap-y-3 text-[10px] font-semibold uppercase tracking-[.16em] text-slate-500"><span className="inline-flex items-center gap-2"><Lock size={12} className="text-emerald-300" /> Project-scoped work</span><span className="inline-flex items-center gap-2"><Activity size={12} className="text-cyan-300" /> Verifiable execution</span><span className="inline-flex items-center gap-2"><Layers size={12} className="text-fuchsia-300" /> One connected workflow</span></div>
-          </motion.div>
-
-          <motion.div {...reveal(reduced, .12)} className="relative mx-auto w-full max-w-[690px] lg:ml-auto">
-            <motion.div aria-hidden="true" animate={reduced ? undefined : { y: [0, -12, 0], rotate: [0, 2, 0] }} transition={{ duration: 8, repeat: Infinity, ease: "easeInOut" }} className="absolute -left-9 top-12 h-40 w-40 rounded-full bg-gradient-to-br from-cyan-400/35 to-blue-600/5 blur-2xl" />
-            <div className="relative rounded-[30px] border border-white/15 bg-gradient-to-br from-white/15 via-white/[.035] to-white/[.02] p-[1px] shadow-[0_35px_120px_rgba(0,0,0,.5)]">
-              <div className="overflow-hidden rounded-[29px] bg-[#0c1222]/95 backdrop-blur-2xl">
-                <div className="flex items-center justify-between border-b border-white/10 px-5 py-4"><div className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full bg-rose-400" /><span className="h-2.5 w-2.5 rounded-full bg-amber-300" /><span className="h-2.5 w-2.5 rounded-full bg-emerald-400" /><span className="ml-3 text-[10px] font-semibold tracking-wide text-slate-400">BRAVERTON WORKSPACE</span></div><span className="rounded-full border border-violet-300/20 bg-violet-300/10 px-2.5 py-1 text-[9px] font-bold text-violet-200">ILLUSTRATIVE PREVIEW</span></div>
-                <div className="grid min-h-[380px] grid-cols-[112px_1fr] sm:grid-cols-[150px_1fr]">
-                  <aside className="border-r border-white/10 bg-[#080e1b] p-3"><p className="mb-4 text-[8px] font-bold uppercase tracking-[.18em] text-slate-600">Project files</p>{["app", "components", "lib", "public"].map((name, i) => <div key={name} className={"mb-2 flex items-center gap-2 rounded-lg px-2 py-2 text-[10px] " + (i === 0 ? "bg-blue-400/10 text-blue-200" : "text-slate-500")}><span className="h-1.5 w-1.5 rounded-sm bg-current" />{name}</div>)}<div className="mt-5 border-t border-white/10 pt-4"><p className="mb-3 text-[8px] font-bold uppercase tracking-[.16em] text-slate-600">Specialists</p>{["Bram", "Frontend", "QA"].map((name, i) => <div key={name} className="mb-2 flex items-center gap-2 text-[9px] text-slate-400"><span className={"h-1.5 w-1.5 rounded-full " + (i === 0 ? "bg-violet-300" : i === 1 ? "bg-cyan-300" : "bg-emerald-300")} />{name}</div>)}</div></aside>
-                  <div className="min-w-0"><div className="flex items-center justify-between border-b border-white/10 px-4 py-3"><span className="text-[10px] font-medium text-slate-300">app / dashboard / page.tsx</span><span className="text-[9px] text-slate-600">TypeScript</span></div><div className="grid gap-4 p-4 sm:grid-cols-2">
-                    <div className="min-w-0 rounded-xl border border-white/10 bg-[#080d19] p-3"><div className="mb-4 flex items-center gap-2"><FileCode2 size={13} className="text-cyan-300" /><span className="text-[9px] font-semibold text-slate-400">Source workspace</span></div><div className="space-y-2 font-mono text-[9px] leading-5 text-slate-500"><p><span className="text-fuchsia-300">export default</span> <span className="text-cyan-200">function</span> Dashboard() {"{"}</p><p className="pl-3"><span className="text-violet-300">return</span> (</p><p className="pl-6 text-emerald-200">&lt;ProductDashboard /&gt;</p><p className="pl-3">);</p><p>{"}"}</p></div><div className="mt-6 rounded-lg border border-cyan-300/15 bg-cyan-300/[.06] p-2.5"><div className="flex items-center gap-2 text-[9px] font-semibold text-cyan-100"><CheckCircle2 size={12} /> Files stay with the project</div></div></div>
-                    <div className="rounded-xl border border-white/10 bg-gradient-to-br from-[#14264a] via-[#111a36] to-[#251344] p-3"><div className="mb-3 flex items-center justify-between"><span className="text-[9px] font-semibold text-slate-300">App preview</span><span className="h-1.5 w-1.5 rounded-full bg-emerald-300" /></div><div className="rounded-lg border border-white/10 bg-[#0b1020]/80 p-3"><div className="mb-4 flex items-center justify-between"><div className="h-2 w-16 rounded-full bg-white/35" /><div className="h-5 w-5 rounded-full bg-gradient-to-br from-cyan-300 to-violet-400" /></div><div className="mb-3 h-14 rounded-lg bg-gradient-to-br from-cyan-400/35 via-blue-500/20 to-fuchsia-500/35" /><div className="grid grid-cols-2 gap-2"><div className="h-12 rounded-md border border-white/10 bg-white/[.05]" /><div className="h-12 rounded-md border border-white/10 bg-white/[.05]" /></div><div className="mt-3 h-2 w-3/4 rounded-full bg-white/10" /><div className="mt-2 h-2 w-1/2 rounded-full bg-white/10" /></div><div className="mt-3 flex items-center gap-2 rounded-lg bg-emerald-300/10 px-2.5 py-2 text-[9px] text-emerald-200"><MonitorCheck size={12} /> Preview is distinct from deployment</div></div>
-                  </div><div className="mx-4 mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-violet-300/15 bg-violet-300/[.07] px-3 py-2.5"><div className="flex items-center gap-2 text-[9px] text-violet-100"><Bot size={13} /> Bram · architecture and task routing</div><span className="text-[8px] text-slate-500">Demo interface · not live account data</span></div></div>
+              <textarea id="braverton-idea" value={prompt} onChange={event => setPrompt(event.target.value)} rows={2} maxLength={4000} placeholder="Describe what you want to build…" className="min-h-[72px] w-full resize-y bg-transparent px-4 py-3 text-sm leading-6 text-white outline-none placeholder:text-slate-500 focus-visible:outline-none" />
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 px-1 pt-3">
+                <button type="button" onClick={() => router.push("/app")} aria-label="Open workspace to attach files" title="Open workspace to attach files" className="grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/[.05] text-slate-300 transition hover:border-cyan-200/40 hover:bg-cyan-200/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"><Plus size={18} /></button>
+                <div className="ml-auto flex items-center gap-2">
+                  <label htmlFor="braverton-project-mode" className="sr-only">Project type</label>
+                  <select id="braverton-project-mode" value={projectMode} onChange={event => setProjectMode(event.target.value)} className="h-10 max-w-[132px] rounded-full border border-white/15 bg-[#0a1020] px-3 text-[11px] font-semibold text-slate-200 outline-none transition focus-visible:ring-2 focus-visible:ring-cyan-300">
+                    <option>Web App</option><option>Mobile</option><option>Backend</option><option>Game</option>
+                  </select>
+                  <button type="submit" aria-label="Start building" className="grid h-10 w-10 place-items-center rounded-full bg-gradient-to-br from-cyan-300 via-blue-400 to-violet-500 text-[#07101f] shadow-lg shadow-blue-500/20 transition hover:-translate-y-0.5 hover:shadow-blue-500/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200 focus-visible:ring-offset-2 focus-visible:ring-offset-[#080b18]"><Send size={16} /></button>
                 </div>
+              </div>
+            </form>
+            <p className="mt-3 text-[10px] text-slate-500">Preview, build checks and production deployment remain separate steps.</p>
+            <div className="mt-10 w-full max-w-5xl">
+              <div className="mb-4 flex items-center justify-center gap-3 text-xs font-semibold text-slate-300"><span className="h-px flex-1 bg-white/10" /><span>Pick a template to start from</span><span className="h-px flex-1 bg-white/10" /></div>
+              <div className="grid gap-3 text-left sm:grid-cols-3">
+                {[
+                  { title: "SaaS dashboard", description: "Analytics, users and workspace management.", prompt: "Build a SaaS dashboard with analytics, user management and a clean responsive workspace.", icon: MonitorCheck, accent: "from-cyan-400/20 to-blue-500/5" },
+                  { title: "Marketplace", description: "Product discovery, listings and checkout flows.", prompt: "Build a marketplace with product listings, search, seller profiles and checkout flow.", icon: Globe, accent: "from-violet-400/20 to-fuchsia-500/5" },
+                  { title: "Portfolio", description: "A polished home for projects and your work.", prompt: "Build a modern portfolio website with project showcases, about section and contact form.", icon: Layers, accent: "from-blue-400/20 to-cyan-500/5" },
+                ].map(template => {
+                  const Icon = template.icon;
+                  return <button key={template.title} type="button" onClick={() => router.push("/app?prompt=" + encodeURIComponent(template.prompt))} className="group overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-white/[.07] to-white/[.025] p-4 text-left transition duration-150 hover:-translate-y-1 hover:border-cyan-200/30 hover:shadow-[0_18px_50px_rgba(34,211,238,.08)] motion-reduce:transform-none motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300">
+                    <div className={"mb-4 flex h-20 items-end gap-2 overflow-hidden rounded-xl border border-white/10 bg-gradient-to-br " + template.accent} aria-hidden="true"><span className="h-8 w-1/4 rounded-t-md bg-white/15" /><span className="h-12 w-1/3 rounded-t-md bg-white/20" /><span className="h-6 flex-1 rounded-t-md bg-white/10" /><span className="h-10 w-1/5 rounded-t-md bg-white/25" /></div>
+                    <div className="flex items-center gap-2"><span className="grid h-8 w-8 place-items-center rounded-lg border border-white/10 bg-white/[.06] text-cyan-100"><Icon size={16} /></span><span className="text-sm font-semibold text-white">{template.title}</span></div>
+                    <p className="mt-2 text-[11px] leading-5 text-slate-400">{template.description}</p>
+                  </button>;
+                })}
               </div>
             </div>
           </motion.div>
         </section>
       </div>
 
-      <section id="integrations" className="border-y border-white/[.08] bg-white/[.025]"><div className="mx-auto flex max-w-[1440px] flex-col gap-6 px-5 py-8 sm:px-8 lg:flex-row lg:items-center lg:justify-between lg:px-12"><div><p className="text-[10px] font-bold uppercase tracking-[.2em] text-slate-500">Connected foundations</p><p className="mt-1 text-sm text-slate-300">Your tools. Your code. One workflow.</p></div><div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:flex lg:gap-7">{integrations.map(({ name, note, icon: Icon, tone }) => <div key={name} className="flex items-center gap-2.5"><span className={"grid h-9 w-9 place-items-center rounded-xl " + tone}><Icon size={16} /></span><span><strong className="block text-xs font-semibold text-slate-200">{name}</strong><small className="text-[10px] text-slate-500">{note}</small></span></div>)}</div></div></section>
+      <section id="proof" className="relative overflow-hidden border-b border-white/10 bg-[#0a1020] px-5 py-24 sm:px-8 lg:px-12 lg:py-32">
+        <div aria-hidden="true" className="pointer-events-none absolute -left-40 top-10 h-[420px] w-[420px] rounded-full bg-cyan-500/10 blur-[120px]" />
+        <div className="relative mx-auto grid max-w-[1440px] gap-12 lg:grid-cols-[.82fr_1.18fr] lg:items-center">
+          <motion.div {...reveal(reduced)}>
+            <p className="text-[10px] font-bold uppercase tracking-[.22em] text-cyan-200">Proof, not progress theatre</p>
+            <h2 className="mt-5 text-4xl font-semibold tracking-[-.055em] sm:text-5xl lg:text-6xl">See what actually happened.</h2>
+            <p className="mt-5 max-w-xl text-sm leading-7 text-slate-400 sm:text-base">A useful build workspace should make the work legible. Braverton separates saved source files, previews, verification and production release—so a green label never pretends to mean more than it does.</p>
+            <ul className="mt-8 space-y-4 text-sm text-slate-300">
+              {["File changes belong to the selected project.", "A preview is not the same as a production deployment.", "Checks are tied to the run that produced them.", "Production release stays a deliberate, approved step."].map(item => <li key={item} className="flex items-start gap-3"><CheckCircle2 size={17} className="mt-0.5 shrink-0 text-emerald-300" /><span>{item}</span></li>)}
+            </ul>
+            <Link href="/app" className="mt-9 inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 text-xs font-extrabold text-slate-950 transition hover:-translate-y-0.5 hover:bg-cyan-100">Explore the workspace <ArrowUpRight size={14} /></Link>
+          </motion.div>
+          <motion.div {...reveal(reduced, .12)} className="relative">
+            <div className="absolute -inset-6 rounded-[36px] bg-gradient-to-br from-cyan-400/10 via-blue-500/10 to-violet-500/10 blur-2xl" />
+            <div className="relative overflow-hidden rounded-[28px] border border-white/15 bg-[#0c1425] shadow-[0_35px_110px_rgba(0,0,0,.42)]">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-5 py-4">
+                <div><p className="text-[9px] font-bold uppercase tracking-[.18em] text-slate-500">Project activity</p><p className="mt-1 text-sm font-semibold text-white">A clear trail from idea to release</p></div>
+                <span className="rounded-full border border-violet-200/20 bg-violet-200/[.08] px-3 py-1.5 text-[9px] font-bold uppercase tracking-wider text-violet-100">Illustrative product tour</span>
+              </div>
+              <div className="grid gap-0 md:grid-cols-[.78fr_1.22fr]">
+                <div className="border-b border-white/10 bg-[#080e1b] p-5 md:border-b-0 md:border-r">
+                  <p className="text-[9px] font-bold uppercase tracking-[.16em] text-slate-500">Workspace</p>
+                  <div className="mt-5 space-y-3">
+                    <div className="flex items-center gap-3 rounded-xl border border-cyan-200/15 bg-cyan-300/[.06] p-3"><span className="grid h-9 w-9 place-items-center rounded-lg bg-cyan-300/10 text-cyan-100"><FileCode2 size={16} /></span><span className="min-w-0"><strong className="block text-xs text-slate-100">Project files</strong><small className="text-[10px] text-slate-500">Source workspace</small></span></div>
+                    <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[.025] p-3"><span className="grid h-9 w-9 place-items-center rounded-lg bg-blue-300/10 text-blue-100"><MonitorCheck size={16} /></span><span className="min-w-0"><strong className="block text-xs text-slate-100">Preview</strong><small className="text-[10px] text-slate-500">Separate environment</small></span></div>
+                    <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[.025] p-3"><span className="grid h-9 w-9 place-items-center rounded-lg bg-emerald-300/10 text-emerald-100"><ShieldCheck size={16} /></span><span className="min-w-0"><strong className="block text-xs text-slate-100">Verification</strong><small className="text-[10px] text-slate-500">Run-linked evidence</small></span></div>
+                  </div>
+                </div>
+                <div className="p-5 sm:p-6">
+                  <div className="flex items-center justify-between"><p className="text-[9px] font-bold uppercase tracking-[.16em] text-slate-500">Example execution trail</p><Activity size={14} className="text-cyan-200" /></div>
+                  <div className="mt-5 space-y-0">
+                    {[
+                      { title: "Source files saved", detail: "Changes attached to the selected project", state: "Example event", tone: "border-cyan-300/30 bg-cyan-300" },
+                      { title: "Preview prepared", detail: "Preview remains separate from production", state: "Example event", tone: "border-blue-300/30 bg-blue-300" },
+                      { title: "Browser checks recorded", detail: "Assertions and diagnostics linked to a run", state: "Evidence step", tone: "border-emerald-300/30 bg-emerald-300" },
+                      { title: "Production release", detail: "Requires an explicit approval step", state: "Approval gate", tone: "border-violet-300/30 bg-violet-300" },
+                    ].map((event, index) => <div key={event.title} className="relative flex gap-3 pb-5 last:pb-0">
+                      {index < 3 ? <span aria-hidden="true" className="absolute left-[7px] top-4 h-full w-px bg-white/10" /> : null}
+                      <span className={"relative mt-1.5 h-3.5 w-3.5 shrink-0 rounded-full border " + event.tone} />
+                      <div className="min-w-0 flex-1 rounded-xl border border-white/10 bg-white/[.025] px-3.5 py-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-xs font-semibold text-slate-100">{event.title}</strong><span className="text-[8px] font-bold uppercase tracking-wider text-slate-500">{event.state}</span></div>
+                        <p className="mt-1 text-[10px] leading-5 text-slate-400">{event.detail}</p>
+                      </div>
+                    </div>)}
+                  </div>
+                </div>
+              </div>
+              <div className="border-t border-white/10 bg-white/[.02] px-5 py-3 text-[9px] leading-5 text-slate-500">Illustrative interface only. Your workspace displays actual project events and check results from your own runs.</div>
+            </div>
+          </motion.div>
+        </div>
+      </section>
 
       <section id="workflow" className="mx-auto max-w-[1440px] px-5 py-24 sm:px-8 lg:px-12 lg:py-32">
         <motion.div {...reveal(reduced)} className="mx-auto max-w-3xl text-center"><p className="text-[10px] font-bold uppercase tracking-[.22em] text-cyan-200">A better way to build</p><h2 className="mt-5 text-4xl font-semibold tracking-[-.055em] sm:text-5xl lg:text-6xl">One idea. <span className="bg-gradient-to-r from-cyan-200 via-blue-300 to-fuchsia-300 bg-clip-text text-transparent">Every step connected.</span></h2><p className="mx-auto mt-5 max-w-2xl text-sm leading-7 text-slate-400 sm:text-base">Move from a product brief to a maintainable codebase without losing the context, decisions, or evidence along the way.</p></motion.div>
@@ -159,9 +254,47 @@ export default function BravertonLandingExperience() {
         </div></motion.div>
       </section>
 
-      <section id="frameworks" className="border-y border-white/10 bg-gradient-to-b from-[#101a31] to-[#0a1020] px-5 py-24 sm:px-8 lg:px-12 lg:py-32"><div className="mx-auto max-w-[1440px]">
-        <div className="max-w-3xl"><p className="text-[10px] font-bold uppercase tracking-[.22em] text-sky-200">Frameworks & project types</p><h2 className="mt-5 text-4xl font-semibold tracking-[-.055em] sm:text-5xl lg:text-6xl">Choose the stack. Know the support level.</h2><p className="mt-5 text-sm leading-7 text-slate-400 sm:text-base">Bram can help create projects across multiple ecosystems. Build checks, instant previews, native workflows, and source generation are shown separately so the product never promises a runtime that is not connected.</p></div>
-        <div className="mt-12 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">{FRAMEWORK_SUPPORT.map(framework => <article key={framework.id} className="rounded-2xl border border-white/10 bg-[#080e1b]/65 p-4 transition hover:border-sky-200/25 hover:bg-[#111b30]"><div className="flex items-center justify-between gap-3"><span className="text-sm font-semibold text-slate-100">{framework.name}</span><Braces size={15} className="shrink-0 text-sky-200" /></div><span className={"mt-3 inline-flex rounded-full px-2.5 py-1 text-[9px] font-bold " + (!framework.executionAvailable ? "bg-amber-300/10 text-amber-200" : "bg-emerald-300/10 text-emerald-200")}>{runtimeLabel(framework.runtimeMode)}</span><p className="mt-3 text-[10px] leading-5 text-slate-500">{framework.note}</p></article>)}</div>
+      <section id="frameworks" className="border-y border-white/10 bg-gradient-to-b from-[#101a31] to-[#0a1020] px-5 py-20 sm:px-8 lg:px-12 lg:py-28"><div className="mx-auto max-w-[1440px]">
+        <div className="max-w-3xl"><p className="text-[10px] font-bold uppercase tracking-[.22em] text-sky-200">Frameworks & project types</p><h2 className="mt-5 text-4xl font-semibold tracking-[-.055em] sm:text-5xl lg:text-6xl">Build across the stacks you use.</h2><p className="mt-5 text-sm leading-7 text-slate-400 sm:text-base">Choose your stack and see exactly what the current workflow supports.</p></div>
+        <div className="mt-8 rounded-2xl border border-white/10 bg-[#080e1b]/65 p-4 sm:p-5">
+          <p className="mb-3 text-[10px] font-bold uppercase tracking-[.16em] text-slate-400">Support levels</p>
+          <div className="flex flex-wrap gap-x-5 gap-y-2 text-[10px] leading-5 text-slate-400">
+            <span><strong className="text-cyan-100">Instant preview</strong> — isolated browser preview, not deployment.</span>
+            <span><strong className="text-sky-100">Build & checks</strong> — finite package build and test jobs.</span>
+            <span><strong className="text-violet-100">Vercel deployment</strong> — connected Vercel delivery workflow.</span>
+            <span><strong className="text-amber-100">Language build & tests</strong> — isolated language-specific validation.</span>
+            <span><strong className="text-emerald-100">Native workflow</strong> — Expo Go/EAS mobile workflow.</span>
+          </div>
+        </div>
+        <div className="mt-7 flex flex-wrap gap-2" role="tablist" aria-label="Framework categories">
+          {["Web", "Backend", "Systems & Enterprise", "Mobile"].map((category, index) => <button key={category} id={"framework-tab-" + index} type="button" role="tab" aria-selected={activeFrameworkCategory === category} aria-controls="framework-panel" tabIndex={activeFrameworkCategory === category ? 0 : -1} onClick={() => setActiveFrameworkCategory(category)} onKeyDown={event => {
+            if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) return;
+            event.preventDefault();
+            const tabs = Array.from(event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? []);
+            const currentIndex = tabs.indexOf(event.currentTarget);
+            const nextIndex = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : (currentIndex + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+            tabs[nextIndex]?.focus();
+            tabs[nextIndex]?.click();
+          }} className={"rounded-full border px-4 py-2.5 text-xs font-semibold transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 " + (activeFrameworkCategory === category ? "border-cyan-200/40 bg-cyan-200/10 text-cyan-100" : "border-white/10 bg-white/[.03] text-slate-400 hover:border-white/20 hover:text-white")}>{category}</button>)}
+        </div>
+        <motion.div key={activeFrameworkCategory} id="framework-panel" role="tabpanel" tabIndex={0} aria-labelledby={"framework-tab-" + ["Web", "Backend", "Systems & Enterprise", "Mobile"].indexOf(activeFrameworkCategory)} initial={reduced ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: reduced ? 0 : 0.15 }} className="mt-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {FRAMEWORK_SUPPORT.filter(framework => FRAMEWORK_CATEGORY_IDS[activeFrameworkCategory]?.includes(framework.id)).map(framework => {
+              const badge = frameworkBadge(framework.runtimeMode);
+              return <article key={framework.id} className="rounded-2xl border border-white/10 bg-[#080e1b]/65 p-4 transition duration-150 hover:border-sky-200/25 hover:bg-[#111b30] motion-reduce:transition-none">
+                <div className="flex items-center gap-3">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/[.045]"><img src={"https://cdn.simpleicons.org/" + framework.logoSlug} alt="" width={21} height={21} loading="lazy" className="h-[21px] w-[21px] object-contain" /></span>
+                  <div className="min-w-0"><h3 className="truncate text-sm font-semibold text-slate-100">{framework.name}</h3><span className={"mt-1 inline-flex rounded-full border px-2 py-1 text-[9px] font-bold " + (badge === "Instant preview" ? "border-cyan-200/15 bg-cyan-300/[.08] text-cyan-100" : badge === "Vercel deployment" ? "border-violet-200/15 bg-violet-300/[.08] text-violet-100" : badge === "Native workflow" ? "border-emerald-200/15 bg-emerald-300/[.08] text-emerald-100" : badge === "Build & checks" ? "border-sky-200/15 bg-sky-300/[.08] text-sky-100" : "border-amber-200/15 bg-amber-300/[.08] text-amber-100")}>{badge}</span></div>
+                </div>
+                <p className="mt-3 text-[11px] leading-5 text-slate-400">{FRAMEWORK_DESCRIPTIONS[framework.id]}</p>
+                <details className="mt-3 border-t border-white/[.07] pt-2 text-[10px] text-slate-500">
+                  <summary className="w-fit cursor-pointer rounded-sm font-semibold text-slate-300 underline decoration-white/20 underline-offset-4 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300">Details</summary>
+                  <p className="mt-2 leading-5">{framework.note}</p>
+                </details>
+              </article>;
+            })}
+          </div>
+        </motion.div>
       </div></section>
 
       <section className="mx-auto max-w-[1440px] px-5 py-24 sm:px-8 lg:px-12 lg:py-32"><div className="grid gap-5 lg:grid-cols-2">

@@ -12,6 +12,7 @@ import {
   getCloudflarePreviewWorkerName,
   isVerifiedCloudflareWorkerPreviewUrl,
   validateCloudflareWorkerPreviewFiles,
+  ensureNextJsPreviewScaffold,
 } from '../lib/cloudflare-preview/static-assets.ts';
 
 const workerScript = await readFile(new URL('../scripts/cloudflare-preview-worker.mjs', import.meta.url), 'utf8');
@@ -137,4 +138,34 @@ test('converts only static string-returning legacy robots metadata routes', () =
     '}',
   ].join('\n');
   assert.equal(getStaticRobotsTextFromLegacySource(dynamicSource), null);
+});
+test('page-only Next.js output is scaffolded into a complete Cloudflare preview bundle', () => {
+  const scaffold = ensureNextJsPreviewScaffold({
+    'app/page.tsx': 'export default function Page() { return <main>Ready</main>; }',
+  });
+  assert.deepEqual(Object.keys(scaffold.addedFiles).sort(), ['app/layout.tsx', 'next.config.mjs', 'package.json', 'tsconfig.json']);
+  const manifest = JSON.parse(scaffold.files['package.json']);
+  for (const dependency of ['next', 'react', 'react-dom', 'lucide-react', 'framer-motion', 'tailwindcss']) {
+    assert.equal(typeof manifest.dependencies[dependency], 'string', dependency + ' must be installed');
+  }
+  const validation = validateCloudflareWorkerPreviewFiles(scaffold.files);
+  assert.equal(validation.ok, true);
+  if (validation.ok) assert.equal(validation.framework, 'nextjs');
+  assert.match(scaffold.files['app/layout.tsx'], /<html lang="en">/);
+});
+
+test('Next.js scaffold preserves existing user layout and package dependencies', () => {
+  const layout = 'export default function Layout({ children }) { return <html><body>{children}</body></html>; }';
+  const scaffold = ensureNextJsPreviewScaffold({
+    'app/page.tsx': 'export default function Page() { return <main />; }',
+    'app/layout.tsx': layout,
+    'package.json': JSON.stringify({ name: 'custom-app', dependencies: { next: '15.2.0', react: '19.0.0', custom: '1.0.0' } }),
+  });
+  const manifest = JSON.parse(scaffold.files['package.json']);
+  assert.equal(manifest.name, 'custom-app');
+  assert.equal(manifest.dependencies.next, '15.2.0');
+  assert.equal(manifest.dependencies.custom, '1.0.0');
+  assert.equal(scaffold.files['app/layout.tsx'], layout);
+  assert.equal(scaffold.addedFiles['app/layout.tsx'], undefined);
+  assert.equal(typeof manifest.dependencies['lucide-react'], 'string');
 });

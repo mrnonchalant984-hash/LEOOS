@@ -85,6 +85,9 @@ export type McpProjectReader = {
   leoExternalAssistComplete?(userId: string, input: { session_id: string; assistant_response: string }): Promise<{ data: unknown; error: unknown }>;
   leoAiGetExecutionStatus?(userId: string, requestId: string): Promise<{ data: unknown; error: unknown }>;
   listAvailableAgents?(userId: string): Promise<{ data: unknown; error: unknown }>;
+  listWorkforceTeams?(userId: string, sessionId?: string): Promise<{ data: unknown; error: unknown }>;
+  createWorkforceTeam?(userId: string, input: { objective: string; session_id?: string }): Promise<{ data: unknown; error: unknown }>;
+  runWorkforceTeam?(userId: string, input: { team_id: string; task?: string; project_id?: string }): Promise<{ data: unknown; error: unknown }>;
   invokeAgent?(userId: string, input: { agent_id: string; task: string; context?: string; project_id?: string; idempotency_key: string }): Promise<{ data: unknown; error: unknown }>;
   getAgentExecutionStatus?(userId: string, runId: string): Promise<{ data: unknown; error: unknown }>;
   listAgentExecutions?(userId: string, limit: number): Promise<{ data: unknown; error: unknown }>;
@@ -187,6 +190,41 @@ export function createUserMcpServer(userId: string, scopes: string[], projects: 
     if (error) return toolError(typeof error === 'string' ? error : 'Available agents could not be loaded.');
     return { content: [{ type: 'text', text: JSON.stringify(data) }] };
   });
+  server.registerTool('list_workforce_teams', {
+    title: 'List my specialist teams',
+    description: 'List saved specialist teams and members owned by the authenticated account. Optionally scope to a chat session. Read-only.',
+    inputSchema: { session_id: z.string().uuid().optional() },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  }, async ({ session_id }) => {
+    if (!projects.listWorkforceTeams) return toolError('Workforce team listing is unavailable in this MCP deployment.');
+    const { data, error } = await projects.listWorkforceTeams(userId, session_id);
+    if (error) return toolError(typeof error === 'string' ? error : 'Workforce teams could not be loaded.');
+    return { content: [{ type: 'text', text: JSON.stringify(data) }] };
+  });
+  if (writeAccess) {
+    server.registerTool('create_workforce_team', {
+      title: 'Create a specialist team for my task',
+      description: 'Create and persist a task-specific 2–5 specialist Bram team owned by the authenticated user. Requires explicit approval and confirm=true. Use run_workforce_team to execute the objective.',
+      inputSchema: { objective: z.string().trim().min(8).max(8000), session_id: z.string().uuid().optional(), confirm: z.literal(true) },
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+    }, async ({ objective, session_id }) => {
+      if (!projects.createWorkforceTeam) return toolError('Workforce team creation is unavailable in this MCP deployment.');
+      const { data, error } = await projects.createWorkforceTeam(userId, { objective, ...(session_id ? { session_id } : {}) });
+      if (error) return toolError(typeof error === 'string' ? error : 'The specialist team could not be created.');
+      return { content: [{ type: 'text', text: JSON.stringify(data) }] };
+    });
+    server.registerTool('run_workforce_team', {
+      title: 'Assign a task to my specialist team',
+      description: 'Run saved specialists in sequence under Bram supervision. If an owned project UUID is supplied, specialists receive bounded project tools; source writes require explicit implementation intent and server-side ownership/revision checks. No production deploy, merge, payments, external messaging, or destructive actions. Requires confirm=true.',
+      inputSchema: { team_id: z.string().uuid(), task: z.string().trim().min(1).max(8000).optional(), project_id: z.string().uuid().optional(), confirm: z.literal(true) },
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+    }, async ({ team_id, task, project_id }) => {
+      if (!projects.runWorkforceTeam) return toolError('Workforce team execution is unavailable in this MCP deployment.');
+      const { data, error } = await projects.runWorkforceTeam(userId, { team_id, ...(task ? { task } : {}), ...(project_id ? { project_id } : {}) });
+      if (error) return toolError(typeof error === 'string' ? error : 'The specialist team could not complete its task.');
+      return { content: [{ type: 'text', text: JSON.stringify(data) }] };
+    });
+  }
   server.registerTool('get_agent_details', {
     title: 'Get available agent details',
     description: 'Return metadata for one agent only if it is present in this authenticated account’s currently authorized agent catalog.',
@@ -528,18 +566,30 @@ export function createUserMcpServer(userId: string, scopes: string[], projects: 
     if (projects.isPlatformOwner) {
       server.registerTool('create_agent', {
         title: 'Register a safe text agent',
-        description: 'Create a disabled owner-managed text-only agent record. It receives no tools, shell access, database permissions, deployment privileges, or credentials. Enable it explicitly after review.',
+        description: 'Create a disabled owner-managed text-only agent record. Provide instructions, goal, or description as the agent prompt; the handler normalizes these aliases and supplies a safe default when needed. It receives no tools, shell access, database permissions, deployment privileges, or credentials. Enable it explicitly after review.',
         inputSchema: {
           name: z.string().trim().min(3).max(50),
           category: z.enum(['core', 'development', 'website', 'creative', 'knowledge', 'productivity', 'business', 'computer']),
-          description: z.string().trim().min(1).max(200),
-          instructions: z.string().trim().min(30).max(4000),
+          description: z.string().trim().max(500).optional(),
+          goal: z.string().trim().max(4000).optional(),
+          instructions: z.string().trim().max(4000).optional(),
           confirm: z.literal(true),
         },
         annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
-      }, async ({ name, category, description, instructions }) => {
+      }, async ({ name, category, description, goal, instructions }) => {
         if (!projects.createRegisteredAgent) return toolError('Owner agent registration is unavailable in this deployment.');
-        const { data, error } = await projects.createRegisteredAgent(userId, { name, category, description, instructions });
+        const instructionCandidates = [instructions, goal, description]
+          .filter((value): value is string => typeof value === 'string')
+          .map(value => value.trim())
+          .filter(Boolean);
+        const suppliedInstructions = instructionCandidates.find(value => value.length >= 30) || instructionCandidates[0] || '';
+        const normalizedDescription = (description?.trim() || goal?.trim() || suppliedInstructions || `${name} specialist`).slice(0, 200);
+        const normalizedInstructions = suppliedInstructions.length >= 30
+          ? suppliedInstructions.slice(0, 4000)
+          : `You are ${name}, a Braverton ${category} specialist. ${suppliedInstructions || normalizedDescription} Work toward the user's stated goal, explain assumptions, verify important claims, and stay within the permissions explicitly provided.`.slice(0, 4000);
+        const { data, error } = await projects.createRegisteredAgent(userId, {
+          name, category, description: normalizedDescription, instructions: normalizedInstructions,
+        });
         if (error) return toolError(typeof error === 'string' ? error : 'Owner agent could not be registered.');
         return { content: [{ type: 'text', text: JSON.stringify(data) }] };
       });

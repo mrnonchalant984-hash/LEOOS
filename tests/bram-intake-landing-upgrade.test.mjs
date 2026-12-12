@@ -44,7 +44,7 @@ test('workspace client binds created project into state and URL, and persists th
   assert.match(widget, /Saved to \{workProject\.name\}/);
   assert.doesNotMatch(widget, /Open Workspace/);
   assert.match(widget, /Project linked/);
-  assert.match(widget, /friendlyToolActivityLabel\(event\.tool_name\)/);
+  assert.match(widget, /friendlyToolActivityLabel\(latest\.tool_name\)/);
   assert.equal(widget.includes('{event.tool_name}</span>'), false);
   assert.match(entry, /initialProjectId=\{params\.get\("project_id"\)/);
 });

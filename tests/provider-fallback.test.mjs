@@ -37,7 +37,7 @@ test('walks the full three-model chain after each model exhausts its overload re
   const calls = [];
   const result = await generateWithExplicitFallback(
     'google/gemini-3.5-flash-lite',
-    ['google/gemini-3.8-flash', 'google/gemini-4-hydrogen'],
+    ['google/gemini-3.8-flash', 'google/gemini-4-hydrogen', 'groq/openai/gpt-oss-120b', 'groq/qwen/qwen3.8-27b', 'groq/openai/gpt-oss-20b'],
     async model => {
       calls.push(model);
       if (!model.endsWith('gemini-4-hydrogen')) throw new ModelProviderError('temporary provider failure', 503);
@@ -75,7 +75,9 @@ test('does not hide authentication, permission, or model-not-found failures behi
   assert.equal(isRetryableProviderFailure(new ModelProviderError('forbidden', 403)), false);
   assert.equal(isRetryableProviderFailure(new ModelProviderError('model not found', 404)), false);
   assert.equal(isRetryableProviderFailure(new ModelProviderError('rate limited', 429)), true);
+  assert.equal(isRetryableProviderFailure(new ModelProviderError('bad gateway', 502)), true);
   assert.equal(isRetryableProviderFailure(new ModelProviderError('temporary outage', 503)), true);
+  assert.equal(isRetryableProviderFailure(new ModelProviderError('gateway timeout', 504)), true);
 });
 
 test('rejects paid or unapproved model identifiers before calling a provider', async () => {
@@ -107,20 +109,103 @@ test('logs fallback metadata without exposing the primary provider error text', 
         throw new ModelProviderError(model.includes('3.1') ? 'primary unavailable: do-not-log-this' : 'fallback unavailable', 503);
       },
       () => true,
-    ), /primary model gemini-3.8-flash and the available free-tier fallback chain failed/);
+    ), /primary model gemini-3.8-flash and the available Gemini\/Groq fallback chain failed/);
     assert.ok(logs.some(line => line.includes('bram.ai.fallback.failure')));
     assert.ok(logs.every(line => !line.includes('do-not-log-this')));
   } finally { console.info = originalInfo; }
 });
 
-test('selects the canonical ordered three-model free-tier chain', () => {
+test('selects the canonical ordered Gemini and Groq fallback chain', () => {
   assert.deepEqual(
     getSafeFallbackModels('google/gemini-3.5-flash-lite', undefined, false, () => true),
-    ['google/gemini-3.8-flash', 'google/gemini-4-hydrogen'],
+    ['google/gemini-3.8-flash', 'google/gemini-4-hydrogen', 'groq/openai/gpt-oss-120b', 'groq/qwen/qwen3.8-27b', 'groq/openai/gpt-oss-20b'],
   );
   assert.equal(
     getSafeFallbackModel('google/gemini-3.5-flash-lite', undefined, false, () => true),
     'google/gemini-3.8-flash',
   );
   assert.equal(resolveModel('gemini-4-hydrogen').model, 'gemini-4-hydrogen');
+  assert.deepEqual(resolveModel('openai/gpt-oss-120b'), { provider: 'groq', model: 'openai/gpt-oss-120b' });
+  assert.deepEqual(resolveModel('qwen/qwen3.8-27b'), { provider: 'groq', model: 'qwen/qwen3.8-27b' });
+  assert.deepEqual(resolveModel('openai/gpt-oss-20b'), { provider: 'groq', model: 'openai/gpt-oss-20b' });
+});
+
+test('appends the three configured Groq model IDs after the Gemini chain', () => {
+  const previous = process.env.GROQ_API_KEY;
+  process.env.GROQ_API_KEY = 'test-groq-key';
+  try {
+    assert.deepEqual(
+      getSafeFallbackModels('google/gemini-3.5-flash-lite', undefined, false, () => true),
+      [
+        'google/gemini-3.8-flash',
+        'google/gemini-4-hydrogen',
+        'groq/openai/gpt-oss-120b',
+        'groq/qwen/qwen3.8-27b',
+        'groq/openai/gpt-oss-20b',
+      ],
+    );
+  } finally {
+    if (previous === undefined) delete process.env.GROQ_API_KEY;
+    else process.env.GROQ_API_KEY = previous;
+  }
+});
+
+test('cross-provider fallback proceeds through all Groq models after Gemini overloads', async () => {
+  const calls = [];
+  const candidates = [
+    'google/gemini-3.8-flash',
+    'google/gemini-4-hydrogen',
+    'groq/openai/gpt-oss-120b',
+    'groq/qwen/qwen3.8-27b',
+    'groq/openai/gpt-oss-20b',
+  ];
+  const result = await generateWithExplicitFallback(
+    'google/gemini-3.5-flash-lite',
+    candidates,
+    async model => {
+      calls.push(model);
+      if (model !== 'groq/openai/gpt-oss-20b') throw new ModelProviderError('upstream unavailable', 503);
+      return { text: 'Groq recovered the request' };
+    },
+    () => true,
+  );
+  assert.deepEqual(calls, [
+    'google/gemini-3.5-flash-lite', 'google/gemini-3.5-flash-lite',
+    'google/gemini-3.8-flash', 'google/gemini-3.8-flash',
+    'google/gemini-4-hydrogen', 'google/gemini-4-hydrogen',
+    'groq/openai/gpt-oss-120b', 'groq/openai/gpt-oss-120b',
+    'groq/qwen/qwen3.8-27b', 'groq/qwen/qwen3.8-27b',
+    'groq/openai/gpt-oss-20b',
+  ]);
+  assert.equal(result.model, 'groq/openai/gpt-oss-20b');
+  assert.equal(result.fallback_used, true);
+});
+
+test('Groq fallback candidates require GROQ_API_KEY and preserve the Gemini-first order', () => {
+  const oldGemini = process.env.GEMINI_API_KEY;
+  const oldGroq = process.env.GROQ_API_KEY;
+  process.env.GEMINI_API_KEY = 'test-gemini-key';
+  delete process.env.GROQ_API_KEY;
+  try {
+    assert.deepEqual(
+      getSafeFallbackModels('google/gemini-3.5-flash-lite', undefined),
+      ['google/gemini-3.8-flash', 'google/gemini-4-hydrogen'],
+    );
+    process.env.GROQ_API_KEY = 'test-groq-key';
+    assert.deepEqual(
+      getSafeFallbackModels('google/gemini-3.5-flash-lite', undefined),
+      [
+        'google/gemini-3.8-flash',
+        'google/gemini-4-hydrogen',
+        'groq/openai/gpt-oss-120b',
+        'groq/qwen/qwen3.8-27b',
+        'groq/openai/gpt-oss-20b',
+      ],
+    );
+  } finally {
+    if (oldGemini === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = oldGemini;
+    if (oldGroq === undefined) delete process.env.GROQ_API_KEY;
+    else process.env.GROQ_API_KEY = oldGroq;
+  }
 });

@@ -6,7 +6,6 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeHighlight from "rehype-highlight";
 import type { FormEvent } from "react";
-import { sharePrivateImage } from "@/lib/client/share-private-media";
 import { SkillSlashPicker } from "@/components/skills/SkillSlashPicker";
 import {
   Bot,
@@ -17,7 +16,6 @@ import {
   Video,
   Sparkles,
   Lightbulb,
-  Rocket,
   Wrench,
   Code2,
   X,
@@ -68,7 +66,6 @@ import { ProjectImportCard } from "@/components/bram/ProjectImportCard";
 import { IntegrationDeploymentCard, type IntegrationCardData } from "@/components/bram/IntegrationDeploymentCard";
 import { AgentFaceAvatar } from "@/components/bram/AgentFaceAvatar";
 
-type BuildProgressState = { status: string; step: string; message: string; liveUrl?: string | null; events?: Array<{ id: string; message: string; status: string; created_at: string }> };
 type ChatDocument = {
   assetId: string;
   fileName: string;
@@ -82,7 +79,6 @@ type ChatImage = { assetId: string; fileName: string; mimeType: string; previewU
 type Msg = {
   role: "user" | "assistant";
   content: string;
-  toolStatuses?: Array<{ id: string; label: string; detail?: string; steps?: string[] }>;
   selectedToolLabel?: string;
   image?: string;
   video?: string;
@@ -198,22 +194,6 @@ function getRemoteDeviceId() {
   } catch { return "web-device"; }
 }
 
-function friendlyToolActivityLabel(name: string) {
-  const value = name.toLowerCase();
-  if (/save_website_intake|create_website_from_intake/.test(value)) return 'Saving project brief';
-  if (/save_project_files|write_workspace_source_file|github_commit_files/.test(value)) return 'Saving project files';
-  if (/get_project_files|read_workspace_source_file|github_read_file/.test(value)) return 'Reading project files';
-  if (/run_project_operation|project_operation_status/.test(value)) return 'Running project checks';
-  if (/build|deploy|publish/.test(value)) return 'Build or deployment';
-  if (/test|typecheck|lint|install/.test(value)) return 'Project validation';
-  if (/web_research|search/.test(value)) return 'Research';
-  if (/supabase/.test(value)) return 'Database operation';
-  if (/github|repository/.test(value)) return 'Repository operation';
-  if (/project|workspace/.test(value)) return 'Project workspace';
-  return 'Connected operation';
-}
-
-
 function fenceUnwrappedSourceCode(content: string) {
   return content.split(/(```[\s\S]*?```)/g).map(segment => {
     if (segment.startsWith('```')) return segment;
@@ -238,12 +218,45 @@ function MarkdownCodeBlock({ children, onOpenPreview, onSaveCode }: { children: 
     </div>
   </details>;
 }
+function friendlyToolActivityLabel(toolName: string, completed = false) {
+  const name = toolName.toLowerCase();
+  if (/github.*connect|connect.*github/.test(name)) return completed ? "GitHub connected" : "Connecting GitHub";
+  if (/web|research|search|browser/.test(name)) return completed ? "Web searched" : "Researching web…";
+  if (["create_project", "save_project_files", "create_project_preview"].includes(name)) {
+    return completed ? "Project created" : "Creating project";
+  }
+  const githubActivity: Record<string, [string, string]> = {
+    github_list_repositories: ["Inspecting authorized repositories", "Repositories inspected"],
+    github_repository_tree: ["Inspecting repository files", "Repository files inspected"],
+    github_read_file: ["Reading source file", "Source file read"],
+    github_create_branch: ["Creating working branch", "Working branch created"],
+    github_apply_changes: ["Updating repository files", "Repository files updated"],
+    github_commit_files: ["Committing repository changes", "Repository changes committed"],
+    github_actions_runs: ["Checking GitHub Actions", "GitHub Actions checked"],
+    github_commit_diff: ["Reviewing commit diff", "Commit diff reviewed"],
+    github_pull_requests: ["Reviewing pull requests", "Pull requests reviewed"],
+    github_create_pull_request: ["Creating pull request", "Pull request created"],
+  };
+  if (githubActivity[name]) return githubActivity[name][completed ? 1 : 0];
+  if (/image/.test(name)) return completed ? "Image generated" : "Generating image…";
+  if (/preview|build/.test(name)) return completed ? "Task completed" : "Working…";
+  if (/github|repository/.test(name)) return completed ? "Project updated" : "Updating project…";
+  if (/project|save_project/.test(name)) return completed ? "Project saved" : "Saving project…";
+  if (/read|document|file/.test(name)) return completed ? "Files read" : "Reading files…";
+  return completed ? "Task completed" : "Working…";
+}
+
 function removeRawToolResultJson(content: string) {
   const isToolResult = (value: unknown) => {
     if (Array.isArray(value)) return value.length === 0 || value.every(item => item && typeof item === 'object' && ('project_name' in item || 'access_scope' in item));
     return Boolean(value && typeof value === 'object' && (('status' in value && (value as Record<string, unknown>).status === 'plan_recorded') || ('tool_name' in value && ['list_projects', 'report_execution_plan'].includes(String((value as Record<string, unknown>).tool_name)))));
   };
-  let next = content.replace(/```(?:json)?\s*([\s\S]*?)\s*```/gi, (block, body: string) => {
+  let next = content
+    .replace(/(?:^|\n)\[(?:Completed|Failed)\]\s+[a-z0-9_]+\s*\n[\s\S]*?(?=\n\[(?:Completed|Failed)\]\s+|$)/gi, '')
+    .replace(/Bram couldn't finish the final response[^\n]*/gi, '')
+    .replace(/Gemini reached the output-token limit[^\n]*/gi, '')
+    .replace(/HTTP\s+50[023][^\n]*/gi, '');
+  next = next.replace(/\x60\x60\x60(?:json)?\s*([\s\S]*?)\s*\x60\x60\x60/gi, (block, body: string) => {
     try { return isToolResult(JSON.parse(body.trim())) ? '' : block; } catch { return block; }
   });
   try { if (isToolResult(JSON.parse(next.trim()))) return ''; } catch {}
@@ -283,7 +296,7 @@ function removeRawToolResultJson(content: string) {
   return (output + next.slice(cursor)).replace(/\n{3,}/g, '\n\n').trim();
 }
 function BramMarkdown({ content, onOpenPreview, onSaveCode }: { content: string; onOpenPreview?: (code: string) => void; onSaveCode?: (code: string) => void }) {
-  const normalizedContent = fenceUnwrappedSourceCode(removeRawToolResultJson(content));
+  const normalizedContent = fenceUnwrappedSourceCode(removeRawToolResultJson(content).replace(/\\n/g, '\n'));
   return <div className="leo-markdown min-w-0 break-words text-sm leading-6">
     <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[[rehypeHighlight, { detect: true, ignoreMissing: true }]]}
       components={{
@@ -363,9 +376,6 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
   const [localContextEnabled, setLocalContextEnabled] = useState(true);
   const [toolActivityEvents, setToolActivityEvents] = useState<BramToolActivity[]>([]);
   const [toolActivitySince, setToolActivitySince] = useState("");
-  const [buildProgress, setBuildProgress] = useState<BuildProgressState | null>(null);
-  const [trackBuildProgress, setTrackBuildProgress] = useState(false);
-  const [buildTrackingSince, setBuildTrackingSince] = useState("");
   const [toolOptions, setToolOptions] = useState<ToolOption[]>([]);
   const [customAgentOptions, setCustomAgentOptions] = useState<CustomAgentOption[]>([]);
   const [modelOptions, setModelOptions] = useState<ModelOption[]>([]);
@@ -394,6 +404,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [previewCollapsed, setPreviewCollapsed] = useState(true);
+  const sidebarExpanded = sidebarOpen && !(workspaceMode === "work" && !previewCollapsed);
   const [networkOnline, setNetworkOnline] = useState(true);
   const [offlineDraft, setOfflineDraft] = useState<OfflineDraft | null>(null);
   const [remoteOpen, setRemoteOpen] = useState(false);
@@ -480,30 +491,8 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         setToolActivityEvents(current => [...current, ...events].slice(-30));
         const latest = events[events.length - 1];
         if (latest.event_type === "started") {
-          const name = latest.tool_name.toLowerCase();
-          const githubLabels: Record<string, string> = {
-            github_list_repositories: "Inspecting authorized repositories",
-            github_repository_tree: "Inspecting repository structure",
-            github_read_file: "Reading source file",
-            github_create_branch: "Creating working branch",
-            github_create_file: "Creating repository file",
-            github_apply_changes: "Updating repository files",
-            github_commit_files: "Committing repository changes",
-            github_commit_status: "Checking CI results",
-            github_actions_runs: "Checking GitHub Actions",
-            github_commit_diff: "Reviewing commit diff",
-            github_compare_refs: "Comparing branches",
-            github_commit_history: "Inspecting commit history",
-            github_branch_list: "Inspecting branches",
-            github_pull_requests: "Inspecting pull requests",
-            github_pull_request_details: "Reading pull request details",
-            github_pull_request_files: "Inspecting changed files",
-            github_pull_request_diff: "Reviewing pull request diff",
-            github_create_pull_request: "Creating pull request",
-            github_update_pull_request: "Updating pull request",
-          };
-          setActivityLabel(githubLabels[name] || (/github|repository/.test(name) ? "Connecting GitHub" : /web|research|search|browser/.test(name) ? "Web searched" : /project|save_project/.test(name) ? "Creating project" : /read|document|file/.test(name) ? "Reading document" : /build|test/.test(name) ? "Running tests" : "Using connected tool"));
-        } else if (latest.event_type === "completed") setActivityLabel("Preparing response");
+          setActivityLabel(friendlyToolActivityLabel(latest.tool_name));
+        } else if (latest.event_type === "completed") setActivityLabel(friendlyToolActivityLabel(latest.tool_name, true));
         else if (latest.event_type === "failed") setActivityLabel("Checking tool error");
       } catch { /* Activity polling is supplemental; the chat request remains authoritative. */ }
     };
@@ -556,30 +545,6 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
     };
   }, []);
   useEffect(() => {
-    if (!trackBuildProgress) return;
-    let cancelled = false;
-    const startedAt = Date.now();
-    const poll = async () => {
-      try {
-        const t = await token();
-        const response = await fetch(`/api/chat/build-progress?since=${encodeURIComponent(buildTrackingSince)}`, { headers: t ? { Authorization: `Bearer ${t}` } : {}, cache: 'no-store' });
-        if (!response.ok) return;
-        const data = await response.json();
-        if (cancelled || !data.job) return;
-        const job = data.job as { status?: string; error_code?: string; attempts?: number };
-        const build = data.build as { status?: string; step?: string; error?: string; deployment_url?: string | null } | null;
-        const events = Array.isArray(data.events) ? data.events.filter((event: { message?: unknown }) => typeof event.message === 'string').slice(0, 6).map((event: { id: string; message: string; status: string; created_at: string }) => ({ id: event.id, message: event.message, status: event.status, created_at: event.created_at })) : [];
-        const terminal = ['succeeded', 'failed'].includes(String(job.status)) || (!['queued', 'running'].includes(String(job.status)) && ['live', 'build_failed', 'deploy_failed'].includes(String(build?.status)));
-        const queueRetrying = job.status === 'queued' && Number(job.attempts || 0) > 1;
-        setBuildProgress({ status: ['queued', 'running'].includes(String(job.status)) ? String(job.status) : String(build?.status || job.status || 'queued'), step: String(job.status === 'queued' ? (queueRetrying ? 'Retry scheduled' : 'Waiting for a background worker') : job.status === 'running' ? (build?.step || 'Worker is processing the build') : (build?.step || 'Build status')), message: String(job.status === 'queued' && queueRetrying ? 'A transient provider failure was recorded. A bounded retry is scheduled.' : build?.error || (job.status === 'failed' ? `Build failed (${job.error_code || 'unknown error'}).` : events[0]?.message || 'Waiting for the next persisted build event.')), liveUrl: build?.deployment_url || null, events });
-        if (terminal || Date.now() - startedAt > 10 * 60 * 1000) setTrackBuildProgress(false);
-      } catch { /* transient polling failures do not cancel the durable job */ }
-    };
-    void poll();
-    const timer = window.setInterval(() => { void poll(); }, 3000);
-    return () => { cancelled = true; window.clearInterval(timer); };
-  }, [trackBuildProgress, buildTrackingSince]);
-  useEffect(() => {
     try {
       const stored = window.localStorage.getItem(OFFLINE_DRAFT_KEY);
       if (stored) {
@@ -600,6 +565,8 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
   const [activeVideoJobId, setActiveVideoJobId] = useState("");
   const [videoStatus, setVideoStatus] = useState("");
   const [error, setError] = useState("");
+  const [failedChatPrompt, setFailedChatPrompt] = useState("");
+  const partialResponseRef = useRef("");
   const [sharingAssetId, setSharingAssetId] = useState("");
   const [sharedAssetStatus, setSharedAssetStatus] = useState<{ id: string; message: string } | null>(null);
   const sidRef = useRef("");
@@ -633,6 +600,13 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
   const chatScrollRef = useRef<HTMLDivElement | null>(null);
   const chatPinnedToBottom = useRef(true);
   const [showJumpToLatest, setShowJumpToLatest] = useState(false);
+  useEffect(() => {
+    const textarea = document.getElementById("bram-message-input") as HTMLTextAreaElement | null;
+    if (!textarea) return;
+    textarea.style.height = "auto";
+    textarea.style.height = Math.min(textarea.scrollHeight, 180) + "px";
+  }, [input]);
+
   const [replacingImageId, setReplacingImageId] = useState<string | null>(null);
   useEffect(() => {
     chatPinnedToBottom.current = true;
@@ -1098,27 +1072,11 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
     setMessages((m) => [...m, { role: "user", content: next, ...(attachedDocuments.length ? { documents: attachedDocuments } : {}), ...(attachedImages.length ? { images: attachedImages } : {}), ...((attachedTool || attachedAgent) ? { selectedToolLabel: attachedTool?.name || attachedAgent?.name } : {}) }]);
     setSelectedTool(null);
     setSelectedAgent(null);
-    const negatesBuild = /\b(?:do not|don't|never|not)\b.{0,32}\b(?:build|create|make|deploy|publish|launch)\b/i.test(next);
-    const priorBuildRequest = messages.slice(-12).some((item) =>
-      item.role === "user" &&
-      /\b(build|create|make|develop|generate|need|want|looking for)\b/i.test(item.content) &&
-      /\b(website|web\s?site|web\s?app|saas|game|project|site)\b/i.test(item.content) &&
-      !/\b(?:do not|don't|never|not)\b.{0,32}\b(?:build|create|make|deploy|publish|launch)\b/i.test(item.content)
-    );
-    const directBuildRequest = /\b(build|create|make|develop|generate|need|want|looking for)\b/i.test(next) &&
-      /\b(website|web\s?site|web\s?app|saas|game|project|site)\b/i.test(next);
-    const previousAssistantMessage = [...messages].reverse().find(item => item.role === 'assistant')?.content || '';
-    const assistantOfferedWorkspaceChange =
-      /\b(?:would you like me to|shall i|should i|want me to|can i|may i)\b[\s\S]{0,700}\b(?:upgrade|build|modify|edit|repair|fix|implement|create|convert|refactor|update|write|add|remove)\b/i.test(previousAssistantMessage) &&
-      /\b(?:workspace|project|code|files|website|application|app|preview|build)\b/i.test(previousAssistantMessage) &&
-      !/\b(?:generate|create|make|draw)\b.{0,40}\b(?:image|picture|illustration|visual)\b/i.test(previousAssistantMessage);
-    const buildContinuation = priorBuildRequest && assistantOfferedWorkspaceChange &&
-      /^(?:yes(?:[.!?\s]+(?:do all|do it|please|that|this|now))?|yeah|yep|sure|okay|ok|please do(?: all| it)?|do all|go ahead(?: and do all)?|proceed(?: with it)?|continue|do it|build it|create it|deploy|publish|launch|put it live|approved|start now)[.!?\s]*$/i.test(next);
-    const buildIntent = !negatesBuild && (directBuildRequest || buildContinuation);
-    if (buildIntent) { setBuildTrackingSince(new Date().toISOString()); setBuildProgress({ status: 'preparing', step: 'Preparing your build request', message: 'Bram is preparing the project and will show persisted build events here.' }); setTrackBuildProgress(true); }
+    partialResponseRef.current = "";
     setActivityLabel("Thinking");
     setToolActivityEvents([]);
     setToolActivitySince(new Date().toISOString());
+    setFailedChatPrompt("");
     setLoading(true);
     setError("");
     try {
@@ -1126,9 +1084,24 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       const imageIntent = /\b(generate|create|make|draw)\b.{0,40}\b(image|picture|illustration|visual)\b/i.test(next);
       const repositoryIntent = /\b(github|git\s?hub|repository|repo)\b/i.test(next);
       const teamCreationIntent = /\b(?:create|build|assemble|form|put together|set up)\b.{0,100}\b(?:team|group|crew|squad|specialists|bots|agents|teammates|workforce)\b|\b(?:i need|i want|give me)\b.{0,80}\b(?:a team|a group|specialists|multiple agents|bots working together)\b/i.test(next);
+      const mentionsWholeWorkforce = /(?:@team\b|\b(?:the whole team|whole team|everyone|all (?:the )?(?:specialists|agents|teammates)|the entire team)\b)/i.test(next);
+      const buildIntent = /\b(?:build|create|make|develop|generate|implement)\b.{0,100}\b(?:website|web\s?app|web\s?site|app|application|site|platform|dashboard|game|landing\s?page|online\s?store|marketplace)\b/i.test(next);
       const activeWorkforce = [...messages].reverse().find(item => item.workforceCard)?.workforceCard;
-      const mentionedWorkforceAgents = activeWorkforce?.agents.filter(agent => next.toLowerCase().includes(`@${agent.name.toLowerCase()}`)) || [];
-      const mentionsWholeWorkforce = /@(everyone|team)\b/i.test(next);
+        const mentionMatch = next.match(/(?:^|\s)@([a-z0-9_-]+)/i);
+        const mentionText = mentionMatch?.[1] || '';
+        const mentionAt = mentionMatch ? (mentionMatch.index || 0) + mentionMatch[0].lastIndexOf('@') : -1;
+        const mentionRemainder = mentionAt >= 0 ? next.slice(mentionAt + 1) : '';
+       const mentionedAgent = activeWorkforce?.agents
+         .slice()
+         .sort((left, right) => right.name.length - left.name.length)
+         .find(agent => {
+           const mentionName = agent.name.toLowerCase().replace(/[^a-z0-9_-]/g, '');
+           const candidate = mentionRemainder.slice(0, mentionName.length);
+           const nextCharacter = mentionRemainder[mentionName.length] || '';
+           return Boolean(mentionText && mentionName && candidate.toLowerCase() === mentionName &&
+             (mentionRemainder.length === mentionName.length || !/[a-z0-9_-]/i.test(nextCharacter) || /[A-Z]/.test(nextCharacter)));
+         });
+       const mentionedWorkforceAgents = mentionedAgent ? [mentionedAgent] : [];
       const teamRunIntent = Boolean(activeWorkforce && (mentionedWorkforceAgents.length > 0 || mentionsWholeWorkforce || /\b(?:ask|tell|direct|assign|have)\b.{0,40}\b(?:the team|the specialists|the agents)\b/i.test(next)));
       const teamRunAgentIds = activeWorkforce && !mentionsWholeWorkforce && mentionedWorkforceAgents.length
         ? mentionedWorkforceAgents.map(agent => agent.id)
@@ -1168,6 +1141,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           const event = JSON.parse(line.slice(6)) as { type?: string; text?: string; error?: string };
           if (event.type === "delta" && typeof event.text === "string") {
             streamedText += event.text;
+            partialResponseRef.current = streamedText;
             setMessages((current) => current.map((item, index) => index === current.length - 1 ? { ...item, content: streamedText } : item));
           } else if (event.type === "error") {
             throw new Error(event.error || "Bram could not complete the response.");
@@ -1284,7 +1258,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             const runResponse = await fetch(`/api/chat/workforce/${encodeURIComponent(targetTeamId)}/run`, {
               method: "POST",
               headers: { "Content-Type": "application/json", ...(t ? { Authorization: `Bearer ${t}` } : {}) },
-              body: JSON.stringify(teamCreationIntent ? {} : { task: next, agent_ids: teamRunAgentIds }),
+              body: JSON.stringify(teamCreationIntent ? {} : { task: next, agent_ids: teamRunAgentIds, ...(mentionedAgent ? { respond_as_agent_id: mentionedAgent.id } : {}) }),
             });
             const runData = await runResponse.json().catch(() => ({}));
             if (!runResponse.ok) throw new Error(runData.error || "The team could not complete its task.");
@@ -1323,21 +1297,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         });
         const d = await r.json();
         if (!r.ok) {
-            const partialResults: Array<{ tool_name: string; success: boolean; result: string }> = Array.isArray(d.partial_results)
-            ? d.partial_results.filter((item: unknown): item is { tool_name: string; success: boolean; result: string } =>
-                Boolean(item && typeof item === 'object' &&
-                  typeof (item as { tool_name?: unknown }).tool_name === 'string' &&
-                  typeof (item as { success?: unknown }).success === 'boolean' &&
-                  typeof (item as { result?: unknown }).result === 'string'))
-            : [];
-          if (partialResults.length) {
-            const preserved = [
-              "Bram couldn't finish the final response, but these tool results were preserved:",
-              ...partialResults.map((item: { tool_name: string; success: boolean; result: string }) => `\n\n[${item.success ? 'Completed' : 'Failed'}] ${item.tool_name}\n${item.result.slice(0, 2_500)}`),
-            ].join('');
-            setMessages(current => [...current, { role: 'assistant', content: preserved }]);
-          }
-        if (/github app|github integration|connect github|install.*github/i.test(String(d.error || ''))) {
+          if (/github app|github integration|connect github|install.*github/i.test(String(d.error || ''))) {
             try {
               sessionStorage.setItem('bram:pending-oauth-request', JSON.stringify({
                 session_id: chatRequestBody.session_id,
@@ -1368,7 +1328,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           const updated = incomingIntegrationCard && hasCard
             ? current.map(item => item.integrationCard ? { ...item, integrationCard: incomingIntegrationCard } : item)
             : current;
-          return [...updated, { role: "assistant", content: d.reply, ...(Array.isArray(d.toolStatuses) ? { toolStatuses: d.toolStatuses.filter((item: any) => item && typeof item.id === "string" && typeof item.label === "string").slice(0, 6) } : {}), ...(typeof d.image === "string" ? { image: d.image } : {}), ...(typeof d.assetId === "string" ? { assetId: d.assetId } : {}), ...(citations.length ? { citations } : {}), ...(incomingIntegrationCard && !hasCard ? { integrationCard: incomingIntegrationCard } : {}) }];
+          return [...updated, { role: "assistant", content: d.reply, ...(typeof d.image === "string" ? { image: d.image } : {}), ...(typeof d.assetId === "string" ? { assetId: d.assetId } : {}), ...(citations.length ? { citations } : {}), ...(incomingIntegrationCard && !hasCard ? { integrationCard: incomingIntegrationCard } : {}) }];
         });
         if (d.integrationCard?.project?.id && /^[0-9a-f-]{36}$/i.test(d.integrationCard.project.id)) { setWorkProject({ id: d.integrationCard.project.id, name: d.integrationCard.project.name || "Current project" }); setWorkspaceMode("work"); }
         if (d.projectContext && typeof d.projectContext.projectId === "string" && /^[0-9a-f-]{36}$/i.test(d.projectContext.projectId)) {
@@ -1431,9 +1391,14 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         window.localStorage.removeItem(OFFLINE_DRAFT_KEY);
       }
     } catch (e) {
+      const hasUsefulPartial = Boolean(partialResponseRef.current.trim());
       setMessages((current) => current.filter((item, index) => !(index === current.length - 1 && item.role === "assistant" && !item.content)));
       if (!(e instanceof DOMException && e.name === "AbortError")) {
-        setError(e instanceof Error ? e.message : "Bram is temporarily unavailable.");
+        if (hasUsefulPartial) setError("");
+        else {
+          setFailedChatPrompt(next);
+          setError("That took a bit too much detail at once—tap Try again or ask me to break it into shorter parts.");
+        }
       }
     } finally {
       chatAbortController.current = null;
@@ -2365,7 +2330,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         <textarea
           id="bram-message-input"
           value={input}
-          rows={2}
+          rows={1}
           onChange={(event) => {
             const value = event.target.value;
             setInput(value);
@@ -2373,7 +2338,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             setSkillSlashOpen(Boolean(slash));
             setSkillSlashQuery(slash?.[1] || "");
             event.currentTarget.style.height = "auto";
-            event.currentTarget.style.height = Math.min(event.currentTarget.scrollHeight, 192) + "px";
+            event.currentTarget.style.height = Math.min(event.currentTarget.scrollHeight, 180) + "px";
           }}
           onKeyDown={(event) => {
             if (event.key === "Escape" && skillSlashOpen) { event.preventDefault(); setSkillSlashOpen(false); return; }
@@ -2383,7 +2348,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
               send();
             }
           }}
-          className="min-h-[76px] max-h-48 w-full resize-y overflow-y-auto bg-transparent px-2 py-2 text-sm leading-6 outline-none placeholder:text-zinc-500"
+          className="min-h-[44px] max-h-[180px] w-full resize-none overflow-y-auto bg-transparent px-2 py-2 text-sm leading-6 outline-none placeholder:text-zinc-500 transition-[height] duration-150 ease-out"
           placeholder={workspaceMode === "work" ? "Describe what you want Bram to do with your files…" : "Message Bram..."}
         />
         <div className="flex items-center px-1 pt-1">
@@ -2626,19 +2591,24 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       setDocumentBusy("");
     }
   }
-  async function shareImage(assetId: string) {
+  async function shareImage(imageUrl: string, assetId: string) {
     setSharingAssetId(assetId);
     setSharedAssetStatus(null);
-    setError("");
     try {
-      const result = await sharePrivateImage(assetId);
-      setSharedAssetStatus({
-        id: assetId,
-        message: result === "copied" ? "One-hour private share link copied." : "Image shared.",
-      });
-    } catch (cause) {
-      if (!(cause instanceof DOMException && cause.name === "AbortError")) {
-        setError(cause instanceof Error ? cause.message : "The image could not be shared.");
+      if (navigator.share) {
+        // Invoke the native share sheet before any asynchronous work so the click gesture is preserved.
+        await navigator.share({ title: "Generated by Bram", url: imageUrl });
+        setSharedAssetStatus({ id: assetId, message: "Image shared." });
+        return;
+      }
+      await navigator.clipboard.writeText(imageUrl);
+      setSharedAssetStatus({ id: assetId, message: "Image link copied!" });
+    } catch {
+      try {
+        await navigator.clipboard.writeText(imageUrl);
+        setSharedAssetStatus({ id: assetId, message: "Image link copied!" });
+      } catch {
+        setSharedAssetStatus({ id: assetId, message: "Sharing is unavailable in this browser." });
       }
     } finally {
       setSharingAssetId("");
@@ -2678,15 +2648,6 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           }
         >
           {m.role === "user" && m.selectedToolLabel && <p className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-black/20 bg-black/10 px-2.5 py-1 text-[11px] font-semibold"><Wrench size={12}/> {m.selectedToolLabel}</p>}
-          {m.role === "assistant" && m.toolStatuses?.length ? <div className="mb-2 flex flex-wrap gap-2">
-            {m.toolStatuses.map((status, statusIndex) => <details key={`${status.id}-${statusIndex}`} className="max-w-full rounded-full border border-emerald-400/20 bg-emerald-400/[.06] text-[11px] text-emerald-200">
-              <summary className="cursor-pointer list-none px-3 py-1.5 font-medium">✓ {status.label}</summary>
-              {(status.detail || status.steps?.length) && <div className="max-w-[min(80vw,360px)] px-3 pb-2 pt-0.5 text-[10px] leading-5 text-zinc-400">
-                {status.detail && <p>{status.detail}</p>}
-                {status.steps?.length ? <ol className="mt-1 list-decimal pl-4">{status.steps.map((step, index) => <li key={index}>{step}</li>)}</ol> : null}
-              </div>}
-            </details>)}
-          </div> : null}
           {m.role === "assistant" && m.workforceCard && <section className="mt-3 w-full max-w-[min(100%,520px)] overflow-hidden rounded-2xl border border-sky-400/20 bg-[#0c111b] p-3 shadow-[0_8px_30px_rgba(0,0,0,.18)]">
             <div className="mb-2 flex items-center justify-between gap-2">
               <div className="min-w-0"><p className="truncate text-xs font-semibold text-white">{m.workforceCard.name}</p><p className="text-[10px] text-zinc-500">{m.workforceCard.agents.length} specialist teammates</p></div>
@@ -2765,7 +2726,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
               <a href={`/api/media/${encodeURIComponent(m.assetId)}?download=1`} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-200 hover:bg-white/5">
                 <Download size={13} /> Download image
               </a>
-              <button type="button" disabled={Boolean(sharingAssetId)} onClick={() => { if (m.assetId) void shareImage(m.assetId); }} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-200 hover:bg-white/5 disabled:opacity-50">
+              <button type="button" disabled={Boolean(sharingAssetId)} onClick={() => { if (m.assetId && m.image) void shareImage(m.image, m.assetId); }} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-200 hover:bg-white/5 disabled:opacity-50">
                 <Share2 size={13} /> {sharingAssetId === m.assetId ? "Sharing…" : "Share image"}
               </button>
               {sharedAssetStatus?.id === m.assetId && <span role="status" className="text-xs text-zinc-400">{sharedAssetStatus.message}</span>}
@@ -2774,20 +2735,13 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           {m.assetId && !m.image && <a href={`/api/media/${encodeURIComponent(m.assetId)}?download=1`} className="mt-2 inline-block text-xs text-[var(--gold)] underline">Download saved private asset</a>}
         </div>
       ))}
-      {buildProgress && (
-        <div className="max-w-[92%] rounded-2xl border border-[var(--gold)]/25 bg-black/35 p-3 text-sm" role="status" aria-live="polite">
-          <div className="flex items-center gap-2 font-semibold text-[var(--gold)]"><Rocket size={15} /> Build progress · {buildProgress.status.replaceAll('_', ' ')}</div>
-          <p className="mt-1 text-zinc-200">{buildProgress.step}</p>
-          <p className="mt-1 text-xs text-zinc-400">{buildProgress.message}</p>
-          {buildProgress.events?.slice(0, 4).map((event) => <p key={event.id} className="mt-1 text-xs text-zinc-500">{event.message}</p>)}
-          {buildProgress.liveUrl && <a href={buildProgress.liveUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex rounded-lg bg-[var(--gold)] px-3 py-2 text-xs font-bold text-black">Open verified live website</a>}
-          {trackBuildProgress && <p className="mt-2 text-[10px] text-zinc-600">Updating from saved build events…</p>}
-        </div>
-      )}
-      {toolActivityEvents.length > 0 && <section className="max-w-[92%] rounded-xl border border-white/10 bg-black/25 p-3" aria-label="Confirmed tool activity">
-        <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">Tool activity · confirmed events</p>
-        <ol className="space-y-1.5">{toolActivityEvents.slice(-8).map(event => <li key={event.id} className="flex items-center justify-between gap-3 text-[11px]"><span className="min-w-0 truncate text-zinc-300">{friendlyToolActivityLabel(event.tool_name)}</span><span className={event.status === "succeeded" ? "shrink-0 text-emerald-400" : event.status === "failed" ? "shrink-0 text-rose-400" : "shrink-0 text-amber-300"}>{event.event_type === "started" ? "Started" : event.event_type === "completed" ? "Completed" : "Failed"}</span></li>)}</ol>
-      </section>}
+      {!loading && toolActivityEvents.length > 0 && (() => {
+        const latest = toolActivityEvents[toolActivityEvents.length - 1];
+        if (latest.event_type !== "completed" || latest.status !== "succeeded" || latest.is_error) return null;
+        const name = latest.tool_name.toLowerCase();
+        const label = /web_research|search/.test(name) ? "Researched live sources" : /image/.test(name) ? "Generated image" : /build|preview/.test(name) ? "Prepared preview" : /write|save_project_files/.test(name) ? "Saved project changes" : "Completed task";
+        return <p className="max-w-fit px-1 py-1 text-[10px] text-zinc-500" role="status">✓ {label}</p>;
+      })()}
       {loading && (
         <div className="flex max-w-fit items-center gap-3 rounded-3xl bg-black/40 p-3 text-sm text-zinc-400" role="status" aria-live="polite">
           <style jsx>{`
@@ -2815,11 +2769,9 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         </div>
       )}
       {error && (
-        <div
-          role="alert"
-          className="rounded-2xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-200"
-        >
-          {error}
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[.04] p-3 text-sm text-zinc-300">
+          <span>{error}</span>
+          {failedChatPrompt && <button type="button" onClick={() => { const prompt = failedChatPrompt; setError(""); setFailedChatPrompt(""); void send(prompt); }} className="shrink-0 rounded-lg border border-white/15 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/10">Try again</button>}
         </div>
       )}
     </div>
@@ -2829,25 +2781,25 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       <>
         <>{inputs}</>
         <div className={`leo-chat-workspace flex ${embedded ? "h-full min-h-0" : "h-[100dvh] min-h-[480px]"} overflow-hidden bg-[#0b0b0b]`}>
-          <aside className={`${embedded ? "hidden" : `${sidebarOpen ? "w-[240px]" : "w-[60px]"} hidden shrink-0 flex-col border-r border-[#252525] bg-[#101010] transition-[width] duration-200 md:flex`}`}>
+          <aside className={`${embedded ? "hidden" : `${sidebarExpanded ? "w-[240px]" : "w-[60px]"} hidden shrink-0 flex-col border-r border-[#252525] bg-[#101010] transition-[width] duration-200 md:flex`}`}>
             <div className="flex h-14 items-center justify-between gap-2 border-b border-white/10 px-3">
-              {sidebarOpen && <div className="flex items-center gap-2"><div className="flex h-8 w-8 items-center justify-center"><CodaAvatar mood={error ? "oops" : loading ? "thinking" : buildProgress?.status === "completed" || buildProgress?.status === "success" ? "excited" : messages.length === 0 ? "idle" : "default"} size={30}/></div><div><b className="text-sm">Bram</b><p className="text-[10px] text-zinc-500">Your workspace</p></div></div>}
-              <button type="button" onClick={() => setSidebarOpen((value) => !value)} className="rounded-lg p-2 text-zinc-400 hover:bg-white/5 hover:text-white" aria-label={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}><PanelLeftClose size={16}/></button>
+              {sidebarExpanded && <div className="flex items-center gap-2"><div className="flex h-8 w-8 items-center justify-center"><CodaAvatar mood={error ? "oops" : loading ? "thinking" : messages.length === 0 ? "idle" : "default"} size={30}/></div><div><b className="text-sm">Bram</b><p className="text-[10px] text-zinc-500">Your workspace</p></div></div>}
+              <button type="button" onClick={() => setSidebarOpen((value) => !value)} className="rounded-lg p-2 text-zinc-400 hover:bg-white/5 hover:text-white" aria-label={sidebarExpanded ? "Collapse sidebar" : "Expand sidebar"}><PanelLeftClose size={16}/></button>
             </div>
             <div className="space-y-0.5 p-2">
-              <button type="button" onClick={startNewChat} title="New chat" className="flex w-full items-center gap-3 rounded-lg bg-[var(--gold)] px-3 py-2 text-left text-sm font-semibold text-black"><PlusCircle size={16}/>{sidebarOpen && "New chat"}</button>
-              <button type="button" onClick={() => { setMemoryOpen(false); }} title="Chat" className="flex w-full items-center gap-3 rounded-lg px-3 py-1.5 text-left text-sm text-zinc-300 hover:bg-white/5"><MessageSquare size={16}/>{sidebarOpen && "Chat"}</button>
+              <button type="button" onClick={startNewChat} title="New chat" className="flex w-full items-center gap-3 rounded-lg bg-[var(--gold)] px-3 py-2 text-left text-sm font-semibold text-black"><PlusCircle size={16}/>{sidebarExpanded && "New chat"}</button>
+              <button type="button" onClick={() => { setMemoryOpen(false); }} title="Chat" className="flex w-full items-center gap-3 rounded-lg px-3 py-1.5 text-left text-sm text-zinc-300 hover:bg-white/5"><MessageSquare size={16}/>{sidebarExpanded && "Chat"}</button>
             </div>
-            {sidebarOpen && <div className="px-3 pb-2 pt-3"><p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.16em] text-zinc-500"><History size={13}/> Chats</p><label className="mt-2 flex items-center gap-2 rounded-lg border border-white/10 bg-white/[.025] px-2 py-1.5 text-zinc-500"><Search size={13}/><input value={chatSearch} onChange={(event) => setChatSearch(event.target.value)} placeholder="Search chats" className="min-w-0 flex-1 bg-transparent text-xs text-zinc-300 outline-none placeholder:text-zinc-600" aria-label="Search chats"/></label></div>}
+            {sidebarExpanded && <div className="px-3 pb-2 pt-3"><p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.16em] text-zinc-500"><History size={13}/> Chats</p><label className="mt-2 flex items-center gap-2 rounded-lg border border-white/10 bg-white/[.025] px-2 py-1.5 text-zinc-500"><Search size={13}/><input value={chatSearch} onChange={(event) => setChatSearch(event.target.value)} placeholder="Search chats" className="min-w-0 flex-1 bg-transparent text-xs text-zinc-300 outline-none placeholder:text-zinc-600" aria-label="Search chats"/></label></div>}
             <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
-              {chatHistory.filter((chat) => !chatSearch.trim() || chat.title.toLowerCase().includes(chatSearch.trim().toLowerCase())).length === 0 ? (sidebarOpen && <p className="px-2 py-3 text-xs leading-5 text-zinc-600">{chatSearch ? "No matching chats." : "Your recent chats will appear here on this device."}</p>) : chatHistory.filter((chat) => !chatSearch.trim() || chat.title.toLowerCase().includes(chatSearch.trim().toLowerCase())).map((chat) => <button key={chat.id} type="button" onClick={() => void openSavedChat(chat)} title={chat.title} className={`mb-1 flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs ${activeChatId === chat.id ? "bg-white/10 text-white" : "text-zinc-400 hover:bg-white/5 hover:text-white"}`}><MessageSquare size={14} className="shrink-0"/>{sidebarOpen && <span className="truncate">{chat.title}</span>}</button>)}
+              {chatHistory.filter((chat) => !chatSearch.trim() || chat.title.toLowerCase().includes(chatSearch.trim().toLowerCase())).length === 0 ? (sidebarExpanded && <p className="px-2 py-3 text-xs leading-5 text-zinc-600">{chatSearch ? "No matching chats." : "Your recent chats will appear here on this device."}</p>) : chatHistory.filter((chat) => !chatSearch.trim() || chat.title.toLowerCase().includes(chatSearch.trim().toLowerCase())).map((chat) => <button key={chat.id} type="button" onClick={() => void openSavedChat(chat)} title={chat.title} className={`mb-1 flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs ${activeChatId === chat.id ? "bg-white/10 text-white" : "text-zinc-400 hover:bg-white/5 hover:text-white"}`}><MessageSquare size={14} className="shrink-0"/>{sidebarExpanded && <span className="truncate">{chat.title}</span>}</button>)}
             </div>
             <div className="space-y-1 border-t border-white/10 p-2">
-              <Link href="/app/projects" title="Projects" className="flex items-center gap-3 rounded-lg px-3 py-1.5 text-sm text-zinc-300 hover:bg-white/5"><Library size={16}/>{sidebarOpen && "Projects"}</Link>
-              <Link href="/engineering" title="Engineering workflow" className="flex items-center gap-3 rounded-lg px-3 py-1.5 text-sm text-zinc-300 hover:bg-white/5"><Wrench size={16}/>{sidebarOpen && "Engineering workflow"}</Link>
-              <Link href="/app/artifacts" title="Artifacts" className="flex items-center gap-3 rounded-lg px-3 py-1.5 text-sm text-zinc-300 hover:bg-white/5"><Compass size={16}/>{sidebarOpen && "Artifacts"}</Link>
-              <Link href="/app/customize" title="Customize workspace" className="flex items-center gap-3 rounded-lg px-3 py-1.5 text-sm text-zinc-300 hover:bg-white/5"><Settings2 size={16}/>{sidebarOpen && "Customize"}</Link>
-              <div className="relative"><button type="button" onClick={() => setAccountMenuOpen((open) => !open)} title="Account menu" aria-expanded={accountMenuOpen} className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm text-zinc-300 hover:bg-white/5"><UserCircle size={17}/>{sidebarOpen && <span className="min-w-0 flex-1 truncate">{welcomeName} <span className="text-[10px] text-zinc-600">· {plan || "Free"}</span></span>}</button>{accountMenuOpen && sidebarOpen && <div className="absolute bottom-full left-0 z-50 mb-2 w-56 rounded-xl border border-white/15 bg-[#191919] p-1.5 shadow-2xl"><p className="truncate px-2.5 py-1.5 text-[10px] text-zinc-600">{welcomeName} · {plan || "Free"}</p><Link href="/settings" className="block rounded-lg px-2.5 py-2 text-xs text-zinc-300 hover:bg-white/5">Settings</Link><Link href="/pricing" className="block rounded-lg px-2.5 py-2 text-xs text-zinc-300 hover:bg-white/5">Upgrade plan</Link><Link href="/plugins" className="block rounded-lg px-2.5 py-2 text-xs text-zinc-300 hover:bg-white/5">Apps and extensions</Link><Link href="/developers" className="block rounded-lg px-2.5 py-2 text-xs text-zinc-300 hover:bg-white/5">Learn more</Link><Link href="/api-keys" className="block rounded-lg px-2.5 py-2 text-xs text-zinc-300 hover:bg-white/5">Get API keys</Link><Link href="/support" className="block rounded-lg px-2.5 py-2 text-xs text-zinc-300 hover:bg-white/5">Get help</Link><div className="my-1 border-t border-white/10"/><button type="button" onClick={async () => { const client = getBrowserSupabase(); if (client) await client.auth.signOut(); window.location.href = "/auth"; }} className="block w-full rounded-lg px-2.5 py-2 text-left text-xs text-red-300 hover:bg-red-500/10">Log out</button></div>}</div>
+              <Link href="/app/projects" title="Projects" className="flex items-center gap-3 rounded-lg px-3 py-1.5 text-sm text-zinc-300 hover:bg-white/5"><Library size={16}/>{sidebarExpanded && "Projects"}</Link>
+              <Link href="/engineering" title="Engineering workflow" className="flex items-center gap-3 rounded-lg px-3 py-1.5 text-sm text-zinc-300 hover:bg-white/5"><Wrench size={16}/>{sidebarExpanded && "Engineering workflow"}</Link>
+              <Link href="/app/artifacts" title="Artifacts" className="flex items-center gap-3 rounded-lg px-3 py-1.5 text-sm text-zinc-300 hover:bg-white/5"><Compass size={16}/>{sidebarExpanded && "Artifacts"}</Link>
+              <Link href="/app/customize" title="Customize workspace" className="flex items-center gap-3 rounded-lg px-3 py-1.5 text-sm text-zinc-300 hover:bg-white/5"><Settings2 size={16}/>{sidebarExpanded && "Customize"}</Link>
+              <div className="relative"><button type="button" onClick={() => setAccountMenuOpen((open) => !open)} title="Account menu" aria-expanded={accountMenuOpen} className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm text-zinc-300 hover:bg-white/5"><UserCircle size={17}/>{sidebarExpanded && <span className="min-w-0 flex-1 truncate">{welcomeName} <span className="text-[10px] text-zinc-600">· {plan || "Free"}</span></span>}</button>{accountMenuOpen && sidebarExpanded && <div className="absolute bottom-full left-0 z-50 mb-2 w-56 rounded-xl border border-white/15 bg-[#191919] p-1.5 shadow-2xl"><p className="truncate px-2.5 py-1.5 text-[10px] text-zinc-600">{welcomeName} · {plan || "Free"}</p><Link href="/settings" className="block rounded-lg px-2.5 py-2 text-xs text-zinc-300 hover:bg-white/5">Settings</Link><Link href="/pricing" className="block rounded-lg px-2.5 py-2 text-xs text-zinc-300 hover:bg-white/5">Upgrade plan</Link><Link href="/plugins" className="block rounded-lg px-2.5 py-2 text-xs text-zinc-300 hover:bg-white/5">Apps and extensions</Link><Link href="/developers" className="block rounded-lg px-2.5 py-2 text-xs text-zinc-300 hover:bg-white/5">Learn more</Link><Link href="/api-keys" className="block rounded-lg px-2.5 py-2 text-xs text-zinc-300 hover:bg-white/5">Get API keys</Link><Link href="/support" className="block rounded-lg px-2.5 py-2 text-xs text-zinc-300 hover:bg-white/5">Get help</Link><div className="my-1 border-t border-white/10"/><button type="button" onClick={async () => { const client = getBrowserSupabase(); if (client) await client.auth.signOut(); window.location.href = "/auth"; }} className="block w-full rounded-lg px-2.5 py-2 text-left text-xs text-red-300 hover:bg-red-500/10">Log out</button></div>}</div>
             </div>
           </aside>
           {mobileSidebarOpen && (
@@ -2918,13 +2870,14 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
               <a href="/pricing" className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-300"><CreditCard size={14}/> Upgrade</a>
             </div>
             <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-            <div className={`min-h-0 min-w-0 flex-[1_1_0%] flex-col ${previewCollapsed ? "md:w-full" : "md:w-[54%]"} md:flex-none ${workspaceMode === "chat" ? "flex" : "hidden"} md:flex`}>
+            <div className={`min-h-0 min-w-0 flex-[1_1_0%] flex-col ${workspaceMode === "work" && !previewCollapsed ? "lg:w-1/2 lg:flex-none" : "lg:w-full lg:flex-1"} ${workspaceMode === "chat" ? "flex" : "hidden"} md:flex`}>
             <div ref={chatScrollRef} onScroll={(event) => {
               const element = event.currentTarget;
-              const atBottom = element.scrollHeight - element.scrollTop - element.clientHeight < 120;
+              const distanceFromBottom = element.scrollHeight - element.scrollTop - element.clientHeight;
+              const atBottom = distanceFromBottom <= 120;
               chatPinnedToBottom.current = atBottom;
-              setShowJumpToLatest(!atBottom && messages.length > 0);
-            }} className="leo-chat-scroll relative min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-6 md:px-8 md:pt-8 md:pb-8">
+              setShowJumpToLatest(distanceFromBottom > 120 && messages.length > 0);
+            }} className="leo-chat-scroll relative mx-auto min-h-0 w-full max-w-3xl flex-1 overflow-y-auto px-4 pt-4 pb-6 md:px-8 md:pt-8 md:pb-8">
               {memoryOpen ? <div className="mx-auto max-w-2xl"><div className="mb-6 flex items-start gap-3"><div className="rounded-2xl bg-[var(--gold)]/10 p-3 text-[var(--gold)]"><Brain size={22}/></div><div><h1 className="text-2xl font-bold">Bram memory</h1><p className="mt-1 text-sm text-zinc-400">Review, correct and control the context Bram keeps for your account.</p></div></div><section className="mb-5 rounded-2xl border border-white/10 bg-black/20 p-4"><div className="flex items-center justify-between gap-3"><div><p className="text-sm font-semibold text-zinc-100">Automatic memory</p><p className="mt-1 text-xs leading-5 text-zinc-400">When enabled, Bram can save clear, durable details you state in text or voice chats. Sensitive details are excluded. This does not train the AI model.</p></div><button type="button" disabled={memoryBusy} aria-pressed={memoryAutoCapture} onClick={() => void toggleMemoryAutoCapture()} className={`rounded-full px-4 py-2 text-xs font-semibold ${memoryAutoCapture ? "bg-emerald-400 text-black" : "border border-white/15 text-zinc-300"} disabled:opacity-50`}>{memoryAutoCapture ? "On" : "Off"}</button></div></section><form onSubmit={(event) => { event.preventDefault(); void addMemory(); }} className="mb-6 flex gap-2"><input value={memoryDraft} onChange={(event) => setMemoryDraft(event.target.value)} placeholder="Remember that I prefer…" maxLength={1000} className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/40 px-3 py-3 text-sm outline-none focus:border-[var(--gold)]"/><button disabled={memoryBusy || !memoryDraft.trim()} className="rounded-xl bg-[var(--gold)] px-4 py-3 text-sm font-bold text-black disabled:opacity-50">Save</button></form>{memoryBusy ? <p className="text-sm text-zinc-500">Loading memories…</p> : memories.length ? <div className="space-y-2">{memories.map((memory) => <article key={memory.id} className="rounded-2xl border border-white/10 bg-black/20 p-4"><div className="flex items-start justify-between gap-3"><div className="min-w-0 flex-1">{editingMemoryId === memory.id ? <><textarea value={editingMemoryDraft} onChange={event => setEditingMemoryDraft(event.target.value)} maxLength={3000} rows={3} className="w-full rounded-xl border border-white/10 bg-black/40 p-3 text-sm text-zinc-100 outline-none focus:border-[var(--gold)]"/><div className="mt-2 flex gap-2"><button type="button" disabled={memoryBusy || !editingMemoryDraft.trim()} onClick={() => void saveMemoryEdit(memory.id)} className="rounded-lg bg-[var(--gold)] px-3 py-2 text-xs font-semibold text-black">Save changes</button><button type="button" onClick={() => { setEditingMemoryId(null); setEditingMemoryDraft(""); }} className="rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-300">Cancel</button></div></> : <p className="whitespace-pre-wrap text-sm text-zinc-200">{memory.memory}</p>}<p className="mt-2 text-[10px] uppercase tracking-wider text-zinc-600">{memory.source || "saved"}</p></div><div className="flex shrink-0 gap-1">{editingMemoryId !== memory.id && <button type="button" onClick={() => { setEditingMemoryId(memory.id); setEditingMemoryDraft(memory.memory); }} className="rounded-lg px-2 py-2 text-xs text-zinc-400 hover:bg-white/5">Edit</button>}<button type="button" onClick={() => void deleteMemory(memory.id)} className="rounded-lg p-2 text-zinc-500 hover:bg-red-500/10 hover:text-red-300" aria-label="Delete memory"><Trash size={15}/></button></div></div></article>)}</div> : <div className="rounded-2xl border border-dashed border-white/10 p-8 text-center"><Bookmark className="mx-auto mb-3 text-zinc-500"/><p className="text-sm text-zinc-300">No saved memories yet</p><p className="mt-1 text-xs text-zinc-500">Add preferences, project context or instructions you want to keep.</p></div>}</div> : messages.length === 0 ? (
                 <div className="mx-auto flex min-h-[52vh] max-w-2xl flex-col justify-center py-10 text-center">
                   <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--gold)]/40 text-[var(--gold)]">
@@ -2954,7 +2907,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
               {composer}
             </div></div>}
             </div>
-            {workProject ? <div className={`min-h-0 min-w-0 flex-1 ${workspaceMode === "work" && !previewCollapsed ? "flex" : "hidden"} md:w-[46%] md:flex-none`}><BramWorkspacePreview projectId={workProject.id} projectName={workProject.name} onSelectElement={setSelectedPreviewElement} onRequestEdit={(prompt, element) => { setSelectedPreviewElement(element); setInput(prompt); }} /></div> : <aside aria-label="Project preview" className={`min-h-0 min-w-0 flex-1 flex-col border-l border-white/10 bg-[#0E0E12] text-zinc-400 ${workspaceMode === "work" && !previewCollapsed ? "flex" : "hidden"} md:w-[46%] md:flex-none`}><header className="flex items-center justify-between border-b border-white/10 bg-[#111116] px-3 py-3"><div><p className="text-[10px] font-semibold uppercase tracking-[.14em] text-violet-400">Live workspace</p><h2 className="text-sm font-semibold text-zinc-200">Project preview</h2></div><span className="rounded-full border border-white/10 px-2.5 py-1 text-[10px] text-zinc-500">Waiting for project</span></header><div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-4"><div className="max-w-sm text-center"><div className="mx-auto grid h-11 w-11 place-items-center rounded-2xl bg-white/[.06] text-zinc-400"><Monitor size={21}/></div><h3 className="mt-3 text-sm font-semibold text-zinc-200">Your preview will appear here</h3><p className="mt-2 text-xs leading-5 text-zinc-500">Keep chatting with Bram. Once a project is created or connected, its real preview will load in this panel.</p></div></div><footer className="border-t border-white/10 bg-[#111116] px-3 py-2 text-[10px] text-zinc-500">No project is connected yet · Nothing has been deployed</footer></aside>}
+            {workProject ? <div className={`min-h-0 min-w-0 flex-1 ${workspaceMode === "work" && !previewCollapsed ? "flex" : "hidden"} lg:w-1/2 lg:min-w-[440px] lg:flex-none`}><BramWorkspacePreview projectId={workProject.id} projectName={workProject.name} onSelectElement={setSelectedPreviewElement} onRequestEdit={(prompt, element) => { setSelectedPreviewElement(element); setInput(prompt); }} /></div> : <aside aria-label="Project preview" className={`min-h-0 min-w-0 flex-1 flex-col border-l border-white/10 bg-[#0E0E12] text-zinc-400 ${workspaceMode === "work" && !previewCollapsed ? "flex" : "hidden"} lg:w-1/2 lg:min-w-[440px] lg:flex-none`}><header className="flex items-center justify-between border-b border-white/10 bg-[#111116] px-3 py-3"><div><p className="text-[10px] font-semibold uppercase tracking-[.14em] text-violet-400">Live workspace</p><h2 className="text-sm font-semibold text-zinc-200">Project preview</h2></div><span className="rounded-full border border-white/10 px-2.5 py-1 text-[10px] text-zinc-500">Waiting for project</span></header><div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-4"><div className="max-w-sm text-center"><div className="mx-auto grid h-11 w-11 place-items-center rounded-2xl bg-white/[.06] text-zinc-400"><Monitor size={21}/></div><h3 className="mt-3 text-sm font-semibold text-zinc-200">Your preview will appear here</h3><p className="mt-2 text-xs leading-5 text-zinc-500">Keep chatting with Bram. Once a project is created or connected, its real preview will load in this panel.</p></div></div><footer className="border-t border-white/10 bg-[#111116] px-3 py-2 text-[10px] text-zinc-500">No project is connected yet · Nothing has been deployed</footer></aside>}
             </div>
             {voiceOpen && (
               <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xl">

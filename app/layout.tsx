@@ -73,6 +73,7 @@ export const metadata: Metadata = {
   other: {
     'format-detection': 'telephone=no',
     'color-scheme': 'light dark',
+    'strix-verification': 'strix-verify-6643aa83d8abe927c18b1367ad1e652e',
   },
 };
 

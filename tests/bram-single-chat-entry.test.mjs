@@ -59,3 +59,75 @@ test('saved chat teams support direct specialist routing and controlled membersh
   assert.match(widget, /agent_ids: teamRunAgentIds/);
   assert.match(widget, /Mention <span/);
 });
+
+
+test('agent profile drafts normalize prompt aliases and default missing profile details', async () => {
+  const api = await read('app/api/chat/workforce/route.ts');
+  assert.match(api, /function normalizeAgentDraft/);
+  assert.match(api, /'instructions', 'system_prompt', 'systemPrompt', 'prompt', 'goal', 'objective'/);
+  assert.match(api, /: `Specialist \$\{index \+ 1\}`;/);
+  assert.match(api, /: 'Specialist Team'/);
+  assert.doesNotMatch(api, /instructions\.length < 30\) throw new Error\('An agent profile was missing required details\.'/);
+});
+
+test('agent and workflow setup does not start the software build progress banner', async () => {
+  const widget = await read('components/LEOWidget.tsx');
+  const chatApi = await read('app/api/chat/route.ts');
+  assert.doesNotMatch(widget, /build-progress|Build progress|Building your project/);
+  assert.match(chatApi, /const agentOrWorkflowSetupIntent/);
+  assert.match(chatApi, /const explicitBuildIntent = Boolean\(!agentOrWorkflowSetupIntent/);
+});
+
+
+test('chat composer starts compact and expands within a bounded height', async () => {
+  const widget = await read('components/LEOWidget.tsx');
+  assert.match(widget, /id="bram-message-input"[\s\S]{0,100}rows=\{1\}/);
+  assert.match(widget, /min-h-\[44px\] max-h-\[180px\]/);
+  assert.match(widget, /transition-\[height\]/);
+});
+
+test('active workforce mentions route directly to the matched teammate persona', async () => {
+  const widget = await read('components/LEOWidget.tsx');
+  const runApi = await read('app/api/chat/workforce/[teamId]/run/route.ts');
+  assert.match(widget, /mentionMatch = next\.match\(/);
+  assert.match(widget, /respond_as_agent_id: mentionedAgent\.id/);
+  assert.match(runApi, /respond_as_agent_id/);
+  assert.match(runApi, /Teammate identity: \$\{agent\.name\}/);
+  assert.match(runApi, /You are \$\{agent\.name\}, Braverton specialist/);
+});
+
+test('jump-to-latest only appears more than 120px from the bottom', async () => {
+  const widget = await read('components/LEOWidget.tsx');
+  assert.match(widget, /distanceFromBottom > 120 && messages\.length > 0/);
+});
+
+test('MCP workforce agent profiles accept goal or description as instructions aliases', async () => {
+  const route = await read('app/mcp/route.ts');
+  assert.match(route, /instructionCandidates = \[agent\.instructions, agent\.goal, agent\.description\]/);
+});
+
+
+test('MCP create_agent accepts instructions, goal, or description as its prompt', async () => {
+  const server = await read('lib/mcp/server.ts');
+  assert.match(server, /goal: z\.string\(\)\.trim\(\)\.max\(4000\)\.optional\(\)/);
+  assert.match(server, /const instructionCandidates = \[instructions, goal, description\]/);
+  assert.match(server, /const normalizedInstructions = suppliedInstructions\.length >= 30/);
+});
+
+test('assistant chat hides tool payloads and exposes only a friendly retry for failed turns', async () => {
+  const widget = await read('components/LEOWidget.tsx');
+  const route = await read('app/api/chat/route.ts');
+  const provider = await read('lib/ai/provider-registry.ts');
+
+  assert.doesNotMatch(widget, /Tool activity · confirmed events/);
+  assert.doesNotMatch(widget, /m\.toolStatuses/);
+  assert.doesNotMatch(widget, /partial_results/);
+  assert.match(widget, /That took a bit too much detail at once—tap Try again/);
+  assert.match(widget, /Try again/);
+  assert.match(widget, /partialResponseRef\.current/);
+  assert.doesNotMatch(route, /partial_results:/);
+  assert.doesNotMatch(route, /Bram could not finish the final response\. These tool results were preserved/);
+  assert.match(provider, /Continue the response from exactly where it stopped/);
+  assert.match(provider, /continuationRetried/);
+  assert.match(provider, /Do not call tools or repeat any actions/);
+});

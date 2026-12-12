@@ -6,29 +6,50 @@ import { enforceUserRateLimit } from '@/lib/rate-limit';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const EXPLICIT_TEAM_INTENT = /\b(?:create|build|assemble|form|put together|set up)\b.{0,100}\b(?:team|group|crew|squad|specialists|bots|agents|teammates|workforce)\b|\b(?:i need|i want|give me)\b.{0,80}\b(?:a team|a group|specialists|multiple agents|bots working together)\b/i;
+const EXPLICIT_TEAM_INTENT = /\b(?:create|build|assemble|form|put together|set up)\b.{0,100}\b(?:team|group|crew|squad|specialists|bots|agents?|teammates?|workforce)\b|\b(?:i need|i want|give me)\b.{0,80}\b(?:a team|a group|specialists|multiple agents|bots working together)\b/i;
 const MAX_AGENTS = 5;
 
 type AgentDraft = { name: string; role: string; description: string; instructions: string; capabilities: string[] };
 type TeamDraft = { name: string; objective: string; agents: AgentDraft[] };
 
+function textField(source: Record<string, unknown>, keys: string[], maxLength: number) {
+  for (const key of keys) {
+    const value = source[key];
+    if (typeof value === 'string' && value.trim()) return value.trim().slice(0, maxLength);
+  }
+  return '';
+}
+
+function normalizeAgentDraft(value: unknown, index: number): AgentDraft {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('An agent profile was invalid.');
+  const source = value as Record<string, unknown>;
+  const nameCandidate = textField(source, ['name', 'agent_name', 'title'], 40);
+  const name = nameCandidate.length >= 2 ? nameCandidate : `Specialist ${index + 1}`;
+  const roleCandidate = textField(source, ['role', 'specialty', 'function', 'position'], 100);
+  const role = roleCandidate.length >= 2 ? roleCandidate : name;
+  const goal = textField(source, ['goal', 'objective', 'mission'], 1000);
+  const description = textField(source, ['description', 'summary', 'purpose'], 500) || goal || `${name} is responsible for ${role.toLowerCase()} and its related team responsibilities.`;
+  const instructionCandidates = ['instructions', 'system_prompt', 'systemPrompt', 'prompt', 'goal', 'objective', 'description'].map(key => textField(source, [key], 4000));
+  const suppliedInstructions = instructionCandidates.find(value => value.length >= 30) || instructionCandidates.find(Boolean) || '';
+  const instructions = (suppliedInstructions.length >= 30
+    ? suppliedInstructions
+    : `You are ${name}, the ${role} specialist. ${description} Your goal is to support the team objective with focused, accurate work; explain assumptions, verify important claims, communicate blockers clearly, and provide actionable results to Bram. Stay within the permissions and tools explicitly provided for this task.`).slice(0, 4000);
+  const capabilities = Array.isArray(source.capabilities)
+    ? source.capabilities.filter((item): item is string => typeof item === 'string').slice(0, 8).map(item => item.trim().slice(0, 40)).filter(Boolean)
+    : [];
+  return { name, role, description, instructions, capabilities };
+}
+
 function parseTeamDraft(raw: string): TeamDraft {
   const cleaned = raw.replace(/^\uFEFF/, '').replace(/^\s*```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '').trim();
-  const parsed = JSON.parse(cleaned) as Partial<TeamDraft>;
-  if (typeof parsed.name !== 'string' || typeof parsed.objective !== 'string' || !Array.isArray(parsed.agents)) {
-    throw new Error('The team design was incomplete.');
-  }
-  const agents = parsed.agents.slice(0, MAX_AGENTS).map((agent, index) => {
-    if (!agent || typeof agent !== 'object') throw new Error('An agent profile was invalid.');
-    const name = String(agent.name || '').trim().slice(0, 40);
-    const role = String(agent.role || '').trim().slice(0, 100);
-    const description = String(agent.description || '').trim().slice(0, 500);
-    const instructions = String(agent.instructions || '').trim().slice(0, 4000);
-    if (!name || !role || !description || instructions.length < 30) throw new Error('An agent profile was missing required details.');
-    return { name, role, description, instructions, capabilities: Array.isArray(agent.capabilities) ? agent.capabilities.filter((item): item is string => typeof item === 'string').slice(0, 8).map(item => item.slice(0, 40)) : [] };
-  });
+  const parsed = JSON.parse(cleaned) as Record<string, unknown>;
+  if (!Array.isArray(parsed.agents)) throw new Error('The team design was incomplete.');
+  const agents = parsed.agents.slice(0, MAX_AGENTS).map(normalizeAgentDraft);
   if (agents.length < 2) throw new Error('A team needs at least two specialist agents.');
-  return { name: parsed.name.trim().slice(0, 80), objective: parsed.objective.trim().slice(0, 2000), agents };
+  const teamName = textField(parsed, ['name', 'team_name', 'title'], 80);
+  const name = teamName.length >= 2 ? teamName : 'Specialist Team';
+  const objective = textField(parsed, ['objective', 'goal', 'description', 'purpose'], 2000) || 'Coordinate the specialists to complete the user-requested objective.';
+  return { name, objective, agents };
 }
 
 
@@ -87,16 +108,7 @@ export async function GET(request: NextRequest) {
 
 function parseSingleAgentDraft(raw: string): AgentDraft {
   const cleaned = raw.replace(/^\uFEFF/, '').replace(/^\s*```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '').trim();
-  const parsed = JSON.parse(cleaned) as Partial<AgentDraft>;
-  const name = typeof parsed.name === 'string' ? parsed.name.trim().slice(0, 40) : '';
-  const role = typeof parsed.role === 'string' ? parsed.role.trim().slice(0, 100) : '';
-  const description = typeof parsed.description === 'string' ? parsed.description.trim().slice(0, 500) : '';
-  const instructions = typeof parsed.instructions === 'string' ? parsed.instructions.trim().slice(0, 4000) : '';
-  if (!name || !role || !description || instructions.length < 30) throw new Error('The new specialist profile was incomplete.');
-  return {
-    name, role, description, instructions,
-    capabilities: Array.isArray(parsed.capabilities) ? parsed.capabilities.filter((item): item is string => typeof item === 'string').slice(0, 8).map(item => item.slice(0, 40)) : [],
-  };
+  return normalizeAgentDraft(JSON.parse(cleaned), 0);
 }
 
 
@@ -209,7 +221,7 @@ export async function POST(request: NextRequest) {
       maxOutputTokens: 2400,
       temperature: 0.55,
       messages: [
-        { role: 'system', content: 'You design a small, useful team of AI specialists for Braverton. Return ONLY valid JSON with keys name, objective, agents. Create 2-5 genuinely distinct agents based on the exact user objective; do not choose from a fixed catalog. Each agent needs name, role, description, detailed instructions (30-4000 chars), and capabilities (array of plain-language capability labels). Keep instructions task-focused, evidence-conscious, and safe. Agents are planning/execution identities, not human employees. Do not assign unrestricted tools, credentials, payments, publishing or destructive permissions. No markdown fences.' },
+        { role: 'system', content: 'You design a small, useful team of AI specialists for Braverton. Return ONLY valid JSON with keys name, objective, agents. Create 2-5 genuinely distinct agents based on the exact user objective; do not choose from a fixed catalog. Each agent should include name, role, description or goal, instructions or prompt, and capabilities (array of plain-language capability labels). The server normalizes aliases and supplies safe defaults for omitted secondary profile fields; return at least two agents. Keep instructions task-focused, evidence-conscious, and safe. Agents are planning/execution identities, not human employees. Do not assign unrestricted tools, credentials, payments, publishing or destructive permissions. No markdown fences.' },
         { role: 'user', content: task },
       ],
     });

@@ -69,7 +69,17 @@ async function runProbe(key: string, userId: string): Promise<ProbeResult> {
       });
       if (!response.ok) return done('unavailable', `GitHub read-only connectivity probe failed (HTTP ${response.status}).`, { http_status: response.status });
       const payload = await response.json().catch(() => ({})) as { private?: boolean; state?: string; name?: string };
-      if (key === 'github_app') return done(payload.private === true ? 'healthy' : 'degraded', payload.private === true ? 'GitHub repository is reachable and private; write permission was not tested.' : 'GitHub repository is reachable but its privacy state was unexpected.', { private_repository: payload.private === true });
+      if (key === 'github_app') {
+        const actualVisibility = typeof payload.private === 'boolean' ? (payload.private ? 'private' : 'public') : null;
+        const configuredVisibility = (process.env.LEO_MAIN_WEBSITE_REPOSITORY_VISIBILITY || '').trim().toLowerCase();
+        const expectedVisibility = configuredVisibility === 'private' || configuredVisibility === 'public' ? configuredVisibility : null;
+        const visibilityMatches = actualVisibility !== null && (!expectedVisibility || expectedVisibility === actualVisibility);
+        return done(visibilityMatches ? 'healthy' : 'degraded',
+          visibilityMatches
+            ? `GitHub repository is reachable and its ${actualVisibility} visibility matches the configured repository visibility; write permission was not tested.`
+            : 'GitHub repository is reachable, but its visibility could not be verified against the configured private/public setting.',
+          { repository_visibility: actualVisibility, expected_visibility: expectedVisibility });
+      }
       if (payload.state !== 'active') return done('degraded','Runtime workflow is reachable but is not active.',{workflow_name:payload.name||workflow,workflow_state:payload.state||'unknown',repository});
       if (!process.env.CRON_SECRET || process.env.CRON_SECRET.length < 32) return done('not_configured','CRON_SECRET must be configured to queue and verify the private runtime healthcheck.');
       const zip = new JSZip();

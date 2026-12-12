@@ -98,9 +98,16 @@ export async function GET(req: NextRequest) {
   const payments = paymentsQ.data || [];
   const verifiedRevenuePayments = payments.filter((p: Payment) => ['success','refunded'].includes(String(p.status)) && p.verified_at && inRange(p.paid_at || p.created_at));
   const successfulPayments = payments.filter((p: Payment) => p.status === 'success' && p.verified_at && !p.refunded_at && inRange(p.paid_at || p.created_at));
-  const paymentNgN = (p: Payment) => p.currency?.toUpperCase() === 'NGN'
-    ? (p.amount_kobo !== null ? moneyUnits(String(p.amount_kobo)) / BigInt(100) : moneyUnits(p.amount))
-    : BigInt(0);
+  // Paystack amounts are stored in kobo. Keep the conversion in integer-scaled
+  // arithmetic so every revenue consumer (net revenue, MRR, plans and trends)
+  // uses the same kobo -> naira rule without floating-point rounding.
+  const paymentNgN = (p: Payment) => {
+    const reference = `${p.reference || ''} ${p.paystack_reference || ''}`;
+    if (/(?:^|\s)test_[^\s]*/i.test(reference)) return BigInt(0);
+    if (p.currency?.toUpperCase() !== 'NGN') return BigInt(0);
+    const amountKobo = p.amount_kobo ?? p.amount ?? 0;
+    return moneyUnits(String(amountKobo)) / BigInt(100);
+  };
   const grossRevenue = sumMoney(verifiedRevenuePayments.map(paymentNgN));
   const refundedRevenue = sumMoney(verifiedRevenuePayments.filter(p => (p.refunded_at && inRange(p.refunded_at)) || p.status === 'refunded').map(paymentNgN));
   const netRevenue = grossRevenue - refundedRevenue;

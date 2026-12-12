@@ -17,9 +17,6 @@ type CapabilityBinding = {
 const CAPABILITY_BINDINGS: Record<string, CapabilityBinding> = {
   crm_read: { integration: 'external_crm', executor: 'customer-authorized CRM connector', access: 'read', probe: null },
   document_read: { integration: 'supabase', executor: 'authorized private document storage', access: 'read', probe: 'supabase' },
-  form_submit: { integration: 'unmapped', executor: 'Not implemented; external form submission remains blocked.', access: 'approval_gated', probe: null },
-  shopping: { integration: 'unmapped', executor: 'Not implemented; purchases remain blocked.', access: 'approval_gated', probe: null },
-  web_automation: { integration: 'unmapped', executor: 'Not implemented; generic web automation remains disabled.', access: 'approval_gated', probe: null },
   devops: { integration: 'unmapped', executor: 'No standalone DevOps executor is registered yet.', access: 'approval_gated', probe: null },
   account_read: { integration: 'supabase', executor: 'account-scoped server tools', access: 'read', probe: 'supabase' },
   knowledge_read: { integration: 'supabase', executor: 'Braverton knowledge retrieval', access: 'read', probe: 'supabase' },
@@ -52,6 +49,8 @@ const CAPABILITY_BINDINGS: Record<string, CapabilityBinding> = {
   calendar_write: { integration: 'external_calendar', executor: 'customer-authorized calendar connector with approval', access: 'approval_gated', probe: null },
   notes_read: { integration: 'supabase', executor: 'account-scoped notes storage', access: 'read', probe: 'supabase' },
   notes_write: { integration: 'supabase', executor: 'account-scoped notes storage', access: 'approval_gated', probe: 'supabase' },
+  reminder_read: { integration: 'supabase', executor: 'account-scoped reminder storage', access: 'read', probe: 'supabase' },
+  reminder_write: { integration: 'supabase', executor: 'account-scoped reminder storage', access: 'approval_gated', probe: 'supabase' },
   memory_read: { integration: 'supabase', executor: 'account-scoped memory store', access: 'read', probe: 'supabase' },
   memory_write: { integration: 'supabase', executor: 'account-scoped memory store', access: 'approval_gated', probe: 'supabase' },
   payment_read: { integration: 'paystack', executor: 'Paystack read-only transaction APIs', access: 'read', probe: 'paystack' },

@@ -13,7 +13,7 @@ test('homepage uses the colorful, motion-led Braverton landing experience', asyn
   assert.match(experience, /from-cyan-200 via-blue-300 to-fuchsia-300/);
   assert.match(experience, /One idea\./);
   assert.match(experience, /Every step connected/);
-  assert.match(experience, /ILLUSTRATIVE PREVIEW/);
+  assert.match(experience, /Illustrative interface/);
   assert.match(experience, /specialist team, coordinated by Bram/i);
   assert.match(experience, /Browser execution with Bram/);
   assert.match(experience, /Browser jobs are temporary/);
@@ -34,9 +34,9 @@ test('framework cards are driven by the real support registry and distinguish so
     read('../components/BravertonLandingExperience.tsx'),
     read('../lib/builders/framework-support.ts'),
   ]);
-  assert.match(experience, /FRAMEWORK_SUPPORT\.map/);
-  assert.match(experience, /runtimeLabel/);
-  assert.match(experience, /Source generation/);
+  assert.match(experience, /FRAMEWORK_SUPPORT\.filter[\s\S]*?\.map/);
+  assert.match(experience, /frameworkBadge\(framework\.runtimeMode\)/);
+  assert.match(frameworkSupport, /Source generation/);
   assert.match(frameworkSupport, /source_generation_only/);
   assert.match(frameworkSupport, /Python \/ FastAPI/);
   assert.match(frameworkSupport, /PHP \/ Laravel/);

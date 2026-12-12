@@ -26,7 +26,7 @@ test('fallback Gemini HTTP 502 is surfaced with both provider failures', async (
   await assert.rejects(generateWithExplicitFallback(PRIMARY, FALLBACK, async model => {
     calls.push(model);
     throw new ModelProviderError(model === PRIMARY ? 'primary unavailable' : 'fallback unavailable', model === PRIMARY ? 503 : 502);
-  }, () => true), /Gemini primary model gemini-3\.8-flash and the available free-tier fallback chain failed/);
+  }, () => true), /Gemini primary model gemini-3\.8-flash and the available Gemini\/Groq fallback chain failed/);
   assert.deepEqual(calls, [PRIMARY, PRIMARY, FALLBACK, FALLBACK]);
 });
 
@@ -194,10 +194,12 @@ test('provider continuation is bounded and the chat route returns partial result
   const registry = await readFile(new URL('../lib/ai/provider-registry.ts', import.meta.url), 'utf8');
   assert.match(route, /createToolExecutionState\(requestId\)/);
   assert.match(route, /executionState: toolExecutionState/);
-  assert.match(route, /partial_results: toolExecutionState\.toolResults/);
+  assert.doesNotMatch(route, /partial_results:/);
   const widget = await readFile(new URL('../components/LEOWidget.tsx', import.meta.url), 'utf8');
-  assert.match(widget, /d\.partial_results/);
-  assert.match(widget, /Bram couldn't finish the final response/);
+  assert.doesNotMatch(widget, /d\.partial_results/);
+  assert.match(widget, /That took a bit too much detail at once—tap Try again/);
+  assert.match(widget, /That took a bit too much detail at once—tap Try again/);
+  assert.match(widget, /partialResponseRef\.current/);
   assert.match(route, /request_id: requestId/);
   const streamRoute = await readFile(new URL('../app/api/chat/stream/route.ts', import.meta.url), 'utf8');
   assert.match(streamRoute, /x-request-id/);

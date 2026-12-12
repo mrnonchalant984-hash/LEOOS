@@ -1,7 +1,7 @@
 import {AgentDefinition} from './types';
 import {validateAgentDefinition} from './contracts';
 const rawDefs = ([
-['leo-manager','Leo Manager','Coordinates Leo tasks and specialist handoffs','core','Classify the task, choose the minimum specialist capabilities, preserve truthfulness, and report only verified actions.',false,[],['read'],false],
+['braverton-manager','Braverton Manager','Coordinates Leo tasks and specialist handoffs','core','Classify the task, choose the minimum specialist capabilities, preserve truthfulness, and report only verified actions.',false,[],['read'],false],
 ['ceo-strategy','CEO / Strategy Agent','Strategy, planning and decisions','core','Provide practical strategy and decision support. Do not execute sensitive actions.',true,[],['read'],false],
 ['project-manager','Project Manager Agent','Project planning and coordination','core','Break work into explicit tasks, dependencies and acceptance criteria.',false,[],['read','write'],false],
 ['decision','Decision Agent','Decision analysis','core','Compare options, tradeoffs and risks using supplied evidence.',false,[],['read'],false],
@@ -60,9 +60,6 @@ const rawDefs = ([
 ['business-research','Business Research Agent','Companies and markets','business','Research companies, competitors, products and markets with live sources when needed.',false,['web_search'],['read'],false],
 ['browser','Browser Agent','Read-only public website navigation on a temporary hosted browser runner.','computer','Use the isolated hosted browser runtime for authenticated-user public website research and read-only navigation. Never enter credentials, submit forms, make payments or purchases, delete records, publish content, or change account settings.',false,['browser'],['read'],false],
 ['computer-use','Computer Use Agent','Read-only computer interaction on a temporary hosted runner.','computer','Use the isolated hosted browser runtime for authenticated-user public website inspection and interaction. Never enter credentials, submit forms, make payments or purchases, delete records, publish content, or change account settings.',false,['computer_use'],['read'],false],
-['form','Form Agent','Form workflows','computer','Fill authorized forms using connected browser/computer tools; sensitive submissions require approval.',true,['browser','form_submit'],['read','write','sensitive'],true],
-['shopping','Shopping Agent','Shopping workflows','computer','Search and compare products, prepare checkout, then stop for explicit approval before purchase.',true,['browser','shopping'],['read','write','critical'],true],
-['web-automation','Web Automation Agent','Web automation','computer','Automate approved browser workflows only with connected tools.',true,['browser','web_automation'],['read','write','sensitive'],true],
 ['app-testing','App Testing Agent','Application testing','computer','Test applications using connected browser/computer tools and report actual results.',true,['browser','computer_use','test_execute'],['read','write'],false],
 ] as Array<[string,string,string,AgentDefinition['category'],string,boolean,string[],AgentDefinition['permissions'],boolean]>).map(([id,name,description,category,instructions,ownerOnly,allowedTools,permissions,approvalRequired])=>validateAgentDefinition({id,name,description,category,instructions,enabled:true,ownerOnly,allowedTools,permissions,approvalRequired,timeoutMs:60000,maxRetries:1}));
 // Bram inherits the specialist capability catalogue. Actual tool exposure remains
@@ -75,7 +72,7 @@ for (const agent of rawDefs) {
 
 const bramDefinition = rawDefs.find(agent => agent.id === 'bram');
 if (!bramDefinition) throw new Error('Bram agent definition is missing.');
-const specialistDefinitions = rawDefs.filter(agent => agent.id !== 'bram' && agent.id !== 'leo-manager');
+const specialistDefinitions = rawDefs.filter(agent => agent.id !== 'bram' && agent.id !== 'braverton-manager');
 const bramCapabilityUnion = specialistDefinitions.flatMap(agent => agent.allowedTools)
   // Do not inherit disabled browser/computer or explicitly excluded video-generation tools.
   // Otherwise isBrowserAgent(Bram) would divert every Bram run into the disabled browser executor.

@@ -50,6 +50,9 @@ function createReader(overrides = {}) {
     async leoAiChat(_userId, input) { return { data: { status: 'completed', session_id: input.session_id || 'chat-session', reply: 'Leo reply', provider: 'openai', model: 'gpt-4o-mini' }, error: null }; },
     async leoAiGetExecutionStatus(_userId, requestId) { return { data: { id: requestId, status: 'completed' }, error: null }; },
     async listAvailableAgents() { return { data: { agents: [{ id: 'code-review', execution: 'durable_agent_worker' }] }, error: null }; },
+    async listWorkforceTeams() { return { data: { teams: [] }, error: null }; },
+    async createWorkforceTeam() { return { data: { team: { id: 'team-created' } }, error: null }; },
+    async runWorkforceTeam() { return { data: { status: 'completed' }, error: null }; },
     async invokeAgent(_userId, input) { return { data: { run_id: 'agent-run', agent_id: input.agent_id, status: 'queued' }, error: null }; },
     async getAgentExecutionStatus(_userId, runId) { return { data: { id: runId, status: 'queued' }, error: null }; },
     async listAgentExecutions() { return { data: [{ id: 'agent-run', status: 'queued' }], error: null }; },
@@ -99,6 +102,7 @@ test('Streamable HTTP MCP server initializes, lists tools, and calls a harmless 
       'list_ai_providers',
       'list_available_agents',
       'list_projects',
+      'list_workforce_teams',
       'plan_engineering_workflow',
       'read_project_files',
     ]);
@@ -156,6 +160,9 @@ test('MCP write tools require the write scope and explicit confirmation input', 
     const { tools } = await readClient.listTools();
     assert.equal(tools.some(tool => tool.name === 'create_project'), false);
     assert.equal(tools.some(tool => tool.name === 'save_project_files'), false);
+    assert.equal(tools.some(tool => tool.name === 'create_workforce_team'), false);
+    assert.equal(tools.some(tool => tool.name === 'run_workforce_team'), false);
+    assert.ok(tools.some(tool => tool.name === 'list_workforce_teams'));
     assert.equal(tools.some(tool => tool.name === 'build_and_deploy_project'), false);
     assert.equal(tools.some(tool => tool.name === 'start_cloud_build'), false);
     assert.equal(tools.some(tool => tool.name === 'leo_ai_external_assist'), false);
@@ -185,6 +192,7 @@ test('MCP write tools require the write scope and explicit confirmation input', 
       'create_browser_game',
       'create_engineering_workflow',
       'create_project',
+      'create_workforce_team',
       'discover_application_capabilities',
       'export_browser_game_project',
       'get_account_plan',
@@ -209,11 +217,13 @@ test('MCP write tools require the write scope and explicit confirmation input', 
       'list_ai_providers',
       'list_available_agents',
       'list_projects',
+      'list_workforce_teams',
       'plan_engineering_workflow',
       'read_project_files',
       'rename_project',
       'retry_cloud_build',
       'run_project_operation',
+      'run_workforce_team',
       'save_project_files',
       'start_cloud_build',
     ]);
@@ -232,6 +242,9 @@ test('MCP write tools require the write scope and explicit confirmation input', 
     assert.equal(tools.find(tool => tool.name === 'get_project_operation_status').annotations?.readOnlyHint, true);
     assert.equal(tools.find(tool => tool.name === 'retry_cloud_build').inputSchema.properties.confirm.const, true);
     assert.equal(tools.find(tool => tool.name === 'cancel_agent_execution').inputSchema.properties.confirm.const, true);
+    assert.equal(tools.find(tool => tool.name === 'create_workforce_team').inputSchema.properties.confirm.const, true);
+    assert.equal(tools.find(tool => tool.name === 'run_workforce_team').inputSchema.properties.confirm.const, true);
+    assert.equal(tools.find(tool => tool.name === 'list_workforce_teams').annotations?.readOnlyHint, true);
     assert.equal(tools.find(tool => tool.name === 'approve_agent_execution').inputSchema.properties.confirm.const, true);
   } finally {
     await writeClient.close();
@@ -417,4 +430,53 @@ test('OAuth scope parser accepts only read and optional write permissions', () =
   assert.deepEqual(parseRequestedMcpScopes(null), ['mcp:read', 'mcp:write']);
   assert.deepEqual(parseRequestedMcpScopes('mcp:read'), ['mcp:read']);
   assert.equal(parseRequestedMcpScopes(''), null);
+});
+
+test('MCP exposes owner-scoped workforce listing to readers and team creation/execution only to writers', async () => {
+  const calls = [];
+  const reader = createReader({
+    async listWorkforceTeams(userId, sessionId) {
+      calls.push(['list', userId, sessionId]);
+      return { data: { teams: [{ id: 'team-1', agents: [] }] }, error: null };
+    },
+    async createWorkforceTeam(userId, input) {
+      calls.push(['create', userId, input]);
+      return { data: { team: { id: 'team-1', agents: [{ id: 'agent-1' }] } }, error: null };
+    },
+    async runWorkforceTeam(userId, input) {
+      calls.push(['run', userId, input]);
+      return { data: { team_id: input.team_id, status: 'completed', summary: 'Team result' }, error: null };
+    },
+  });
+  const readTransport = new StreamableHTTPClientTransport(new URL('https://mcp.test/mcp'), {
+    fetch: async (input, init) => handleUserMcpRequest(new Request(input, init), 'authenticated-user', [MCP_READ_SCOPE], reader),
+  });
+  const readClient = new Client({ name: 'workforce-read-test', version: '1.0.0' }, { capabilities: {} });
+  try {
+    await readClient.connect(readTransport);
+    const { tools } = await readClient.listTools();
+    assert.ok(tools.some(tool => tool.name === 'list_workforce_teams'));
+    assert.equal(tools.some(tool => tool.name === 'create_workforce_team'), false);
+    assert.equal(tools.some(tool => tool.name === 'run_workforce_team'), false);
+    const listed = await readClient.callTool({ name: 'list_workforce_teams', arguments: {} });
+    assert.equal(JSON.parse(listed.content[0].text).teams[0].id, 'team-1');
+  } finally { await readClient.close(); }
+
+  const writeTransport = new StreamableHTTPClientTransport(new URL('https://mcp.test/mcp'), {
+    fetch: async (input, init) => handleUserMcpRequest(new Request(input, init), 'authenticated-user', [MCP_READ_SCOPE, MCP_WRITE_SCOPE], reader),
+  });
+  const writeClient = new Client({ name: 'workforce-write-test', version: '1.0.0' }, { capabilities: {} });
+  try {
+    await writeClient.connect(writeTransport);
+    const { tools } = await writeClient.listTools();
+    assert.ok(tools.some(tool => tool.name === 'create_workforce_team'));
+    assert.ok(tools.some(tool => tool.name === 'run_workforce_team'));
+    const created = await writeClient.callTool({ name: 'create_workforce_team', arguments: { objective: 'Create a responsive website for a local bakery.', confirm: true } });
+    assert.equal(JSON.parse(created.content[0].text).team.id, 'team-1');
+    const run = await writeClient.callTool({ name: 'run_workforce_team', arguments: { team_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', task: 'Prepare the website implementation.', confirm: true } });
+    assert.equal(JSON.parse(run.content[0].text).status, 'completed');
+    assert.deepEqual(calls.map(call => call[0]), ['list', 'create', 'run']);
+    assert.equal(calls[1][1], 'authenticated-user');
+    assert.equal(calls[2][1], 'authenticated-user');
+  } finally { await writeClient.close(); }
 });

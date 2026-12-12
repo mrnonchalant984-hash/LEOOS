@@ -60,8 +60,9 @@ test('natural-language website requests and short follow-ups stay in the same Br
   assert.ok(route.includes('hasRecentBuildRequest'));
   assert.ok(route.includes('shortBuildContinuation'));
   assert.ok(route.includes('history.slice(-12)'));
-  assert.match(widget, /priorBuildRequest/);
-  assert.match(widget, /buildContinuation/);
+  assert.doesNotMatch(widget, /priorBuildRequest/);
+  assert.match(route, /shortBuildContinuation/);
+  assert.match(route, /hasRecentBuildRequest/);
 });
 
 
@@ -69,8 +70,8 @@ test('affirmative approval of Bram workspace changes activates the write workflo
   assert.match(route, /affirmativeBuildContinuation/);
   assert.match(route, /assistantOfferedWorkspaceChange/);
   assert.match(route, /EXISTING WORKSPACE EDIT MODE/);
-  assert.match(route, /do all/);
-  assert.match(widget, /do all/);
+  assert.match(route, /affirmativeBuildContinuation/);
+  assert.doesNotMatch(widget, /do all/);
 });
 
 test('Bram replies never render a separate project setup card or navigation CTA', async () => {
@@ -90,11 +91,8 @@ test('authenticated create_project is registered and does not depend on current-
 });
 
 test('chat returns compact tool statuses and collapses raw list/plan JSON in the feed', () => {
-  assert.match(route, /toolStatuses = toolExecutionState\.toolResults\.flatMap/);
-  assert.match(route, /Checked existing projects/);
-  assert.match(route, /Execution plan recorded/);
-  assert.match(widget, /toolStatuses\?: Array/);
+  assert.doesNotMatch(route, /toolStatuses = toolExecutionState\.toolResults\\.flatMap/);
+  assert.doesNotMatch(widget, /toolStatuses\?: Array/);
   assert.match(widget, /removeRawToolResultJson/);
-  assert.match(widget, /<details key=\{`\$\{status\.id\}-\$\{statusIndex\}`\}/);
-  assert.match(widget, /✓ \{status\.label\}/);
+  assert.doesNotMatch(widget, /Tool activity · confirmed events/);
 });
