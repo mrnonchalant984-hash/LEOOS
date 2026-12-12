@@ -419,10 +419,15 @@ async function verifyControl(request, env, projectId) {
   const revision = request.headers.get("x-braverton-revision") || "";
   const token = request.headers.get("x-braverton-preview-token") || "";
   const timestamp = request.headers.get("x-braverton-timestamp") || "";
+  const bodyHash = request.headers.get("x-braverton-body-sha256") || "";
   const signature = request.headers.get("x-braverton-signature") || "";
   if (!RUNTIMES.has(runtime) || !/^\d{1,16}$/.test(revision) || !/^[A-Za-z0-9_-]{32}$/.test(token) ||
-      !/^\d{10}$/.test(timestamp) || Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) return null;
-  const expected = await signable(secret, [projectId, runtime, revision, token, timestamp].join("."));
+      !/^\d{10}$/.test(timestamp) || !/^[a-f0-9]{64}$/.test(bodyHash) ||
+      Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) return null;
+  const body = request.method === "POST" ? await request.clone().arrayBuffer() : new ArrayBuffer(0);
+  const actualHash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", body))].map(byte => byte.toString(16).padStart(2, "0")).join("");
+  if (actualHash !== bodyHash) return null;
+  const expected = await signable(secret, [request.method, projectId, runtime, revision, token, timestamp, bodyHash].join("."));
   if (signature.length !== expected.length) return null;
   let mismatch = 0;
   for (let index = 0; index < signature.length; index += 1) mismatch |= signature.charCodeAt(index) ^ expected.charCodeAt(index);
