@@ -8,10 +8,10 @@ const skipBuildTypecheck =
   || process.env.VERCEL === '1'
   || process.env.WORKERS_CI === '1';
 
-// Vercel's standard 8 GB build machine was exhausting V8's ~3.4 GB default
-// heap during Next's production compilation. Reserve headroom for webpack workers
-// and native processes while allowing the compiler a larger bounded heap.
-const requestedHeapMb = process.env.VERCEL === '1' ? 5120 : 4096;
+// Vercel's standard build container was OOM-killed with a 5 GB V8 heap while
+// webpack workers and native processes were also active. Use a smaller bounded
+// heap and cap webpack concurrency in next.config.js to leave system headroom.
+const requestedHeapMb = process.env.VERCEL === '1' ? 4096 : 4096;
 const heapFlag = `--max-old-space-size=${requestedHeapMb}`;
 const existingNodeOptions = process.env.NODE_OPTIONS?.trim() ?? '';
 const nodeOptions = existingNodeOptions.includes('--max-old-space-size')
@@ -23,9 +23,6 @@ const commands = [
   ...(!skipBuildTypecheck ? [['run', 'typecheck']] : []),
   ['run', 'clean'],
   ['exec', '--', 'next', 'build', '--webpack'],
-  // Vercel serves the standalone Next.js output and does not use the OpenNext
-  // Worker artifact. Avoid running a second compiler/bundler in the same build.
-  // Cloudflare Workers Builds still generate their OpenNext bundle as before.
   ...(!process.env.VERCEL ? [['exec', '--', 'opennextjs-cloudflare', 'build', '--skipNextBuild']] : []),
 ];
 
