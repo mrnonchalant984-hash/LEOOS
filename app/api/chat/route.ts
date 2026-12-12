@@ -983,7 +983,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
       reply = `I can help with a ${requestedProjectType.replaceAll("_", " ")} project. ${projectBuilder.message} I have not created or deployed a project yet.`;
     } else {
       const recentConversation: ModelMessage[] = [
-        ...history.map(({ role, content, document_asset_ids }) => ({
+        ...history.map(({ role, content, document_asset_ids }): ModelMessage => ({
           role: role as ModelMessage['role'],
           content: compactHistoricalMessage(role, withDocumentContext(content, document_asset_ids)),
         })),
