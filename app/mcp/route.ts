@@ -6,6 +6,7 @@ import { getMcpBaseUrl, isAllowedMcpOrigin, MCP_SCOPE, validateMcpAccessToken } 
 import { handleUserMcpRequest } from '@/lib/mcp/server';
 import { getEffectiveUserPlan, planAllows } from '@/lib/plan-access';
 import { isPlatformOwner } from '@/lib/auth';
+import { isExplicitWorkspaceWriteRequest } from '@/lib/agents/workspace-write-intent';
 import type { ProjectType } from '@/lib/pricing';
 import { validateIdeFiles } from '@/lib/ide-files';
 import { getWorkspaceManifest, readWorkspaceTextFile, mergeWorkspaceFiles } from '@/lib/workspace-source';
