@@ -29,7 +29,7 @@ function setupCommand(runtime) {
     case "php":
       return "composer install --no-interaction --no-scripts --no-plugins && if [ -f artisan ]; then php artisan package:discover --ansi; fi";
     case "java":
-      return "if [ -f pom.xml ]; then mvn -B -DskipTests package; elif [ -x ./gradlew ]; then ./gradlew --no-daemon build -x test; else gradle --no-daemon build -x test; fi";
+      return "if [ -f pom.xml ]; then mvn -B -DskipTests package; elif [ -f gradlew ]; then bash ./gradlew --no-daemon build -x test; else gradle --no-daemon build -x test; fi";
     case "dotnet":
       return "dotnet restore && dotnet build --no-restore";
     case "go":
