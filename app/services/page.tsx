@@ -1,6 +1,6 @@
 import { createPublicMetadata } from '@/lib/seo';
 import Link from 'next/link';
-import { ArrowRight, Mic, Bot, Eye, Image, Layers, Link2, MonitorCheck, Rocket, Search, ShieldCheck, Workflow } from 'lucide-react';
+import { ArrowRight, Mic, Bot, Eye, Image, Layers, Link2, MonitorCheck, Rocket, Search, ShieldCheck, Workflow, Palette, Sparkles } from 'lucide-react';
 
 export const metadata = createPublicMetadata({
   title: 'What you can do with Braverton',
@@ -41,6 +41,22 @@ const capabilities = [
     href: '/app',
     action: 'Improve a project',
     icon: Eye,
+  },
+  {
+    title: 'Edit pages visually',
+    description: 'Select supported elements in your project preview and ask Bram to adjust them. Available editing depends on the project and preview.',
+    benefit: 'Make focused changes without searching through every file.',
+    href: '/app',
+    action: 'Open the visual editor',
+    icon: Palette,
+  },
+  {
+    title: 'Start from a template',
+    description: 'Choose a guided starting point for common website and app ideas, then shape it with Bram.',
+    benefit: 'Get past the blank-page stage faster.',
+    href: '/templates',
+    action: 'Explore templates',
+    icon: Sparkles,
   },
   {
     title: 'Research your next move',
