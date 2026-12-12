@@ -297,6 +297,7 @@ type LeoBuildToolOptions = {
   allowWorkspaceWrites?: boolean;
   registerWorkspaceTools?: boolean;
   allowProjectExecution?: boolean;
+  allowEngineeringWorkflowUpdates?: boolean;
   allowDeployment: boolean;
   allowRepositoryAccess?: boolean;
   allowRepositoryWrites?: boolean;
@@ -799,7 +800,7 @@ export async function createUserAssistantTools(
       catch (error) { return { text: error instanceof Error ? error.message : 'Engineering workflows could not be listed.', isError: true }; }
     }
     if (reference.kind === 'create_engineering_workflow') {
-      if (!options?.request || !options.allowBuildActions) return { text: 'Engineering workflow creation is not enabled for this request.', isError: true };
+      if (!options?.request || !(options.allowBuildActions || options.allowEngineeringWorkflowUpdates)) return { text: 'Engineering workflow creation is not enabled for this request.', isError: true };
       const title = typeof args.title === 'string' ? args.title.trim().slice(0,160) : '';
       const mode = args.mode === 'autonomous' ? 'autonomous' : 'discovery';
       if (title.length < 3) return { text: 'Provide a workflow title with at least three characters.', isError: true };
@@ -830,7 +831,7 @@ export async function createUserAssistantTools(
       catch (error) { return { text: error instanceof Error ? error.message : 'Engineering workflow could not be loaded.', isError: true }; }
     }
     if (reference.kind === 'advance_engineering_workflow') {
-      if (!options?.request || !options.allowBuildActions) return { text: 'Engineering workflow updates are not enabled for this request.', isError: true };
+      if (!options?.request || !(options.allowBuildActions || options.allowEngineeringWorkflowUpdates)) return { text: 'Engineering workflow updates are not enabled for this request.', isError: true };
       const id = typeof args.workflow_id === 'string' ? args.workflow_id : '';
       const stageId = typeof args.stage_id === 'string' ? args.stage_id : '';
       const status = typeof args.status === 'string' ? args.status : '';
@@ -852,7 +853,7 @@ export async function createUserAssistantTools(
       } catch (error) { return { text: error instanceof Error ? error.message : 'Engineering workflow stage could not be updated.', isError: true }; }
     }
     if (reference.kind === 'cancel_engineering_workflow') {
-      if (!options?.request || !options.allowBuildActions) return { text: 'Engineering workflow cancellation is not enabled for this request.', isError: true };
+      if (!options?.request || !(options.allowBuildActions || options.allowEngineeringWorkflowUpdates)) return { text: 'Engineering workflow cancellation is not enabled for this request.', isError: true };
       const id = typeof args.workflow_id === 'string' ? args.workflow_id : '';
       if (!/^[0-9a-f-]{36}$/i.test(id)) return { text: 'Provide a valid engineering workflow ID.', isError: true };
       try { return { text: JSON.stringify(await postAsUser(options.request, `/api/engineering/workflows/${encodeURIComponent(id)}/advance`, { action: 'cancel' })) }; }
