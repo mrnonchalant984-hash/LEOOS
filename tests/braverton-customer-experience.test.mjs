@@ -42,6 +42,13 @@ test('customer integration errors explain real setup blockers instead of claimin
   assert.match(integrations, /available GitHub sign-in option/);
 });
 
+test('plugin registry distinguishes a listed manifest from an activated plugin', async () => {
+  const page = await read('app/plugins/page.tsx');
+  assert.match(page, /Manifest listed · metadata only/);
+  assert.doesNotMatch(page, /Enabled · metadata only/);
+  assert.match(page, /No plugin was activated by this screen/);
+});
+
 test('unsupported payment and messaging providers are not advertised as coming soon', async () => {
   const status = await read('components/IntegrationStatusCenter.tsx');
   const registry = await read('lib/integration-status.ts');
