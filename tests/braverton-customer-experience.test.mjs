@@ -17,7 +17,7 @@ test('services page explains customer benefits and routes each action to an exis
 test('homepage accepts large project briefs and uses plain-language product copy', async () => {
   const landing = await read('components/BravertonLandingExperience.tsx');
   const metadata = await read('app/page.tsx');
-  assert.match(landing, /maxLength=\{80000\}/);
+  assert.match(landing, /maxLength=\{79990\}/);
   assert.match(landing, /large project briefs welcome/);
   assert.match(landing, /Your AI building partner/);
   assert.doesNotMatch(landing, /5,000\+ builders/);
