@@ -132,6 +132,7 @@ test('main Bram build and repair turns can run detected framework operations and
 
 test('Bram workflow tool instructions describe dependency-ready bounded orchestration', () => {
   assert.match(toolOrchestrator, /orchestration\.runnableStages/);
+  assert.match(toolOrchestrator, /orchestration\.stageDependencies/);
   assert.match(toolOrchestrator, /up to three independent stages may run concurrently/);
   assert.match(toolOrchestrator, /Start only a listed runnable stage/);
 });
