@@ -15,17 +15,17 @@ test('homepage uses the colorful, motion-led Braverton landing experience', asyn
   assert.match(experience, /Every step connected/);
   assert.match(experience, /Illustrative interface/);
   assert.match(experience, /specialist team, coordinated by Bram/i);
-  assert.match(experience, /Browser execution with Bram/);
-  assert.match(experience, /Browser jobs are temporary/);
+  assert.match(experience, /Browser checks with Bram/);
+  assert.match(experience, /Browser checks are limited to public pages/);
 });
 
 test('homepage presents specialist roles and evidence-based browser checks', async () => {
   const experience = await read('../components/BravertonLandingExperience.tsx');
-  for (const role of ['Bram', 'Project Manager', 'Developer', 'Research', 'Code Review', 'Testing / QA', 'Security', 'DevOps']) {
+  for (const role of ['Bram', 'Project Planner', 'Builder', 'Research', 'Quality Check', 'Testing', 'Safety Checks', 'Publishing Support']) {
     assert.ok(experience.includes(role), role + ' should be represented');
   }
-  assert.match(experience, /selector assertions/);
-  assert.match(experience, /screenshot evidence/);
+  assert.match(experience, /Check page titles, text and key page elements/);
+  assert.match(experience, /Share screenshots and a clear summary/);
   assert.match(experience, /sensitive actions/i);
 });
 
@@ -51,7 +51,7 @@ test('integration cards use provider identity without claiming logos mean connec
   for (const provider of ['supabase', 'github', 'vercel', 'cloudflare', 'paystack']) {
     assert.ok(integrations.toLowerCase().includes(provider) || experience.toLowerCase().includes(provider), provider + ' should be listed');
   }
-  assert.match(integrations, /do not mean an account is connected/);
+  assert.match(integrations, /does not mean your account is already linked/);
   assert.match(integrations, /CustomerConnectionsManager/);
   assert.match(integrations, /McpConnectionManager/);
 });
