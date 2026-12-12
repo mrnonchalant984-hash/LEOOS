@@ -4,6 +4,8 @@ import { adminSupabase } from '@/lib/auth';
 import {
   createEngineeringWorkflow,
   canRetryStage,
+  getRunnableWorkflowStages,
+  MAX_CONCURRENT_WORKFLOW_STAGES,
   isWorkflowStageRunnable,
   deriveWorkflowStatus,
   overallProgress,
@@ -298,8 +300,18 @@ export async function listWorkflowEvents(ownerUserId: string, workflowId: string
 }
 
 export function serializeWorkflow(workflow: EngineeringWorkflow) {
+  const runningStages = workflow.stages
+    .filter((stage) => stage.applicable && stage.status === 'RUNNING')
+    .map((stage) => ({ id: stage.id, label: stage.label }));
+  const runnableStages = getRunnableWorkflowStages(workflow.stages)
+    .map((stage) => ({ id: stage.id, label: stage.label, status: stage.status }));
   return {
     ...workflow,
     progress: overallProgress(workflow.stages),
+    orchestration: {
+      maxConcurrentStages: MAX_CONCURRENT_WORKFLOW_STAGES,
+      runningStages,
+      runnableStages,
+    },
   };
 }
