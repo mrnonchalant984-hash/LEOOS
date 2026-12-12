@@ -169,7 +169,7 @@ export async function updateWorkflowStage(
     stages,
     status: derived.status,
     currentStage: derived.currentStage,
-    updatedAt: new Date().toISOString(),
+    updatedAt: new Date(Math.max(Date.now(), Date.parse(current.data.updatedAt) + 1)).toISOString(),
     cancelledAt: status === 'CANCELLED' && stageId === current.data.currentStage
       ? new Date().toISOString()
       : current.data.cancelledAt,
@@ -270,9 +270,11 @@ export async function cancelEngineeringWorkflow(
     .update(toRow(updated))
     .eq('id', workflowId)
     .eq('owner_user_id', ownerUserId)
+    .eq('updated_at', current.data.updatedAt)
     .select('*')
     .maybeSingle();
   if (error) return { data: null, error: 'Workflow could not be cancelled.' };
+  if (!data) return { data: null, error: 'Workflow changed during cancellation. Reload it before retrying.' };
   await db.from('engineering_workflow_events').insert({
     workflow_id: workflowId,
     owner_user_id: ownerUserId,
