@@ -50,14 +50,14 @@ export default function LeonardXEditorialHero() {
         <DesignWorldScene />
         <div className="lx-editorial-hero-scrim" aria-hidden="true" />
         <div className="lx-editorial-hero-content">
-          <p className="lx-editorial-kicker">AI SOFTWARE CREATION PLATFORM</p>
+          <p className="lx-editorial-kicker">YOUR IDEA, MADE REAL WITH AI</p>
           <h1 id="lx-hero-title"><span>BUILD WHAT YOU</span><span>IMAGINE.</span></h1>
-          <p className="lx-editorial-lead">Turn an idea into working software with Bram, project workspaces and a connected path from planning to deployment.</p>
+          <p className="lx-editorial-lead">Tell Bram what you want to make. Get help shaping the idea, creating a project and reviewing what you build.</p>
           <form onSubmit={startBuilding} className="mx-auto mt-7 w-full max-w-2xl rounded-2xl border border-white/20 bg-black/55 p-2 text-left shadow-2xl shadow-black/30 backdrop-blur-xl">
             <label htmlFor="lx-home-prompt" className="sr-only">Describe what you want to build</label>
-            <textarea id="lx-home-prompt" value={prompt} onChange={event => setPrompt(event.target.value)} rows={2} maxLength={4000} placeholder="Describe the website, app or software you want Bram to build…" className="min-h-20 w-full resize-y bg-transparent px-4 py-3 text-sm leading-6 text-white outline-none placeholder:text-white/45" />
+            <textarea id="lx-home-prompt" value={prompt} onChange={event => setPrompt(event.target.value)} rows={3} maxLength={80000} placeholder="Describe the website, app or digital product you want to create…" className="min-h-20 w-full resize-y bg-transparent px-4 py-3 text-sm leading-6 text-white outline-none placeholder:text-white/45" />
             <div className="flex flex-wrap items-center justify-between gap-3 px-2 pb-1">
-              <span className="text-[11px] text-white/45">Start with an idea. Refine the brief with Bram.</span>
+              <span className="text-[11px] text-white/45">Start with an idea. Add the details that matter.</span>
               <button type="submit" className="inline-flex items-center gap-2 rounded-xl bg-cyan-300 px-5 py-3 text-xs font-bold tracking-wide text-slate-950 transition hover:bg-cyan-200 focus:outline-none focus:ring-2 focus:ring-cyan-100"><Sparkles size={15} /> BUILD WITH BRAM <ArrowRight size={15} /></button>
             </div>
           </form>
@@ -65,7 +65,7 @@ export default function LeonardXEditorialHero() {
             <Link href="/app" className="lx-cyan-button">START BUILDING <ArrowRight size={16} /></Link>
             <Link href="#story" className="lx-editorial-outline"><Play size={14} /> EXPLORE THE PLATFORM</Link>
           </div>
-          <div className="lx-editorial-proof"><span>NO CREDIT CARD REQUIRED</span><span>FREE TEMPLATES</span><span>BUILT FOR DEVELOPERS</span></div>
+          <div className="lx-editorial-proof"><span>NO CREDIT CARD REQUIRED</span><span>FREE TEMPLATES</span><span>FOR BEGINNERS AND BUILDERS</span></div>
         </div>
         <div className="lx-editorial-telemetry" aria-hidden="true"><div className="lx-editorial-telemetry-heading"><span>PROJECT DEPLOYED</span><b>LIVE</b></div><small>Build <span>→</span> Test <span>→</span> Deploy</small></div>
       </section>
