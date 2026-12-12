@@ -4,6 +4,7 @@ import { adminSupabase } from '@/lib/auth';
 import {
   createEngineeringWorkflow,
   canRetryStage,
+  isWorkflowStageRunnable,
   deriveWorkflowStatus,
   overallProgress,
   transitionStage,
@@ -152,6 +153,9 @@ export async function updateWorkflowStage(
   const current = await getEngineeringWorkflow(ownerUserId, workflowId);
   if (current.error || !current.data) return { data: null, error: current.error || 'Workflow not found.' };
   if (current.data.status === 'CANCELLED') return { data: null, error: 'Cancelled workflows cannot be updated.' };
+  if (status === 'RUNNING' && !isWorkflowStageRunnable(current.data.stages, stageId)) {
+    return { data: null, error: 'This stage is not ready. Its dependencies must be completed and the three-stage concurrency limit must have capacity.' };
+  }
   if (status === 'COMPLETED' && (!details.artifacts || Object.keys(details.artifacts).length === 0)) {
     return { data: null, error: 'A stage cannot be marked complete without evidence artifacts from the actual backend action.' };
   }
@@ -175,9 +179,11 @@ export async function updateWorkflowStage(
     .update(toRow(updated))
     .eq('id', workflowId)
     .eq('owner_user_id', ownerUserId)
+    .eq('updated_at', current.data.updatedAt)
     .select('*')
     .maybeSingle();
   if (error) return { data: null, error: 'Workflow stage could not be updated.' };
+  if (!data) return { data: null, error: 'Workflow changed during this update. Reload it before retrying.' };
 
   await db.from('engineering_workflow_events').insert({
     workflow_id: workflowId,
@@ -210,8 +216,8 @@ export async function advanceEngineeringWorkflowStage(
   }
   const stage = workflow.stages.find((item) => item.id === stageId);
   if (!stage || !stage.applicable) return { data: null, error: 'The requested stage is not applicable to this workflow.' };
-  if (workflow.currentStage !== stageId) {
-    return { data: null, error: `Stages must run in order. The current stage is ${workflow.currentStage || 'none'}.` };
+  if (status === 'RUNNING' && !isWorkflowStageRunnable(workflow.stages, stageId)) {
+    return { data: null, error: 'This stage is not ready. Complete its dependencies and respect the three-stage concurrency limit.' };
   }
   const allowedTransitions: Record<WorkflowStatus, WorkflowStatus[]> = {
     PENDING: ['RUNNING', 'WAITING_FOR_USER', 'FAILED', 'BLOCKED'],
