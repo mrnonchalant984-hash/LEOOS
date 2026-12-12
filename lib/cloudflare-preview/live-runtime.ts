@@ -37,14 +37,16 @@ export function getCloudflareLivePreviewConfig(): LivePreviewConfig {
 
 export function signLivePreviewRequest(
   secret: string,
+  method: 'POST' | 'GET' | 'DELETE',
   projectId: string,
   runtime: LivePreviewRuntime,
   revision: number,
   previewToken: string,
   timestamp: string,
+  bodyHash: string,
 ): string {
   return createHmac('sha256', secret)
-    .update([projectId, runtime, String(revision), previewToken, timestamp].join('.'))
+    .update([method, projectId, runtime, String(revision), previewToken, timestamp, bodyHash].join('.'))
     .digest('hex');
 }
 
