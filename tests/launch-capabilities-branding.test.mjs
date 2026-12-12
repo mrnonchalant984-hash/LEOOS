@@ -14,7 +14,7 @@ test('homepage uses the colorful, motion-led Braverton landing experience', asyn
   assert.match(experience, /One idea\./);
   assert.match(experience, /Every step connected/);
   assert.match(experience, /Illustrative interface/);
-  assert.match(experience, /specialist team, coordinated by Bram/i);
+  assert.match(experience, /Your AI building partner/);
   assert.match(experience, /Browser checks with Bram/);
   assert.match(experience, /Browser checks are limited to public pages/);
 });
