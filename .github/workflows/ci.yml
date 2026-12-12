@@ -20,7 +20,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Validate Cloudflare live preview Worker syntax and config
-        run: node --check cloudflare/non-node-preview/src/index.mjs && node -e "JSON.parse(require('node:fs').readFileSync('cloudflare/non-node-preview/wrangler.jsonc', 'utf8'))"
+        run: node --check cloudflare/non-node-preview/src/index.mjs && node -e "JSON.parse(require('node:fs').readFileSync('cloudflare/non-node-preview/wrangler.jsonc', 'utf8'))" && npx wrangler deploy --dry-run --config cloudflare/non-node-preview/wrangler.jsonc --outdir /tmp/braverton-live-preview-worker
       - name: Validate Braverton backup and restore shell syntax
         run: bash -n scripts/braverton-backup.sh scripts/braverton-restore-staging.sh
       - name: Lint
