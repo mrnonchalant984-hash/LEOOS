@@ -537,7 +537,7 @@ export async function generateTextWithTools(
 
   const missingRequiredTool = requiredToolNames.find(name => !executionState.toolResults.some(result => result.tool_name === name && result.success));
   if (missingRequiredTool) {
-    throw new ModelProviderError('The selected tool was not called. Please retry or choose another approved tool.', 502);
+    throw new ModelProviderError(`The required project step ${missingRequiredTool} was not completed successfully.`, 422);
   }
 
   // If the final permitted tool turn produced no user-facing answer, ask for
