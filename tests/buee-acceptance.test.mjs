@@ -122,6 +122,8 @@ test('BUEE live preview runtime uses isolated containers, bounded package egress
   const workflow = await read('.github/workflows/cloudflare-live-preview-runtime.yml');
   const migration = await read('supabase/migrations/20261212170000_cloudflare_live_previews.sql');
   assert.match(worker, /interceptOutboundHttps/);
+  assert.match(worker, /x-braverton-body-sha256/);
+  assert.match(worker, /request.clone\(\).arrayBuffer\(\)/);
   assert.match(worker, /lockPackageEgress/);
   assert.match(worker, /snapshotContainer/);
   assert.match(worker, /containerSnapshot/);
