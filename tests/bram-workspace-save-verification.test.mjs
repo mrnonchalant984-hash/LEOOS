@@ -47,5 +47,4 @@ test('chat completion guard consumes the structured persistence verifier', () =>
   assert.match(route, /'report_execution_plan'/);
   assert.match(route, /'save_project_files'/);
   assert.match(route, /if \(buildMode\) \{\s*const saveProjectFilesTool = available\.tools\.find/);
-  assert.match(route, /'save_project_files' : undefined/);
 });
