@@ -35,6 +35,13 @@ test('homepage accepts large project briefs and uses plain-language product copy
   assert.doesNotMatch(metadata, /DeveloperApplication/);
 });
 
+test('customer integration errors explain real setup blockers instead of claiming features are coming soon', async () => {
+  const integrations = await read('components/CustomerConnectionsManager.tsx');
+  assert.doesNotMatch(integrations, /This connection is coming soon/);
+  assert.match(integrations, /not configured for connections in the current environment/);
+  assert.match(integrations, /available GitHub sign-in option/);
+});
+
 test('the chat route keeps the complete current instruction and summarizes older conversation', async () => {
   const route = await read('app/api/chat/route.ts');
   assert.match(route, /buildBramConversationContext\(history, message\)/);
