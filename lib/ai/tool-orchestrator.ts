@@ -305,6 +305,7 @@ type LeoBuildToolOptions = {
   allowWorkspaceWrites?: boolean;
   registerWorkspaceTools?: boolean;
   allowProjectExecution?: boolean;
+  allowProjectReview?: boolean;
   allowEngineeringWorkflowUpdates?: boolean;
   allowDeployment: boolean;
   allowRepositoryAccess?: boolean;
@@ -1317,7 +1318,7 @@ export async function createUserAssistantTools(
       return { text: JSON.stringify(combined.map(project => ({ ...project, access_scope: project.organization_id ? 'team' : 'personal' }))) };
     }
     if (reference.kind === 'review_project_source') {
-      if (!options?.request || !(options.allowProjectExecution || options.allowWorkspaceReads)) return { text: 'Project code review is available only in an authorized build, repair, or workspace-read request.', isError: true };
+      if (!options?.request || !options.allowProjectReview) return { text: 'Project code review is available only in an authorized build, repair, or workspace-read request.', isError: true };
       const projectId = typeof args.project_id === 'string' && args.project_id.trim() ? args.project_id.trim() : options.activeProjectId || '';
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId)) return { text: 'Provide the saved project ID before requesting a source review.', isError: true };
       try {
