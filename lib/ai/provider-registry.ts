@@ -330,7 +330,7 @@ async function generateGroqTextWithTools(
 }
 
 export async function generateTextWithTools(
-  request: TextGenerationRequest & { tools: AssistantTool[]; executeTool: AssistantToolExecutor; maxToolCalls?: number; requiredToolName?: string },
+  request: TextGenerationRequest & { tools: AssistantTool[]; executeTool: AssistantToolExecutor; maxToolCalls?: number; requiredToolName?: string; requiredToolSequence?: string[] },
 ): Promise<TextGenerationResult> {
   const resolved = resolveModel(request.model);
   if (resolved.provider === 'groq') return generateGroqTextWithTools(request, resolved.model);
