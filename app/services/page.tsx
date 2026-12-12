@@ -70,8 +70,8 @@ const capabilities = [
     title: 'Publish when you are ready',
     description: 'Use a supported hosting connection to publish your project. The required account and provider access must be connected first.',
     benefit: 'Take a finished project from preview to a public website.',
-    href: '/deployments',
-    action: 'View publishing',
+    href: '/app',
+    action: 'Ask Bram to publish',
     icon: Rocket,
   },
   {
