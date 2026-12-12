@@ -3,6 +3,7 @@ import { getProfile } from '@/lib/auth';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
 import { downloadWorkspaceArchive, getWorkspaceManifest, WorkspaceSourceError } from '@/lib/workspace-source';
 import { queueGitHubRuntimeJob } from '@/lib/runtime/github-actions';
+import { detectWorkspaceRuntime, resolveWorkspaceRuntimeOperation } from '@/lib/runtime/workspace-adapter';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -23,10 +24,43 @@ export async function POST(req: NextRequest, { params }: Context) {
   try {
     const manifest = await getWorkspaceManifest(auth.user.id, id);
     if (!manifest.files.length) return NextResponse.json({ error: 'Upload project source files before running a workspace operation.' }, { status: 409 });
+    const detectedRuntime = detectWorkspaceRuntime(manifest.files.map((file) => file.path));
+    const operation = resolveWorkspaceRuntimeOperation(detectedRuntime.id, body.operation as 'install' | 'test' | 'typecheck' | 'lint' | 'build');
+    if (!operation.supported) {
+      return NextResponse.json({
+        error: operation.reason || 'This operation is not supported by the detected project runtime.',
+        code: 'RUNTIME_OPERATION_UNSUPPORTED',
+        runtime: detectedRuntime.id,
+        manifest: detectedRuntime.manifest,
+      }, { status: 422 });
+    }
     const archive = await downloadWorkspaceArchive(auth.user.id, id);
     if (!archive.length || archive.length > 8 * 1024 * 1024) return NextResponse.json({ error: 'Workspace archive exceeds the 8 MB compressed GitHub Actions job limit.' }, { status: 413 });
-    const job = await queueGitHubRuntimeJob({ userId: auth.user.id, projectId: id, kind: 'workspace', operation: body.operation, archive, metadata: { source_revision: manifest.revision } });
-    return NextResponse.json({ data: { ...job, source_revision: manifest.revision, message: 'Workspace job queued on an ephemeral GitHub-hosted runner.' } }, { status: 202, headers: { 'Cache-Control': 'private, no-store' } });
+    const job = await queueGitHubRuntimeJob({
+      userId: auth.user.id,
+      projectId: id,
+      kind: 'workspace',
+      operation: operation.operation,
+      archive,
+      metadata: {
+        source_revision: manifest.revision,
+        detected_runtime: detectedRuntime.id,
+        runtime_manifest: detectedRuntime.manifest,
+        requested_operation: body.operation,
+        operation_note: operation.note || null,
+      },
+    });
+    return NextResponse.json({
+      data: {
+        ...job,
+        source_revision: manifest.revision,
+        detected_runtime: detectedRuntime.id,
+        runtime_manifest: detectedRuntime.manifest,
+        requested_operation: body.operation,
+        operation_note: operation.note || null,
+        message: 'Workspace job queued on an ephemeral GitHub-hosted runner using the detected project runtime.',
+      },
+    }, { status: 202, headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {
     if (error instanceof WorkspaceSourceError) return NextResponse.json({ error: error.message }, { status: error.status });
     return NextResponse.json({ error: error instanceof Error ? error.message : 'Workspace runtime could not be queued.' }, { status: 503 });
