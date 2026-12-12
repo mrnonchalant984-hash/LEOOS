@@ -25,7 +25,7 @@ function shellQuote(value) {
 function setupCommand(runtime) {
   switch (runtime) {
     case "python":
-      return "python3 -m venv .venv && if [ -f requirements.txt ]; then .venv/bin/pip install --disable-pip-version-check --no-cache-dir -r requirements.txt; elif [ -f pyproject.toml ]; then .venv/bin/pip install --disable-pip-version-check --no-cache-dir .; fi";
+      return "python3 -m venv .venv && if [ -f requirements.txt ]; then .venv/bin/pip install --disable-pip-version-check --no-cache-dir -r requirements.txt; elif [ -f pyproject.toml ]; then .venv/bin/pip install --disable-pip-version-check --no-cache-dir .; fi && .venv/bin/pip install --disable-pip-version-check --no-cache-dir uvicorn";
     case "php":
       return "composer install --no-interaction --no-scripts --no-plugins && if [ -f artisan ]; then php artisan package:discover --ansi; fi";
     case "java":
@@ -194,7 +194,7 @@ export class ProjectPreview extends DurableObject {
     const sourceKey = await this.ctx.storage.get("source_key");
     const source = await this.env.PROJECT_SOURCES.get(sourceKey);
     if (!source?.body) throw new Error("The saved project source archive is unavailable.");
-    await this.startContainer(state.runtime);
+    await this.startContainer(runtime);
     const container = this.ctx.container;
     const unpack = await container.exec(["python3", "-c", UNPACK_SCRIPT], { stdin: "pipe", cwd: "/" });
     if (!unpack.stdin) throw new Error("The isolated source receiver could not be opened.");
