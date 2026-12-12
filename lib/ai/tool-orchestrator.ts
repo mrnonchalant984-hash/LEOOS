@@ -269,7 +269,7 @@ const localTools: Array<{ name: string; description: string; inputSchema: Record
   },
   {
     name: 'run_project_operation',
-    description: 'Queue one bounded, no-network install, test, typecheck, lint, or build operation against the current saved workspace archive on an ephemeral GitHub Actions runner. Returns a job ID and queued status only; poll get_project_operation_status before reporting a result.',
+    description: 'Queue one bounded operation against the current saved workspace archive on an ephemeral GitHub Actions runner. The server detects the root runtime and routes Node projects to the Node operations or Python, PHP, Java, .NET, Go, and Rust projects to the existing framework runner. Static HTML supports build validation. Unsupported standalone install/lint operations fail closed for non-Node projects. Returns a job ID and queued status only; poll get_project_operation_status before reporting a result.',
     inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, operation: { type: 'string', enum: ['install', 'test', 'typecheck', 'lint', 'build'] } }, required: ['project_id', 'operation'], additionalProperties: false },
   },
   {
