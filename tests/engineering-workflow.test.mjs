@@ -79,3 +79,49 @@ test('createEngineeringWorkflow marks request received and exposes all stage ids
   const derived = deriveWorkflowStatus(workflow.stages);
   assert.ok(['PENDING', 'RUNNING', 'COMPLETED'].includes(derived.status));
 });
+
+test('workflow dependency graph allows independent discovery and inspection stages to run together', async () => {
+  const {
+    getRunnableWorkflowStages,
+    getStageDependencies,
+    MAX_CONCURRENT_WORKFLOW_STAGES,
+  } = await import('../lib/engineering-workflow.ts');
+  const applicable = buildApplicableStages({
+    mode: 'discovery',
+    hasRepository: true,
+    needsDatabase: true,
+    needsMigrations: true,
+    needsDeployment: true,
+    needsEnvironmentConfig: true,
+    needsIntegrations: true,
+    requiresUserApproval: true,
+  });
+  let stages = createStageRecords(applicable);
+  stages = transitionStage(stages, 'REQUEST_RECEIVED', 'COMPLETED', { artifacts: { accepted: true } });
+  const ready = getRunnableWorkflowStages(stages).map((stage) => stage.id);
+  assert.ok(ready.includes('REQUIREMENTS_DISCOVERY'));
+  assert.ok(ready.includes('REPOSITORY_INSPECTION'));
+  assert.equal(ready.length, 2);
+  assert.deepEqual(getStageDependencies('PROJECT_STRATEGY', stages), ['REQUIREMENTS_DISCOVERY', 'REPOSITORY_INSPECTION']);
+  assert.equal(MAX_CONCURRENT_WORKFLOW_STAGES, 3);
+});
+
+test('workflow strategy becomes runnable only after both discovery branches complete', async () => {
+  const { getRunnableWorkflowStages } = await import('../lib/engineering-workflow.ts');
+  let stages = createStageRecords(['REQUEST_RECEIVED', 'REQUIREMENTS_DISCOVERY', 'REPOSITORY_INSPECTION', 'PROJECT_STRATEGY', 'COMPLETION_REPORT']);
+  stages = transitionStage(stages, 'REQUEST_RECEIVED', 'COMPLETED', { artifacts: { accepted: true } });
+  stages = transitionStage(stages, 'REQUIREMENTS_DISCOVERY', 'COMPLETED', { artifacts: { requirements: true } });
+  assert.ok(!getRunnableWorkflowStages(stages).some((stage) => stage.id === 'PROJECT_STRATEGY'));
+  stages = transitionStage(stages, 'REPOSITORY_INSPECTION', 'COMPLETED', { artifacts: { inspected: true } });
+  assert.ok(getRunnableWorkflowStages(stages).some((stage) => stage.id === 'PROJECT_STRATEGY'));
+});
+
+test('workflow scheduler enforces a maximum of three concurrent running stages', async () => {
+  const { getRunnableWorkflowStages } = await import('../lib/engineering-workflow.ts');
+  let stages = createStageRecords(['REQUEST_RECEIVED', 'REQUIREMENTS_DISCOVERY', 'REPOSITORY_INSPECTION', 'PROJECT_STRATEGY', 'COMPLETION_REPORT']);
+  stages = transitionStage(stages, 'REQUEST_RECEIVED', 'COMPLETED', { artifacts: { accepted: true } });
+  stages = transitionStage(stages, 'REQUIREMENTS_DISCOVERY', 'RUNNING');
+  stages = transitionStage(stages, 'REPOSITORY_INSPECTION', 'RUNNING');
+  stages = transitionStage(stages, 'PROJECT_STRATEGY', 'RUNNING');
+  assert.deepEqual(getRunnableWorkflowStages(stages), []);
+});

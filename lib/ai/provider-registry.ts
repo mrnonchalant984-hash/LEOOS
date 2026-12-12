@@ -3,6 +3,7 @@ import { ModelProviderError, isProviderConfigured, recordModelHealth, resolveMod
 import { FunctionCallingConfigMode, type Content, type Part } from '@google/genai';
 import { retryProviderRequest, retryStreamBeforeFirstChunk } from './provider-retry.ts';
 import { createToolExecutionState, consumeProviderCall, executeToolOnce, type PendingToolCall, type ToolExecutionState } from './tool-execution-state.ts';
+import { createToolExecutionBatches, isParallelSafeTool } from './tool-execution-batch.ts';
 
 export { getDefaultTextModel, getModelProviderStatus, ModelProviderError, resolveModel } from './model-catalog.ts';
 export type { ModelMessage, ModelProvider } from './model-catalog.ts';
@@ -225,7 +226,7 @@ async function generateGroqText(request: TextGenerationRequest, model: string): 
 }
 
 async function generateGroqTextWithTools(
-  request: TextGenerationRequest & { tools: AssistantTool[]; executeTool: AssistantToolExecutor; maxToolCalls?: number; requiredToolName?: string },
+  request: TextGenerationRequest & { tools: AssistantTool[]; executeTool: AssistantToolExecutor; maxToolCalls?: number; requiredToolName?: string; requiredToolSequence?: string[] },
   model: string,
 ): Promise<TextGenerationResult> {
   if (!request.tools.length) return generateGroqText(request, model);
@@ -235,6 +236,9 @@ async function generateGroqTextWithTools(
     throw new ModelProviderError('The selected tool is not available for this request.', 400);
   }
   const executionState = request.executionState || createToolExecutionState('untracked');
+  const requiredToolNames = [...new Set([...(request.requiredToolSequence || []), ...(request.requiredToolName ? [request.requiredToolName] : [])])];
+  if (requiredToolNames.some(name => !request.tools.some(tool => tool.name === name))) throw new ModelProviderError('A required project tool is not available for this request.', 400);
+  const nextRequiredToolName = () => requiredToolNames.find(name => !executionState.toolResults.some(result => result.tool_name === name && result.success));
   const messages: GroqChatMessage[] = groqMessages(request.messages);
   const system = request.messages.filter(message => message.role === 'system' || message.role === 'developer').map(message => message.content).join('\\n\\n');
   if (system && !messages.some(message => message.role === 'system')) messages.unshift({ role: 'system', content: system });
@@ -242,7 +246,6 @@ async function generateGroqTextWithTools(
   const temperature = Math.max(0, Math.min(2, request.temperature ?? 0.3));
   const maxTurns = Math.max(1, Math.min(5, Math.trunc(request.maxToolTurns || 5)));
   const maxCalls = Math.max(1, Math.min(8, Math.trunc(request.maxToolCalls || 6)));
-  const toolCalls: Array<{ name: string; success: boolean }> = executionState.toolResults.map(result => ({ name: result.tool_name, success: result.success }));
   let finalText = '';
   let usageInput = 0;
   let usageOutput = 0;
@@ -260,7 +263,7 @@ async function generateGroqTextWithTools(
     const response = await groqChatCompletion(model, messages, {
       maxOutputTokens, temperature, reasoning: request.reasoning,
       tools: request.tools,
-      requiredToolName: request.requiredToolName && toolCalls.length === 0 ? request.requiredToolName : undefined,
+      requiredToolName: nextRequiredToolName(),
     }, request.signal);
     if (response.usage) {
       usageReported = true;
@@ -283,22 +286,28 @@ async function generateGroqTextWithTools(
         if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) args = parsed;
       } catch { /* Invalid JSON becomes an empty object and is rejected by tool validation. */ }
       const name = call.function?.name || '';
-      return { id: call.id, name, args, retrySafe: name === 'web_research' || /(?:^|_)(?:get|list|read|search|inspect|fetch|check|lookup|find|view|load|query|compare)(?:_|$)/i.test(name), status: 'pending' as const };
+      return { id: call.id, name, args, retrySafe: isParallelSafeTool(name), status: 'pending' as const };
     });
     await persist('tool_calls_received');
-    for (const pending of [...executionState.pendingToolCalls]) {
-      pending.status = 'running';
-      await persist('tool_running');
-      const result = await executeProviderTool(pending.name, pending.args, request.tools, request.executeTool, request.signal, executionState, maxCalls);
-      toolCalls.push({ name: pending.name, success: !result.isError });
-      messages.push({ role: 'tool', tool_call_id: pending.id || '', content: result.text.slice(0, 12_000) });
-      executionState.pendingToolCalls.shift();
-      await persist('tool_result_saved');
+    for (const batch of createToolExecutionBatches([...executionState.pendingToolCalls], 3)) {
+      for (const pending of batch) pending.status = 'running';
+      await persist(batch.length > 1 ? 'parallel_tools_running' : 'tool_running');
+      const results = await Promise.all(batch.map(pending =>
+        executeProviderTool(pending.name, pending.args, request.tools, request.executeTool, request.signal, executionState, maxCalls),
+      ));
+      for (let index = 0; index < batch.length; index += 1) {
+        const pending = batch[index];
+        const result = results[index];
+        messages.push({ role: 'tool', tool_call_id: pending.id || '', content: result.text.slice(0, 12_000) });
+        executionState.pendingToolCalls.shift();
+      }
+      await persist(batch.length > 1 ? 'parallel_tool_results_saved' : 'tool_result_saved');
     }
     await persist('tool_turn_recovered');
   }
-  if (request.requiredToolName && !executionState.toolResults.some(result => result.tool_name === request.requiredToolName && result.success)) {
-    throw new ModelProviderError('The selected tool was not called successfully. Retry or choose another approved tool.', 502);
+  const missingRequiredTool = requiredToolNames.find(name => !executionState.toolResults.some(result => result.tool_name === name && result.success));
+  if (missingRequiredTool) {
+    throw new ModelProviderError(`The required project step ${missingRequiredTool} was not completed successfully.`, 422);
   }
   if (!finalText && executionState.toolResults.length) {
     if (!consumeProviderCall(executionState, 8)) throw new ModelProviderError('Bram preserved completed tool results but reached its provider-continuation limit.', 503);
@@ -319,7 +328,7 @@ async function generateGroqTextWithTools(
 }
 
 export async function generateTextWithTools(
-  request: TextGenerationRequest & { tools: AssistantTool[]; executeTool: AssistantToolExecutor; maxToolCalls?: number; requiredToolName?: string },
+  request: TextGenerationRequest & { tools: AssistantTool[]; executeTool: AssistantToolExecutor; maxToolCalls?: number; requiredToolName?: string; requiredToolSequence?: string[] },
 ): Promise<TextGenerationResult> {
   const resolved = resolveModel(request.model);
   if (resolved.provider === 'groq') return generateGroqTextWithTools(request, resolved.model);
@@ -338,6 +347,9 @@ export async function generateTextWithTools(
   const client = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim() || '', httpOptions: { timeout: 30_000 } });
   const system = request.messages.filter(message => message.role === 'system' || message.role === 'developer').map(message => message.content).join('\n\n');
   const executionState = request.executionState || createToolExecutionState('untracked');
+  const requiredToolNames = [...new Set([...(request.requiredToolSequence || []), ...(request.requiredToolName ? [request.requiredToolName] : [])])];
+  if (requiredToolNames.some(name => !request.tools.some(tool => tool.name === name))) throw new ModelProviderError('A required project tool is not available for this request.', 400);
+  const nextRequiredToolName = () => requiredToolNames.find(name => !executionState.toolResults.some(result => result.tool_name === name && result.success));
   const contents: Content[] = Array.isArray(executionState.conversation)
     ? executionState.conversation as Content[]
     : providerContents(request.messages, request.images);
@@ -351,7 +363,6 @@ export async function generateTextWithTools(
   let callsMade = executionState.toolCallCount;
   let toolErrors = executionState.toolResults.filter(item => !item.success).length;
 
-  const toolCalls: Array<{ name: string; success: boolean }> = executionState.toolResults.map(item => ({ name: item.tool_name, success: item.success }));
   let finalText = '';
   const persistCheckpoint = async (phase: string) => {
     executionState.conversation = contents;
@@ -376,25 +387,34 @@ export async function generateTextWithTools(
     if (!executionState.pendingToolCalls.length) return;
     const resultParts = executionState.pendingResultParts as Part[];
     while (executionState.pendingToolCalls.length) {
-      const pending = executionState.pendingToolCalls[0];
-      const wasRunning = pending.status === 'running';
-      let result: { text: string; isError?: boolean };
-      if (wasRunning && !pending.retrySafe) {
-        executionState.toolCallCount += 1;
-        result = { text: 'This operation was interrupted after it started. Bram did not repeat it because it may already have completed. Check the operation status before requesting another attempt.', isError: true };
-        executionState.toolResults.push({ tool_name: pending.name, success: false, result: result.text });
-      } else {
+      const batch = createToolExecutionBatches([...executionState.pendingToolCalls], 3)[0];
+      const recovered = await Promise.all(batch.map(async pending => {
+        const wasRunning = pending.status === 'running';
+        if (wasRunning && !pending.retrySafe) {
+          executionState.toolCallCount += 1;
+          const interrupted = { text: 'This operation was interrupted after it started. Bram did not repeat it because it may already have completed. Check the operation status before requesting another attempt.', isError: true };
+          executionState.toolResults.push({ tool_name: pending.name, success: false, result: interrupted.text });
+          return interrupted;
+        }
         pending.status = 'running';
-        await persistCheckpoint('tool_running');
-        result = await executeProviderTool(pending.name, pending.args, request.tools, request.executeTool, request.signal, executionState, maxCalls);
+        return null;
+      }));
+      if (recovered.some(result => result === null)) {
+        await persistCheckpoint(batch.length > 1 ? 'parallel_tools_running' : 'tool_running');
       }
-      if (result.isError) toolErrors += 1;
-      callsMade += 1;
-      toolCalls.push({ name: pending.name, success: !result.isError });
-      resultParts.push(functionResponse(pending, result));
-      executionState.pendingToolCalls.shift();
+      const results = await Promise.all(batch.map((pending, index) =>
+        Promise.resolve(recovered[index] || executeProviderTool(pending.name, pending.args, request.tools, request.executeTool, request.signal, executionState, maxCalls)),
+      ));
+      for (let index = 0; index < batch.length; index += 1) {
+        const pending = batch[index];
+        const result = results[index];
+        if (result.isError) toolErrors += 1;
+        callsMade += 1;
+        resultParts.push(functionResponse(pending, result));
+        executionState.pendingToolCalls.shift();
+      }
       executionState.pendingResultParts = resultParts;
-      await persistCheckpoint('tool_result_saved');
+      await persistCheckpoint(batch.length > 1 ? 'parallel_tool_results_saved' : 'tool_result_saved');
     }
     contents.push({ role: 'user', parts: resultParts });
     executionState.pendingResultParts = [];
@@ -427,7 +447,7 @@ export async function generateTextWithTools(
           ...(request.signal ? { abortSignal: request.signal } : {}),
           ...(system ? { systemInstruction: system } : {}),
           tools: [{ functionDeclarations: definitions }],
-          ...(request.requiredToolName && callsMade === 0 ? { toolConfig: { functionCallingConfig: { mode: FunctionCallingConfigMode.ANY, allowedFunctionNames: [request.requiredToolName] } } } : {}),
+          ...(nextRequiredToolName() ? { toolConfig: { functionCallingConfig: { mode: FunctionCallingConfigMode.ANY, allowedFunctionNames: [nextRequiredToolName()!] } } } : {}),
         },
       }), request.signal);
     } catch (providerError) {
@@ -452,7 +472,7 @@ export async function generateTextWithTools(
           ...(request.signal ? { abortSignal: request.signal } : {}),
           ...(system ? { systemInstruction: system } : {}),
           tools: [{ functionDeclarations: definitions }],
-          ...(request.requiredToolName ? { toolConfig: { functionCallingConfig: { mode: FunctionCallingConfigMode.ANY, allowedFunctionNames: [request.requiredToolName] } } } : {}),
+          ...(nextRequiredToolName() ? { toolConfig: { functionCallingConfig: { mode: FunctionCallingConfigMode.ANY, allowedFunctionNames: [nextRequiredToolName()!] } } } : {}),
         },
       }), request.signal);
     }
@@ -464,19 +484,35 @@ export async function generateTextWithTools(
     const calls = parts.filter(part => part.functionCall).map(part => part.functionCall!).filter(call => typeof call.name === 'string');
 
     if (candidate?.finishReason === 'MAX_TOKENS' && !calls.length) {
-      if (continuationRetried || request.signal?.aborted) {
-        throw new ModelProviderError('The response needs to be shortened before it can be completed.', 502);
-      }
-      continuationRetried = true;
+      if (request.signal?.aborted) throw new ModelProviderError('The response was interrupted before it could continue.', 504);
+      const continuationParts = [text].filter(Boolean);
       if (content) contents.push(content);
-      const continuation = await withProviderError('google', resolved.model, () => client.models.generateContent({
-        model: resolved.model,
-        contents: [...contents, { role: 'user', parts: [{ text: 'Continue the answer from exactly where it stopped. Do not repeat earlier content. Keep the response concise and complete.' }] }],
-        config: { maxOutputTokens: Math.min(maxOutputTokens, 4096), temperature: 0.2, ...(request.signal ? { abortSignal: request.signal } : {}), ...(system ? { systemInstruction: system } : {}) },
-      }), request.signal);
-      addUsage(continuation);
-      const continuationText = (continuation.text || continuation.candidates?.[0]?.content?.parts?.filter(part => typeof part.text === 'string').map(part => part.text || '').join('') || '').trim();
-      finalText = [text, continuationText].filter(Boolean).join('\n\n').trim();
+      let continuationFinishReason: string | undefined = candidate.finishReason;
+      let continuationCount = 0;
+      while (continuationFinishReason === 'MAX_TOKENS' && continuationCount < 3 && !request.signal?.aborted) {
+        continuationCount += 1;
+        contents.push({ role: 'user', parts: [{ text: 'Continue the answer from exactly where it stopped. Do not repeat earlier content. Preserve all requirements and finish the remaining work.' }] });
+        executionState.conversation = contents;
+        await persistCheckpoint('response_continuation_requested');
+        const continuation = await withProviderError('google', resolved.model, () => client.models.generateContent({
+          model: resolved.model,
+          contents,
+          config: { maxOutputTokens: Math.min(maxOutputTokens, 4096), temperature: 0.2, ...(request.signal ? { abortSignal: request.signal } : {}), ...(system ? { systemInstruction: system } : {}) },
+        }), request.signal);
+        addUsage(continuation);
+        const continuationCandidate = continuation.candidates?.[0];
+        const continuationContent = continuationCandidate?.content;
+        const continuationText = (continuation.text || continuationContent?.parts?.filter(part => typeof part.text === 'string').map(part => part.text || '').join('') || '').trim();
+        if (continuationText) continuationParts.push(continuationText);
+        if (continuationContent) contents.push(continuationContent);
+        executionState.conversation = contents;
+        await persistCheckpoint('response_continuation_received');
+        continuationFinishReason = continuationCandidate?.finishReason;
+      }
+      finalText = continuationParts.join('\n\n').trim();
+      if (continuationFinishReason === 'MAX_TOKENS') {
+        finalText += '\n\nI have reached the response-length boundary. The work and results recorded so far are preserved; the remaining response has not been marked complete.';
+      }
       break;
     }
     if (!calls.length) {
@@ -491,7 +527,7 @@ export async function generateTextWithTools(
       name: call.name || '',
       args: toolArguments(call.args) || {},
       ...(call.id ? { id: call.id } : {}),
-      retrySafe: (call.name || '') === 'web_research' || /(?:^|_)(?:get|list|read|search|inspect|fetch|check|lookup|find|view|load|query|compare)(?:_|$)/i.test(call.name || ''),
+      retrySafe: isParallelSafeTool(call.name || ''),
       status: 'pending' as const,
     }));
     executionState.pendingResultParts = [];
@@ -499,8 +535,9 @@ export async function generateTextWithTools(
     await recoverPendingToolCalls();
   }
 
-  if (request.requiredToolName && !executionState.toolResults.some(result => result.tool_name === request.requiredToolName && result.success)) {
-    throw new ModelProviderError('The selected tool was not called. Please retry or choose another approved tool.', 502);
+  const missingRequiredTool = requiredToolNames.find(name => !executionState.toolResults.some(result => result.tool_name === name && result.success));
+  if (missingRequiredTool) {
+    throw new ModelProviderError(`The required project step ${missingRequiredTool} was not completed successfully.`, 422);
   }
 
   // If the final permitted tool turn produced no user-facing answer, ask for

@@ -117,8 +117,43 @@ export async function POST(req: NextRequest) {
 export async function PUT(req: NextRequest) {
   const ctx = await getProfile(req);
   if (!ctx) return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
-  // Keep the endpoint available to every authenticated account; the runtime still blocks sensitive actions.
-  return NextResponse.json({
-    error: 'Interactive browser approval is not available in the GitHub Actions runtime yet. Sensitive actions are blocked rather than executed.',
-  }, { status: 409 });
+  const body = await req.json().catch(() => null) as Record<string, unknown> | null;
+  const jobId = typeof body?.jobId === 'string' ? body.jobId.trim() : '';
+  const approvalId = typeof body?.approvalId === 'string' ? body.approvalId.trim() : '';
+  const decision = body?.decision === 'approve' || body?.decision === 'deny' ? body.decision : '';
+  if (body?.confirm !== true || !decision ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(jobId) ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(approvalId)) {
+    return NextResponse.json({ error: 'A valid browser job, approval request, decision, and explicit confirmation are required.' }, { status: 400 });
+  }
+  const db = adminSupabase();
+  const { data, error } = await db.from('private_runtime_jobs')
+    .select('id,kind,status,metadata')
+    .eq('id', jobId).eq('owner_id', ctx.user.id).eq('kind', 'browser').maybeSingle();
+  if (error || !data || data.status !== 'running') return NextResponse.json({ error: 'The browser job is not active or does not belong to this account.' }, { status: 404 });
+  const metadata = data.metadata && typeof data.metadata === 'object' && !Array.isArray(data.metadata)
+    ? data.metadata as Record<string, unknown> : {};
+  const pending = metadata.approval_request && typeof metadata.approval_request === 'object' && !Array.isArray(metadata.approval_request)
+    ? metadata.approval_request as Record<string, unknown> : null;
+  if (!pending || pending.id !== approvalId || pending.type !== 'navigation' || pending.status !== 'pending') {
+    return NextResponse.json({ error: 'This browser approval is no longer pending.' }, { status: 409 });
+  }
+  if (typeof pending.expires_at !== 'string' || Date.parse(pending.expires_at) <= Date.now()) {
+    return NextResponse.json({ error: 'This browser approval has expired. Start a new browser task if needed.' }, { status: 410 });
+  }
+  const hostname = typeof pending.hostname === 'string' ? pending.hostname : '';
+  if (!/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/i.test(hostname) ||
+      hostname === 'localhost' || hostname.endsWith('.local') || hostname.endsWith('.internal')) {
+    return NextResponse.json({ error: 'The requested host is not an eligible public hostname.' }, { status: 403 });
+  }
+  const updatedMetadata = {
+    ...metadata,
+    approval_request: { ...pending, status: decision === 'approve' ? 'approved' : 'denied', decided_at: new Date().toISOString(), decided_by: ctx.user.id },
+  };
+  const update = await db.from('private_runtime_jobs')
+    .update({ metadata: updatedMetadata })
+    .eq('id', jobId).eq('owner_id', ctx.user.id).eq('status', 'running').eq('metadata', metadata)
+    .select('id').maybeSingle();
+  if (update.error || !update.data) return NextResponse.json({ error: 'The browser approval changed concurrently. Refresh the job and try again.' }, { status: 409 });
+  return NextResponse.json({ ok: true, job_id: jobId, approval_id: approvalId, decision, hostname }, { headers: { 'Cache-Control': 'private, no-store' } });
 }

@@ -30,7 +30,7 @@ type RemoteToolReference = {
   accessLevel: 'read' | 'write';
 };
 
-type LocalToolReference = { kind: 'fetch_public_url' } | { kind: 'report_execution_plan' } | { kind: 'run_agent' } | { kind: 'run_specialist_team' } | { kind: 'gmail_list_messages' } | { kind: 'gmail_get_message' } | { kind: 'gmail_send_message' } | { kind: 'list_projects' } | { kind: 'get_project_status' } | { kind: 'get_project_files' } | { kind: 'get_workspace_source_manifest' } | { kind: 'read_workspace_source_file' } | { kind: 'write_workspace_source_file' } | { kind: 'load_skill' } | { kind: 'read_skill_file' } | { kind: 'get_observability_events' } | { kind: 'get_provider_readiness' } | { kind: 'get_model_router_status' } | { kind: 'get_knowledge_cache_status' } | { kind: 'get_build_status' } | { kind: 'create_project_preview' } | { kind: 'get_project_preview_status' } | { kind: 'run_project_operation' } | { kind: 'get_project_operation_status' } | { kind: 'list_engineering_workflows' } | { kind: 'create_engineering_workflow' } | { kind: 'get_engineering_workflow' } | { kind: 'advance_engineering_workflow' } | { kind: 'cancel_engineering_workflow' } | { kind: 'create_project' } | { kind: 'save_website_intake' } | { kind: 'create_website_from_intake' } | { kind: 'save_project_files' } | { kind: 'build_and_deploy_project' } | { kind: 'github_repository_tree' } | { kind: 'github_read_file' } | { kind: 'github_commit_status' } | { kind: 'github_commit_files' } | { kind: 'github_create_repository' } | { kind: 'github_create_branch' } | { kind: 'github_create_file' } | { kind: 'github_compare_refs' } | { kind: 'github_pull_request_details' } | { kind: 'github_pull_request_files' } | { kind: 'github_actions_runs' } | { kind: 'web_research' } | { kind: 'publish_browser_game' } | { kind: 'bram_computer_use' } | { kind: 'bram_computer_use_status' } | { kind: 'bram_computer_use_history' } | { kind: 'get_my_account_billing' } | { kind: 'list_braverton_prices' } | { kind: 'get_platform_status' } | { kind: 'vercel_deployment_status' } | { kind: 'vercel_deployment_logs' } | { kind: 'vercel_project_settings' } | { kind: 'vercel_update_project_settings' } | { kind: 'vercel_promote_deployment' } | { kind: 'vercel_rollback_deployment' } | { kind: 'vercel_create_project' } | { kind: 'vercel_deploy_git_repo' } | { kind: 'vercel_delete_deployment' } | { kind: 'supabase_inspect_schema' } | { kind: 'supabase_list_migrations' } | { kind: 'supabase_apply_migration' } | { kind: 'bram_calendar_list_events' } | { kind: 'bram_calendar_create_event' } | { kind: 'bram_calendar_update_event' } | { kind: 'bram_calendar_delete_event' } | { kind: 'bram_reminder_list' } | { kind: 'bram_reminder_create' } | { kind: 'bram_reminder_cancel' } | { kind: 'get_project_integrations' };
+type LocalToolReference = { kind: 'fetch_public_url' } | { kind: 'report_execution_plan' } | { kind: 'run_agent' } | { kind: 'run_specialist_team' } | { kind: 'gmail_list_messages' } | { kind: 'gmail_get_message' } | { kind: 'gmail_send_message' } | { kind: 'list_projects' } | { kind: 'get_project_status' } | { kind: 'get_project_files' } | { kind: 'get_workspace_source_manifest' } | { kind: 'read_workspace_source_file' } | { kind: 'write_workspace_source_file' } | { kind: 'load_skill' } | { kind: 'read_skill_file' } | { kind: 'get_observability_events' } | { kind: 'get_provider_readiness' } | { kind: 'get_model_router_status' } | { kind: 'get_knowledge_cache_status' } | { kind: 'get_build_status' } | { kind: 'create_project_preview' } | { kind: 'get_project_preview_status' } | { kind: 'run_project_operation' } | { kind: 'get_project_operation_status' } | { kind: 'review_project_source' } | { kind: 'list_engineering_workflows' } | { kind: 'create_engineering_workflow' } | { kind: 'get_engineering_workflow' } | { kind: 'advance_engineering_workflow' } | { kind: 'cancel_engineering_workflow' } | { kind: 'create_project' } | { kind: 'save_website_intake' } | { kind: 'create_website_from_intake' } | { kind: 'save_project_files' } | { kind: 'build_and_deploy_project' } | { kind: 'github_repository_tree' } | { kind: 'github_read_file' } | { kind: 'github_commit_status' } | { kind: 'github_commit_files' } | { kind: 'github_create_repository' } | { kind: 'github_create_branch' } | { kind: 'github_create_file' } | { kind: 'github_compare_refs' } | { kind: 'github_pull_request_details' } | { kind: 'github_pull_request_files' } | { kind: 'github_actions_runs' } | { kind: 'web_research' } | { kind: 'publish_browser_game' } | { kind: 'bram_computer_use' } | { kind: 'bram_computer_use_status' } | { kind: 'bram_computer_use_history' } | { kind: 'bram_computer_use_approve' } | { kind: 'get_my_account_billing' } | { kind: 'list_braverton_prices' } | { kind: 'get_platform_status' } | { kind: 'vercel_deployment_status' } | { kind: 'vercel_deployment_logs' } | { kind: 'vercel_project_settings' } | { kind: 'vercel_update_project_settings' } | { kind: 'vercel_promote_deployment' } | { kind: 'vercel_rollback_deployment' } | { kind: 'vercel_create_project' } | { kind: 'vercel_deploy_git_repo' } | { kind: 'vercel_delete_deployment' } | { kind: 'supabase_inspect_schema' } | { kind: 'supabase_list_migrations' } | { kind: 'supabase_apply_migration' } | { kind: 'bram_calendar_list_events' } | { kind: 'bram_calendar_create_event' } | { kind: 'bram_calendar_update_event' } | { kind: 'bram_calendar_delete_event' } | { kind: 'bram_reminder_list' } | { kind: 'bram_reminder_create' } | { kind: 'bram_reminder_cancel' } | { kind: 'get_project_integrations' };
 type ToolReference = RemoteToolReference | LocalToolReference;
 
 function schemaObject(input: unknown, depth = 0): Record<string, unknown> | null {
@@ -91,6 +91,9 @@ async function postAsUser(request: Request, path: string, body: Record<string, u
   } else if (url.pathname === '/api/setup/projects') {
     const { POST } = await import('@/app/api/setup/projects/route');
     response = await POST(internalRequest);
+  } else if (url.pathname === '/api/bram/review') {
+    const { POST } = await import('@/app/api/bram/review/route');
+    response = await POST(internalRequest);
   } else if (url.pathname === '/api/research') {
     const { POST } = await import('@/app/api/research/route');
     response = await POST(internalRequest);
@@ -130,6 +133,20 @@ async function postAsUser(request: Request, path: string, body: Record<string, u
   }
   const data = await response.json().catch(() => ({})) as Record<string, unknown>;
   if (!response.ok) throw new Error(typeof data.error === 'string' ? data.error : `The authorized operation failed with HTTP ${response.status}.`);
+  return data;
+}
+
+async function putAsUser(request: Request, path: string, body: Record<string, unknown>) {
+  const headers = new Headers(request.headers);
+  headers.delete('content-length');
+  headers.set('content-type', 'application/json');
+  const url = new URL(path, request.url);
+  const internalRequest = new NextRequest(url, { method: 'PUT', headers, body: JSON.stringify(body) });
+  if (url.pathname !== '/api/agents/computer-use') throw new Error('Unsupported authenticated approval operation.');
+  const { PUT } = await import('@/app/api/agents/computer-use/route');
+  const response = await PUT(internalRequest);
+  const data = await response.json().catch(() => ({})) as Record<string, unknown>;
+  if (!response.ok) throw new Error(typeof data.error === 'string' ? data.error : `Browser approval failed with HTTP ${response.status}.`);
   return data;
 }
 
@@ -208,6 +225,11 @@ const localTools: Array<{ name: string; description: string; inputSchema: Record
     inputSchema: { type: 'object', properties: { project_id: { type: 'string', description: 'UUID of the project.' } }, required: ['project_id'], additionalProperties: false },
   },
   {
+    name: 'review_project_source',
+    description: 'Run a bounded, read-only Gemini code review over the saved source files of an account-owned project. Returns findings grounded only in supplied files; it does not run tests or modify source.',
+    inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, paths: { type: 'array', maxItems: 20, items: { type: 'string' } }, focus: { type: 'string', maxLength: 1200 } }, required: ['project_id'], additionalProperties: false },
+  },
+  {
     name: 'get_project_files',
     description: 'Read source files from a project owned by this account. Use this before deploying an existing project; never assume files were saved if this tool cannot retrieve them.',
     inputSchema: { type: 'object', properties: { project_id: { type: 'string', description: 'UUID of the source project.' }, paths: { type: 'array', items: { type: 'string' }, description: 'Optional exact relative paths to retrieve.' } }, required: ['project_id'], additionalProperties: false },
@@ -269,7 +291,7 @@ const localTools: Array<{ name: string; description: string; inputSchema: Record
   },
   {
     name: 'run_project_operation',
-    description: 'Queue one bounded, no-network install, test, typecheck, lint, or build operation against the current saved workspace archive on an ephemeral GitHub Actions runner. Returns a job ID and queued status only; poll get_project_operation_status before reporting a result.',
+    description: 'Queue one bounded operation against the current saved workspace archive on an ephemeral GitHub Actions runner. The server detects the root runtime and routes Node projects to the Node operations or Python, PHP, Java, .NET, Go, and Rust projects to the existing framework runner. Static HTML supports build validation. Unsupported standalone install/lint operations fail closed for non-Node projects. Returns a job ID and queued status only; poll get_project_operation_status before reporting a result.',
     inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, operation: { type: 'string', enum: ['install', 'test', 'typecheck', 'lint', 'build'] } }, required: ['project_id', 'operation'], additionalProperties: false },
   },
   {
@@ -297,6 +319,8 @@ type LeoBuildToolOptions = {
   allowWorkspaceWrites?: boolean;
   registerWorkspaceTools?: boolean;
   allowProjectExecution?: boolean;
+  allowProjectReview?: boolean;
+  allowEngineeringWorkflowUpdates?: boolean;
   allowDeployment: boolean;
   allowRepositoryAccess?: boolean;
   allowRepositoryWrites?: boolean;
@@ -347,7 +371,7 @@ export async function createUserAssistantTools(
   const configuredOwner = Boolean(process.env.OWNER_USER_ID && userId === process.env.OWNER_USER_ID);
   const adminOnlyToolNames = new Set(['get_platform_status', 'get_observability_events', 'get_provider_readiness', 'get_model_router_status', 'get_knowledge_cache_status']);
   const productivityToolNames = new Set(['bram_calendar_list_events','bram_calendar_create_event','bram_calendar_update_event','bram_calendar_delete_event','bram_reminder_list','bram_reminder_create','bram_reminder_cancel']);
-  const tools: AssistantTool[] = localTools.filter(tool => (!adminOnlyToolNames.has(tool.name) || (configuredOwner && options?.allowPlatformStatusRead === true)) && (!productivityToolNames.has(tool.name) || options?.registerProductivityTools === true)).map(tool => {
+  const tools: AssistantTool[] = localTools.filter(tool => (!adminOnlyToolNames.has(tool.name) || (configuredOwner && options?.allowPlatformStatusRead === true)) && (!productivityToolNames.has(tool.name) || options?.registerProductivityTools === true) && (tool.name !== 'review_project_source' || options?.allowProjectReview === true)).map(tool => {
     references.set(tool.name, { kind: tool.name === 'deploy_project' ? 'build_and_deploy_project' : tool.name } as LocalToolReference);
     return tool;
   });
@@ -372,7 +396,7 @@ export async function createUserAssistantTools(
     references.set('list_braverton_prices', { kind: 'list_braverton_prices' } as LocalToolReference);
   }
   if (options?.allowComputerUse) {
-    const tool = { name: "bram_computer_use", description: "Run a complete read-only browser research task directly from this chat. Open the supplied public URL or active project preview, inspect visible content and layout, navigate pages, scroll, open menus, and click ordinary non-submitting controls; capture screenshots and return page findings. The chat waits for the isolated browser job for up to about one minute and returns its completed result and durable authenticated screenshot URL when ready. If still running, report that honestly and continue polling the same job; never start a duplicate. Stay on the starting host unless the user explicitly allows additional public hosts. Never log in, enter credentials, submit forms, create accounts, post, purchase, pay, delete, publish, or perform other consequential actions.", inputSchema: { type: "object", properties: { task: { type: "string" }, project_id: { type: "string" }, url: { type: "string" }, allowed_domains: { type: "array", items: { type: "string" } }, assertions: { type: "array", description: "Up to 20 deterministic checks: url_contains, title_contains, text_visible, text_not_visible, selector_visible, selector_count_min. Each check uses value; selector_count_min also uses min (0–100).", items: { type: "object", properties: { type: { type: "string" }, value: { type: "string" }, min: { type: "integer" } } } }, viewport: { type: "object", properties: { width: { type: "integer" }, height: { type: "integer" } } } }, required: ["task"], additionalProperties: false } };
+    const tool = { name: "bram_computer_use", description: "Run a complete read-only browser research task directly from this chat. Open the supplied public URL or active project preview, inspect visible content and layout, navigate pages, scroll, open menus, and click ordinary non-submitting controls; capture screenshots and return page findings. The chat waits for the isolated browser job for up to about one minute and returns its completed result and durable authenticated screenshot URL when ready. If still running, report that honestly and continue polling the same job; never start a duplicate. If an additional public host is needed, pause and request explicit owner approval through bram_computer_use_approve; do not navigate until approval is received. Never log in, enter credentials, submit forms, create accounts, post, purchase, pay, delete, publish, or perform other consequential actions.", inputSchema: { type: "object", properties: { task: { type: "string" }, project_id: { type: "string" }, url: { type: "string" }, allowed_domains: { type: "array", items: { type: "string" } }, assertions: { type: "array", description: "Up to 20 deterministic checks: url_contains, title_contains, text_visible, text_not_visible, selector_visible, selector_count_min. Each check uses value; selector_count_min also uses min (0–100).", items: { type: "object", properties: { type: { type: "string" }, value: { type: "string" }, min: { type: "integer" } } } }, viewport: { type: "object", properties: { width: { type: "integer" }, height: { type: "integer" } } } }, required: ["task"], additionalProperties: false } };
     tools.push(tool as AssistantTool);
     references.set('bram_computer_use', { kind: 'bram_computer_use' });
     const status = { name: 'bram_computer_use_status', description: "Continue waiting for the same signed-in user's browser job from this chat and return its result and screenshot when it reaches a terminal state. Waits for up to about one minute per call; never create a duplicate job.", inputSchema: { type: 'object', properties: { job_id: { type: 'string' } }, required: ['job_id'], additionalProperties: false } };
@@ -381,6 +405,9 @@ export async function createUserAssistantTools(
     references.set('bram_computer_use_status', { kind: 'bram_computer_use_status' });
     tools.push(history as AssistantTool);
     references.set('bram_computer_use_history', { kind: 'bram_computer_use_history' });
+    const approval = { name: 'bram_computer_use_approve', description: 'Approve or deny one pending request for Bram to navigate to an additional public hostname during the current browser job. This does not authorize logins, credential entry, form submission, purchases, payments, deletion, publishing, messaging, or account/security changes. Use only after the signed-in user explicitly says approve or deny for the exact hostname shown in the pending approval request; pass confirm=true.', inputSchema: { type: 'object', properties: { job_id: { type: 'string' }, approval_id: { type: 'string' }, decision: { type: 'string', enum: ['approve', 'deny'] }, confirm: { type: 'boolean' } }, required: ['job_id', 'approval_id', 'decision', 'confirm'], additionalProperties: false } };
+    tools.push(approval as AssistantTool);
+    references.set('bram_computer_use_approve', { kind: 'bram_computer_use_approve' });
 
   }
   if (options?.allowEmailRead) {
@@ -454,7 +481,7 @@ export async function createUserAssistantTools(
       { name: 'list_engineering_workflows', description: 'List this account’s persisted engineering workflows and their real stored stage states. Use this from the main Bram chat instead of sending users to a separate workflow screen.', inputSchema: { type: 'object', properties: {}, additionalProperties: false } },
       { name: 'create_engineering_workflow', description: 'Create a persisted engineering workflow for the current project. Set project_id to the canonical source project UUID when known; the backend resolves its linked website workspace. Set applicability from the actual project and requested work. This creates the workflow record, not a claim that any engineering stage has run.', inputSchema: { type: 'object', properties: { title: { type: 'string', minLength: 3, maxLength: 160 }, project_id: { type: 'string' }, mode: { type: 'string', enum: ['discovery','autonomous'] }, summary: { type: 'string' }, applicability: { type: 'object', properties: { hasRepository: { type: 'boolean' }, needsDatabase: { type: 'boolean' }, needsMigrations: { type: 'boolean' }, needsDeployment: { type: 'boolean' }, needsEnvironmentConfig: { type: 'boolean' }, needsIntegrations: { type: 'boolean' }, requiresUserApproval: { type: 'boolean' } }, additionalProperties: false }, strategy: { type: 'object' } }, required: ['title','mode','applicability'], additionalProperties: false } },
       { name: 'get_engineering_workflow', description: 'Read one account-owned engineering workflow and its persisted events/stages. Report only the returned statuses and artifacts.', inputSchema: { type: 'object', properties: { workflow_id: { type: 'string' } }, required: ['workflow_id'], additionalProperties: false } },
-      { name: 'advance_engineering_workflow', description: 'Persist a stage transition for an account-owned workflow after the corresponding action was actually performed and its backend result was returned. Never set COMPLETED based on a plan, intention, generated explanation, or unverified claim. Include concise evidence artifacts from the actual tool result.', inputSchema: { type: 'object', properties: { workflow_id: { type: 'string' }, stage_id: { type: 'string', enum: ['REQUEST_RECEIVED','REQUIREMENTS_DISCOVERY','REPOSITORY_INSPECTION','PROJECT_STRATEGY','USER_APPROVAL_WHEN_REQUIRED','IMPLEMENTATION_PLANNING','CHECKPOINT_CREATED','CODE_IMPLEMENTATION','STATIC_VALIDATION','ENVIRONMENT_CONFIGURATION','INTEGRATION_VALIDATION','DATABASE_VALIDATION','MIGRATION_EXECUTION','AUTOMATED_TESTING','PRODUCTION_BUILD','DEPLOYMENT','POST_DEPLOYMENT_VERIFICATION','COMPLETION_REPORT'] }, status: { type: 'string', enum: ['RUNNING','WAITING_FOR_USER','COMPLETED','FAILED','BLOCKED'] }, progress_message: { type: 'string' }, artifacts: { type: 'object' }, error: { type: 'object', properties: { code: { type: 'string' }, message: { type: 'string' } }, required: ['code','message'], additionalProperties: false } }, required: ['workflow_id','stage_id','status'], additionalProperties: false } },
+      { name: 'advance_engineering_workflow', description: 'Persist a stage transition for an account-owned workflow after the corresponding action was actually performed and its backend result was returned. Read get_engineering_workflow first: its orchestration.runnableStages lists stages whose dependencies are complete and orchestration.stageDependencies explains the graph. The workflow store permits at most three stages to be marked RUNNING; execute the underlying tool actions and persist their real results before marking them complete. Start only a listed runnable stage; do not assume a single global currentStage. Never set COMPLETED based on a plan, intention, generated explanation, or unverified claim. Include concise evidence artifacts from the actual tool result.', inputSchema: { type: 'object', properties: { workflow_id: { type: 'string' }, stage_id: { type: 'string', enum: ['REQUEST_RECEIVED','REQUIREMENTS_DISCOVERY','REPOSITORY_INSPECTION','PROJECT_STRATEGY','USER_APPROVAL_WHEN_REQUIRED','IMPLEMENTATION_PLANNING','CHECKPOINT_CREATED','CODE_IMPLEMENTATION','STATIC_VALIDATION','ENVIRONMENT_CONFIGURATION','INTEGRATION_VALIDATION','DATABASE_VALIDATION','MIGRATION_EXECUTION','AUTOMATED_TESTING','PRODUCTION_BUILD','DEPLOYMENT','POST_DEPLOYMENT_VERIFICATION','COMPLETION_REPORT'] }, status: { type: 'string', enum: ['RUNNING','WAITING_FOR_USER','COMPLETED','FAILED','BLOCKED'] }, progress_message: { type: 'string' }, artifacts: { type: 'object' }, error: { type: 'object', properties: { code: { type: 'string' }, message: { type: 'string' } }, required: ['code','message'], additionalProperties: false } }, required: ['workflow_id','stage_id','status'], additionalProperties: false } },
       { name: 'cancel_engineering_workflow', description: 'Cancel an active persisted engineering workflow for the signed-in user. This does not delete project files or deployments.', inputSchema: { type: 'object', properties: { workflow_id: { type: 'string' } }, required: ['workflow_id'], additionalProperties: false } },
 
     ];
@@ -470,7 +497,7 @@ export async function createUserAssistantTools(
         'create_project', 'build_and_deploy_project', 'deploy_project', 'create_project_preview', 'get_project_preview_status',
         'list_engineering_workflows', 'create_engineering_workflow', 'get_engineering_workflow',
         'advance_engineering_workflow', 'cancel_engineering_workflow',
-      ].includes(tool.name)) {
+      ].includes(tool.name) && !(options?.allowProjectExecution && ['run_project_operation', 'get_project_operation_status'].includes(tool.name))) {
         continue;
       }
       tools.push(tool as AssistantTool);
@@ -799,7 +826,7 @@ export async function createUserAssistantTools(
       catch (error) { return { text: error instanceof Error ? error.message : 'Engineering workflows could not be listed.', isError: true }; }
     }
     if (reference.kind === 'create_engineering_workflow') {
-      if (!options?.request || !options.allowBuildActions) return { text: 'Engineering workflow creation is not enabled for this request.', isError: true };
+      if (!options?.request || !(options.allowBuildActions || options.allowEngineeringWorkflowUpdates)) return { text: 'Engineering workflow creation is not enabled for this request.', isError: true };
       const title = typeof args.title === 'string' ? args.title.trim().slice(0,160) : '';
       const mode = args.mode === 'autonomous' ? 'autonomous' : 'discovery';
       if (title.length < 3) return { text: 'Provide a workflow title with at least three characters.', isError: true };
@@ -830,7 +857,7 @@ export async function createUserAssistantTools(
       catch (error) { return { text: error instanceof Error ? error.message : 'Engineering workflow could not be loaded.', isError: true }; }
     }
     if (reference.kind === 'advance_engineering_workflow') {
-      if (!options?.request || !options.allowBuildActions) return { text: 'Engineering workflow updates are not enabled for this request.', isError: true };
+      if (!options?.request || !(options.allowBuildActions || options.allowEngineeringWorkflowUpdates)) return { text: 'Engineering workflow updates are not enabled for this request.', isError: true };
       const id = typeof args.workflow_id === 'string' ? args.workflow_id : '';
       const stageId = typeof args.stage_id === 'string' ? args.stage_id : '';
       const status = typeof args.status === 'string' ? args.status : '';
@@ -852,7 +879,7 @@ export async function createUserAssistantTools(
       } catch (error) { return { text: error instanceof Error ? error.message : 'Engineering workflow stage could not be updated.', isError: true }; }
     }
     if (reference.kind === 'cancel_engineering_workflow') {
-      if (!options?.request || !options.allowBuildActions) return { text: 'Engineering workflow cancellation is not enabled for this request.', isError: true };
+      if (!options?.request || !(options.allowBuildActions || options.allowEngineeringWorkflowUpdates)) return { text: 'Engineering workflow cancellation is not enabled for this request.', isError: true };
       const id = typeof args.workflow_id === 'string' ? args.workflow_id : '';
       if (!/^[0-9a-f-]{36}$/i.test(id)) return { text: 'Provide a valid engineering workflow ID.', isError: true };
       try { return { text: JSON.stringify(await postAsUser(options.request, `/api/engineering/workflows/${encodeURIComponent(id)}/advance`, { action: 'cancel' })) }; }
@@ -1054,21 +1081,35 @@ export async function createUserAssistantTools(
       }
     }
     if (reference.kind === 'bram_computer_use_history') {
-      if (!options?.request || !options.allowComputerUse || agentPolicy?.agentId !== 'bram') return { text: 'Browser history is available only to Bram for the signed-in account.', isError: true };
+      if (!options?.request || !options.allowComputerUse || (agentPolicy?.agentId && agentPolicy.agentId !== 'bram')) return { text: 'Browser history is available only to Bram for the signed-in account.', isError: true };
       const limit = Number.isInteger(args.limit) ? Math.min(20, Math.max(1, Number(args.limit))) : 10;
       const projectId = typeof args.project_id === 'string' ? args.project_id : '';
       try { return { text: JSON.stringify(await getAsUser(options.request, `/api/runtime/jobs?limit=${limit}${projectId ? `&project_id=${encodeURIComponent(projectId)}` : ''}`)) }; }
       catch (error) { return { text: error instanceof Error ? error.message : 'Browser history could not be loaded.', isError: true }; }
     }
+    if (reference.kind === 'bram_computer_use_approve') {
+      if (!options?.request || !options.allowComputerUse || (agentPolicy?.agentId && agentPolicy.agentId !== 'bram')) return { text: 'Browser approval is available only to Bram for the signed-in account.', isError: true };
+      const jobId = typeof args.job_id === 'string' ? args.job_id : '';
+      const approvalId = typeof args.approval_id === 'string' ? args.approval_id : '';
+      const decision = args.decision === 'approve' || args.decision === 'deny' ? args.decision : '';
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(jobId) ||
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(approvalId) ||
+          !decision || args.confirm !== true) return { text: 'A valid job ID, approval ID, decision, and explicit confirm=true are required.', isError: true };
+      try {
+        return { text: JSON.stringify(await putAsUser(options.request, '/api/agents/computer-use', { jobId, approvalId, decision, confirm: true })) };
+      } catch (error) {
+        return { text: error instanceof Error ? error.message : 'Browser approval could not be saved.', isError: true };
+      }
+    }
     if (reference.kind === 'bram_computer_use_status') {
-      if (!options?.request || !options.allowComputerUse || agentPolicy?.agentId !== 'bram') return { text: 'Browser job status is available only to Bram for the signed-in account.', isError: true };
+      if (!options?.request || !options.allowComputerUse || (agentPolicy?.agentId && agentPolicy.agentId !== 'bram')) return { text: 'Browser job status is available only to Bram for the signed-in account.', isError: true };
       const jobId = typeof args.job_id === 'string' ? args.job_id : '';
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(jobId)) return { text: 'Provide a valid browser job UUID.', isError: true };
       try { return { text: JSON.stringify(await waitForBrowserJobInChat(options.request, jobId)) }; }
       catch (error) { return { text: error instanceof Error ? error.message : 'Browser job status could not be loaded.', isError: true }; }
     }
     if (reference.kind === 'bram_computer_use') {
-      if (!options?.request || !options.allowComputerUse || agentPolicy?.agentId !== 'bram' || args.confirm === true) return { text: 'Gemini browser execution is available to Bram for an explicit browser task requested by the signed-in user.', isError: true };
+      if (!options?.request || !options.allowComputerUse || (agentPolicy?.agentId && agentPolicy.agentId !== 'bram') || args.confirm === true) return { text: 'Gemini browser execution is available to Bram for an explicit browser task requested by the signed-in user.', isError: true };
       const task = typeof args.task === 'string' ? args.task.trim().slice(0,4000) : '';
       const url = typeof args.url === 'string' ? args.url.trim() : '';
       const projectId = typeof args.project_id === 'string' && args.project_id.trim() ? args.project_id.trim() : options.activeProjectId || '';
@@ -1214,6 +1255,16 @@ export async function createUserAssistantTools(
         }
 
         const saved = await mergeWorkspaceFiles(userId, sourceId, files);
+        if (saved.persisted !== true || saved.readback_verified !== true ||
+            !Array.isArray(saved.verified_files) || saved.verified_files.length === 0 ||
+            saved.verified_files.length !== saved.files_saved) {
+          return { text: JSON.stringify({
+            success: false, projectId: sourceId, persisted: saved.persisted === true,
+            readback_verified: saved.readback_verified === true,
+            files_saved: saved.files_saved || 0, verified_files: saved.verified_files || [],
+            error: 'The workspace did not confirm every saved file. The build remains incomplete.',
+          }), isError: true };
+        }
         let preview: Record<string, unknown>;
         try {
           preview = await postAsUser(options.request!, `/api/workspaces/${encodeURIComponent(sourceId)}/preview`, {});
@@ -1306,6 +1357,14 @@ export async function createUserAssistantTools(
       const combined = [...new Map([...(personal || []), ...shared].map(project => [project.id, project])).values()]
         .sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at)).slice(0, limit);
       return { text: JSON.stringify(combined.map(project => ({ ...project, access_scope: project.organization_id ? 'team' : 'personal' }))) };
+    }
+    if (reference.kind === 'review_project_source') {
+      if (!options?.request || !options.allowProjectReview) return { text: 'Project code review is available only in an authorized build, repair, or workspace-read request.', isError: true };
+      const projectId = typeof args.project_id === 'string' && args.project_id.trim() ? args.project_id.trim() : options.activeProjectId || '';
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId)) return { text: 'Provide the saved project ID before requesting a source review.', isError: true };
+      try {
+        return { text: JSON.stringify(await postAsUser(options.request, '/api/bram/review', { project_id: projectId, paths: args.paths, focus: args.focus })) };
+      } catch (error) { return { text: error instanceof Error ? error.message : 'Project source review failed.', isError: true }; }
     }
     if (reference.kind === 'get_project_status') {
       const projectId = typeof args.project_id === 'string' ? args.project_id : '';

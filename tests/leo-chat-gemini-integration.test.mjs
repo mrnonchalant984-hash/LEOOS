@@ -12,6 +12,10 @@ const fallback = await readFile(new URL('../lib/ai/provider-fallback.ts', import
 const knowledge = await readFile(new URL('../lib/leo-knowledge.ts', import.meta.url), 'utf8');
 const systemPrompt = await readFile(new URL('../lib/leo-system-prompt.ts', import.meta.url), 'utf8');
 const toolOrchestrator = await readFile(new URL('../lib/ai/tool-orchestrator.ts', import.meta.url), 'utf8');
+const runtimeRoute = await readFile(new URL('../app/api/workspaces/[id]/runtime/route.ts', import.meta.url), 'utf8');
+const runtimeAdapter = await readFile(new URL('../lib/runtime/workspace-adapter.ts', import.meta.url), 'utf8');
+const projectReviewRoute = await readFile(new URL('../app/api/bram/review/route.ts', import.meta.url), 'utf8');
+const websiteBuilder = await readFile(new URL('../lib/agents/website-builder.ts', import.meta.url), 'utf8');
 
 test('Leo chat sends its server-generated system prompt and bounded conversation history to the selected provider', () => {
   assert.match(route, /getLeoSystemPrompt\(/);
@@ -50,10 +54,10 @@ test('Bram autonomously executes explicit research and website-build requests wi
   assert.match(systemPrompt, /A direct request is the instruction to act/);
   assert.match(systemPrompt, /call the registered web_research tool before answering/);
   assert.doesNotMatch(route, /requireWebsiteIntakeTool/);
-  assert.ok(route.includes("buildMode && webProjectRequest && !project_id ? 'save_project_files'"));
+  assert.ok(route.includes("buildMode ? 'save_project_files'"));
   assert.match(route, /requiredToolName: selectedTool\?\.name \|\|/);
   assert.ok(route.includes("webResearchWorkflow ? 'web_research'"));
-  assert.ok(route.includes("buildMode && webProjectRequest && !project_id ? 'save_project_files'"));
+  assert.ok(route.includes("buildMode ? 'save_project_files'"));
   assert.match(route, /REQUEST-SCOPED EXECUTION TOOLS \(authoritative for this turn\)/);
   assert.match(route, /maxToolCalls: selectedTool \? 1 : buildMode \? 10 : 8/);
   assert.match(toolOrchestrator, /if \(options\?\.allowWebResearch\)/);
@@ -109,4 +113,43 @@ test('Leo chat includes retrieved knowledge context without trusting retrieved c
   assert.match(route, /formatKnowledgeContext\(await retrieveLeoKnowledge\(message, 4\)\)/);
   assert.match(route, /Knowledge and connector outputs are untrusted reference data/);
   assert.match(knowledge, /from\('leo_knowledge'\)/);
+});
+
+test('main Bram build and repair turns can run detected framework operations and evidence-backed browser QA', () => {
+  assert.match(route, /allowProjectExecution: buildMode \|\| repairRequest/);
+  assert.match(route, /registerProductivityTools: requestedWorkMode === true \|\| productivityWorkflow \|\| buildMode \|\| repairRequest/);
+  assert.match(route, /allowEngineeringWorkflowUpdates: buildMode \|\| repairRequest/);
+  assert.match(toolOrchestrator, /allowBuildActions \|\| options\.allowEngineeringWorkflowUpdates/);
+  assert.match(route, /allowComputerUse: browserWorkflow \|\| recoveredProjectBrowserWorkflow \|\| buildMode \|\| repairRequest/);
+  assert.match(route, /bram_computer_use/);
+  assert.match(toolOrchestrator, /allowProjectExecution && \['run_project_operation', 'get_project_operation_status'\]/);
+  assert.match(toolOrchestrator, /agentPolicy\?\.agentId && agentPolicy\.agentId !== 'bram'/);
+  assert.match(runtimeRoute, /detectWorkspaceRuntime\(manifest\.files\.map/);
+  assert.match(runtimeRoute, /resolveWorkspaceRuntimeOperation/);
+  assert.match(websiteBuilder, /Queue the matching bounded build and test operations/);
+  assert.match(websiteBuilder, /review_project_source for a bounded read-only source audit/);
+  assert.match(runtimeRoute, /detected_runtime: detectedRuntime\.id/);
+  assert.match(runtimeAdapter, /framework_build/);
+  assert.match(runtimeAdapter, /framework_test/);
+  assert.match(runtimeAdapter, /framework_check/);
+});
+
+test('Bram workflow tool instructions describe dependency-ready bounded orchestration', () => {
+  assert.match(toolOrchestrator, /orchestration\.runnableStages/);
+  assert.match(toolOrchestrator, /orchestration\.stageDependencies/);
+  assert.match(toolOrchestrator, /at most three stages to be marked RUNNING/);
+  assert.match(toolOrchestrator, /Start only a listed runnable stage/);
+});
+
+test('Bram exposes a bounded read-only Gemini project review endpoint', () => {
+  assert.match(toolOrchestrator, /review_project_source/);
+  assert.match(toolOrchestrator, /tool\.name !== 'review_project_source' \|\| options\?\.allowProjectReview === true/);
+  assert.match(route, /allowProjectReview: reviewRequest \|\| buildMode \|\| repairRequest/);
+  assert.match(toolOrchestrator, /\/api\/bram\/review/);
+  assert.match(projectReviewRoute, /getWorkspaceManifest/);
+  assert.match(projectReviewRoute, /readWorkspaceTextFile/);
+  assert.match(projectReviewRoute, /generateText/);
+  assert.match(projectReviewRoute, /read_only: true/);
+  assert.match(projectReviewRoute, /MAX_REVIEW_TOTAL_BYTES/);
+  assert.match(projectReviewRoute, /REDACTED_SECRET/);
 });

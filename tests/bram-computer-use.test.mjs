@@ -53,10 +53,13 @@ test('signed runtime callback removes the private task archive after persisting 
   assert.ok(callback.includes("storage.from('leo-files').remove"));
 });
 
-test('sensitive actions are blocked when the GitHub runtime cannot resume approvals', async () => {
+test('sensitive browser actions remain blocked while navigation approval is supported', async () => {
   const route = await read('app/api/agents/computer-use/route.ts');
-  assert.match(route, /Sensitive actions are blocked rather than executed/);
-  assert.match(route, /Interactive browser approval is not available/);
+  const approval = await read('app/api/internal/runtime/approval/route.ts');
+  const orchestrator = await read('lib/ai/tool-orchestrator.ts');
+  assert.match(route, /pending\.type !== 'navigation'/);
+  assert.match(approval, /mode === 'request'/);
+  assert.match(orchestrator, /does not authorize logins, credential entry, form submission, purchases, payments, deletion, publishing/);
 });
 
 test('browser history lists only the signed-in user’s runs and signs private screenshot URLs', async () => {
@@ -73,4 +76,30 @@ test('browser history lists only the signed-in user’s runs and signs private s
   assert.match(orchestrator, /bram_computer_use_history/);
   assert.match(orchestrator, /\/api\/runtime\/jobs\?limit=/);
   assert.match(orchestrator, /project_id: \{ type: 'string', description: 'Optional project UUID to scope history\.' \}/);
+});
+
+
+test('browser navigation approvals are owner-scoped and can be resumed by the waiting runner', async () => {
+  const route = await read('app/api/agents/computer-use/route.ts');
+  const approval = await read('app/api/internal/runtime/approval/route.ts');
+  const orchestrator = await read('lib/ai/tool-orchestrator.ts');
+  assert.match(route, /approval_request/);
+  assert.match(route, /eq\('owner_id', ctx\.user\.id\)/);
+  assert.match(route, /eq\('status', 'running'\)/);
+  assert.match(route, /confirm !== true/);
+  assert.match(route, /pending\.type !== 'navigation'/);
+  assert.match(approval, /timingSafeEqual/);
+  assert.match(approval, /mode === 'request'/);
+  assert.match(approval, /!\['request', 'poll'\]\.includes\(body\.mode\)/);
+  assert.match(orchestrator, /bram_computer_use_approve/);
+  assert.match(orchestrator, /putAsUser/);
+});
+
+test('browser approval cannot authorize consequential browser actions', async () => {
+  const route = await read('app/api/agents/computer-use/route.ts');
+  const approval = await read('app/api/internal/runtime/approval/route.ts');
+  const orchestrator = await read('lib/ai/tool-orchestrator.ts');
+  assert.match(route, /pending\.type !== 'navigation'/);
+  assert.match(approval, /!\['request', 'poll'\]\.includes\(body\.mode\)/);
+  assert.match(orchestrator, /does not authorize logins, credential entry, form submission, purchases, payments, deletion, publishing/);
 });

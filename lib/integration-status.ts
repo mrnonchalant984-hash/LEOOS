@@ -1,6 +1,6 @@
 import 'server-only';
 
-export type IntegrationState = 'connected' | 'configured' | 'not_configured' | 'connection_failed' | 'coming_soon' | 'checking';
+export type IntegrationState = 'connected' | 'configured' | 'not_configured' | 'connection_failed' | 'not_supported' | 'checking';
 export type IntegrationId = 'gemini' | 'google' | 'supabase' | 'paystack' | 'web3forms' | 'resend' | 'vercel' | 'github' | 'stripe' | 'whatsapp';
 export type IntegrationStatus = { id: IntegrationId; name: string; purpose: string; state: IntegrationState; message: string; required: string[]; checkedAt: string | null; canTest: boolean };
 type Definition = Omit<IntegrationStatus, 'state' | 'message' | 'checkedAt'> & { env: string[]; check?: () => Promise<void> };
@@ -23,7 +23,7 @@ export async function getIntegrationStatuses(target?: IntegrationId): Promise<In
   const selected = target ? definitions.filter((item) => item.id === target) : definitions;
   const now = new Date().toISOString();
   return Promise.all(selected.map(async (item): Promise<IntegrationStatus> => {
-    if (item.id === 'stripe' || item.id === 'whatsapp') return { ...item, state: 'coming_soon', message: 'This provider has no supported implementation in the current deployment.', checkedAt: null };
+    if (item.id === 'stripe' || item.id === 'whatsapp') return { ...item, state: 'not_supported', message: 'This provider is not supported in the current Braverton release.', checkedAt: null };
     const missing = item.id === 'gemini'
       ? (present('GEMINI_API_KEY') || present('GOOGLE_API_KEY') ? [] : ['GEMINI_API_KEY or GOOGLE_API_KEY'])
       : item.env.filter((name) => !present(name));

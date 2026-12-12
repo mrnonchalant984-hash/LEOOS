@@ -4,21 +4,21 @@ import BravertonLandingExperience from '@/components/BravertonLandingExperience'
 import { SITE_NAME, SITE_ORIGIN, SOCIAL_IMAGE_ALT, SOCIAL_IMAGE_PATH } from '@/lib/seo';
 
 export const metadata: Metadata = {
-  title: { absolute: 'Braverton — AI Software Creation & Developer Workspace' },
-  description: 'Plan, build, test and deploy software in one connected workspace with Bram, specialist agents, persistent project files, browser checks and real integrations.',
+  title: { absolute: 'Braverton — Build Websites and Apps with AI' },
+  description: 'Turn an idea into a website or app with Bram. Plan your project, create it, review your work and publish through supported services.',
   alternates: { canonical: '/' },
   openGraph: {
     type: 'website',
     siteName: SITE_NAME,
-    title: 'Braverton — AI Software Creation & Developer Workspace',
-    description: 'Turn a product idea into real software with Bram, specialist agents and a connected development workspace.',
+    title: 'Braverton — Build Websites and Apps with AI',
+    description: 'Turn your idea into a website or app with Bram and the tools you need to keep improving it.',
     url: SITE_ORIGIN + '/',
     images: [{ url: SOCIAL_IMAGE_PATH, width: 1200, height: 630, alt: SOCIAL_IMAGE_ALT }],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Braverton — AI Software Creation & Developer Workspace',
-    description: 'Turn a product idea into real software with Bram, specialist agents and a connected development workspace.',
+    title: 'Braverton — Build Websites and Apps with AI',
+    description: 'Turn your idea into a website or app with Bram. Plan your project, create it, review your work and publish through supported services.',
     images: [SOCIAL_IMAGE_PATH],
   },
 };
@@ -31,10 +31,10 @@ export default function Home() {
         '@type': 'SoftwareApplication',
         '@id': SITE_ORIGIN + '/#software',
         name: SITE_NAME,
-        applicationCategory: 'DeveloperApplication',
+        applicationCategory: 'BusinessApplication',
         operatingSystem: 'Web',
         url: SITE_ORIGIN + '/app',
-        description: 'AI software creation and developer workspace for planning, building, testing and managing software projects.',
+        description: 'An AI workspace that helps people create websites, apps and digital products.',
         image: SITE_ORIGIN + SOCIAL_IMAGE_PATH,
         publisher: { '@id': SITE_ORIGIN + '/#organization' },
       }} />
@@ -42,7 +42,7 @@ export default function Home() {
         '@context': 'https://schema.org',
         '@type': 'FAQPage',
         mainEntity: [
-          { '@type': 'Question', name: 'What is Braverton?', acceptedAnswer: { '@type': 'Answer', text: 'Braverton is an AI-assisted software creation workspace for planning, building, testing and managing projects.' } },
+          { '@type': 'Question', name: 'What is Braverton?', acceptedAnswer: { '@type': 'Answer', text: 'Braverton helps people turn ideas into websites, apps and digital products with AI.' } },
           { '@type': 'Question', name: 'What does Bram do?', acceptedAnswer: { '@type': 'Answer', text: 'Bram is the AI Software Architect that helps coordinate project planning and authorized engineering tasks.' } },
           { '@type': 'Question', name: 'Can I connect my own tools?', acceptedAnswer: { '@type': 'Answer', text: 'Supported integrations can connect source control, data, hosting, preview and payment workflows.' } },
           { '@type': 'Question', name: 'Does a preview mean my app is live?', acceptedAnswer: { '@type': 'Answer', text: 'No. Preview, build verification and production deployment are distinct steps with separate evidence.' } },

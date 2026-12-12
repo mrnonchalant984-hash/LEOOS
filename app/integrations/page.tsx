@@ -5,13 +5,13 @@ import Image from 'next/image';
 import { getUserAccess, isPlatformOwner } from '@/lib/auth';
 
 const providers = [
-  { name: 'Google Gemini', description: 'Bram intelligence, tool orchestration, voice and image workflows.', slug: 'googlegemini', color: '8E75FF', category: 'AI' },
-  { name: 'Supabase', description: 'Authentication, Postgres database, private storage and realtime.', slug: 'supabase', color: '3ECF8E', category: 'Data platform' },
-  { name: 'GitHub', description: 'Source control, repository import and isolated Actions execution.', slug: 'github', color: 'FFFFFF', category: 'Source control' },
-  { name: 'Vercel', description: 'Application hosting, deployment status and custom domains.', slug: 'vercel', color: 'FFFFFF', category: 'Hosting' },
-  { name: 'Cloudflare', description: 'Static preview delivery and edge infrastructure on the free tier.', slug: 'cloudflare', color: 'F38020', category: 'Preview delivery' },
-  { name: 'Paystack', description: 'Naira checkout and payment processing.', slug: 'paystack', color: '00C3F7', category: 'Payments' },
-  { name: 'Resend', description: 'Transactional email delivery where configured.', slug: 'resend', color: 'FFFFFF', category: 'Messaging' },
+  { name: 'Google Gemini', description: 'Powers Bram conversations and supported creative tools.', slug: 'googlegemini', color: '8E75FF', category: 'AI tools' },
+  { name: 'Supabase', description: 'Sign-in, project data and file storage for projects that use it.', slug: 'supabase', color: '3ECF8E', category: 'Project data' },
+  { name: 'GitHub', description: 'Keep project files in a connected GitHub repository.', slug: 'github', color: 'FFFFFF', category: 'Project files' },
+  { name: 'Vercel', description: 'Publish websites and manage hosting through your account.', slug: 'vercel', color: 'FFFFFF', category: 'Hosting' },
+  { name: 'Cloudflare', description: 'Deliver previews for supported projects.', slug: 'cloudflare', color: 'F38020', category: 'Project previews' },
+  { name: 'Paystack', description: 'Secure Braverton subscription payments in Nigerian naira.', slug: 'paystack', color: '00C3F7', category: 'Billing' },
+  { name: 'Resend', description: 'Send account and project emails when configured.', slug: 'resend', color: 'FFFFFF', category: 'Messaging' },
 ] as const;
 
 export default async function Integrations() {
@@ -20,11 +20,11 @@ export default async function Integrations() {
   const mcpOrigin = process.env.MCP_PUBLIC_URL || process.env.NEXT_PUBLIC_SITE_URL;
   const mcpUrl = mcpOrigin ? `${mcpOrigin.replace(/\/$/, '')}/mcp` : undefined;
   return (
-    <LEOAppShell title="Integrations" subtitle="Connect the services your projects use.">
+    <LEOAppShell title="Integrations" subtitle="Connect services and manage their access.">
       <div className="page-hero">
-        <span className="mini-label">Integration control plane</span>
-        <h2>Bring your development stack together.</h2>
-        <p>Provider logos identify supported services; they do not mean an account is connected. Connection status is checked separately in the controls below.</p>
+        <span className="mini-label">Supported connections</span>
+        <h2>Connect the services your projects need.</h2>
+        <p>Choose the services you want to connect. Braverton checks connection status separately; a logo does not mean your account is already linked.</p>
       </div>
       <div className="two-grid">
         {providers.map(provider => (

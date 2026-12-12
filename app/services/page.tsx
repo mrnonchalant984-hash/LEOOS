@@ -1,75 +1,192 @@
 import { createPublicMetadata } from '@/lib/seo';
 import Link from 'next/link';
-import { ArrowRight, AudioLines, Bot, Code2, GitBranch, History, Image, MonitorCheck, MonitorPlay, Search, Workflow, Zap } from 'lucide-react';
-import { FRAMEWORK_SUPPORT } from '@/lib/builders/framework-support';
+import { ArrowRight, Mic, Bot, Eye, Image, Layers, Link2, MonitorCheck, Rocket, Search, ShieldCheck, Workflow, Palette, Sparkles } from 'lucide-react';
 
 export const metadata = createPublicMetadata({
-  title: 'Braverton Platform Capabilities',
-  description: 'Explore the AI software development capabilities available across Braverton plans.',
+  title: 'What you can do with Braverton',
+  description: 'Explore how Braverton helps people turn ideas into websites, apps and digital products with practical AI tools.',
   path: '/services',
   type: 'website',
 });
 
 const capabilities = [
-  { title: 'Bram AI architect', description: 'Plan architecture, generate and edit project files, explain decisions and help debug implementation.', icon: Bot },
-  { title: 'Code review', description: 'Review project structure, quality, accessibility, performance and security concerns as part of the workspace.', icon: Code2 },
-  { title: 'AI mockups and images', description: 'Create visual directions and image assets within the usage allowance of your plan.', icon: Image },
-  { title: 'Voice conversations', description: 'Use voice input and supported spoken responses to work through ideas and development tasks.', icon: AudioLines },
-  { title: 'Browser research', description: 'Inspect public websites and gather evidence for product, design and implementation decisions.', icon: Search },
-  { title: 'Instant browser preview', description: 'Preview supported static HTML, CSS and classic JavaScript immediately in an isolated browser frame.', icon: MonitorPlay },
-  { title: 'Browser testing', description: 'Run bounded read-only checks against a successfully deployed project preview.', icon: MonitorCheck },
-  { title: 'Integrations and MCP', description: 'Connect supported providers and approved MCP tools to extend project workflows.', icon: GitBranch },
-  { title: 'Project workspaces and history', description: 'Manage source files, restore saved revisions and sync protected GitHub branches.', icon: History },
-  { title: 'Automations and agents', description: 'Set up approved repeatable workflows and delegate supported tasks.', icon: Zap },
-  { title: 'Hosting and custom domains', description: 'Deploy through a connected Vercel account and manage custom domains after the provider verifies DNS and ownership.', icon: Workflow },
+  {
+    title: 'Build with Bram',
+    description: 'Explain what you want in everyday language. Bram helps you shape the idea, make a plan and create or improve your project.',
+    benefit: 'Start with an idea instead of a blank screen.',
+    href: '/app',
+    action: 'Start a conversation',
+    icon: Bot,
+  },
+  {
+    title: 'Create websites and apps',
+    description: 'Bring your pages, features and product ideas together in a real project you can keep working on.',
+    benefit: 'Move from a brief to organised project files.',
+    href: '/app',
+    action: 'Create a project',
+    icon: Layers,
+  },
+  {
+    title: 'Design and visuals',
+    description: 'Explore visual ideas and create supporting images for your projects with the creative tools available in your plan.',
+    benefit: 'Give your product a clearer look and feel.',
+    href: '/studio',
+    action: 'Open creative studio',
+    icon: Image,
+  },
+  {
+    title: 'Review and improve',
+    description: 'Ask Bram to inspect your work, explain what could be better and help you make focused improvements.',
+    benefit: 'Understand what needs attention before you publish.',
+    href: '/app',
+    action: 'Improve a project',
+    icon: Eye,
+  },
+  {
+    title: 'Edit pages visually',
+    description: 'Select supported elements in your project preview and ask Bram to adjust them. Available editing depends on the project and preview.',
+    benefit: 'Make focused changes without searching through every file.',
+    href: '/app',
+    action: 'Open the visual editor',
+    icon: Palette,
+  },
+  {
+    title: 'Start from a template',
+    description: 'Choose a guided starting point for common website and app ideas, then shape it with Bram.',
+    benefit: 'Get past the blank-page stage faster.',
+    href: '/templates',
+    action: 'Explore templates',
+    icon: Sparkles,
+  },
+  {
+    title: 'Research your next move',
+    description: 'Gather information from public websites and use it to make more informed decisions about your product or business.',
+    benefit: 'Make decisions with useful information, not guesswork.',
+    href: '/app',
+    action: 'Research with Bram',
+    icon: Search,
+  },
+  {
+    title: 'Preview and check your work',
+    description: 'See supported projects in a preview and run the checks available for their type. A preview or successful check is not the same as publishing.',
+    benefit: 'Review the result before sharing it publicly.',
+    href: '/app?intent=projects',
+    action: 'View my projects',
+    icon: MonitorCheck,
+  },
+  {
+    title: 'Connect the tools you use',
+    description: 'Connect supported services such as source control, hosting and data tools when your project needs them.',
+    benefit: 'Keep the services behind your work connected.',
+    href: '/integrations',
+    action: 'Explore connections',
+    icon: Link2,
+  },
+  {
+    title: 'Publish when you are ready',
+    description: 'Use a supported hosting connection to publish your project. The required account and provider access must be connected first.',
+    benefit: 'Take a finished project from preview to a public website.',
+    href: '/app',
+    action: 'Ask Bram to publish',
+    icon: Rocket,
+  },
+  {
+    title: 'Voice and accessibility',
+    description: 'Use supported voice features to talk through ideas and tasks, alongside the regular chat experience.',
+    benefit: 'Choose a more natural way to work through an idea.',
+    href: '/app',
+    action: 'Open Bram',
+    icon: Mic,
+  },
+  {
+    title: 'Keep projects organised',
+    description: 'Return to your saved projects, review their files and continue improving your work over time.',
+    benefit: 'Keep your work together in one place.',
+    href: '/app?intent=projects',
+    action: 'Open my projects',
+    icon: Workflow,
+  },
+  {
+    title: 'Choose a plan that fits',
+    description: 'Compare project capacity and usage allowances before choosing a plan. Your available features depend on your account.',
+    benefit: 'Understand the limits before you upgrade.',
+    href: '/pricing',
+    action: 'Compare plans',
+    icon: ShieldCheck,
+  },
+];
+
+const steps: Array<[string, string, string]> = [
+  ['1', 'Describe your idea', 'Tell Bram what you want to make and who it is for.'],
+  ['2', 'Shape the first version', 'Work through the plan and create the parts your project needs.'],
+  ['3', 'Review and improve', 'Open the project, check the available preview and make changes.'],
+  ['4', 'Publish when ready', 'Connect a supported hosting account and publish when the result is ready.'],
 ];
 
 export default function ServicesPage() {
   return (
-    <main className="mx-auto max-w-7xl px-4 py-16 text-white sm:py-24">
+    <main className="mx-auto max-w-7xl px-4 py-14 text-white sm:px-6 sm:py-20 lg:px-8">
       <section className="mx-auto max-w-3xl text-center">
-        <p className="text-sm font-bold uppercase tracking-[.18em] text-cyan-300">Braverton platform</p>
-        <h1 className="mt-5 text-4xl font-black tracking-tight sm:text-6xl">One workspace. A complete set of building tools.</h1>
-        <p className="mt-5 text-lg leading-8 text-zinc-300">AI mockups, code review, voice, research and project-building tools are platform capabilities—not separate one-off services to purchase. Your plan determines usage limits and project capacity.</p>
-        <Link href="/pricing" className="mt-8 inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 font-bold text-black">Compare plans <ArrowRight size={17} /></Link>
+        <p className="text-xs font-bold uppercase tracking-[.18em] text-cyan-300">Explore Braverton</p>
+        <h1 className="mt-5 text-balance text-4xl font-black tracking-tight sm:text-6xl">Turn a good idea into something real.</h1>
+        <p className="mt-5 text-base leading-8 text-zinc-300 sm:text-lg">Braverton brings planning, creation and project improvement into one place. Tell Bram what you want to make, then work through each step at your own pace.</p>
+        <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+          <Link href="/app" className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 font-bold text-black transition hover:bg-cyan-100">Start with Bram <ArrowRight size={17}/></Link>
+          <Link href="/pricing" className="inline-flex items-center gap-2 rounded-xl border border-white/15 px-5 py-3 font-semibold text-white transition hover:bg-white/[.06]">Compare plans</Link>
+        </div>
       </section>
-      <section aria-labelledby="capability-list" className="mt-16">
-        <div className="mb-7"><p className="text-sm font-bold uppercase tracking-[.16em] text-cyan-300">Included platform capabilities</p><h2 id="capability-list" className="mt-2 text-3xl font-black">Tools that work together.</h2></div>
-        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {capabilities.map(({title,description,icon:Icon}) => (
-            <article key={title} className="rounded-2xl border border-white/10 bg-white/[.03] p-6">
+
+      <section className="mt-16 sm:mt-20" aria-labelledby="braverton-tools">
+        <div className="mb-7">
+          <p className="text-xs font-bold uppercase tracking-[.16em] text-cyan-300">What you can do</p>
+          <h2 id="braverton-tools" className="mt-2 text-3xl font-black sm:text-4xl">Useful tools for every stage.</h2>
+          <p className="mt-3 max-w-2xl leading-7 text-zinc-400">Start simply and explore more as your project grows. Some actions depend on your plan, project type or a connected service.</p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {capabilities.map(({ title, description, benefit, href, action, icon: Icon }) => (
+            <article key={title} className="flex min-h-full flex-col rounded-2xl border border-white/10 bg-white/[.03] p-5 transition hover:border-cyan-300/25 hover:bg-white/[.045] sm:p-6">
               <div className="grid h-11 w-11 place-items-center rounded-xl border border-cyan-300/20 bg-cyan-300/10 text-cyan-200"><Icon size={20}/></div>
-              <h3 className="mt-5 text-xl font-bold">{title}</h3>
-              <p className="mt-3 leading-7 text-zinc-400">{description}</p>
+              <h3 className="mt-5 text-lg font-bold">{title}</h3>
+              <p className="mt-3 flex-1 text-sm leading-7 text-zinc-400">{description}</p>
+              <p className="mt-4 text-xs font-medium leading-5 text-cyan-100/80">{benefit}</p>
+              <Link href={href} className="mt-5 inline-flex w-fit items-center gap-2 rounded-lg border border-white/10 px-3.5 py-2.5 text-sm font-semibold transition hover:border-cyan-300/30 hover:bg-cyan-300/10">
+                {action} <ArrowRight size={15}/>
+              </Link>
             </article>
           ))}
         </div>
       </section>
-      <section className="mt-20" aria-labelledby="framework-support">
-        <p className="text-sm font-bold uppercase tracking-[.16em] text-cyan-300">Framework support</p>
-        <h2 id="framework-support" className="mt-2 text-3xl font-black">Know what can run, preview and build today.</h2>
-        <p className="mt-3 max-w-3xl leading-7 text-zinc-400">Bram can generate source across these ecosystems. Actual execution and preview support depends on the available runtime adapter; this matrix does not promise a running server where none exists.</p>
-        <div className="mt-7 overflow-x-auto rounded-2xl border border-white/10">
-          <table className="w-full min-w-[720px] text-left text-sm">
-            <thead className="bg-white/[.04] text-xs uppercase tracking-wider text-zinc-400"><tr><th className="px-4 py-3">Framework</th><th className="px-4 py-3">Execution path</th><th className="px-4 py-3">Preview</th><th className="px-4 py-3">Current boundary</th></tr></thead>
-            <tbody>{FRAMEWORK_SUPPORT.map(item => (
-              <tr key={item.id} className="border-t border-white/10 align-top">
-                <td className="px-4 py-3 font-semibold text-zinc-200">{item.name}</td>
-                <td className="px-4 py-3 text-zinc-400">{item.runtimeMode.replace(/_/g, ' ')}</td>
-                <td className="px-4 py-3"><span className={item.previewAvailable ? 'text-emerald-300' : 'text-amber-200'}>{item.previewAvailable ? 'Available' : 'Not available yet'}</span></td>
-                <td className="px-4 py-3 text-xs leading-5 text-zinc-500">{item.note}</td>
-              </tr>
-            ))}</tbody>
-          </table>
+
+      <section className="mt-20 rounded-3xl border border-white/10 bg-white/[.025] p-6 sm:p-9" aria-labelledby="how-it-works">
+        <div className="max-w-2xl">
+          <p className="text-xs font-bold uppercase tracking-[.16em] text-cyan-300">A clear way to begin</p>
+          <h2 id="how-it-works" className="mt-2 text-3xl font-black">From first thought to next step.</h2>
         </div>
+        <ol className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {steps.map(([number, title, description]) => (
+            <li key={number} className="rounded-2xl border border-white/10 bg-black/20 p-5">
+              <span className="text-sm font-black text-cyan-300">{number.padStart(2, '0')}</span>
+              <h3 className="mt-4 font-bold">{title}</h3>
+              <p className="mt-2 text-sm leading-6 text-zinc-400">{description}</p>
+            </li>
+          ))}
+        </ol>
       </section>
-      <section className="mt-16 rounded-2xl border border-white/10 bg-white/[.03] p-7">
-        <p className="text-sm font-bold uppercase tracking-[.16em] text-cyan-300">Need a guided start?</p>
-        <h2 className="mt-2 text-2xl font-black">Discuss your project.</h2>
-        <p className="mt-2 max-w-2xl leading-7 text-zinc-400">Start with a clear scope and a conversation about your product, timeline and technical requirements.</p>
-        <Link href="/contact" className="mt-5 inline-flex items-center gap-2 rounded-xl border border-white/15 px-4 py-2.5 text-sm font-semibold">Discuss your project <ArrowRight size={15}/></Link>
+
+      <section className="mt-16 grid gap-5 rounded-3xl border border-cyan-300/15 bg-gradient-to-br from-cyan-300/[.08] via-blue-400/[.04] to-violet-400/[.08] p-7 sm:grid-cols-[1fr_auto] sm:items-center sm:p-9">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-[.16em] text-cyan-200">A useful distinction</p>
+          <h2 className="mt-2 text-2xl font-black">Preview first. Publish when you are ready.</h2>
+          <p className="mt-3 max-w-3xl text-sm leading-7 text-zinc-300">What you can preview, test and publish depends on the kind of project and the services connected to your account. Braverton keeps these steps separate so you can see what has actually happened.</p>
+        </div>
+        <Link href="/projects" className="inline-flex w-fit items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-black transition hover:bg-cyan-100">View projects <ArrowRight size={16}/></Link>
       </section>
-      <p className="mt-10 text-sm leading-6 text-zinc-500">Availability varies by framework, project type, provider connection and plan allowance. Braverton shows whether a preview or deployment has actually completed; it does not represent planned capability as a live result.</p>
+
+      <section className="mt-16 text-center">
+        <h2 className="text-3xl font-black">Ready to get started?</h2>
+        <p className="mx-auto mt-3 max-w-xl text-sm leading-7 text-zinc-400">You do not need to know where to begin. Describe your idea and Bram can help you work out the next step.</p>
+        <Link href="/app" className="mt-6 inline-flex items-center gap-2 rounded-xl bg-cyan-300 px-5 py-3 font-bold text-slate-950 transition hover:bg-cyan-200">Tell Bram your idea <ArrowRight size={17}/></Link>
+      </section>
     </main>
   );
 }
