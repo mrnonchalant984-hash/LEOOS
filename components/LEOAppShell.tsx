@@ -33,7 +33,7 @@ const groups: { label: string; items: NavItem[] }[] = [
     ['Bram','/app',Bot], ['Overview','/dashboard',LayoutDashboard],
     ['Analytics','/analytics',BarChart3], ['Observability','/observability',Activity], ['System status','/status',Gauge],
   ] },
-  { label: 'Developer platform', items: [
+  { label: 'Advanced tools', items: [
     ['Developers','/developers',Code2], ['Developer API','/developers/pricing',Wallet], ['API keys','/api-keys',KeyRound], ['Webhooks','/webhooks',Webhook],
     ['Integrations','/integrations',Network], ['Documentation','/docs',BookOpen], ['API reference','/docs/api',FileText],
     ['SDK','/docs/sdk',TerminalSquare], ['CLI','/cli',TerminalSquare],
