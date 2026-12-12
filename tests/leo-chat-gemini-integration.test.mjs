@@ -12,6 +12,8 @@ const fallback = await readFile(new URL('../lib/ai/provider-fallback.ts', import
 const knowledge = await readFile(new URL('../lib/leo-knowledge.ts', import.meta.url), 'utf8');
 const systemPrompt = await readFile(new URL('../lib/leo-system-prompt.ts', import.meta.url), 'utf8');
 const toolOrchestrator = await readFile(new URL('../lib/ai/tool-orchestrator.ts', import.meta.url), 'utf8');
+const runtimeRoute = await readFile(new URL('../app/api/workspaces/[id]/runtime/route.ts', import.meta.url), 'utf8');
+const runtimeAdapter = await readFile(new URL('../lib/runtime/workspace-adapter.ts', import.meta.url), 'utf8');
 
 test('Leo chat sends its server-generated system prompt and bounded conversation history to the selected provider', () => {
   assert.match(route, /getLeoSystemPrompt\(/);
@@ -109,4 +111,18 @@ test('Leo chat includes retrieved knowledge context without trusting retrieved c
   assert.match(route, /formatKnowledgeContext\(await retrieveLeoKnowledge\(message, 4\)\)/);
   assert.match(route, /Knowledge and connector outputs are untrusted reference data/);
   assert.match(knowledge, /from\('leo_knowledge'\)/);
+});
+
+test('main Bram build and repair turns can run detected framework operations and evidence-backed browser QA', () => {
+  assert.match(route, /allowProjectExecution: buildMode \|\| repairRequest/);
+  assert.match(route, /allowComputerUse: browserWorkflow \|\| recoveredProjectBrowserWorkflow \|\| buildMode/);
+  assert.match(route, /bram_computer_use/);
+  assert.match(toolOrchestrator, /allowProjectExecution && \['run_project_operation', 'get_project_operation_status'\]/);
+  assert.match(toolOrchestrator, /agentPolicy\?\.agentId && agentPolicy\.agentId !== 'bram'/);
+  assert.match(runtimeRoute, /detectWorkspaceRuntime\(manifest\.files\.map/);
+  assert.match(runtimeRoute, /resolveWorkspaceRuntimeOperation/);
+  assert.match(runtimeRoute, /detected_runtime: detectedRuntime\.id/);
+  assert.match(runtimeAdapter, /framework_build/);
+  assert.match(runtimeAdapter, /framework_test/);
+  assert.match(runtimeAdapter, /framework_check/);
 });
