@@ -3,7 +3,6 @@ export type BramHistoryTurn = { role: 'user' | 'assistant'; content: string };
 export const MAX_BRAM_MESSAGE_CHARS = 80_000;
 export const MAX_BRAM_HISTORY_CONTEXT_CHARS = 24_000;
 const RECENT_TURNS = 8;
-const SUMMARY_TURNS = 32;
 
 function normalizeTurn(turn: BramHistoryTurn): BramHistoryTurn | null {
   if ((turn.role !== 'user' && turn.role !== 'assistant') || typeof turn.content !== 'string') return null;
@@ -18,7 +17,7 @@ function compactOlderTurn(turn: BramHistoryTurn, maxChars: number): string {
   const important = lines.filter(line =>
     /^(?:#{1,6}\s|[-*]\s|\d+[.)]\s)|\b(?:must|must not|should|should not|required|requirement|important|never|always|do not|don't|definition of done|acceptance|goal|objective|constraint)\b/i.test(line),
   );
-  const selected = [...new Set([...important, lines[0] || '', lines.at(-1) || ''])];
+  const selected = [...new Set([...important, lines[0] || '', lines[lines.length - 1] || ''])];
   let summary = selected.join('\n').slice(0, maxChars);
   if (!summary) summary = content.slice(0, maxChars);
   return summary + '\n[Earlier message compacted; the full conversation remains saved.]';
