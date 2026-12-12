@@ -1059,7 +1059,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           allowPriceRead: !customAgent && (pricingWorkflow || mode === 'tools'),
           // The platform-wide status tool is owner-only and must be explicitly enabled here.
           allowPlatformStatusRead: configuredOwner,
-          registerProductivityTools: requestedWorkMode === true || productivityWorkflow,
+          registerProductivityTools: requestedWorkMode === true || productivityWorkflow || buildMode || repairRequest,
           allowPlatformOperations: platformOperationsWorkflow,
           allowPlatformWrites: platformWriteWorkflow,
           approvedPlatformProposal: platformWriteWorkflow ? lastAssistantMessage : undefined,
