@@ -102,7 +102,7 @@ export class RegistryEgress extends WorkerEntrypoint {
     const url = new URL(request.url);
     if (!PACKAGE_HOSTS.includes(url.hostname.toLowerCase())) return new Response("Package host is not allowed.", { status: 403 });
     if (!["GET", "HEAD"].includes(request.method)) return new Response("Package registry writes are blocked.", { status: 405 });
-    return fetch(request);
+    return fetch(request, { redirect: "manual" });
   }
 }
 export class DenyEgress extends WorkerEntrypoint {
@@ -152,8 +152,11 @@ export class ProjectPreview extends DurableObject {
       this.ctx.storage.put("snapshot_id", null),
     ]);
     try {
-      await this.startFreshFromArchive();
-      return json({ status: "installing", revision: body.revision }, 202);
+      await this.startContainer(body.runtime);
+      await this.ctx.storage.put("status", "preparing");
+      await this.ctx.storage.put("prepare_attempts", 0);
+      await this.ctx.storage.setAlarm(Date.now() + 2500);
+      return json({ status: "preparing", revision: body.revision }, 202);
     } catch (error) {
       await this.ctx.storage.put("status", "failed");
       await this.ctx.storage.put("error_code", "preview_setup_start_failed");
@@ -189,12 +192,11 @@ export class ProjectPreview extends DurableObject {
     await container.setInactivityTimeout(INACTIVITY_TIMEOUT_MS);
   }
 
-  async startFreshFromArchive() {
+  async prepareSourceAndSetup() {
     const runtime = await this.ctx.storage.get("runtime");
     const sourceKey = await this.ctx.storage.get("source_key");
     const source = await this.env.PROJECT_SOURCES.get(sourceKey);
     if (!source?.body) throw new Error("The saved project source archive is unavailable.");
-    await this.startContainer(runtime);
     const container = this.ctx.container;
     const unpack = await container.exec(["python3", "-c", UNPACK_SCRIPT], { stdin: "pipe", cwd: "/" });
     if (!unpack.stdin) throw new Error("The isolated source receiver could not be opened.");
@@ -252,6 +254,31 @@ export class ProjectPreview extends DurableObject {
 
   async alarm() {
     const status = await this.ctx.storage.get("status");
+    if (status === "preparing") {
+      const container = this.ctx.container;
+      if (!container.running) {
+        const attempts = Number(await this.ctx.storage.get("prepare_attempts") || 0) + 1;
+        await this.ctx.storage.put("prepare_attempts", attempts);
+        if (attempts >= 30) {
+          await this.ctx.storage.put("status", "failed");
+          await this.ctx.storage.put("error_code", "preview_container_start_failed");
+          return;
+        }
+        await this.ctx.storage.setAlarm(Date.now() + 2500);
+        return;
+      }
+      try {
+        const probe = await container.exec(["true"], { stdout: "ignore", stderr: "ignore" });
+        const code = await probe.exitCode;
+        if (code !== 0) throw new Error("Container startup probe failed.");
+        await this.prepareSourceAndSetup();
+      } catch (error) {
+        await this.ctx.storage.put("status", "failed");
+        await this.ctx.storage.put("error_code", "preview_source_setup_failed");
+        await this.ctx.storage.put("error_detail", error instanceof Error ? error.message.slice(0, 500) : "Preview setup failed.");
+      }
+      return;
+    }
     if (status === "installing") {
       const exit = await this.readSetupExit();
       if (exit === "pending") {
@@ -311,7 +338,10 @@ export class ProjectPreview extends DurableObject {
         await this.ctx.storage.put("snapshot_id", null);
       }
     }
-    await this.startFreshFromArchive();
+    await this.startContainer(runtime);
+    await this.ctx.storage.put("status", "preparing");
+    await this.ctx.storage.put("prepare_attempts", 0);
+    await this.ctx.storage.setAlarm(Date.now() + 2500);
   }
 
   async status() {
