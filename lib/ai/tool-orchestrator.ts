@@ -357,7 +357,7 @@ export async function createUserAssistantTools(
   const configuredOwner = Boolean(process.env.OWNER_USER_ID && userId === process.env.OWNER_USER_ID);
   const adminOnlyToolNames = new Set(['get_platform_status', 'get_observability_events', 'get_provider_readiness', 'get_model_router_status', 'get_knowledge_cache_status']);
   const productivityToolNames = new Set(['bram_calendar_list_events','bram_calendar_create_event','bram_calendar_update_event','bram_calendar_delete_event','bram_reminder_list','bram_reminder_create','bram_reminder_cancel']);
-  const tools: AssistantTool[] = localTools.filter(tool => (!adminOnlyToolNames.has(tool.name) || (configuredOwner && options?.allowPlatformStatusRead === true)) && (!productivityToolNames.has(tool.name) || options?.registerProductivityTools === true)).map(tool => {
+  const tools: AssistantTool[] = localTools.filter(tool => (!adminOnlyToolNames.has(tool.name) || (configuredOwner && options?.allowPlatformStatusRead === true)) && (!productivityToolNames.has(tool.name) || options?.registerProductivityTools === true) && (tool.name !== 'review_project_source' || options?.allowProjectReview === true)).map(tool => {
     references.set(tool.name, { kind: tool.name === 'deploy_project' ? 'build_and_deploy_project' : tool.name } as LocalToolReference);
     return tool;
   });
