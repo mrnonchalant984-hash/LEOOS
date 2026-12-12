@@ -103,7 +103,7 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
         error: typeof result.error === 'string' ? result.error : 'Cloudflare could not start the isolated application preview.',
       }, { status: response.status >= 400 && response.status < 600 ? response.status : 502 });
     }
-    const status = ['installing', 'starting', 'ready'].includes(String(result.status)) ? String(result.status) : 'starting';
+    const status = ['preparing', 'installing', 'starting', 'ready'].includes(String(result.status)) ? String(result.status) : 'starting';
     const { data: saved } = await db.from('cloudflare_live_previews').update({
       status, error_code: null, updated_at: new Date().toISOString(),
     }).eq('project_id', id).eq('owner_id', auth.user.id).select('id,created_at').maybeSingle();
