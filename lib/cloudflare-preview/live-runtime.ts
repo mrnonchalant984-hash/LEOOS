@@ -48,7 +48,7 @@ export function signLivePreviewRequest(
     .digest('hex');
 }
 
-export function detectLivePreviewRuntime(paths: string[]): LivePreviewRuntime | null {
+export export function detectLivePreviewRuntime(paths: string[]): LivePreviewRuntime | null {
   const root = new Set(paths.filter(path => !path.includes('/')).map(path => path.toLowerCase()));
   if (root.has('artisan') && root.has('composer.json')) return 'php';
   if ([...root].some(path => path.endsWith('.csproj') || path.endsWith('.sln'))) return 'dotnet';
