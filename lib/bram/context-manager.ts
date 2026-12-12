@@ -43,16 +43,16 @@ export function buildBramConversationContext(
   const history = rawHistory.map(normalizeTurn).filter((turn): turn is BramHistoryTurn => Boolean(turn));
   const recent = history.slice(-RECENT_TURNS);
   const olderHistory = history.slice(0, Math.max(0, history.length - RECENT_TURNS));
-  const priority = olderHistory.map((turn, index) => ({ turn, index })).filter(({ turn, index }) =>
-    index < 2 || index >= olderHistory.length - 12 ||
-    (turn.role === 'user' && /\b(must|must not|required|requirement|important|never|always|goal|objective|definition of done|acceptance|project brief|build specification)\b/i.test(turn.content)),
+  const importantUserTurns = olderHistory.map((turn, index) => ({ turn, index })).filter(({ turn }) =>
+    turn.role === 'user' && /\b(must|must not|required|requirement|important|never|always|goal|objective|definition of done|acceptance|project brief|build specification)\b/i.test(turn.content),
   );
-  const selected = priority.length <= SUMMARY_TURNS
-    ? priority
-    : [...priority.slice(0, 2), ...priority.slice(-(SUMMARY_TURNS - 2))];
-  const older = [...new Map(selected.map(item => [item.index, item])).values()]
-    .sort((left, right) => left.index - right.index)
-    .map(item => item.turn);
+  const selectedIndices = new Set<number>([
+    ...olderHistory.slice(0, 2).map((_, index) => index),
+    ...importantUserTurns.slice(0, 10).map(item => item.index),
+    ...importantUserTurns.slice(-10).map(item => item.index),
+    ...olderHistory.slice(-8).map((_, index) => olderHistory.length - Math.min(8, olderHistory.length) + index),
+  ]);
+  const older = [...selectedIndices].sort((left, right) => left - right).slice(-SUMMARY_TURNS).map(index => olderHistory[index]);
   const perTurnBudget = Math.max(240, Math.floor(MAX_BRAM_HISTORY_CONTEXT_CHARS / Math.max(1, older.length)));
   const summaryParts = older.map((turn, index) => {
     const label = turn.role === 'user' ? 'Earlier user requirement' : 'Earlier assistant outcome';
