@@ -1,0 +1,47 @@
+name: Deploy Cloudflare non-Node live preview runtime
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: docker/setup-buildx-action@v3
+      - name: Validate Cloudflare deployment secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          BRAVERTON_LIVE_PREVIEW_CONTROL_SECRET: ${{ secrets.BRAVERTON_LIVE_PREVIEW_CONTROL_SECRET }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "CLOUDFLARE_API_TOKEN is required"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "CLOUDFLARE_ACCOUNT_ID is required"; exit 1; }
+          test "${#BRAVERTON_LIVE_PREVIEW_CONTROL_SECRET}" -ge 32 || { echo "BRAVERTON_LIVE_PREVIEW_CONTROL_SECRET must contain at least 32 characters"; exit 1; }
+      - name: Ensure source archive bucket exists
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          BUCKETS="$(npx --yes wrangler@4.159.0 r2 bucket list --json)"
+          if ! printf '%s' "$BUCKETS" | grep -q 'braverton-live-preview-sources'; then
+            npx --yes wrangler@4.159.0 r2 bucket create braverton-live-preview-sources
+          fi
+      - name: Build and deploy isolated runtime containers
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4.159.0 deploy --config cloudflare/non-node-preview/wrangler.jsonc
+      - name: Set Worker control secret
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          BRAVERTON_LIVE_PREVIEW_CONTROL_SECRET: ${{ secrets.BRAVERTON_LIVE_PREVIEW_CONTROL_SECRET }}
+        run: printf '%s' "$BRAVERTON_LIVE_PREVIEW_CONTROL_SECRET" | npx --yes wrangler@4.159.0 secret put BRAVERTON_LIVE_PREVIEW_CONTROL_SECRET --config cloudflare/non-node-preview/wrangler.jsonc
