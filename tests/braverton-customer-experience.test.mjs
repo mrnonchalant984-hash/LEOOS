@@ -21,6 +21,13 @@ test('homepage accepts large project briefs and uses plain-language product copy
   assert.match(landing, /large project briefs welcome/);
   assert.match(landing, /Your AI building partner/);
   assert.doesNotMatch(landing, /Interactive approval and resume are not available yet/);
+  assert.match(landing, /sessionStorage\.setItem\("braverton:initial-prompt"/);
+  assert.doesNotMatch(landing, /\/app\?prompt=/);
+  const widget = await read('components/LEOWidget.tsx');
+  assert.match(widget, /sessionStorage\.getItem\("braverton:initial-prompt"/);
+  assert.match(widget, /initialPrompt\.slice\(0, 80000\)/);
+  const alternateHero = await read('components/LeonardXEditorialHero.tsx');
+  assert.match(alternateHero, /sessionStorage\.setItem\("braverton:initial-prompt"/);
   assert.match(metadata, /Build Websites and Apps with AI/);
   assert.doesNotMatch(metadata, /DeveloperApplication/);
 });
