@@ -91,11 +91,20 @@ export default function BravertonLandingExperience() {
   const router = useRouter();
   const reduced = useReducedMotion() ?? false;
 
+  function openWorkspaceWithPrompt(value: string) {
+    const brief = value.trim();
+    if (brief) {
+      try { window.sessionStorage.setItem("braverton:initial-prompt", brief); }
+      catch { /* The workspace remains available if browser storage is disabled. */ }
+    }
+    router.push("/app");
+  }
+
   function start(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const value = prompt.trim();
     const modePrompt = value && projectMode !== "Web App" ? projectMode + ": " + value : value;
-    router.push(modePrompt ? "/app?prompt=" + encodeURIComponent(modePrompt) : "/app");
+    openWorkspaceWithPrompt(modePrompt);
   }
 
   return (
@@ -167,7 +176,7 @@ export default function BravertonLandingExperience() {
                   { title: "Portfolio", description: "A polished home for projects and your work.", prompt: "Build a modern portfolio website with project showcases, about section and contact form.", icon: Layers, accent: "from-blue-400/20 to-cyan-500/5" },
                 ].map(template => {
                   const Icon = template.icon;
-                  return <button key={template.title} type="button" onClick={() => router.push("/app?prompt=" + encodeURIComponent(template.prompt))} className="group overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-white/[.07] to-white/[.025] p-4 text-left transition duration-150 hover:-translate-y-1 hover:border-cyan-200/30 hover:shadow-[0_18px_50px_rgba(34,211,238,.08)] motion-reduce:transform-none motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300">
+                  return <button key={template.title} type="button" onClick={() => openWorkspaceWithPrompt(template.prompt)} className="group overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-white/[.07] to-white/[.025] p-4 text-left transition duration-150 hover:-translate-y-1 hover:border-cyan-200/30 hover:shadow-[0_18px_50px_rgba(34,211,238,.08)] motion-reduce:transform-none motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300">
                     <div className={"mb-4 flex h-20 items-end gap-2 overflow-hidden rounded-xl border border-white/10 bg-gradient-to-br " + template.accent} aria-hidden="true"><span className="h-8 w-1/4 rounded-t-md bg-white/15" /><span className="h-12 w-1/3 rounded-t-md bg-white/20" /><span className="h-6 flex-1 rounded-t-md bg-white/10" /><span className="h-10 w-1/5 rounded-t-md bg-white/25" /></div>
                     <div className="flex items-center gap-2"><span className="grid h-8 w-8 place-items-center rounded-lg border border-white/10 bg-white/[.06] text-cyan-100"><Icon size={16} /></span><span className="text-sm font-semibold text-white">{template.title}</span></div>
                     <p className="mt-2 text-[11px] leading-5 text-slate-400">{template.description}</p>
