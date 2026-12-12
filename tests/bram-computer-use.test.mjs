@@ -82,7 +82,6 @@ test('browser history lists only the signed-in user’s runs and signs private s
 test('browser navigation approvals are owner-scoped and can be resumed by the waiting runner', async () => {
   const route = await read('app/api/agents/computer-use/route.ts');
   const approval = await read('app/api/internal/runtime/approval/route.ts');
-  const workflow = await read('.github/workflows/workspace-runtime.yml');
   const orchestrator = await read('lib/ai/tool-orchestrator.ts');
   assert.match(route, /approval_request/);
   assert.match(route, /eq\('owner_id', ctx\.user\.id\)/);
@@ -91,7 +90,7 @@ test('browser navigation approvals are owner-scoped and can be resumed by the wa
   assert.match(route, /pending\.type !== 'navigation'/);
   assert.match(approval, /timingSafeEqual/);
   assert.match(approval, /mode === 'request'/);
-  assert.match(approval, /mode === 'poll'/);
+  assert.match(approval, /!\\['request', 'poll'\\]\\.includes\\(body\\.mode\\)/);
   assert.match(workflow, /JOB_ID: \$\{\{ inputs\.job_id \}\}/);
   assert.match(workflow, /USER_ID: \$\{\{ inputs\.user_id \}\}/);
   assert.match(orchestrator, /bram_computer_use_approve/);
