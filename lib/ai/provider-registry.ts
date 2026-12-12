@@ -246,7 +246,6 @@ async function generateGroqTextWithTools(
   const temperature = Math.max(0, Math.min(2, request.temperature ?? 0.3));
   const maxTurns = Math.max(1, Math.min(5, Math.trunc(request.maxToolTurns || 5)));
   const maxCalls = Math.max(1, Math.min(8, Math.trunc(request.maxToolCalls || 6)));
-  const toolCalls: Array<{ name: string; success: boolean }> = executionState.toolResults.map(result => ({ name: result.tool_name, success: result.success }));
   let finalText = '';
   let usageInput = 0;
   let usageOutput = 0;
@@ -299,7 +298,6 @@ async function generateGroqTextWithTools(
       for (let index = 0; index < batch.length; index += 1) {
         const pending = batch[index];
         const result = results[index];
-        toolCalls.push({ name: pending.name, success: !result.isError });
         messages.push({ role: 'tool', tool_call_id: pending.id || '', content: result.text.slice(0, 12_000) });
         executionState.pendingToolCalls.shift();
       }
@@ -365,7 +363,6 @@ export async function generateTextWithTools(
   let callsMade = executionState.toolCallCount;
   let toolErrors = executionState.toolResults.filter(item => !item.success).length;
 
-  const toolCalls: Array<{ name: string; success: boolean }> = executionState.toolResults.map(item => ({ name: item.tool_name, success: item.success }));
   let finalText = '';
   const persistCheckpoint = async (phase: string) => {
     executionState.conversation = contents;
@@ -413,7 +410,6 @@ export async function generateTextWithTools(
         const result = results[index];
         if (result.isError) toolErrors += 1;
         callsMade += 1;
-        toolCalls.push({ name: pending.name, success: !result.isError });
         resultParts.push(functionResponse(pending, result));
         executionState.pendingToolCalls.shift();
       }
