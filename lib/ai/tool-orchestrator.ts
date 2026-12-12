@@ -91,7 +91,10 @@ async function postAsUser(request: Request, path: string, body: Record<string, u
   } else if (url.pathname === '/api/setup/projects') {
     const { POST } = await import('@/app/api/setup/projects/route');
     response = await POST(internalRequest);
-  } else if (url.pathname === '/api/bram/review') {\n    const { POST } = await import('@/app/api/bram/review/route');\n    response = await POST(internalRequest);\n  } else if (url.pathname === '/api/research') {
+  } else if (url.pathname === '/api/bram/review') {
+    const { POST } = await import('@/app/api/bram/review/route');
+    response = await POST(internalRequest);
+  } else if (url.pathname === '/api/research') {
     const { POST } = await import('@/app/api/research/route');
     response = await POST(internalRequest);
   } else if (url.pathname === '/api/agents/computer-use') {
