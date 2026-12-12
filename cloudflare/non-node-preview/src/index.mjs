@@ -396,7 +396,7 @@ export default {
       if (request.method === "POST") {
         const bytes = await request.arrayBuffer();
         if (!bytes.byteLength || bytes.byteLength > MAX_ARCHIVE_BYTES) return json({ error: "Preview source archive exceeds the 8 MB limit." }, 413);
-        const sourceKey = "sources/" + projectId + "/" + signed.revision + ".zip";
+        const sourceKey = "sources/" + projectId + "/current.zip";
         await env.PROJECT_SOURCES.put(sourceKey, bytes, { httpMetadata: { contentType: "application/zip" } });
         const response = await stub.fetch("https://internal/sync", {
           method: "POST",
