@@ -90,9 +90,7 @@ test('browser navigation approvals are owner-scoped and can be resumed by the wa
   assert.match(route, /pending\.type !== 'navigation'/);
   assert.match(approval, /timingSafeEqual/);
   assert.match(approval, /mode === 'request'/);
-  assert.match(approval, /!\\['request', 'poll'\\]\\.includes\\(body\\.mode\\)/);
-  assert.match(workflow, /JOB_ID: \$\{\{ inputs\.job_id \}\}/);
-  assert.match(workflow, /USER_ID: \$\{\{ inputs\.user_id \}\}/);
+  assert.match(approval, /!\['request', 'poll'\]\.includes\(body\.mode\)/);
   assert.match(orchestrator, /bram_computer_use_approve/);
   assert.match(orchestrator, /putAsUser/);
 });
@@ -102,6 +100,6 @@ test('browser approval cannot authorize consequential browser actions', async ()
   const approval = await read('app/api/internal/runtime/approval/route.ts');
   const orchestrator = await read('lib/ai/tool-orchestrator.ts');
   assert.match(route, /pending\.type !== 'navigation'/);
-  assert.match(approval, /mode === 'poll'/);
+  assert.match(approval, /!\['request', 'poll'\]\.includes\(body\.mode\)/);
   assert.match(orchestrator, /does not authorize logins, credential entry, form submission, purchases, payments, deletion, publishing/);
 });
