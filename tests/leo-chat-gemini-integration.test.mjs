@@ -140,7 +140,7 @@ test('Bram workflow tool instructions describe dependency-ready bounded orchestr
 
 test('Bram exposes a bounded read-only Gemini project review endpoint', () => {
   assert.match(toolOrchestrator, /review_project_source/);
-  assert.match(toolOrchestrator, /\\/api\\/bram\\/review/);
+  assert.match(toolOrchestrator, /\/api\/bram\/review/);
   assert.match(projectReviewRoute, /getWorkspaceManifest/);
   assert.match(projectReviewRoute, /readWorkspaceTextFile/);
   assert.match(projectReviewRoute, /generateText/);
