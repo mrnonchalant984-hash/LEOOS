@@ -119,7 +119,7 @@ export async function sanitizeLivePreviewArchive(input: Buffer): Promise<
     paths.push(relative);
   }
 
-  const runtime = detectLiveRuntime(paths);
+  const runtime = detectLivePreviewRuntime(paths);
   if (!runtime || !RUNTIMES.has(runtime)) {
     return { ok: false, status: 422, error: 'A supported Python, Laravel, Java/Spring, .NET, Go, or Rust project manifest was not found at the project root.' };
   }
