@@ -68,6 +68,7 @@ export function buildBramConversationContext(
 export function getBramProviderErrorMessage(statusCode: number, originalMessage = ''): string {
   if (statusCode === 429) return 'Bram is temporarily receiving too many requests from the AI provider. Your instruction has not been deliberately shortened. Please wait briefly and continue in this conversation; saved project changes remain subject to Bram’s file-save verification.';
   if (statusCode === 502 || statusCode === 503 || statusCode === 504) return 'Bram’s AI provider is temporarily unavailable or took too long to respond. The request may be resumable from its saved execution checkpoint. No build is marked complete unless the workspace files are verified.';
+  if (statusCode === 422) return 'Bram could not complete a required project step. The build remains incomplete; saved work is not treated as complete unless the workspace confirms it.';
   if (statusCode === 413) return 'This request is larger than the current service limit. The message was not silently shortened. Reduce attached material or split only the source files, while keeping your complete project requirements in the conversation.';
   if (statusCode === 400 && /context|token|too long|maximum/i.test(originalMessage)) return 'The AI provider rejected the amount of context in this request. Bram preserved the conversation and will not claim the work was completed.';
   return 'Bram could not complete this request. The conversation remains available; any project changes must be verified before they are treated as saved.';
