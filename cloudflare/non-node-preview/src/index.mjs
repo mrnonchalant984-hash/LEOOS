@@ -259,6 +259,7 @@ export class ProjectPreview extends DurableObject {
       if (!container.running) {
         const attempts = Number(await this.ctx.storage.get("prepare_attempts") || 0) + 1;
         await this.ctx.storage.put("prepare_attempts", attempts);
+        try { await this.startContainer(await this.ctx.storage.get("runtime")); } catch { /* retry within the bounded startup window */ }
         if (attempts >= 30) {
           await this.ctx.storage.put("status", "failed");
           await this.ctx.storage.put("error_code", "preview_container_start_failed");
