@@ -982,16 +982,20 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
     } else if (explicitBuildIntent && requestedProjectType && projectBuilder && !buildMode) {
       reply = `I can help with a ${requestedProjectType.replaceAll("_", " ")} project. ${projectBuilder.message} I have not created or deployed a project yet.`;
     } else {
-      const recentConversation: ModelMessage[] = [
-        ...history.map(({ role, content, document_asset_ids }): ModelMessage => ({
-          role: role as ModelMessage['role'],
-          content: compactHistoricalMessage(role, withDocumentContext(content, document_asset_ids)),
-        })),
-        { role: "user", content: withDocumentContext(message, documentAssetIds) },
-      ].filter(item => item.content.trim()).slice(-8);
+      const recentConversation = history.reduce<ModelMessage[]>((messages, item) => {
+        messages.push({
+          role: item.role === "user" ? "user" : "assistant",
+          content: compactHistoricalMessage(item.role, withDocumentContext(item.content, item.document_asset_ids)),
+        });
+        return messages;
+      }, []);
+      recentConversation.push({ role: "user", content: withDocumentContext(message, documentAssetIds) });
+      const boundedRecentConversation: ModelMessage[] = recentConversation
+        .filter((item: ModelMessage) => item.content.trim())
+        .slice(-8);
       const messages: ModelMessage[] = [
         { role: "system", content: system },
-        ...recentConversation,
+        ...boundedRecentConversation,
       ];
       const request = {
         model: selectedModel,
