@@ -1,5 +1,4 @@
 /** Next.js configuration for LEO Portfolio OS. */
-/** @type {import('next').NextConfig} */
 function createReportOnlyCsp() {
   const connectSources = ["'self'", 'https://api.openai.com'];
   const imageSources = [
@@ -10,23 +9,17 @@ function createReportOnlyCsp() {
     'https://images.unsplash.com',
   ];
 
-  // Supabase's URL is public configuration. Use its exact host so auth and data
-  // requests stay available without allowing arbitrary HTTPS destinations.
   try {
     const supabaseUrl = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL || '');
     if (supabaseUrl.protocol === 'https:' || supabaseUrl.protocol === 'http:') {
       connectSources.push(supabaseUrl.origin);
-      connectSources.push(
-        `${supabaseUrl.protocol === 'https:' ? 'wss:' : 'ws:'}//${supabaseUrl.host}`,
-      );
+      connectSources.push(`${supabaseUrl.protocol === 'https:' ? 'wss:' : 'ws:'}//${supabaseUrl.host}`);
       imageSources.push(supabaseUrl.origin);
     }
   } catch {
     // Keep the optional Supabase origin out of the policy when it is not configured.
   }
 
-  // Keep CSP report-only until production browser reports are reviewed. Trusted
-  // Types is intentionally omitted until the Next.js bootstrap and chat paths are checked.
   return [
     "default-src 'self'",
     "base-uri 'self'",
@@ -45,15 +38,13 @@ function createReportOnlyCsp() {
 }
 
 const nextConfig = {
-  // OpenNext Cloudflare reads the standalone Next.js server output.
   output: 'standalone',
-  // TypeScript is checked as a required, separate CI step. Avoid repeating it
-  // inside constrained platform builds.
   typescript: { ignoreBuildErrors: true },
-  // Next 16 defaults production builds to Turbopack. The Vercel build container
-  // was OOM-killed during its optimized compile, so use the lower-memory
-  // Webpack path with Next's memory optimizations and isolated build worker.
+  // Keep the Vercel build below the standard build container's memory ceiling.
+  // Limiting webpack concurrency prevents multiple large page compilations from
+  // competing for the same memory while retaining the isolated build worker.
   experimental: {
+    cpus: 2,
     webpackMemoryOptimizations: true,
     webpackBuildWorker: true,
   },
