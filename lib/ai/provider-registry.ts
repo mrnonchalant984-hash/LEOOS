@@ -226,7 +226,7 @@ async function generateGroqText(request: TextGenerationRequest, model: string): 
 }
 
 async function generateGroqTextWithTools(
-  request: TextGenerationRequest & { tools: AssistantTool[]; executeTool: AssistantToolExecutor; maxToolCalls?: number; requiredToolName?: string },
+  request: TextGenerationRequest & { tools: AssistantTool[]; executeTool: AssistantToolExecutor; maxToolCalls?: number; requiredToolName?: string; requiredToolSequence?: string[] },
   model: string,
 ): Promise<TextGenerationResult> {
   if (!request.tools.length) return generateGroqText(request, model);
@@ -236,6 +236,9 @@ async function generateGroqTextWithTools(
     throw new ModelProviderError('The selected tool is not available for this request.', 400);
   }
   const executionState = request.executionState || createToolExecutionState('untracked');
+  const requiredToolNames = [...new Set([...(request.requiredToolSequence || []), ...(request.requiredToolName ? [request.requiredToolName] : [])])];
+  if (requiredToolNames.some(name => !request.tools.some(tool => tool.name === name))) throw new ModelProviderError('A required project tool is not available for this request.', 400);
+  const nextRequiredToolName = () => requiredToolNames.find(name => !executionState.toolResults.some(result => result.tool_name === name && result.success));
   const messages: GroqChatMessage[] = groqMessages(request.messages);
   const system = request.messages.filter(message => message.role === 'system' || message.role === 'developer').map(message => message.content).join('\\n\\n');
   if (system && !messages.some(message => message.role === 'system')) messages.unshift({ role: 'system', content: system });
@@ -261,7 +264,7 @@ async function generateGroqTextWithTools(
     const response = await groqChatCompletion(model, messages, {
       maxOutputTokens, temperature, reasoning: request.reasoning,
       tools: request.tools,
-      requiredToolName: request.requiredToolName && toolCalls.length === 0 ? request.requiredToolName : undefined,
+      requiredToolName: nextRequiredToolName(),
     }, request.signal);
     if (response.usage) {
       usageReported = true;
@@ -304,7 +307,8 @@ async function generateGroqTextWithTools(
     }
     await persist('tool_turn_recovered');
   }
-  if (request.requiredToolName && !executionState.toolResults.some(result => result.tool_name === request.requiredToolName && result.success)) {
+  const missingRequiredTool = requiredToolNames.find(name => !executionState.toolResults.some(result => result.tool_name === name && result.success));
+  if (missingRequiredTool) {
     throw new ModelProviderError('The selected tool was not called successfully. Retry or choose another approved tool.', 502);
   }
   if (!finalText && executionState.toolResults.length) {
@@ -345,6 +349,9 @@ export async function generateTextWithTools(
   const client = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim() || '', httpOptions: { timeout: 30_000 } });
   const system = request.messages.filter(message => message.role === 'system' || message.role === 'developer').map(message => message.content).join('\n\n');
   const executionState = request.executionState || createToolExecutionState('untracked');
+  const requiredToolNames = [...new Set([...(request.requiredToolSequence || []), ...(request.requiredToolName ? [request.requiredToolName] : [])])];
+  if (requiredToolNames.some(name => !request.tools.some(tool => tool.name === name))) throw new ModelProviderError('A required project tool is not available for this request.', 400);
+  const nextRequiredToolName = () => requiredToolNames.find(name => !executionState.toolResults.some(result => result.tool_name === name && result.success));
   const contents: Content[] = Array.isArray(executionState.conversation)
     ? executionState.conversation as Content[]
     : providerContents(request.messages, request.images);
@@ -444,7 +451,7 @@ export async function generateTextWithTools(
           ...(request.signal ? { abortSignal: request.signal } : {}),
           ...(system ? { systemInstruction: system } : {}),
           tools: [{ functionDeclarations: definitions }],
-          ...(request.requiredToolName && callsMade === 0 ? { toolConfig: { functionCallingConfig: { mode: FunctionCallingConfigMode.ANY, allowedFunctionNames: [request.requiredToolName] } } } : {}),
+          ...(nextRequiredToolName() ? { toolConfig: { functionCallingConfig: { mode: FunctionCallingConfigMode.ANY, allowedFunctionNames: [nextRequiredToolName()!] } } } : {}),
         },
       }), request.signal);
     } catch (providerError) {
@@ -532,7 +539,8 @@ export async function generateTextWithTools(
     await recoverPendingToolCalls();
   }
 
-  if (request.requiredToolName && !executionState.toolResults.some(result => result.tool_name === request.requiredToolName && result.success)) {
+  const missingRequiredTool = requiredToolNames.find(name => !executionState.toolResults.some(result => result.tool_name === name && result.success));
+  if (missingRequiredTool) {
     throw new ModelProviderError('The selected tool was not called. Please retry or choose another approved tool.', 502);
   }
 
