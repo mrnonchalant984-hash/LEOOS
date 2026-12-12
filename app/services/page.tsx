@@ -100,7 +100,7 @@ const capabilities = [
   },
 ];
 
-const steps = [
+const steps: Array<[string, string, string]> = [
   ['1', 'Describe your idea', 'Tell Bram what you want to make and who it is for.'],
   ['2', 'Shape the first version', 'Work through the plan and create the parts your project needs.'],
   ['3', 'Review and improve', 'Open the project, check the available preview and make changes.'],
