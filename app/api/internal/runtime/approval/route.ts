@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
   if (body.mode === 'request') {
     const hostname = typeof body.hostname === 'string' ? body.hostname.toLowerCase() : '';
     const targetUrl = typeof body.url === 'string' ? body.url : '';
-    if (!/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/.test(hostname) ||
+    if (!/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/.test(hostname) ||
         hostname === 'localhost' || hostname.endsWith('.local') || hostname.endsWith('.internal') ||
         targetUrl.length > 2048 || !/^https:\/\//i.test(targetUrl)) {
       return NextResponse.json({ error: 'Invalid public navigation approval request.' }, { status: 400 });
