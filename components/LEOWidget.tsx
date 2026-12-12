@@ -202,10 +202,17 @@ function fenceUnwrappedSourceCode(content: string) {
     return '\n\n```tsx\n' + segment.trim() + '\n```\n\n';
   }).join('');
 }
+function extractPlainText(node: ReactNode): string {
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(extractPlainText).join("");
+  if (isValidElement<{ children?: ReactNode }>(node)) return extractPlainText(node.props.children);
+  return "";
+}
+
 function MarkdownCodeBlock({ children, onOpenPreview, onSaveCode }: { children: ReactNode; onOpenPreview?: (code: string) => void; onSaveCode?: (code: string) => void }) {
-  const code = isValidElement<{ children?: ReactNode }>(children)
-    ? String(children.props.children ?? "")
-    : typeof children === "string" ? children : "";
+  // rehype-highlight wraps tokens in nested React elements; never stringify those
+  // elements because that produces "[object Object]" instead of source text.
+  const code = extractPlainText(children);
   return <details className="group relative my-3 min-w-0 max-w-full overflow-hidden rounded-xl border border-white/10 bg-[#09090d]">
     <summary className="cursor-pointer select-none px-4 py-3 pr-24 text-xs font-medium text-zinc-300">Source code <span className="ml-2 text-[10px] text-zinc-600">TSX</span></summary>
     <div className="relative border-t border-white/10">
@@ -312,7 +319,7 @@ function BramMarkdown({ content, onOpenPreview, onSaveCode }: { content: string;
         table: ({ children }) => <div className="overflow-x-auto w-full my-4 rounded-xl border border-white/10"><table className="min-w-[600px] w-full border-collapse text-left text-sm">{children}</table></div>,
         th: ({ children }) => <th className="bg-white/5 px-3 py-2.5 border-b border-white/10 font-semibold">{children}</th>,
         td: ({ children }) => <td className="px-3 py-2.5 border-b border-white/10 align-top">{children}</td>,
-        pre: ({ children }) => <MarkdownCodeBlock onOpenPreview={onOpenPreview}>{children}</MarkdownCodeBlock>,
+        pre: ({ children }) => <MarkdownCodeBlock onOpenPreview={onOpenPreview} onSaveCode={onSaveCode}>{children}</MarkdownCodeBlock>,
         code: ({ children, className }) => <code className={className || "rounded bg-white/10 px-1.5 py-0.5 text-violet-200"}>{children}</code>,
         hr: () => <hr className="my-4 border-white/10" />,
       }}>
