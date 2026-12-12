@@ -483,6 +483,7 @@ export async function POST(req: NextRequest) {
       (isExplicitBuildIntent(message) || shortBuildContinuation) && !explicitImageIntent) ||
       explicitDeploymentIntent || affirmativeBuildContinuation || projectSaveFollowUp));
     const buildMode = Boolean(ctx && explicitBuildIntent && !customAgent);
+    const reviewRequest = Boolean(ctx && !customAgent && /\\b(?:code review|review (?:my |the )?(?:project|code|workspace|repository)|audit (?:my |the )?(?:project|code|workspace|repository)|security review)\\b/i.test(message));
     const workspaceMutationIntent = !customAgent && isWorkspaceMutationIntent(message);
     const hasActiveProject = typeof activeProjectId === 'string' && PROJECT_ID_RE.test(activeProjectId);
     // Preview requests are operational workspace actions even when the user says
@@ -495,7 +496,7 @@ export async function POST(req: NextRequest) {
     // Register workspace capabilities for the lifetime of an active project and
     // on build/edit requests, independently of whether this turn is a follow-up.
     const workspaceToolsRequested = Boolean(ctx && !customAgent &&
-      (hasActiveProject || requestedWorkMode === true || workspaceMutationIntent || buildMode));
+      (hasActiveProject || requestedWorkMode === true || workspaceMutationIntent || buildMode || reviewRequest));
     // An explicit build request authorizes routine project creation and source persistence.
     // Keep deployment and irreversible external actions separately gated.
     // New web projects are created and bound atomically by save_project_files; no intake-only detour.
@@ -1046,6 +1047,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           allowBuildActions: buildMode,
           allowProjectSave: Boolean(projectSaveFollowUp || (buildMode && requestedProjectType === 'game' && !project_id)),
           allowProjectExecution: buildMode || repairRequest,
+          allowProjectReview: reviewRequest || buildMode || repairRequest,
           allowEngineeringWorkflowUpdates: buildMode || repairRequest,
           registerWorkspaceTools: true,
           allowWorkspaceReads: workspaceToolsRequested && hasActiveProject,
