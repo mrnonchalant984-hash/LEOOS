@@ -27,7 +27,7 @@ function setupCommand(runtime) {
     case "python":
       return "python3 -m venv .venv && if [ -f requirements.txt ]; then .venv/bin/pip install --disable-pip-version-check --no-cache-dir -r requirements.txt; elif [ -f pyproject.toml ]; then .venv/bin/pip install --disable-pip-version-check --no-cache-dir .; fi";
     case "php":
-      return "composer install --no-interaction --no-scripts --no-plugins && php artisan package:discover --ansi";
+      return "composer install --no-interaction --no-scripts --no-plugins && if [ -f artisan ]; then php artisan package:discover --ansi; fi";
     case "java":
       return "if [ -f pom.xml ]; then mvn -B -DskipTests package; elif [ -x ./gradlew ]; then ./gradlew --no-daemon build -x test; else gradle --no-daemon build -x test; fi";
     case "dotnet":
@@ -47,7 +47,7 @@ function serverCommand(runtime) {
     case "php":
       return "exec php artisan serve --host=0.0.0.0 --port=8080";
     case "java":
-      return "if [ -f pom.xml ]; then exec java -jar target/*.jar --server.port=8080; else exec java -jar build/libs/*.jar --server.port=8080; fi";
+      return "if [ -f pom.xml ]; then JAR=$(find target -maxdepth 1 -type f -name '*.jar' ! -name '*-sources.jar' ! -name '*.original' | head -n 1); else JAR=$(find build/libs -maxdepth 1 -type f -name '*.jar' ! -name '*-sources.jar' ! -name '*.original' | head -n 1); fi; test -n \"$JAR\"; exec java -jar \"$JAR\" --server.port=8080";
     case "dotnet":
       return "exec dotnet run --no-build --urls http://0.0.0.0:8080";
     case "go":
@@ -140,16 +140,17 @@ export class ProjectPreview extends DurableObject {
     }
     const container = this.ctx.container;
     if (container?.running) await container.destroy("Project preview source updated");
-    await this.ctx.storage.put({
-      runtime: body.runtime,
-      revision: body.revision,
-      source_key: body.source_key,
-      preview_token: body.preview_token,
-      project_root: "",
-      status: "installing",
-      error_code: null,
-      ready_checks: 0,
-    });
+    await Promise.all([
+      this.ctx.storage.put("runtime", body.runtime),
+      this.ctx.storage.put("revision", body.revision),
+      this.ctx.storage.put("source_key", body.source_key),
+      this.ctx.storage.put("preview_token", body.preview_token),
+      this.ctx.storage.put("project_root", ""),
+      this.ctx.storage.put("status", "installing"),
+      this.ctx.storage.put("error_code", null),
+      this.ctx.storage.put("ready_checks", 0),
+      this.ctx.storage.put("snapshot_id", null),
+    ]);
     try {
       await this.startFreshFromArchive();
       return json({ status: "installing", revision: body.revision }, 202);
@@ -189,8 +190,9 @@ export class ProjectPreview extends DurableObject {
   }
 
   async startFreshFromArchive() {
-    const state = await this.ctx.storage.get(["runtime", "source_key", "revision"]);
-    const source = await this.env.PROJECT_SOURCES.get(state.source_key);
+    const runtime = await this.ctx.storage.get("runtime");
+    const sourceKey = await this.ctx.storage.get("source_key");
+    const source = await this.env.PROJECT_SOURCES.get(sourceKey);
     if (!source?.body) throw new Error("The saved project source archive is unavailable.");
     await this.startContainer(state.runtime);
     const container = this.ctx.container;
@@ -199,7 +201,7 @@ export class ProjectPreview extends DurableObject {
     await source.body.pipeTo(unpack.stdin);
     const extracted = await unpack.output();
     if (extracted.exitCode !== 0) throw new Error("Project source archive failed path and size validation.");
-    const command = "set +e; " + setupCommand(state.runtime) +
+    const command = "set +e; " + setupCommand(runtime) +
       "; code=$?; printf '%s' \"$code\" > /tmp/braverton-setup.exit; exit \"$code\"";
     await container.exec(["bash", "-lc", command], { cwd: "/workspace" });
     await this.ctx.storage.put("status", "installing");
@@ -230,8 +232,8 @@ export class ProjectPreview extends DurableObject {
   }
 
   async launchServer() {
-    const state = await this.ctx.storage.get(["runtime"]);
-    const command = serverCommand(state.runtime);
+    const runtime = await this.ctx.storage.get("runtime");
+    const command = serverCommand(runtime);
     const launch = "nohup bash -lc " + shellQuote(command) + " > /tmp/braverton-preview.log 2>&1 </dev/null & echo $! > /tmp/braverton-app.pid";
     await this.ctx.container.exec(["bash", "-lc", launch], { cwd: "/workspace" });
     await this.ctx.storage.put("status", "starting");
@@ -291,15 +293,18 @@ export class ProjectPreview extends DurableObject {
   }
 
   async ensureServer() {
-    const state = await this.ctx.storage.get(["runtime", "snapshot_id", "status", "source_key"]);
+    const runtime = await this.ctx.storage.get("runtime");
+    const snapshotId = await this.ctx.storage.get("snapshot_id");
+    const status = await this.ctx.storage.get("status");
     const container = this.ctx.container;
     if (container.running) {
       await container.setInactivityTimeout(INACTIVITY_TIMEOUT_MS);
       return;
     }
-    if (state.snapshot_id) {
+    if (status === "failed" || status === "stopped") return;
+    if (snapshotId) {
       try {
-        await this.startContainer(state.runtime, state.snapshot_id);
+        await this.startContainer(runtime, snapshotId);
         await this.launchServer();
         return;
       } catch {
@@ -312,15 +317,19 @@ export class ProjectPreview extends DurableObject {
   async status() {
     await this.ensureServer();
     const ready = this.ctx.container.running && await this.isReady();
-    const state = await this.ctx.storage.get(["runtime", "revision", "status", "error_code", "error_detail", "preview_token"]);
-    if (ready && state.status !== "ready") await this.ctx.storage.put("status", "ready");
-    const latest = await this.ctx.storage.get(["status", "error_code", "error_detail"]);
+    const runtime = await this.ctx.storage.get("runtime");
+    const revision = await this.ctx.storage.get("revision");
+    const currentStatus = await this.ctx.storage.get("status");
+    if (ready && currentStatus !== "ready") await this.ctx.storage.put("status", "ready");
+    const latestStatus = await this.ctx.storage.get("status");
+    const errorCode = await this.ctx.storage.get("error_code");
+    const errorDetail = await this.ctx.storage.get("error_detail");
     return json({
-      status: latest.status || "starting",
-      runtime: state.runtime,
-      revision: state.revision,
-      error_code: latest.error_code || null,
-      error_detail: typeof latest.error_detail === "string" ? latest.error_detail.slice(0, 3000) : null,
+      status: latestStatus || "starting",
+      runtime,
+      revision,
+      error_code: errorCode || null,
+      error_detail: typeof errorDetail === "string" ? errorDetail.slice(0, 3000) : null,
     });
   }
 
