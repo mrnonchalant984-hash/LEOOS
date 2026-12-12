@@ -62,7 +62,7 @@ function compactHistoricalMessage(role: 'user' | 'assistant', content: string) {
       }
     }
   }
-  const maxChars = role === 'assistant' ? 4_000 : 3_000;
+  const maxChars = role === 'assistant' ? 3_000 : 8_000;
   if (value.length <= maxChars) return value;
   return value.slice(0, maxChars) + '\n\n[Earlier message shortened to keep the current request responsive.]';
 }
