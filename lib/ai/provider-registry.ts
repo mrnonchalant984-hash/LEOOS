@@ -3,6 +3,7 @@ import { ModelProviderError, isProviderConfigured, recordModelHealth, resolveMod
 import { FunctionCallingConfigMode, type Content, type Part } from '@google/genai';
 import { retryProviderRequest, retryStreamBeforeFirstChunk } from './provider-retry.ts';
 import { createToolExecutionState, consumeProviderCall, executeToolOnce, type PendingToolCall, type ToolExecutionState } from './tool-execution-state.ts';
+import { createToolExecutionBatches, isParallelSafeTool } from './tool-execution-batch.ts';
 
 export { getDefaultTextModel, getModelProviderStatus, ModelProviderError, resolveModel } from './model-catalog.ts';
 export type { ModelMessage, ModelProvider } from './model-catalog.ts';
@@ -283,17 +284,23 @@ async function generateGroqTextWithTools(
         if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) args = parsed;
       } catch { /* Invalid JSON becomes an empty object and is rejected by tool validation. */ }
       const name = call.function?.name || '';
-      return { id: call.id, name, args, retrySafe: name === 'web_research' || /(?:^|_)(?:get|list|read|search|inspect|fetch|check|lookup|find|view|load|query|compare)(?:_|$)/i.test(name), status: 'pending' as const };
+      return { id: call.id, name, args, retrySafe: isParallelSafeTool(name), status: 'pending' as const };
     });
     await persist('tool_calls_received');
-    for (const pending of [...executionState.pendingToolCalls]) {
-      pending.status = 'running';
-      await persist('tool_running');
-      const result = await executeProviderTool(pending.name, pending.args, request.tools, request.executeTool, request.signal, executionState, maxCalls);
-      toolCalls.push({ name: pending.name, success: !result.isError });
-      messages.push({ role: 'tool', tool_call_id: pending.id || '', content: result.text.slice(0, 12_000) });
-      executionState.pendingToolCalls.shift();
-      await persist('tool_result_saved');
+    for (const batch of createToolExecutionBatches([...executionState.pendingToolCalls], 3)) {
+      for (const pending of batch) pending.status = 'running';
+      await persist(batch.length > 1 ? 'parallel_tools_running' : 'tool_running');
+      const results = await Promise.all(batch.map(pending =>
+        executeProviderTool(pending.name, pending.args, request.tools, request.executeTool, request.signal, executionState, maxCalls),
+      ));
+      for (let index = 0; index < batch.length; index += 1) {
+        const pending = batch[index];
+        const result = results[index];
+        toolCalls.push({ name: pending.name, success: !result.isError });
+        messages.push({ role: 'tool', tool_call_id: pending.id || '', content: result.text.slice(0, 12_000) });
+        executionState.pendingToolCalls.shift();
+      }
+      await persist(batch.length > 1 ? 'parallel_tool_results_saved' : 'tool_result_saved');
     }
     await persist('tool_turn_recovered');
   }
@@ -376,25 +383,35 @@ export async function generateTextWithTools(
     if (!executionState.pendingToolCalls.length) return;
     const resultParts = executionState.pendingResultParts as Part[];
     while (executionState.pendingToolCalls.length) {
-      const pending = executionState.pendingToolCalls[0];
-      const wasRunning = pending.status === 'running';
-      let result: { text: string; isError?: boolean };
-      if (wasRunning && !pending.retrySafe) {
-        executionState.toolCallCount += 1;
-        result = { text: 'This operation was interrupted after it started. Bram did not repeat it because it may already have completed. Check the operation status before requesting another attempt.', isError: true };
-        executionState.toolResults.push({ tool_name: pending.name, success: false, result: result.text });
-      } else {
+      const batch = createToolExecutionBatches([...executionState.pendingToolCalls], 3)[0];
+      const recovered = await Promise.all(batch.map(async pending => {
+        const wasRunning = pending.status === 'running';
+        if (wasRunning && !pending.retrySafe) {
+          executionState.toolCallCount += 1;
+          const interrupted = { text: 'This operation was interrupted after it started. Bram did not repeat it because it may already have completed. Check the operation status before requesting another attempt.', isError: true };
+          executionState.toolResults.push({ tool_name: pending.name, success: false, result: interrupted.text });
+          return interrupted;
+        }
         pending.status = 'running';
-        await persistCheckpoint('tool_running');
-        result = await executeProviderTool(pending.name, pending.args, request.tools, request.executeTool, request.signal, executionState, maxCalls);
+        return null;
+      }));
+      if (recovered.some(result => result === null)) {
+        await persistCheckpoint(batch.length > 1 ? 'parallel_tools_running' : 'tool_running');
       }
-      if (result.isError) toolErrors += 1;
-      callsMade += 1;
-      toolCalls.push({ name: pending.name, success: !result.isError });
-      resultParts.push(functionResponse(pending, result));
-      executionState.pendingToolCalls.shift();
+      const results = await Promise.all(batch.map((pending, index) =>
+        Promise.resolve(recovered[index] || executeProviderTool(pending.name, pending.args, request.tools, request.executeTool, request.signal, executionState, maxCalls)),
+      ));
+      for (let index = 0; index < batch.length; index += 1) {
+        const pending = batch[index];
+        const result = results[index];
+        if (result.isError) toolErrors += 1;
+        callsMade += 1;
+        toolCalls.push({ name: pending.name, success: !result.isError });
+        resultParts.push(functionResponse(pending, result));
+        executionState.pendingToolCalls.shift();
+      }
       executionState.pendingResultParts = resultParts;
-      await persistCheckpoint('tool_result_saved');
+      await persistCheckpoint(batch.length > 1 ? 'parallel_tool_results_saved' : 'tool_result_saved');
     }
     contents.push({ role: 'user', parts: resultParts });
     executionState.pendingResultParts = [];
@@ -491,7 +508,7 @@ export async function generateTextWithTools(
       name: call.name || '',
       args: toolArguments(call.args) || {},
       ...(call.id ? { id: call.id } : {}),
-      retrySafe: (call.name || '') === 'web_research' || /(?:^|_)(?:get|list|read|search|inspect|fetch|check|lookup|find|view|load|query|compare)(?:_|$)/i.test(call.name || ''),
+      retrySafe: isParallelSafeTool(call.name || ''),
       status: 'pending' as const,
     }));
     executionState.pendingResultParts = [];
