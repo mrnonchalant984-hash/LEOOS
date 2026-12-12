@@ -20,6 +20,7 @@ test('homepage accepts large project briefs and uses plain-language product copy
   assert.match(landing, /maxLength=\{80000\}/);
   assert.match(landing, /large project briefs welcome/);
   assert.match(landing, /Your AI building partner/);
+  assert.doesNotMatch(landing, /5,000\+ builders/);
   assert.doesNotMatch(landing, /Interactive approval and resume are not available yet/);
   assert.match(landing, /sessionStorage\.setItem\("braverton:initial-prompt"/);
   assert.match(landing, /promptHandoffError/);
