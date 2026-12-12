@@ -1135,7 +1135,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         });
         if (!response.ok) {
           const failure = await response.json().catch(() => ({}));
-          throw new Error(failure.error || "Bram streaming is unavailable.");
+          throw new Error(failure.error || "Bram could not complete the response. Your message is still here; try again in this conversation.");
         }
         if (!response.body) throw new Error("The streaming response was empty.");
         const reader = response.body.getReader();
@@ -1318,7 +1318,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
               }));
             } catch { /* The user can still reconnect and retry manually. */ }
           }
-          throw new Error(d.error || "Bram is unavailable");
+          throw new Error(d.error || "Bram could not respond just now. Your message remains in this conversation; try again shortly.");
         }
         try { sessionStorage.removeItem(retryStorageKey); } catch { /* Ignore unavailable session storage. */ }
         const citations = Array.isArray(d.citations) ? d.citations.filter((item: unknown): item is ChatCitation => {
@@ -2382,7 +2382,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           <div className="flex min-w-0 shrink items-center gap-1">
             <label className="sr-only" htmlFor="leo-model-select">Bram model</label>
             <select id="leo-model-select" value={selectedModel} onChange={(event) => setSelectedModel(event.target.value)} disabled={!modelOptions.some((item) => item.configured)} title={modelLoadError || (!modelOptions.some((item) => item.configured) ? "No configured text model is available." : "Choose the model for this message")} className="min-w-0 max-w-[60px] shrink rounded-lg border border-white/10 bg-white/[.04] px-1 py-2.5 text-[10px] text-zinc-300 outline-none focus:border-[var(--gold)] disabled:opacity-50 sm:max-w-[150px] sm:px-2">
-              {modelOptions.some((item) => item.configured) ? <option value="auto">Auto</option> : <option value="unavailable">Unavailable</option>}
+              {modelOptions.some((item) => item.configured) ? <option value="auto">Auto</option> : <option value="unavailable">No AI model connected</option>}
               {modelOptions.filter((item) => item.configured).map((item) => <option key={item.id} value={item.id}>{item.name} · {item.model}</option>)}
             </select>
             <label className="inline-flex h-9 items-center gap-1 rounded-lg border border-white/10 px-1.5 text-[10px] text-zinc-400 sm:px-2">
@@ -2458,7 +2458,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       const t = await token();
       const r = await fetch("/api/generate-video?duration=5", { headers: { ...(t ? { Authorization: `Bearer ${t}` } : {}) }, cache: "no-store" });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok || d.available !== true) throw new Error(d.error || "Video generation is unavailable.");
+      if (!r.ok || d.available !== true) throw new Error(d.error || "Braverton could not confirm video availability. Check your plan and video service setup; no credits were charged.");
       setVideoConfirmPrompt(prompt);
       setVideoDuration(8);
       setVideoAspectRatio("landscape");
@@ -2466,7 +2466,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       setVideoCreditsAvailable(Number.isSafeInteger(d.platform_credits_available) ? d.platform_credits_available : 0);
       setVideoStatus("");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Video generation is unavailable.");
+      setError(e instanceof Error ? e.message : "Braverton could not check video options. Check your plan and try again.");
     }
   }
   async function generateVideo() {
