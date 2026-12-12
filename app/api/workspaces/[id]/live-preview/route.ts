@@ -26,14 +26,15 @@ function previewTokenFromUrl(value: string, projectId: string) {
   } catch { return null; }
 }
 
-function workerHeaders(config: ReturnType<typeof getCloudflareLivePreviewConfig>, projectId: string, runtimeId: LivePreviewRuntime, revision: number, token: string) {
+function workerHeaders(config: ReturnType<typeof getCloudflareLivePreviewConfig>, method: 'POST' | 'GET' | 'DELETE', projectId: string, runtimeId: LivePreviewRuntime, revision: number, token: string, bodyHash: string) {
   const timestamp = String(Math.floor(Date.now() / 1000));
   return {
     'x-braverton-runtime': runtimeId,
     'x-braverton-revision': String(revision),
     'x-braverton-preview-token': token,
     'x-braverton-timestamp': timestamp,
-    'x-braverton-signature': signLivePreviewRequest(config.secret, projectId, runtimeId, revision, token, timestamp),
+    'x-braverton-body-sha256': bodyHash,
+    'x-braverton-signature': signLivePreviewRequest(config.secret, method, projectId, runtimeId, revision, token, timestamp, bodyHash),
   };
 }
 
@@ -89,7 +90,8 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
     }, { onConflict: 'project_id' });
     if (saveError) return NextResponse.json({ error: 'Live preview state could not be saved.' }, { status: 503 });
 
-    const headers = workerHeaders(config, id, sanitized.runtime, revision, token);
+    const bodyHash = createHash('sha256').update(sanitized.archive).digest('hex');
+    const headers = workerHeaders(config, 'POST', id, sanitized.runtime, revision, token, bodyHash);
     const response = await fetch(config.workerUrl + '/control/projects/' + id, {
       method: 'POST', headers: { ...headers, 'Content-Type': 'application/zip' },
       body: new Uint8Array(sanitized.archive), signal: AbortSignal.timeout(45_000), cache: 'no-store',
@@ -134,7 +136,8 @@ export async function GET(req: NextRequest, { params }: RouteContext) {
   let errorCode = data.error_code;
   if (config.enabled && token && LIVE_RUNTIMES.has(String(data.runtime))) {
     const runtimeId = data.runtime as LivePreviewRuntime;
-    const headers = workerHeaders(config, id, runtimeId, Number(data.revision), token);
+    const bodyHash = createHash('sha256').update('').digest('hex');
+    const headers = workerHeaders(config, 'GET', id, runtimeId, Number(data.revision), token, bodyHash);
     try {
       const response = await fetch(config.workerUrl + '/control/projects/' + id, {
         method: 'GET', headers, signal: AbortSignal.timeout(12_000), cache: 'no-store',
@@ -171,7 +174,8 @@ export async function DELETE(req: NextRequest, { params }: RouteContext) {
     return NextResponse.json({ error: 'Live preview control is not configured.' }, { status: 503 });
   }
   const runtimeId = data.runtime as LivePreviewRuntime;
-  const headers = workerHeaders(config, id, runtimeId, Number(data.revision), token);
+  const bodyHash = createHash('sha256').update('').digest('hex');
+  const headers = workerHeaders(config, 'DELETE', id, runtimeId, Number(data.revision), token, bodyHash);
   const response = await fetch(config.workerUrl + '/control/projects/' + id, {
     method: 'DELETE', headers, signal: AbortSignal.timeout(12_000), cache: 'no-store',
   });
