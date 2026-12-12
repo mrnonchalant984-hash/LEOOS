@@ -1,6 +1,6 @@
 import { createPublicMetadata } from '@/lib/seo';
 import Link from 'next/link';
-import { ArrowRight, AudioLines, Bot, Eye, Image, Layers3, Link2, MonitorPlay, Rocket, Search, ShieldCheck, Workflow } from 'lucide-react';
+import { ArrowRight, Mic, Bot, Eye, Image, Layers, Link2, MonitorCheck, Rocket, Search, ShieldCheck, Workflow } from 'lucide-react';
 
 export const metadata = createPublicMetadata({
   title: 'What you can do with Braverton',
@@ -80,7 +80,7 @@ const capabilities = [
     benefit: 'Choose a more natural way to work through an idea.',
     href: '/app',
     action: 'Open Bram',
-    icon: AudioLines,
+    icon: Mic,
   },
   {
     title: 'Keep projects organised',
