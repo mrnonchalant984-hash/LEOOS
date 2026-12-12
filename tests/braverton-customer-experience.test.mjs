@@ -42,6 +42,15 @@ test('customer integration errors explain real setup blockers instead of claimin
   assert.match(integrations, /available GitHub sign-in option/);
 });
 
+test('unsupported payment and messaging providers are not advertised as coming soon', async () => {
+  const status = await read('components/IntegrationStatusCenter.tsx');
+  const registry = await read('lib/integration-status.ts');
+  assert.match(status, /not_supported: 'Not supported'/);
+  assert.doesNotMatch(status, /coming_soon|Coming soon/);
+  assert.match(registry, /state: 'not_supported'/);
+  assert.match(registry, /not supported in the current Braverton release/);
+});
+
 test('MCP connection errors identify setup blockers without false coming-soon claims', async () => {
   const manager = await read('components/McpConnectionManager.tsx');
   assert.doesNotMatch(manager, /This connection is coming soon/);
