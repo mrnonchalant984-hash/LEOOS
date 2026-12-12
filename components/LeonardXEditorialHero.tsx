@@ -42,7 +42,11 @@ export default function LeonardXEditorialHero() {
   function startBuilding(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const value = prompt.trim();
-    window.location.assign(value ? `/app?prompt=${encodeURIComponent(value)}` : "/app");
+    if (value) {
+      try { window.sessionStorage.setItem("braverton:initial-prompt", value); }
+      catch { /* Keep the workspace reachable if browser storage is disabled. */ }
+    }
+    window.location.assign("/app");
   }
   return (
     <>
