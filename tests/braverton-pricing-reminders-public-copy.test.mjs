@@ -59,14 +59,14 @@ test('integration and status pages hide setup diagnostics from non-admin visitor
     read('../app/plugins/page.tsx'),
   ]);
   assert.match(integrations, /showTechnicalDetails/);
-  assert.match(connections, /This connection is coming soon\. Contact support to enable it\./);
+  assert.match(connections, /not configured for connections in the current environment/);
   assert.match(connections, /showTechnicalDetails \?/);
   assert.doesNotMatch(connections, /Disconnecting removes LeonardX/);
   assert.match(oauth, /showTechnicalDetails \?/);
   assert.match(github, /showTechnicalDetails \?/);
   assert.match(mcp, /mcpErrorMessage/);
   assert.match(status, /Service status is monitored by Braverton operations/);
-  assert.match(plugins, /plugin registry is temporarily unavailable/);
+  assert.match(plugins, /Plugin listings could not be loaded/);
 });
 
 test('visible product copy uses Braverton and Bram while preserving internal identifiers', async () => {
