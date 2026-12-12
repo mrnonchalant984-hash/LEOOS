@@ -1085,7 +1085,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       const repositoryIntent = /\b(github|git\s?hub|repository|repo)\b/i.test(next);
       const teamCreationIntent = /\b(?:create|build|assemble|form|put together|set up)\b.{0,100}\b(?:team|group|crew|squad|specialists|bots|agents|teammates|workforce)\b|\b(?:i need|i want|give me)\b.{0,80}\b(?:a team|a group|specialists|multiple agents|bots working together)\b/i.test(next);
       const mentionsWholeWorkforce = /(?:@team\b|\b(?:the whole team|whole team|everyone|all (?:the )?(?:specialists|agents|teammates)|the entire team)\b)/i.test(next);
-      const buildIntent = /\b(?:build|create|make|develop|generate|implement)\b.{0,100}\b(?:website|web\\s?app|web\\s?site|app|application|site|platform|dashboard|game|landing\\s?page|online\\s?store|marketplace)\b/i.test(next);
+      const buildIntent = /\b(?:build|create|make|develop|generate|implement)\b.{0,100}\b(?:website|web\s?app|web\s?site|app|application|site|platform|dashboard|game|landing\s?page|online\s?store|marketplace)\b/i.test(next);
       const activeWorkforce = [...messages].reverse().find(item => item.workforceCard)?.workforceCard;
         const mentionMatch = next.match(/(?:^|\s)@([a-z0-9_-]+)/i);
         const mentionText = mentionMatch?.[1] || '';
