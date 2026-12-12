@@ -3,7 +3,7 @@ export type BramHistoryTurn = { role: 'user' | 'assistant'; content: string };
 export const MAX_BRAM_MESSAGE_CHARS = 80_000;
 export const MAX_BRAM_HISTORY_CONTEXT_CHARS = 24_000;
 const RECENT_TURNS = 8;
-const SUMMARY_TURNS = 16;
+const SUMMARY_TURNS = 32;
 
 function normalizeTurn(turn: BramHistoryTurn): BramHistoryTurn | null {
   if ((turn.role !== 'user' && turn.role !== 'assistant') || typeof turn.content !== 'string') return null;
@@ -42,7 +42,17 @@ export function buildBramConversationContext(
 
   const history = rawHistory.map(normalizeTurn).filter((turn): turn is BramHistoryTurn => Boolean(turn));
   const recent = history.slice(-RECENT_TURNS);
-  const older = history.slice(0, Math.max(0, history.length - RECENT_TURNS)).slice(-SUMMARY_TURNS);
+  const olderHistory = history.slice(0, Math.max(0, history.length - RECENT_TURNS));
+  const priority = olderHistory.map((turn, index) => ({ turn, index })).filter(({ turn, index }) =>
+    index < 2 || index >= olderHistory.length - 12 ||
+    (turn.role === 'user' && /\\b(must|must not|required|requirement|important|never|always|goal|objective|definition of done|acceptance|project brief|build specification)\\b/i.test(turn.content)),
+  );
+  const selected = priority.length <= SUMMARY_TURNS
+    ? priority
+    : [...priority.slice(0, 2), ...priority.slice(-(SUMMARY_TURNS - 2))];
+  const older = [...new Map(selected.map(item => [item.index, item])).values()]
+    .sort((left, right) => left.index - right.index)
+    .map(item => item.turn);
   const perTurnBudget = Math.max(240, Math.floor(MAX_BRAM_HISTORY_CONTEXT_CHARS / Math.max(1, older.length)));
   const summaryParts = older.map((turn, index) => {
     const label = turn.role === 'user' ? 'Earlier user requirement' : 'Earlier assistant outcome';
