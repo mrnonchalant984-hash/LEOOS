@@ -13,6 +13,8 @@ Bram keeps one conversation, one project workspace and one tool-orchestration la
 
 The coding engine is pinned to the approved API model ID `google/gemini-4-hydrogen`. Do not label Hydrogen as free-tier by assumption: verify the billing and quota terms for the Google project used by Braverton. Keep `GEMINI_API_KEY` or `GOOGLE_API_KEY` server-side.
 
+The external recovery provider is xAI Grok 4.7 (`xai/grok-4.7`), authenticated with the separate server-side `XAI_API_KEY` and called through `https://api.x.ai/v1/chat/completions`. The xAI Chat Completions API supports function calling; Bram uses the same approved tool executor and preserves returned tool-call IDs when sending tool results. xAI usage is billed by token, so this is not represented as a free fallback. Existing Groq models remain optional after xAI Grok.
+
 ## Hydrogen compatibility and execution contract
 
 Hydrogen's documented API model identifier is `gemini-4-hydrogen`. The Google Gemini platform documentation lists GenerateContent and function calling support, a unified 1,048,576-token input/output context limit, and a 65,536-token foreground output segment limit. Braverton keeps its existing bounded output/tool-turn limits to protect request duration and cost.
