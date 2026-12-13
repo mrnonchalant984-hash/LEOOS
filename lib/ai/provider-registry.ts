@@ -180,7 +180,7 @@ async function groqChatCompletion(
           messages,
           max_completion_tokens: options.maxOutputTokens,
           temperature: options.temperature,
-          ...(options.reasoning && (provider === 'xai' || model.startsWith('openai/gpt-oss-')) ? { reasoning_effort: options.reasoning.effort } : {}),
+          ...(options.reasoning && model.startsWith('openai/gpt-oss-') ? { reasoning_effort: options.reasoning.effort } : {}),
           ...(options.tools?.length ? {
             tools: options.tools.map(tool => ({ type: 'function', function: { name: tool.name, description: tool.description, parameters: tool.inputSchema } })),
             tool_choice: options.requiredToolName
@@ -231,9 +231,9 @@ async function generateGroqText(request: TextGenerationRequest, model: string, p
 async function generateGroqTextWithTools(
   request: TextGenerationRequest & { tools: AssistantTool[]; executeTool: AssistantToolExecutor; maxToolCalls?: number; requiredToolName?: string; requiredToolSequence?: string[] },
   model: string,
-  provider: 'groq' | 'xai' = 'groq',
+  provider: 'groq' = 'groq',
 ): Promise<TextGenerationResult> {
-  const providerLabel = provider === 'xai' ? 'xAI Grok' : 'Groq';
+  const providerLabel = 'Groq';
   if (!request.tools.length) return generateGroqText(request, model, provider);
   if (request.images?.length) throw new ModelProviderError(`The selected ${providerLabel} fallback does not support image attachments. Retry with a text-only request.`, 400);
   if (request.webSearch) throw new ModelProviderError(`Live web search is not available on the ${providerLabel} fallback route.`, 400);
