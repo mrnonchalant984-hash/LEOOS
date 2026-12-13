@@ -124,20 +124,20 @@ test('invalid explicit fallback configuration safely uses configured Gemini for 
 test('valid explicit fallback is normalized and requires a configured provider', () => {
   const configured = provider => provider === 'google';
   assert.equal(
-    getSafeFallbackModel('google/gemini-3.8-flash', 'gemini-3.5-flash-lite', false, configured),
+    getSafeFallbackModel('google/gemini-4-hydrogen', 'gemini-3.5-flash-lite', false, configured),
     'google/gemini-3.5-flash-lite',
   );
   assert.equal(
-    getSafeFallbackModel('google/gemini-3.8-flash', 'anthropic/claude-3-5-haiku-latest', false, configured),
+    getSafeFallbackModel('google/gemini-4-hydrogen', 'anthropic/claude-3-5-haiku-latest', false, configured),
     'google/gemini-3.5-flash-lite',
   );
 });
 
 test('Groq fallback remains disabled unless its server key is configured', () => {
   const configured = provider => provider === 'google';
-  assert.equal(getSafeFallbackModel('google/gemini-3.8-flash', 'bad/model', true, configured), 'google/gemini-3.5-flash-lite');
+  assert.equal(getSafeFallbackModel('google/gemini-4-hydrogen', 'bad/model', true, configured), 'google/gemini-3.5-flash-lite');
   assert.equal(getSafeFallbackModel('google/gemini-3.5-flash-lite', 'bad/model', false, configured), undefined);
-  assert.equal(getSafeFallbackModel('google/gemini-3.8-flash', undefined, false, configured), 'google/gemini-3.5-flash-lite');
+  assert.equal(getSafeFallbackModel('google/gemini-4-hydrogen', undefined, false, configured), 'google/gemini-3.5-flash-lite');
 });
 
 test('OpenAI credentials alone do not enable a model provider', () => {
