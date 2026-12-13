@@ -36,7 +36,7 @@ export function getSupportedApiModels(configured = process.env.LEONARDX_API_MODE
     ? ['gemini-3.5-flash-lite']
     : configured.split(',').map(model => model.trim()).filter(Boolean);
   const supported = [...new Set(requested.filter(isApiModel))];
-  return supported.length || !requested.length ? supported : ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
+  return supported.length || !requested.length ? supported : ['gemini-3.5-flash-lite'];
 }
 
 export function getApiModelPricing(model: string, _now = new Date()) {
