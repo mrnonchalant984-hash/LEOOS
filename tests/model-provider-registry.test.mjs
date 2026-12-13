@@ -10,12 +10,12 @@ import {
 import { getExternalModelBuilderAvailability } from '../lib/builders/providers.ts';
 import { generateText, generateTextWithTools } from '../lib/ai/provider-registry.ts';
 
-test('provider registry accepts approved Gemini and Groq fallback models and rejects unknown providers', () => {
+test('provider registry accepts approved Gemini, xAI Grok and Groq models and rejects unknown providers', () => {
   assert.throws(() => resolveModel('google/gemini-3.8-flash'), /approved Gemini|supported model/i);
   assert.throws(() => resolveModel('gemini-3.8-flash'), /approved Gemini|supported model/i);
   assert.deepEqual(resolveModel('gemini-3.5-flash-lite'), { provider: 'google', model: 'gemini-3.5-flash-lite' });
-  assert.throws(() => resolveModel('gemini-3.1-flash-lite'), /free-tier/i);
-  assert.throws(() => resolveModel('gemini-2.5-flash'), /free-tier/i);
+  assert.throws(() => resolveModel('gemini-3.1-flash-lite'), /supported model/i);
+  assert.throws(() => resolveModel('gemini-2.5-flash'), /supported model/i);
   assert.deepEqual(resolveModel('xai/grok-4.7'), { provider: 'xai', model: 'grok-4.7' });
   assert.deepEqual(resolveModel('openai/gpt-oss-120b'), { provider: 'groq', model: 'openai/gpt-oss-120b' });
   assert.deepEqual(resolveModel('qwen/qwen3.8-27b'), { provider: 'groq', model: 'qwen/qwen3.8-27b' });
@@ -26,7 +26,7 @@ test('provider registry accepts approved Gemini and Groq fallback models and rej
   assert.throws(() => resolveModel('gemini-2.0-flash'), /supported model/i);
 });
 
-test('model catalogue lists Gemini primaries followed by the three Groq fallback models', () => {
+test('model catalogue lists Gemini primaries, xAI Grok, and optional Groq fallback models', () => {
   const models = getModelProviderStatus();
   assert.deepEqual(models.map(({ model }) => model), [
     'gemini-3.5-flash-lite',
@@ -39,7 +39,6 @@ test('model catalogue lists Gemini primaries followed by the three Groq fallback
   assert.deepEqual(models.map(({ name }) => name), [
     'Gemini 3.5 Flash-Lite (Free tier)',
     'Gemini 4 Hydrogen (dedicated coding engine)',
-    'Grok 4.7 by xAI (primary external fallback)',
     'Grok 4.7 by xAI (primary external fallback)',
     'Groq GPT-OSS 120B (primary fallback)',
     'Groq Qwen 3.8 27B (secondary fallback)',
@@ -212,6 +211,7 @@ test('central execution registry contains no direct alternative-provider SDK pat
   assert.doesNotMatch(source, /from ['"]openai['"]|from ['"]@anthropic-ai\/sdk['"]|getOpenAI\(|getTextOpenAI\(/);
   assert.doesNotMatch(source, /client\.chat\.completions|client\.responses\.create|client\.messages\.create/);
   assert.match(source, /https:\/\/api\.groq\.com\/openai\/v1\/chat\/completions/);
+  assert.match(source, /https:\/\/api\.x\.ai\/v1\/chat\/completions/);
   assert.match(source, /Only Gemini model execution is enabled/);
   assert.match(source, /thinkingConfig: \{ thinkingLevel: 'HIGH' as const \}/);
   assert.match(source, /Preserve the complete provider turn/);
@@ -270,6 +270,88 @@ test('Groq text adapter sends the exact base model ID to the official API endpoi
     globalThis.fetch = originalFetch;
     if (previousKey === undefined) delete process.env.GROQ_API_KEY;
     else process.env.GROQ_API_KEY = previousKey;
+  }
+});
+
+
+test('xAI Grok text adapter uses the official Chat Completions endpoint and server key', async () => {
+  const previousKey = process.env.XAI_API_KEY;
+  const originalFetch = globalThis.fetch;
+  let capturedUrl = '';
+  let capturedInit;
+  process.env.XAI_API_KEY = 'test-xai-key';
+  globalThis.fetch = async (url, init) => {
+    capturedUrl = String(url);
+    capturedInit = init;
+    return new Response(JSON.stringify({
+      choices: [{ message: { role: 'assistant', content: 'Grok response' } }],
+      usage: { prompt_tokens: 13, completion_tokens: 9 },
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+  try {
+    const result = await generateText({
+      model: 'xai/grok-4.7',
+      messages: [{ role: 'user', content: 'Test the xAI fallback.' }],
+      maxOutputTokens: 512,
+    });
+    assert.equal(capturedUrl, 'https://api.x.ai/v1/chat/completions');
+    assert.equal(capturedInit.headers.Authorization, 'Bearer test-xai-key');
+    const body = JSON.parse(capturedInit.body);
+    assert.equal(body.model, 'grok-4.7');
+    assert.equal(body.max_tokens, 512);
+    assert.equal(result.provider, 'xai');
+    assert.equal(result.model, 'grok-4.7');
+    assert.equal(result.text, 'Grok response');
+    assert.deepEqual(result.usage, { inputTokens: 13, outputTokens: 9, totalTokens: 22 });
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (previousKey === undefined) delete process.env.XAI_API_KEY;
+    else process.env.XAI_API_KEY = previousKey;
+  }
+});
+
+test('xAI Grok tool adapter executes the returned function call and preserves its call ID', async () => {
+  const previousKey = process.env.XAI_API_KEY;
+  const originalFetch = globalThis.fetch;
+  const requestBodies = [];
+  const responses = [
+    {
+      choices: [{ message: { role: 'assistant', content: null, tool_calls: [
+        { id: 'grok_call_1', type: 'function', function: { name: 'lookup_record', arguments: '{"recordId":"r-2"}' } },
+      ] } }],
+      usage: { prompt_tokens: 12, completion_tokens: 5 },
+    },
+    {
+      choices: [{ message: { role: 'assistant', content: 'The record is available.' } }],
+      usage: { prompt_tokens: 15, completion_tokens: 7 },
+    },
+  ];
+  process.env.XAI_API_KEY = 'test-xai-key';
+  globalThis.fetch = async (_url, init) => {
+    requestBodies.push(JSON.parse(init.body));
+    return new Response(JSON.stringify(responses.shift()), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+  try {
+    const result = await generateTextWithTools({
+      model: 'xai/grok-4.7',
+      messages: [{ role: 'user', content: 'Look up record r-2.' }],
+      tools: [{ name: 'lookup_record', description: 'Read a record.', inputSchema: { type: 'object', properties: { recordId: { type: 'string' } }, required: ['recordId'] } }],
+      executeTool: async (name, args) => ({ text: `${name}:${String(args.recordId)}` }),
+      maxToolTurns: 2,
+    });
+    assert.equal(result.provider, 'xai');
+    assert.equal(result.model, 'grok-4.7');
+    assert.equal(result.text, 'The record is available.');
+    assert.deepEqual(result.toolCalls, [{ name: 'lookup_record', success: true }]);
+    assert.equal(requestBodies.length, 2);
+    assert.equal(requestBodies[0].model, 'grok-4.7');
+    assert.equal(requestBodies[0].max_tokens, 1200);
+    assert.ok(requestBodies[0].tools.some(tool => tool.function.name === 'lookup_record'));
+    assert.ok(requestBodies[1].messages.some(message => message.role === 'tool' && message.tool_call_id === 'grok_call_1'));
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (previousKey === undefined) delete process.env.XAI_API_KEY;
+    else process.env.XAI_API_KEY = previousKey;
   }
 });
 
