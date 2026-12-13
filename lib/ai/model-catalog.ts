@@ -76,7 +76,7 @@ export function resolveModel(modelName: string): { provider: ModelProvider; mode
     throw new ModelProviderError('The requested model is not in the approved Gemini, xAI Grok or Groq registry.', 400);
   }
   if (SUPPORTED_GEMINI_TEXT_MODELS.has(normalized)) return { provider: 'google', model: normalizeGeminiModelId(normalized) };
-  throw new ModelProviderError('Choose a supported model from the Gemini, xAI Grok or Groq registry.', 400);
+  throw new ModelProviderError('Choose a supported model from the approved free-tier Gemini, xAI Grok or Groq registry.', 400);
 }
 
 export function getDefaultTextModel(mode: 'chat' | 'reasoning' | 'research' = 'chat') {
