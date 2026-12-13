@@ -6,8 +6,8 @@ import { generateWithExplicitFallback } from '../lib/ai/provider-fallback.ts';
 import { retryProviderRequest, retryStreamBeforeFirstChunk } from '../lib/ai/provider-retry.ts';
 import { createToolExecutionState, consumeProviderCall, executeToolOnce } from '../lib/ai/tool-execution-state.ts';
 
-const PRIMARY = 'google/gemini-3.8-flash';
-const FALLBACK = 'google/gemini-3.5-flash-lite';
+const PRIMARY = 'google/gemini-3.5-flash-lite';
+const FALLBACK = 'groq/openai/gpt-oss-120b';
 
 test('primary Gemini HTTP 503 recovers through the approved Gemini fallback', async () => {
   const calls = [];
@@ -21,16 +21,16 @@ test('primary Gemini HTTP 503 recovers through the approved Gemini fallback', as
   assert.equal(result.fallback_used, true);
 });
 
-test('fallback Gemini HTTP 502 is surfaced with both provider failures', async () => {
+test('fallback Groq HTTP 502 is surfaced with both provider failures', async () => {
   const calls = [];
   await assert.rejects(generateWithExplicitFallback(PRIMARY, FALLBACK, async model => {
     calls.push(model);
     throw new ModelProviderError(model === PRIMARY ? 'primary unavailable' : 'fallback unavailable', model === PRIMARY ? 503 : 502);
-  }, () => true), /Gemini primary model gemini-3\.8-flash and the available Gemini\/Groq fallback chain failed/);
+  }, () => true), /Gemini primary model gemini-3\.5-flash-lite and the available Gemini\/Groq fallback chain failed/);
   assert.deepEqual(calls, [PRIMARY, PRIMARY, FALLBACK, FALLBACK]);
 });
 
-test('both Gemini models temporarily unavailable exhaust bounded attempts without looping', async () => {
+test('Gemini and Groq fallback temporarily unavailable exhaust bounded attempts without looping', async () => {
   const calls = [];
   await assert.rejects(generateWithExplicitFallback(PRIMARY, FALLBACK, async model => {
     calls.push(model);
