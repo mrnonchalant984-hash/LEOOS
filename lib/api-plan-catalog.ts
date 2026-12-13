@@ -25,7 +25,6 @@ export const API_CREDIT_PROVIDER_COST_USD = 0.0006;
 // Free-tier inference has no Gemini token charge. The platform still uses a
 // one-credit minimum per billable API request to retain usage accounting.
 export const API_MODEL_PRICING = {
-  'gemini-3.8-flash': { inputUsdPerMillionTokens: 0, outputUsdPerMillionTokens: 0 },
   'gemini-3.5-flash-lite': { inputUsdPerMillionTokens: 0, outputUsdPerMillionTokens: 0 },
 } as const;
 
@@ -34,7 +33,7 @@ export function isApiModel(model: string): model is ApiModel { return Object.has
 
 export function getSupportedApiModels(configured = process.env.LEONARDX_API_MODELS): ApiModel[] {
   const requested = configured === undefined
-    ? ['gemini-3.8-flash', 'gemini-3.5-flash-lite']
+    ? ['gemini-3.5-flash-lite']
     : configured.split(',').map(model => model.trim()).filter(Boolean);
   const supported = [...new Set(requested.filter(isApiModel))];
   return supported.length || !requested.length ? supported : ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
