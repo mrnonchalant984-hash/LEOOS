@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { getSafeFallbackModel } from '../lib/ai/provider-fallback.ts';
 import {
+  getDefaultCodingModel,
   getDefaultTextModel,
   getModelProviderStatus,
   resolveModel,
@@ -35,16 +36,30 @@ test('model catalogue lists Gemini primaries followed by the three Groq fallback
   ]);
   assert.deepEqual(models.map(({ name }) => name), [
     'Gemini 3.5 Flash-Lite (Free tier)',
-    'Gemini 4 Hydrogen (Free tier fallback)',
+    'Gemini 4 Hydrogen (dedicated coding engine)',
     'Groq GPT-OSS 120B (primary fallback)',
     'Groq Qwen 3.8 27B (secondary fallback)',
     'Groq GPT-OSS 20B (lightweight fallback)',
   ]);
   assert.equal(new Set(models.map(({ model }) => model)).size, 5);
-  assert.deepEqual(models.map(({ tier }) => tier), ['free', 'free', 'fallback', 'fallback', 'fallback']);
+  assert.deepEqual(models.map(({ tier }) => tier), ['free', 'dedicated', 'fallback', 'fallback', 'fallback']);
   for (const model of models) {
     assert.deepEqual(resolveModel(model.id), { provider: model.provider, model: model.model });
     assert.ok(model.capabilities.includes('text'));
+  }
+});
+
+test('Gemini Hydrogen is the dedicated coding model and is not marked as free-tier', () => {
+  const previousGemini = process.env.GEMINI_API_KEY;
+  const previousGroq = process.env.GROQ_API_KEY;
+  try {
+    process.env.GEMINI_API_KEY = 'test-key';
+    delete process.env.GROQ_API_KEY;
+    assert.equal(getDefaultCodingModel(), 'google/gemini-4-hydrogen');
+    assert.equal(getModelProviderStatus().find(model => model.model === 'gemini-4-hydrogen')?.tier, 'dedicated');
+  } finally {
+    if (previousGemini === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = previousGemini;
+    if (previousGroq === undefined) delete process.env.GROQ_API_KEY; else process.env.GROQ_API_KEY = previousGroq;
   }
 });
 
@@ -180,6 +195,8 @@ test('central execution registry contains no direct alternative-provider SDK pat
   assert.doesNotMatch(source, /client\.chat\.completions|client\.responses\.create|client\.messages\.create/);
   assert.match(source, /https:\/\/api\.groq\.com\/openai\/v1\/chat\/completions/);
   assert.match(source, /Only Gemini model execution is enabled/);
+  assert.match(source, /thinkingConfig: \{ thinkingLevel: 'HIGH' as const \}/);
+  assert.match(source, /Preserve the complete provider turn/);
   const legacyAdapter = await readFile(new URL('../lib/leo-system-prompt.ts', import.meta.url), 'utf8');
   assert.doesNotMatch(legacyAdapter, /from ['\"]openai['\"]|new OpenAI|chat\.completions|responses\.create/);
 });
