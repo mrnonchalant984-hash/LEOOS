@@ -1,6 +1,6 @@
 import { GoogleGenAI } from '@google/genai';
 import { ModelProviderError, isProviderConfigured, recordModelHealth, resolveModel, type ModelMessage, type ModelProvider } from './model-catalog.ts';
-import { FunctionCallingConfigMode, type Content, type Part } from '@google/genai';
+import { FunctionCallingConfigMode, ThinkingLevel, type Content, type Part } from '@google/genai';
 import { retryProviderRequest, retryStreamBeforeFirstChunk } from './provider-retry.ts';
 import { createToolExecutionState, consumeProviderCall, executeToolOnce, type PendingToolCall, type ToolExecutionState } from './tool-execution-state.ts';
 import { createToolExecutionBatches, isParallelSafeTool } from './tool-execution-batch.ts';
@@ -337,7 +337,7 @@ export async function generateTextWithTools(
 ): Promise<TextGenerationResult> {
   const resolved = resolveModel(request.model);
   if (resolved.provider === 'groq') return generateGroqTextWithTools(request, resolved.model);
-  // Gemini remains the primary provider; xAI Grok and Groq are enabled only through the approved fallback registry.
+  // Gemini is the primary provider; Groq is the only external fallback provider.
   if (resolved.provider !== 'google') {
     throw new ModelProviderError('Only Gemini model execution is enabled. Configure GEMINI_API_KEY.', 503);
   }
@@ -448,7 +448,7 @@ export async function generateTextWithTools(
         contents,
         config: {
           maxOutputTokens,
-          ...(resolved.model === 'gemini-4-hydrogen' ? { thinkingConfig: { thinkingLevel: 'HIGH' as const } } : { temperature }),
+          ...(resolved.model === 'gemini-4-hydrogen' ? { thinkingConfig: { thinkingLevel: ThinkingLevel.HIGH } } : { temperature }),
           ...(request.signal ? { abortSignal: request.signal } : {}),
           ...(system ? { systemInstruction: system } : {}),
           tools: [{ functionDeclarations: definitions }],
@@ -462,7 +462,7 @@ export async function generateTextWithTools(
         const recovery = await withProviderError('google', resolved.model, () => client.models.generateContent({
           model: resolved.model,
           contents: [...contents, { role: 'user', parts: [{ text: 'Write a concise, friendly answer using only the work and results already recorded above. Do not call tools or repeat any actions.' }] }],
-          config: { maxOutputTokens: Math.min(maxOutputTokens, 4096), ...(resolved.model === 'gemini-4-hydrogen' ? { thinkingConfig: { thinkingLevel: 'MEDIUM' as const } } : { temperature: 0.2 }), ...(request.signal ? { abortSignal: request.signal } : {}), ...(system ? { systemInstruction: system } : {}) },
+          config: { maxOutputTokens: Math.min(maxOutputTokens, 4096), ...(resolved.model === 'gemini-4-hydrogen' ? { thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM } } : { temperature: 0.2 }), ...(request.signal ? { abortSignal: request.signal } : {}), ...(system ? { systemInstruction: system } : {}) },
         }), request.signal);
         addUsage(recovery);
         finalText = (recovery.text || recovery.candidates?.[0]?.content?.parts?.filter(part => typeof part.text === 'string').map(part => part.text || '').join('') || '').trim();
@@ -473,7 +473,7 @@ export async function generateTextWithTools(
         contents,
         config: {
           maxOutputTokens,
-          ...(resolved.model === 'gemini-4-hydrogen' ? { thinkingConfig: { thinkingLevel: 'HIGH' as const } } : { temperature }),
+          ...(resolved.model === 'gemini-4-hydrogen' ? { thinkingConfig: { thinkingLevel: ThinkingLevel.HIGH } } : { temperature }),
           ...(request.signal ? { abortSignal: request.signal } : {}),
           ...(system ? { systemInstruction: system } : {}),
           tools: [{ functionDeclarations: definitions }],
@@ -502,7 +502,7 @@ export async function generateTextWithTools(
         const continuation = await withProviderError('google', resolved.model, () => client.models.generateContent({
           model: resolved.model,
           contents,
-          config: { maxOutputTokens: Math.min(maxOutputTokens, 4096), ...(resolved.model === 'gemini-4-hydrogen' ? { thinkingConfig: { thinkingLevel: 'MEDIUM' as const } } : { temperature: 0.2 }), ...(request.signal ? { abortSignal: request.signal } : {}), ...(system ? { systemInstruction: system } : {}) },
+          config: { maxOutputTokens: Math.min(maxOutputTokens, 4096), ...(resolved.model === 'gemini-4-hydrogen' ? { thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM } } : { temperature: 0.2 }), ...(request.signal ? { abortSignal: request.signal } : {}), ...(system ? { systemInstruction: system } : {}) },
         }), request.signal);
         addUsage(continuation);
         const continuationCandidate = continuation.candidates?.[0];
@@ -556,7 +556,7 @@ export async function generateTextWithTools(
       contents,
       config: {
         maxOutputTokens,
-        ...(resolved.model === 'gemini-4-hydrogen' ? { thinkingConfig: { thinkingLevel: 'MEDIUM' as const } } : { temperature: 0.2 }),
+        ...(resolved.model === 'gemini-4-hydrogen' ? { thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM } } : { temperature: 0.2 }),
         ...(request.signal ? { abortSignal: request.signal } : {}),
         ...(system ? { systemInstruction: system } : {}),
       },
@@ -605,7 +605,7 @@ export async function generateTextStream(
       const stream = await client.models.generateContentStream({
         model: resolved.model,
         contents: providerContents(request.messages, request.images),
-        config: { maxOutputTokens, ...(resolved.model === 'gemini-4-hydrogen' ? { thinkingConfig: { thinkingLevel: 'MEDIUM' as const } } : { temperature }), ...(request.signal ? { abortSignal: request.signal } : {}), ...(system ? { systemInstruction: system } : {}) },
+        config: { maxOutputTokens, ...(resolved.model === 'gemini-4-hydrogen' ? { thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM } } : { temperature }), ...(request.signal ? { abortSignal: request.signal } : {}), ...(system ? { systemInstruction: system } : {}) },
       });
       let fullText = '';
       let inputTokens: number | undefined;
@@ -667,7 +667,7 @@ export async function generateText(request: TextGenerationRequest): Promise<Text
     contents: providerContents(request.messages, request.images),
     config: {
       maxOutputTokens,
-      ...(resolved.model === 'gemini-4-hydrogen' ? { thinkingConfig: { thinkingLevel: 'MEDIUM' as const } } : { temperature }),
+      ...(resolved.model === 'gemini-4-hydrogen' ? { thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM } } : { temperature }),
       ...(request.signal ? { abortSignal: request.signal } : {}),
       ...(system ? { systemInstruction: system } : {}),
       ...(request.webSearch ? { tools: [{ googleSearch: {} }] } : {}),
