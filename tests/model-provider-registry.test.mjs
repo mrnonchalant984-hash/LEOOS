@@ -25,7 +25,7 @@ test('provider registry accepts approved Gemini and Groq models and rejects unkn
   assert.throws(() => resolveModel('gemini-2.0-flash'), /supported model/i);
 });
 
-test('model catalogue lists Gemini primaries, xAI Grok, and optional Groq fallback models', () => {
+test('model catalogue lists Gemini primaries and Groq fallback models', () => {
   const models = getModelProviderStatus();
   assert.deepEqual(models.map(({ model }) => model), [
     'gemini-3.5-flash-lite',
