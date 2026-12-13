@@ -214,7 +214,7 @@ function groqUsage(response: GroqChatResponse) {
 async function generateGroqText(request: TextGenerationRequest, model: string): Promise<TextGenerationResult> {
   if (request.images?.length) throw new ModelProviderError('The selected Groq fallback does not support image attachments. Retry with a text-only request.', 400);
   if (request.webSearch) throw new ModelProviderError('Live web search is not available on the Groq fallback route.', 400);
-  const maxOutputTokens = Math.max(64, Math.min(20_000, Math.trunc(request.maxOutputTokens || 1200)));
+  const maxOutputTokens = Math.max(64, Math.min(resolved.model === 'gemini-4-hydrogen' ? 60_000 : 20_000, Math.trunc(request.maxOutputTokens || 1200)));
   const temperature = Math.max(0, Math.min(2, request.temperature ?? 0.3));
   const system = request.messages.filter(message => message.role === 'system' || message.role === 'developer').map(message => message.content).join('\\n\\n');
   const messages = groqMessages(request.messages);
@@ -423,7 +423,7 @@ export async function generateTextWithTools(
   await persistCheckpoint('provider_ready');
   await recoverPendingToolCalls();
   const temperature = Math.max(0, Math.min(2, request.temperature ?? 0.3));
-  const maxOutputTokens = Math.max(64, Math.min(20_000, Math.trunc(request.maxOutputTokens || 1200)));
+  const maxOutputTokens = Math.max(64, Math.min(resolved.model === 'gemini-4-hydrogen' ? 60_000 : 20_000, Math.trunc(request.maxOutputTokens || 1200)));
   const addUsage = (response: { usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number } | null }) => {
     const usage = response.usageMetadata;
     if (usage?.promptTokenCount !== undefined && usage.candidatesTokenCount !== undefined) {
@@ -443,7 +443,7 @@ export async function generateTextWithTools(
         contents,
         config: {
           maxOutputTokens,
-          temperature,
+          ...(resolved.model === 'gemini-4-hydrogen' ? { thinkingConfig: { thinkingLevel: 'HIGH' as const } } : { temperature }),
           ...(request.signal ? { abortSignal: request.signal } : {}),
           ...(system ? { systemInstruction: system } : {}),
           tools: [{ functionDeclarations: definitions }],
@@ -457,7 +457,7 @@ export async function generateTextWithTools(
         const recovery = await withProviderError('google', resolved.model, () => client.models.generateContent({
           model: resolved.model,
           contents: [...contents, { role: 'user', parts: [{ text: 'Write a concise, friendly answer using only the work and results already recorded above. Do not call tools or repeat any actions.' }] }],
-          config: { maxOutputTokens: Math.min(maxOutputTokens, 4096), temperature: 0.2, ...(request.signal ? { abortSignal: request.signal } : {}), ...(system ? { systemInstruction: system } : {}) },
+          config: { maxOutputTokens: Math.min(maxOutputTokens, 4096), ...(resolved.model === 'gemini-4-hydrogen' ? { thinkingConfig: { thinkingLevel: 'MEDIUM' as const } } : { temperature: 0.2 }), ...(request.signal ? { abortSignal: request.signal } : {}), ...(system ? { systemInstruction: system } : {}) },
         }), request.signal);
         addUsage(recovery);
         finalText = (recovery.text || recovery.candidates?.[0]?.content?.parts?.filter(part => typeof part.text === 'string').map(part => part.text || '').join('') || '').trim();
@@ -520,7 +520,8 @@ export async function generateTextWithTools(
       break;
     }
 
-    // Persist the provider's function-call turn before starting any external operation.
+    // Preserve the complete provider turn, including Hydrogen thought signatures and
+    // parallel function-call ordering, before any external operation starts.
     if (content) contents.push(content);
     executionState.conversation = contents;
     executionState.pendingToolCalls = calls.map(call => ({
@@ -599,7 +600,7 @@ export async function generateTextStream(
       const stream = await client.models.generateContentStream({
         model: resolved.model,
         contents: providerContents(request.messages, request.images),
-        config: { maxOutputTokens, temperature, ...(request.signal ? { abortSignal: request.signal } : {}), ...(system ? { systemInstruction: system } : {}) },
+        config: { maxOutputTokens, ...(resolved.model === 'gemini-4-hydrogen' ? { thinkingConfig: { thinkingLevel: 'MEDIUM' as const } } : { temperature }), ...(request.signal ? { abortSignal: request.signal } : {}), ...(system ? { systemInstruction: system } : {}) },
       });
       let fullText = '';
       let inputTokens: number | undefined;
@@ -654,14 +655,14 @@ export async function generateText(request: TextGenerationRequest): Promise<Text
 
   const client = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim() || '', httpOptions: { timeout: 30_000 } });
   const system = request.messages.filter(message => message.role === 'system' || message.role === 'developer').map(message => message.content).join('\n\n');
-  const maxOutputTokens = Math.max(64, Math.min(20_000, Math.trunc(request.maxOutputTokens || 1200)));
+  const maxOutputTokens = Math.max(64, Math.min(resolved.model === 'gemini-4-hydrogen' ? 60_000 : 20_000, Math.trunc(request.maxOutputTokens || 1200)));
   const temperature = Math.max(0, Math.min(2, request.temperature ?? 0.3));
   const response = await withProviderError('google', resolved.model, () => client.models.generateContent({
     model: resolved.model,
     contents: providerContents(request.messages, request.images),
     config: {
       maxOutputTokens,
-      temperature,
+      ...(resolved.model === 'gemini-4-hydrogen' ? { thinkingConfig: { thinkingLevel: 'MEDIUM' as const } } : { temperature }),
       ...(request.signal ? { abortSignal: request.signal } : {}),
       ...(system ? { systemInstruction: system } : {}),
       ...(request.webSearch ? { tools: [{ googleSearch: {} }] } : {}),
