@@ -209,7 +209,7 @@ test('central execution registry contains no direct alternative-provider SDK pat
   assert.doesNotMatch(source, /client\.chat\.completions|client\.responses\.create|client\.messages\.create/);
   assert.match(source, /https:\/\/api\.groq\.com\/openai\/v1\/chat\/completions/);
     assert.match(source, /Only Gemini model execution is enabled/);
-  assert.match(source, /thinkingConfig: \{ thinkingLevel: 'HIGH' as const \}/);
+  assert.match(source, /thinkingConfig: \{ thinkingLevel: ThinkingLevel\.HIGH \}/);
   assert.match(source, /Preserve the complete provider turn/);
   const legacyAdapter = await readFile(new URL('../lib/leo-system-prompt.ts', import.meta.url), 'utf8');
   assert.doesNotMatch(legacyAdapter, /from ['\"]openai['\"]|new OpenAI|chat\.completions|responses\.create/);
