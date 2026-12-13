@@ -1,28 +1,38 @@
-# Braverton AI: free-tier model routing
+# Braverton AI: separate chat and coding engines
 
-Braverton's built-in text agents use **Gemini 3.5 Flash-Lite** (`gemini-3.5-flash-lite`) as the verified free-tier default for chat, research, and agent execution. Gemini 3.8 Flash has been removed from the supported text-model registry and is not used as a primary or fallback model.
+Bram keeps one conversation, one project workspace and one tool-orchestration layer, but routes different work to models selected for that job.
 
 ## Model routing
 
-- Default chat, reasoning, research, and Bram agent model: `google/gemini-3.5-flash-lite`.
-- First configured recovery model: Groq GPT-OSS 120B (`groq/openai/gpt-oss-120b`).
-- Additional configured recovery models: Groq Qwen 3.8 27B and GPT-OSS 20B.
-- Groq fallbacks are attempted only when the server has a Groq credential configured. They are fallback providers, not a guarantee of unlimited free usage.
-- Gemini 4 Hydrogen remains registered for explicit testing but is not in the automatic recovery chain until its availability is verified.
-- Audio transcription, text-to-speech, image generation, and Live voice use separate model paths and are not changed by this text-model routing update.
+- Normal conversation, explanations and everyday assistance: Gemini 3.5 Flash-Lite (`google/gemini-3.5-flash-lite`).
+- Research-capable chat and planning: Gemini 3.5 Flash-Lite, with Tavily handling external web research.
+- Actual software engineering inside Bram (website/app creation, source edits, debugging, implementation, refactoring and project validation): Gemini 4 Hydrogen (`google/gemini-4-hydrogen`).
+- Coding recovery order: retry Hydrogen for transient failures, then use Gemini 3.5 Flash-Lite, followed by configured Groq GPT-OSS 120B, Qwen 3.8 27B and GPT-OSS 20B.
+- Groq fallbacks are attempted only when `GROQ_API_KEY` is configured. They are not a guarantee of unlimited free usage.
+- Gemini 3.8 Flash is retired from the approved text-model registry and cannot be selected.
 
-Set `GEMINI_API_KEY` (or `GOOGLE_API_KEY`) only in server-side environment variables. `LEO_CHAT_MODEL` and `LEO_REASONING_MODEL` accept only models in the approved registry. An obsolete or unsupported override safely falls back to Gemini 3.5 Flash-Lite.
+The coding engine is pinned to the approved API model ID `google/gemini-4-hydrogen`. Do not label Hydrogen as free-tier by assumption: verify the billing and quota terms for the Google project used by Braverton. Keep `GEMINI_API_KEY` or `GOOGLE_API_KEY` server-side.
+
+## Hydrogen compatibility and execution contract
+
+Hydrogen's documented API model identifier is `gemini-4-hydrogen`. The Google Gemini platform documentation lists GenerateContent and function calling support, a unified 1,048,576-token input/output context limit, and a 65,536-token foreground output segment limit. Braverton keeps its existing bounded output/tool-turn limits to protect request duration and cost.
+
+For Hydrogen tool turns, preserve the complete model content part (including thought signatures), keep parallel function calls together, and send matching function responses in the same order with their call IDs. Never replay a non-idempotent tool operation after it has started. The existing durable checkpoint and read-back verification rules remain authoritative.
+
+Run `npm run verify:gemini:hydrogen` in an environment with the actual server-side Google API key before relying on Hydrogen in production. This live smoke test checks the configured model identifier, token counting and function-call response without executing any external tool. A passing CI run alone does not prove that the production Google project has access or quota.
 
 ## Failure handling
 
-- HTTP 408, 409, 429, 502, 503, and 504 receive one short same-model retry before the router advances to the next configured fallback.
-- Authentication, permission, malformed-request, and model-not-found failures are not hidden by fallback.
-- Tool-calling execution does not replay a provider turn after a tool operation has started, preventing duplicated side effects.
-- A configured API key does not prove live model access or quota. Verify with an authenticated generation request and inspect provider telemetry. Never expose API keys in client UI or logs.
+- HTTP 408, 409, 429, 502, 503 and 504 receive one short same-model retry before the router advances to the next configured fallback.
+- Authentication, permission and model-not-found failures remain visible; they are not silently hidden by a different provider.
+- A coding task can fall back from Hydrogen to the chat model and then configured Groq models only before a side-effecting tool starts.
+- Tool execution does not replay a provider turn after a tool operation has started.
+- Report the model actually used, including whether fallback occurred. Never imply a deployment or file save without verified tool evidence.
 
 ## Verify
 
-1. Leave `LEO_CHAT_MODEL` and `LEO_REASONING_MODEL` blank to use `google/gemini-3.5-flash-lite`.
-2. Configure Groq only if an approved fallback key is available.
-3. Test normal chat, streamed chat, and a tool-calling project workflow with transient provider failures.
-4. Check execution telemetry for the model actually used. CI success does not prove production credentials, model access, or quota.
+1. Configure `GEMINI_API_KEY` or `GOOGLE_API_KEY` and run `npm run verify:gemini:hydrogen`.
+2. Test a normal Bram conversation and confirm it selects Gemini 3.5 Flash-Lite.
+3. Test a coding request that requires a tool call and confirm it selects Hydrogen and preserves the function-call/result cycle.
+4. Configure `GROQ_API_KEY` only if the fallback is intended, then test a transient Gemini failure before any tool side effect.
+5. Inspect persisted execution telemetry for the primary and actual fallback model IDs.
