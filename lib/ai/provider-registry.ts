@@ -180,7 +180,7 @@ async function groqChatCompletion(
           messages,
           ...(provider === 'xai' ? { max_tokens: options.maxOutputTokens } : { max_completion_tokens: options.maxOutputTokens }),
           temperature: options.temperature,
-          ...(options.reasoning && model.startsWith('openai/gpt-oss-') ? { reasoning_effort: options.reasoning.effort } : {}),
+          ...(options.reasoning && (provider === 'xai' || model.startsWith('openai/gpt-oss-')) ? { reasoning_effort: options.reasoning.effort } : {}),
           ...(options.tools?.length ? {
             tools: options.tools.map(tool => ({ type: 'function', function: { name: tool.name, description: tool.description, parameters: tool.inputSchema } })),
             tool_choice: options.requiredToolName
