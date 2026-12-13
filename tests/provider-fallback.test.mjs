@@ -16,6 +16,26 @@ test('retries a transient Gemini 3.5 Flash-Lite failure then falls back to Groq 
   assert.equal(result.result.text, 'fallback response');
 });
 
+test('Hydrogen coding recovery advances to Gemini chat then Groq after transient Gemini failures', async () => {
+  const previousGroq = process.env.GROQ_API_KEY;
+  process.env.GROQ_API_KEY = 'test-groq-key';
+  try {
+    const calls = [];
+    const candidates = getSafeFallbackModels('google/gemini-4-hydrogen', undefined, false, provider => provider === 'google' || provider === 'groq', 'tools');
+    assert.deepEqual(candidates, ['google/gemini-3.5-flash-lite', 'groq/openai/gpt-oss-120b', 'groq/qwen/qwen3.8-27b', 'groq/openai/gpt-oss-20b']);
+    const outcome = await generateWithExplicitFallback('google/gemini-4-hydrogen', candidates, async model => {
+      calls.push(model);
+      if (model !== 'groq/openai/gpt-oss-120b') throw new ModelProviderError('temporary upstream failure', 503);
+      return { text: 'recovered' };
+    }, provider => provider === 'google' || provider === 'groq', { maxFallbackAttempts: candidates.length });
+    assert.deepEqual(calls, ['google/gemini-4-hydrogen', 'google/gemini-4-hydrogen', 'google/gemini-3.5-flash-lite', 'google/gemini-3.5-flash-lite', 'groq/openai/gpt-oss-120b']);
+    assert.equal(outcome.model, 'groq/openai/gpt-oss-120b');
+    assert.equal(outcome.fallback_used, true);
+  } finally {
+    if (previousGroq === undefined) delete process.env.GROQ_API_KEY; else process.env.GROQ_API_KEY = previousGroq;
+  }
+});
+
 test('does not replay a failed model turn after a tool side effect started', async () => {
   const calls = [];
   let sideEffectStarted = false;
