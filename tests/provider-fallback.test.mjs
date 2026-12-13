@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ModelProviderError, resolveModel } from '../lib/ai/model-catalog.ts';
-import { generateWithExplicitFallback, getSafeFallbackModels, isRetryableProviderFailure } from '../lib/ai/provider-fallback.ts';
+import { generateWithExplicitFallback, getSafeFallbackModel, getSafeFallbackModels, isRetryableProviderFailure } from '../lib/ai/provider-fallback.ts';
 
 test('retries a transient Gemini 3.5 Flash-Lite failure then falls back to Groq GPT-OSS 120B', async () => {
   const calls = [];
