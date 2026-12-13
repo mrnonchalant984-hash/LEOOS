@@ -164,21 +164,21 @@ async function groqChatCompletion(
   messages: GroqChatMessage[],
   options: { maxOutputTokens: number; temperature: number; reasoning?: TextGenerationRequest['reasoning']; tools?: AssistantTool[]; requiredToolName?: string },
   signal?: AbortSignal,
-  provider: 'groq' | 'xai' = 'groq',
+  provider: 'groq' = 'groq',
 ): Promise<GroqChatResponse> {
-  const providerLabel = provider === 'xai' ? 'xAI Grok' : 'Groq';
-  const apiKey = (provider === 'xai' ? process.env.XAI_API_KEY : process.env.GROQ_API_KEY)?.trim();
-  if (!apiKey) throw new ModelProviderError(`${providerLabel} fallback is not configured. Set ${provider === 'xai' ? 'XAI_API_KEY' : 'GROQ_API_KEY'} on the server.`, 503);
+  const providerLabel = 'Groq';
+  const apiKey = process.env.GROQ_API_KEY?.trim();
+  if (!apiKey) throw new ModelProviderError('Groq fallback is not configured. Set GROQ_API_KEY on the server.', 503);
   try {
     const response = await retryProviderRequest(async () => {
-      const result = await fetch(provider === 'xai' ? 'https://api.x.ai/v1/chat/completions' : 'https://api.groq.com/openai/v1/chat/completions', {
+      const result = await fetch('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST',
         headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
         signal,
         body: JSON.stringify({
           model,
           messages,
-          ...(provider === 'xai' ? { max_tokens: options.maxOutputTokens } : { max_completion_tokens: options.maxOutputTokens }),
+          max_completion_tokens: options.maxOutputTokens,
           temperature: options.temperature,
           ...(options.reasoning && (provider === 'xai' || model.startsWith('openai/gpt-oss-')) ? { reasoning_effort: options.reasoning.effort } : {}),
           ...(options.tools?.length ? {
@@ -213,8 +213,8 @@ function groqUsage(response: GroqChatResponse) {
   return normalizeUsage(response.usage?.prompt_tokens, response.usage?.completion_tokens);
 }
 
-async function generateGroqText(request: TextGenerationRequest, model: string, provider: 'groq' | 'xai' = 'groq'): Promise<TextGenerationResult> {
-  const providerLabel = provider === 'xai' ? 'xAI Grok' : 'Groq';
+async function generateGroqText(request: TextGenerationRequest, model: string, provider: 'groq' = 'groq'): Promise<TextGenerationResult> {
+  const providerLabel = 'Groq';
   if (request.images?.length) throw new ModelProviderError(`The selected ${providerLabel} fallback does not support image attachments. Retry with a text-only request.`, 400);
   if (request.webSearch) throw new ModelProviderError(`Live web search is not available on the ${providerLabel} fallback route.`, 400);
   const maxOutputTokens = Math.max(64, Math.min(20_000, Math.trunc(request.maxOutputTokens || 1200)));
@@ -336,7 +336,6 @@ export async function generateTextWithTools(
   request: TextGenerationRequest & { tools: AssistantTool[]; executeTool: AssistantToolExecutor; maxToolCalls?: number; requiredToolName?: string; requiredToolSequence?: string[] },
 ): Promise<TextGenerationResult> {
   const resolved = resolveModel(request.model);
-  if (resolved.provider === 'xai') return generateGroqTextWithTools(request, resolved.model, 'xai');
   if (resolved.provider === 'groq') return generateGroqTextWithTools(request, resolved.model);
   // Gemini remains the primary provider; xAI Grok and Groq are enabled only through the approved fallback registry.
   if (resolved.provider !== 'google') {
@@ -588,7 +587,7 @@ export async function generateTextStream(
   onText: (chunk: string) => void,
 ): Promise<TextGenerationResult> {
   const resolved = resolveModel(request.model);
-  if (resolved.provider === 'groq' || resolved.provider === 'xai') {
+  if (resolved.provider === 'groq') {
     const result = await generateText(request);
     if (result.text) onText(result.text);
     return result;
@@ -651,7 +650,6 @@ export async function generateTextStream(
 
 export async function generateText(request: TextGenerationRequest): Promise<TextGenerationResult> {
   const resolved = resolveModel(request.model);
-  if (resolved.provider === 'xai') return generateGroqText(request, resolved.model, 'xai');
   if (resolved.provider === 'groq') return generateGroqText(request, resolved.model);
   if (resolved.provider !== 'google') {
     throw new ModelProviderError('Only Gemini model execution is enabled. Configure GEMINI_API_KEY.', 503);
