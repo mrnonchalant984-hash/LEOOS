@@ -27,7 +27,8 @@
     "test:visual": "python3 scripts/visual-qa-playwright.py",
     "diagnose:workflows": "node scripts/inspect-workflow-health.mjs",
     "verify:leocode": "node scripts/verify-leocode-runtime.mjs",
-    "verify:gemini:live": "node scripts/verify-live-gemini.mjs"
+    "verify:gemini:live": "node scripts/verify-live-gemini.mjs",
+    "verify:gemini:hydrogen": "node scripts/verify-gemini-hydrogen.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.134.0",
