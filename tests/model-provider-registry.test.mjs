@@ -16,6 +16,7 @@ test('provider registry accepts approved Gemini and Groq fallback models and rej
   assert.deepEqual(resolveModel('gemini-3.5-flash-lite'), { provider: 'google', model: 'gemini-3.5-flash-lite' });
   assert.throws(() => resolveModel('gemini-3.1-flash-lite'), /free-tier/i);
   assert.throws(() => resolveModel('gemini-2.5-flash'), /free-tier/i);
+  assert.deepEqual(resolveModel('xai/grok-4.7'), { provider: 'xai', model: 'grok-4.7' });
   assert.deepEqual(resolveModel('openai/gpt-oss-120b'), { provider: 'groq', model: 'openai/gpt-oss-120b' });
   assert.deepEqual(resolveModel('qwen/qwen3.8-27b'), { provider: 'groq', model: 'qwen/qwen3.8-27b' });
   assert.deepEqual(resolveModel('openai/gpt-oss-20b'), { provider: 'groq', model: 'openai/gpt-oss-20b' });
@@ -30,6 +31,7 @@ test('model catalogue lists Gemini primaries followed by the three Groq fallback
   assert.deepEqual(models.map(({ model }) => model), [
     'gemini-3.5-flash-lite',
     'gemini-4-hydrogen',
+    'grok-4.7',
     'openai/gpt-oss-120b',
     'qwen/qwen3.8-27b',
     'openai/gpt-oss-20b',
@@ -37,12 +39,14 @@ test('model catalogue lists Gemini primaries followed by the three Groq fallback
   assert.deepEqual(models.map(({ name }) => name), [
     'Gemini 3.5 Flash-Lite (Free tier)',
     'Gemini 4 Hydrogen (dedicated coding engine)',
+    'Grok 4.7 by xAI (primary external fallback)',
+    'Grok 4.7 by xAI (primary external fallback)',
     'Groq GPT-OSS 120B (primary fallback)',
     'Groq Qwen 3.8 27B (secondary fallback)',
     'Groq GPT-OSS 20B (lightweight fallback)',
   ]);
-  assert.equal(new Set(models.map(({ model }) => model)).size, 5);
-  assert.deepEqual(models.map(({ tier }) => tier), ['free', 'dedicated', 'fallback', 'fallback', 'fallback']);
+  assert.equal(new Set(models.map(({ model }) => model)).size, 6);
+  assert.deepEqual(models.map(({ tier }) => tier), ['free', 'dedicated', 'fallback', 'fallback', 'fallback', 'fallback']);
   for (const model of models) {
     assert.deepEqual(resolveModel(model.id), { provider: model.provider, model: model.model });
     assert.ok(model.capabilities.includes('text'));
@@ -60,6 +64,20 @@ test('Gemini Hydrogen is the dedicated coding model and is not marked as free-ti
   } finally {
     if (previousGemini === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = previousGemini;
     if (previousGroq === undefined) delete process.env.GROQ_API_KEY; else process.env.GROQ_API_KEY = previousGroq;
+  }
+});
+
+test('coding default uses xAI Grok when Gemini is unavailable', () => {
+  const names = ['GEMINI_API_KEY', 'GOOGLE_API_KEY', 'XAI_API_KEY', 'GROQ_API_KEY'];
+  const previous = Object.fromEntries(names.map(name => [name, process.env[name]]));
+  try {
+    for (const name of names) delete process.env[name];
+    process.env.XAI_API_KEY = 'test-xai-key';
+    assert.equal(getDefaultCodingModel(), 'xai/grok-4.7');
+  } finally {
+    for (const name of names) {
+      if (previous[name] === undefined) delete process.env[name]; else process.env[name] = previous[name];
+    }
   }
 });
 
@@ -86,8 +104,8 @@ test('unsupported configured default falls back to the single Gemini default whe
 
 test('provider status advertises the Gemini and Groq catalog without returning configured secrets', () => {
   const status = getModelProviderStatus();
-  assert.equal(status.length, 5);
-  assert.deepEqual(status.map(({ provider }) => provider), ['google', 'google', 'groq', 'groq', 'groq']);
+  assert.equal(status.length, 6);
+  assert.deepEqual(status.map(({ provider }) => provider), ['google', 'google', 'xai', 'groq', 'groq', 'groq']);
   assert.ok(status.every(({ configured }) => typeof configured === 'boolean'));
   assert.doesNotMatch(JSON.stringify(status), /sk-[A-Za-z0-9_-]{12,}|api.?key/i);
 });
