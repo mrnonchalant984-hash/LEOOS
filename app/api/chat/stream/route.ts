@@ -9,6 +9,7 @@ import { getProfile, adminSupabase, isPlatformOwner } from '@/lib/auth';
 import { getEffectiveUserPlan } from '@/lib/plan-access';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
 import { enforceLeoCodeDailyQuota } from '@/lib/leocode-entitlement';
+import { isExplicitDeploymentRequest, isExplicitWebsiteBuildRequest, isExplicitWorkspaceWriteRequest } from '@/lib/agents/workspace-write-intent';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -68,6 +69,17 @@ export async function POST(req: NextRequest) {
   const message = typeof body.message === 'string' ? body.message.trim() : '';
   if (!/^[0-9a-f-]{36}$/i.test(sessionId) || !message || message.length > 20_000) {
     return NextResponse.json({ error: 'A valid chat session and message are required.' }, { status: 400 });
+  }
+  const actionRequest = isExplicitWebsiteBuildRequest(message)
+    || isExplicitWorkspaceWriteRequest(message)
+    || isExplicitDeploymentRequest(message)
+    || /\b(?:edit|update|modify|fix|repair|write|save|implement|generate)\b.{0,120}\b(?:code|file|component|route|page|source|project|website|app)\b/i.test(message);
+  if (actionRequest) {
+    return NextResponse.json({
+      error: 'Project actions must use the tool-capable Bram chat endpoint.',
+      code: 'BRAM_TOOL_ROUTE_REQUIRED',
+      route: '/api/chat',
+    }, { status: 409 });
   }
   const owner = isPlatformOwner(ctx.profile);
   const plan = await getEffectiveUserPlan(ctx.user.id, owner);

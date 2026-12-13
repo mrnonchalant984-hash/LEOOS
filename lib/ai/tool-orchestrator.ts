@@ -485,8 +485,8 @@ export async function createUserAssistantTools(
       { name: 'cancel_engineering_workflow', description: 'Cancel an active persisted engineering workflow for the signed-in user. This does not delete project files or deployments.', inputSchema: { type: 'object', properties: { workflow_id: { type: 'string' } }, required: ['workflow_id'], additionalProperties: false } },
 
     ];
-    if (!options?.allowBrowserGame) buildTools.push({ name: 'build_and_deploy_project', description: 'Deploy the supplied generated website files through the existing GitHub/Vercel integration. Available only for an explicit deployment request in the current user message. Requires confirm=true in addition to the request-intent gate, and enforces plan, ownership, provider, idempotency, and verified deployment checks. Never claim success unless confirmed deployed status and a verified liveUrl are returned.', inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, brief: { type: 'string' }, files: { type: 'array', items: { type: 'object', properties: { path: { type: 'string' }, content: { type: 'string' } }, required: ['path', 'content'], additionalProperties: false } }, confirm: { type: 'boolean', const: true, description: 'Set true only after the user explicitly approved this deployment.' } }, required: ['project_id', 'brief', 'files', 'confirm'], additionalProperties: false } });
-    if (!options?.allowBrowserGame) buildTools.push({ name: 'deploy_project', description: 'Deploy the supplied generated website files through the existing GitHub/Vercel integration. Available only for an explicit deployment request in the current user message. Requires confirm=true in addition to the request-intent gate, and enforces plan, ownership, provider, idempotency, and verified deployment checks. Never claim success unless confirmed deployed status and a verified liveUrl are returned.', inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, brief: { type: 'string' }, files: { type: 'array', items: { type: 'object', properties: { path: { type: 'string' }, content: { type: 'string' } }, required: ['path', 'content'], additionalProperties: false } }, confirm: { type: 'boolean', const: true, description: 'Set true only after the user explicitly approved this deployment.' } }, required: ['project_id', 'brief', 'files', 'confirm'], additionalProperties: false } });
+    if (!options?.allowBrowserGame) buildTools.push({ name: 'build_and_deploy_project', description: 'Deploy the authenticated project’s persisted source through the existing GitHub/Vercel integration. Available only for an explicit deployment request in the current user message. If files are omitted, the server reads the verified workspace source. Requires confirm=true in addition to the request-intent gate, and enforces plan, ownership, provider, idempotency, and verified deployment checks. Never claim success unless confirmed deployed status and a verified liveUrl are returned.', inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, brief: { type: 'string' }, files: { type: 'array', items: { type: 'object', properties: { path: { type: 'string' }, content: { type: 'string' } }, required: ['path', 'content'], additionalProperties: false } }, confirm: { type: 'boolean', const: true, description: 'Set true only after the user explicitly approved this deployment.' } }, required: ['project_id', 'confirm'], additionalProperties: false } });
+    if (!options?.allowBrowserGame) buildTools.push({ name: 'deploy_project', description: 'Deploy the authenticated project’s persisted source through the existing GitHub/Vercel integration. Available only for an explicit deployment request in the current user message. If files are omitted, the server reads the verified workspace source. Requires confirm=true in addition to the request-intent gate, and enforces plan, ownership, provider, idempotency, and verified deployment checks. Never claim success unless confirmed deployed status and a verified liveUrl are returned.', inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, brief: { type: 'string' }, files: { type: 'array', items: { type: 'object', properties: { path: { type: 'string' }, content: { type: 'string' } }, required: ['path', 'content'], additionalProperties: false } }, confirm: { type: 'boolean', const: true, description: 'Set true only after the user explicitly approved this deployment.' } }, required: ['project_id', 'confirm'], additionalProperties: false } });
     if (options?.allowDeployment && options?.allowBrowserGame) buildTools.push({ name: 'publish_browser_game', description: 'Publish an owned browser-game project through the connected GitHub and Vercel accounts. Available only for an explicit publish/deploy request in the user message; the server rechecks ownership, game type, connected credentials, file safety, and verified deployment state.', inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, confirm: { type: 'boolean', const: true } }, required: ['project_id', 'confirm'], additionalProperties: false } });
     const productivityWorkflowToolNames = new Set(['list_engineering_workflows','create_engineering_workflow','get_engineering_workflow','advance_engineering_workflow','cancel_engineering_workflow']);
     for (const tool of buildTools) {
@@ -897,7 +897,7 @@ export async function createUserAssistantTools(
     if (reference.kind === 'get_project_preview_status') {
       if ((!options?.allowBuildActions && !options?.registerWorkspaceTools) || !options.request) return { text: 'Preview status requires an authenticated active workspace.', isError: true };
       const projectId = typeof args.project_id === 'string' ? args.project_id : '';
-      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{12}$/i.test(projectId)) return { text: 'Provide a valid project UUID.', isError: true };
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId)) return { text: 'Provide a valid project UUID.', isError: true };
       try { return { text: JSON.stringify(await getAsUser(options.request, `/api/workspaces/${encodeURIComponent(projectId)}/preview`)) }; }
       catch (error) { return { text: error instanceof Error ? error.message : 'Preview status could not be loaded.', isError: true }; }
     }
@@ -1279,10 +1279,27 @@ export async function createUserAssistantTools(
     if (reference.kind === 'build_and_deploy_project') {
       if (!options?.allowDeployment || args.confirm !== true) return { text: 'Deployment requires an explicit deployment request in the current user message and confirm=true. No deployment was started.', isError: true };
       const projectId = typeof args.project_id === 'string' ? args.project_id : '';
-      const brief = typeof args.brief === 'string' ? args.brief.trim().slice(0, 6000) : '';
-      const files = Array.isArray(args.files) ? args.files.filter((f): f is { path: string; content: string } => Boolean(f && typeof f === 'object' && typeof f.path === 'string' && typeof f.content === 'string')) : [];
-      const fileMap = Object.fromEntries(files.map(file => [file.path, file.content]));
-      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId) || !brief || !files.length || Object.keys(fileMap).length !== files.length || !validateIdeFiles(fileMap)) return { text: 'Deployment was not started: project ID, brief, or generated files are invalid.', isError: true };
+      const brief = typeof args.brief === 'string' && args.brief.trim()
+        ? args.brief.trim().slice(0, 6000)
+        : options.userMessage.trim().slice(0, 6000);
+      let files = Array.isArray(args.files) ? args.files.filter((f): f is { path: string; content: string } => Boolean(f && typeof f === 'object' && typeof f.path === 'string' && typeof f.content === 'string')) : [];
+      let fileMap = Object.fromEntries(files.map(file => [file.path, file.content]));
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId) || !brief) return { text: 'Deployment was not started: project ID or deployment brief is invalid.', isError: true };
+      if (!files.length) {
+        try {
+          const sourceId = await resolveSourceProjectId(projectId);
+          const manifest = await getWorkspaceManifest(userId, sourceId);
+          files = [];
+          for (const entry of manifest.files.filter(file => file.kind === 'text').slice(0, 250)) {
+            const source = await readWorkspaceTextFile(userId, sourceId, entry.path);
+            files.push({ path: entry.path, content: source.content });
+          }
+          fileMap = Object.fromEntries(files.map(file => [file.path, file.content]));
+        } catch (error) {
+          return { text: `Deployment was not started: persisted project source could not be loaded. ${error instanceof Error ? error.message : ''}`.trim(), isError: true };
+        }
+      }
+      if (!files.length || Object.keys(fileMap).length !== files.length || !validateIdeFiles(fileMap)) return { text: 'Deployment was not started: verified project files are invalid or missing.', isError: true };
       const { data: project, error: projectError } = await db.from('projects').select('id').eq('id', projectId).eq('user_id', userId).maybeSingle();
       if (projectError || !project) return { text: 'Project not found in your account. Deployment was not started.', isError: true };
       const { data: websiteProject, error: websiteError } = await db.from('website_projects').select('id').eq('source_project_id', projectId).eq('owner_user_id', userId).maybeSingle();

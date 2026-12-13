@@ -28,6 +28,7 @@ function isRetryableFallbackFailure(error: unknown) {
     (status === null && isTransientNetworkError(error));
 }
 
+
 export function getSafeFallbackModels(
   primaryModel: string,
   configuredFallback = process.env.LEO_FALLBACK_MODEL?.trim(),
@@ -37,11 +38,11 @@ export function getSafeFallbackModels(
 ): string[] {
   const primary = resolveModel(primaryModel);
   if (!configured('google') && !configured('groq')) return [];
-  // Do not route back through retired Gemini 3.8 Flash. After eligible Gemini
-  // recovery, use the configured Groq models as the external fallback.
+  const canonical = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-hydrogen'];
+  const groqFallbacks = ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b'];
   const candidates: string[] = [];
-  if (configured('google')) candidates.push('google/gemini-3.5-flash-lite');
-  if (configured('groq')) candidates.push('groq/openai/gpt-oss-120b', 'groq/qwen/qwen3.8-27b', 'groq/openai/gpt-oss-20b');
+  candidates.push(...canonical.map(model => `google/${model}`));
+  if (configured('groq')) candidates.push(...groqFallbacks);
   if (configuredFallback) candidates.push(configuredFallback);
   const seen = new Set([primary.model, `${primary.provider}/${primary.model}`]);
   return candidates.flatMap(candidate => {

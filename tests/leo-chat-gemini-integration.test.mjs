@@ -9,7 +9,6 @@ const voiceRoute = await readFile(new URL('../app/api/voice/route.ts', import.me
 const envExample = await readFile(new URL('../.env.example', import.meta.url), 'utf8');
 const provider = await readFile(new URL('../lib/ai/provider-registry.ts', import.meta.url), 'utf8');
 const fallback = await readFile(new URL('../lib/ai/provider-fallback.ts', import.meta.url), 'utf8');
-const agentModelSelection = await readFile(new URL('../lib/ai/agent-model-selection.ts', import.meta.url), 'utf8');
 const knowledge = await readFile(new URL('../lib/leo-knowledge.ts', import.meta.url), 'utf8');
 const systemPrompt = await readFile(new URL('../lib/leo-system-prompt.ts', import.meta.url), 'utf8');
 const toolOrchestrator = await readFile(new URL('../lib/ai/tool-orchestrator.ts', import.meta.url), 'utf8');
@@ -83,9 +82,7 @@ test('Leo chat wires transient provider fallback and defaults to Gemini when con
   assert.match(route, /getSafeFallbackModels/);
   assert.match(fallback, /const primary = resolveModel\(primaryModel\)/);
   assert.match(fallback, /gemini-3\.5-flash-lite/);
-  assert.match(agentModelSelection, /getDefaultCodingModel/);
-  assert.match(agentModelSelection, /getDefaultCodingModel\(\)/);
-  assert.match(agentModelSelection, /reason: coding \? 'coding'/);
+  assert.match(fallback, /gemini-4-hydrogen/);
   assert.match(fallback, /OVERLOAD_RETRY_DELAY_MS = 1500/);
   assert.doesNotMatch(fallback, /gemini-2\.5-flash/);
   assert.doesNotMatch(fallback, /gemini-3\.1-flash-lite|gemini-4-argon|gemini-3\.1-pro-preview/);

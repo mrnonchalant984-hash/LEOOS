@@ -1,6 +1,6 @@
 import { adminSupabase } from '@/lib/auth';
 import { generateTextWithTools } from '@/lib/ai/provider-registry';
-import { generateWithExplicitFallback, getSafeFallbackModels } from '@/lib/ai/provider-fallback';
+import { generateWithExplicitFallback, getSafeFallbackModel } from '@/lib/ai/provider-fallback';
 import { selectAgentModel } from '@/lib/ai/agent-model-selection';
 import { createUserAssistantTools } from '@/lib/ai/tool-orchestrator';
 import type { AssistantTool, AssistantToolExecutor } from '@/lib/ai/provider-registry';
@@ -393,9 +393,9 @@ export async function runAgent(
     { role: 'user' as const, content: `Task:\n${task}\n\nRelevant context:\n${groundedContext.slice(0, 18_000)}` },
   ];
   const primaryModel = selection.model;
-  const fallbackModels = agent.maxRetries > 0
-    ? getSafeFallbackModels(primaryModel, process.env.LEO_FALLBACK_MODEL?.trim(), false, undefined, 'tools')
-    : [];
+  const fallbackModel = agent.maxRetries > 0
+    ? getSafeFallbackModel(primaryModel, process.env.LEO_FALLBACK_MODEL?.trim(), false, undefined)
+    : undefined;
   const baseExecution = {
     model_id: primaryModel,
     provider: selection.provider,
@@ -466,12 +466,12 @@ export async function runAgent(
   try {
     const outcome = await generateWithExplicitFallback(
       primaryModel,
-      fallbackModels,
+      fallbackModel,
       model => generateTextWithTools({
         model,
         messages,
         signal,
-        maxOutputTokens: selection.reason === 'coding' ? 12_000 : 1800,
+        maxOutputTokens: 1800,
         webSearch: false,
         tools,
         executeTool: executeAgentTool,
@@ -479,7 +479,7 @@ export async function runAgent(
       }),
       undefined,
       {
-        maxFallbackAttempts: fallbackModels.length,
+        maxFallbackAttempts: agent.maxRetries,
         shouldFallbackOnError: () => !toolExecutionStarted && !signal.aborted,
       },
     );
@@ -526,7 +526,7 @@ export async function runAgent(
       result,
       execution: {
         model_id: outcome.model,
-        provider: outcome.result.provider,
+        provider: selection.provider,
         fallback_used: outcome.fallback_used,
         tool_calls: toolCalls,
       },

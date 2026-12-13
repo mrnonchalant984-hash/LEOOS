@@ -11,7 +11,7 @@
     "start": "next start",
     "lint": "eslint .",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
-    "typecheck": "npm run clean && next typegen && tsc --noEmit",
+    "typecheck": "npm run clean && next typegen && node --max-old-space-size=4096 node_modules/typescript/bin/tsc --noEmit",
     "verify": "npm run lint && npm test && npm run build",
     "db:dry-run": "npx supabase db push --dry-run",
     "db:push": "npx supabase db push",
@@ -27,8 +27,7 @@
     "test:visual": "python3 scripts/visual-qa-playwright.py",
     "diagnose:workflows": "node scripts/inspect-workflow-health.mjs",
     "verify:leocode": "node scripts/verify-leocode-runtime.mjs",
-    "verify:gemini:live": "node scripts/verify-live-gemini.mjs",
-    "verify:gemini:hydrogen": "node scripts/verify-gemini-hydrogen.mjs"
+    "verify:gemini:live": "node scripts/verify-live-gemini.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.134.0",

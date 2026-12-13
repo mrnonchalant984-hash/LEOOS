@@ -43,6 +43,33 @@ test('website engineering contract requires automatic persistence and verified C
   assert.match(tools, /await postAsUser\(options\.request!, `\/api\/workspaces\/\$\{encodeURIComponent\(sourceId\)\}\/preview`/);
 });
 
+test('build turns require preview status, test execution, and test status after source persistence', async () => {
+  const chat = await read('app/api/chat/route.ts');
+  const tools = await read('lib/ai/tool-orchestrator.ts');
+  assert.match(chat, /requiredToolSequence: buildMode/);
+  assert.match(chat, /'save_project_files'/);
+  assert.match(chat, /'get_project_preview_status'/);
+  assert.match(chat, /'run_project_operation'/);
+  assert.match(chat, /'get_project_operation_status'/);
+  assert.match(tools, /If files are omitted, the server reads the verified workspace source/);
+});
+
+test('stream route rejects project actions that would bypass tool execution', async () => {
+  const stream = await read('app/api/chat/stream/route.ts');
+  assert.match(stream, /BRAM_TOOL_ROUTE_REQUIRED/);
+  assert.match(stream, /isExplicitWebsiteBuildRequest/);
+  assert.match(stream, /isExplicitWorkspaceWriteRequest/);
+  assert.match(stream, /isExplicitDeploymentRequest/);
+});
+
+test('completion claims require server-side tool evidence', async () => {
+  const validator = await read('lib/bram/completion-validation.ts');
+  const chat = await read('app/api/chat/route.ts');
+  assert.match(validator, /evidence: results/);
+  assert.match(validator, /rejectedClaims/);
+  assert.match(chat, /validateBramCompletionClaims/);
+});
+
 test('source persistence queues Cloudflare preview before independent QA and exposes an issued URL immediately', async () => {
   const tools = await read('lib/ai/tool-orchestrator.ts');
   const prompt = await read('lib/agents/website-builder.ts');

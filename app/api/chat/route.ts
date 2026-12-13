@@ -39,6 +39,8 @@ import { restoreToolExecutionState } from '@/lib/ai/tool-execution-state';
 import { isDesignPresetId } from '@/lib/design-presets';
 import { isExplicitDeploymentRequest, isExplicitWebsiteBuildRequest, isExplicitWorkspaceWriteRequest } from '@/lib/agents/workspace-write-intent';
 import { isVerifiedWorkspacePersistence } from '@/lib/agents/workspace-save-verification';
+import { validateBramCompletionClaims } from '@/lib/bram/completion-validation';
+import { recordBramToolInvocation, startBramExecution, transitionBramExecution } from '@/lib/bram/execution-integrity';
 export const runtime = "nodejs";
 export const maxDuration = 110;
 const PROJECT_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -315,6 +317,18 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Choose a valid model from the available model list." }, { status: 400 });
     }
     const ctx = await getProfile(req);
+    if (ctx) {
+      await startBramExecution({
+        executionId,
+        userId: ctx.user.id,
+        sessionId: session_id,
+        requestId,
+        projectId: typeof project_id === 'string' ? project_id : null,
+        operation: repairRequest ? 'repair' : 'chat',
+        metadata: { mode, requested_request_type: requestedRequestType || null },
+      }).catch(() => undefined);
+      await transitionBramExecution({ executionId, userId: ctx.user.id, to: 'PLANNING' }).catch(() => undefined);
+    }
     const documentAssetIds = Array.isArray(requestedDocumentAssetIds) ? requestedDocumentAssetIds as string[] : [];
     const imageAssetIds = Array.isArray(requestedImageAssetIds) ? requestedImageAssetIds as string[] : [];
     if (imageAssetIds.length && !ctx) return NextResponse.json({ error: 'Sign in to use uploaded chat images.' }, { status: 401 });
@@ -1152,6 +1166,9 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           requiredToolSequence: buildMode ? [
             ...(requestedWorkMode && selectedTools.some(tool => tool.name === 'report_execution_plan') ? ['report_execution_plan'] : []),
             'save_project_files',
+            'get_project_preview_status',
+            'run_project_operation',
+            'get_project_operation_status',
           ] : undefined,
           executeTool: async (toolName, toolArgs, signal) => {
             const eventSessionId = typeof session_id === 'string' && PROJECT_ID_RE.test(session_id) ? session_id : '';
@@ -1253,6 +1270,23 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
             }
             if (toolResult.isError) failedToolCallAttempts.set(retryKey, (failedToolCallAttempts.get(retryKey) || 0) + 1);
             else failedToolCallAttempts.delete(retryKey);
+            await recordBramToolInvocation({
+              executionId,
+              userId: ctx.user.id,
+              sessionId: typeof session_id === 'string' && PROJECT_ID_RE.test(session_id) ? session_id : '00000000-0000-0000-0000-000000000000',
+              requestId: PROJECT_ID_RE.test(requestId) ? requestId : executionId,
+              projectId: typeof toolArguments.project_id === 'string' && PROJECT_ID_RE.test(toolArguments.project_id)
+                ? toolArguments.project_id
+                : typeof toolArguments.projectId === 'string' && PROJECT_ID_RE.test(toolArguments.projectId)
+                  ? toolArguments.projectId
+                  : typeof project_id === 'string' && PROJECT_ID_RE.test(project_id) ? project_id : null,
+              toolName,
+              arguments: toolArguments,
+              responseSummary: toolResult.text,
+              succeeded: !toolResult.isError,
+              errorCode: toolResult.isError ? 'TOOL_EXECUTION_FAILED' : undefined,
+              retryCount: failedToolCallAttempts.get(retryKey) || 0,
+            }).catch(() => console.warn('Bram tool invocation ledger write was unavailable.'));
             await recordToolLifecycle(toolResult.isError ? 'failed' : 'completed', toolResult.isError ? 'failed' : 'succeeded');
             if (!toolResult.isError && toolName === 'report_execution_plan') executionPlanReported = true;
             if (!toolResult.isError && toolName === 'run_project_operation') {
@@ -1379,6 +1413,17 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
     } else if (hasActiveProject && workspaceMutationIntent) {
       enforceVerifiedWorkspaceSave();
     }
+    const completionValidation = validateBramCompletionClaims(reply, toolExecutionState.toolResults);
+    if (completionValidation.rejectedClaims.length) reply = completionValidation.reply;
+    if (ctx) {
+      await transitionBramExecution({
+        executionId,
+        userId: ctx.user.id,
+        to: completionValidation.rejectedClaims.length ? 'FAILED' : 'VERIFYING',
+        errorCode: completionValidation.rejectedClaims.length ? 'UNSUPPORTED_COMPLETION_CLAIM' : undefined,
+        metadata: { rejected_claim_count: completionValidation.rejectedClaims.length, tool_result_count: toolExecutionState.toolResults.length },
+      }).catch(() => undefined);
+    }
     } catch (error) {
       const providerStatus = error instanceof ModelProviderError
         ? error.statusCode
@@ -1493,6 +1538,14 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
       if (write.error) throw write.error;
     }
     if (checkpointId && ctx) await releaseCheckpoint(true);
+    if (ctx) {
+      await transitionBramExecution({
+        executionId,
+        userId: ctx.user.id,
+        to: 'COMPLETED',
+        metadata: { response_persisted: true, tool_result_count: toolExecutionState.toolResults.length },
+      }).catch(() => undefined);
+    }
     if (ctx && db && PROJECT_ID_RE.test(session_id)) {
       await recordBramExecutionEvent({
         userId: ctx.user.id,

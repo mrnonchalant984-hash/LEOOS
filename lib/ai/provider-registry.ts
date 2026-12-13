@@ -1,6 +1,6 @@
 import { GoogleGenAI } from '@google/genai';
 import { ModelProviderError, isProviderConfigured, recordModelHealth, resolveModel, type ModelMessage, type ModelProvider } from './model-catalog.ts';
-import { FunctionCallingConfigMode, ThinkingLevel, type Content, type Part } from '@google/genai';
+import { FunctionCallingConfigMode, type Content, type Part } from '@google/genai';
 import { retryProviderRequest, retryStreamBeforeFirstChunk } from './provider-retry.ts';
 import { createToolExecutionState, consumeProviderCall, executeToolOnce, type PendingToolCall, type ToolExecutionState } from './tool-execution-state.ts';
 import { createToolExecutionBatches, isParallelSafeTool } from './tool-execution-batch.ts';
@@ -164,9 +164,7 @@ async function groqChatCompletion(
   messages: GroqChatMessage[],
   options: { maxOutputTokens: number; temperature: number; reasoning?: TextGenerationRequest['reasoning']; tools?: AssistantTool[]; requiredToolName?: string },
   signal?: AbortSignal,
-  provider: 'groq' = 'groq',
 ): Promise<GroqChatResponse> {
-  const providerLabel = 'Groq';
   const apiKey = process.env.GROQ_API_KEY?.trim();
   if (!apiKey) throw new ModelProviderError('Groq fallback is not configured. Set GROQ_API_KEY on the server.', 503);
   try {
@@ -191,7 +189,7 @@ async function groqChatCompletion(
       });
       const payload = await result.json().catch(() => ({})) as GroqChatResponse & { error?: { message?: string } };
       if (!result.ok) {
-        throw new ModelProviderError(`${providerLabel} model ${model} request failed (HTTP ${result.status}).`, result.status);
+        throw new ModelProviderError(`Groq model ${model} request failed (HTTP ${result.status}).`, result.status);
       }
       return payload;
     }, { signal, maxAttempts: 2, baseDelayMs: 400, maxDelayMs: 1_800 });
@@ -205,7 +203,7 @@ async function groqChatCompletion(
     const safeStatus = status >= 400 && status <= 599 ? status : 502;
     recordModelHealth(model, false, safeStatus);
     if (error instanceof ModelProviderError) throw error;
-    throw new ModelProviderError(`${providerLabel} model ${model} could not complete the request (HTTP ${safeStatus}).`, safeStatus);
+    throw new ModelProviderError(`Groq model ${model} could not complete the request (HTTP ${safeStatus}).`, safeStatus);
   }
 }
 
@@ -213,30 +211,27 @@ function groqUsage(response: GroqChatResponse) {
   return normalizeUsage(response.usage?.prompt_tokens, response.usage?.completion_tokens);
 }
 
-async function generateGroqText(request: TextGenerationRequest, model: string, provider: 'groq' = 'groq'): Promise<TextGenerationResult> {
-  const providerLabel = 'Groq';
-  if (request.images?.length) throw new ModelProviderError(`The selected ${providerLabel} fallback does not support image attachments. Retry with a text-only request.`, 400);
-  if (request.webSearch) throw new ModelProviderError(`Live web search is not available on the ${providerLabel} fallback route.`, 400);
+async function generateGroqText(request: TextGenerationRequest, model: string): Promise<TextGenerationResult> {
+  if (request.images?.length) throw new ModelProviderError('The selected Groq fallback does not support image attachments. Retry with a text-only request.', 400);
+  if (request.webSearch) throw new ModelProviderError('Live web search is not available on the Groq fallback route.', 400);
   const maxOutputTokens = Math.max(64, Math.min(20_000, Math.trunc(request.maxOutputTokens || 1200)));
   const temperature = Math.max(0, Math.min(2, request.temperature ?? 0.3));
   const system = request.messages.filter(message => message.role === 'system' || message.role === 'developer').map(message => message.content).join('\\n\\n');
   const messages = groqMessages(request.messages);
   if (system && !messages.some(message => message.role === 'system')) messages.unshift({ role: 'system', content: system });
-  const response = await groqChatCompletion(model, messages, { maxOutputTokens, temperature, reasoning: request.reasoning }, request.signal, provider);
+  const response = await groqChatCompletion(model, messages, { maxOutputTokens, temperature, reasoning: request.reasoning }, request.signal);
   const text = (response.choices?.[0]?.message?.content || '').trim();
-  if (!text) throw new ModelProviderError(`${providerLabel} model ${model} returned an empty response.`, 502);
-  return { text, model, provider, usage: groqUsage(response), toolCalls: [] };
+  if (!text) throw new ModelProviderError(`Groq model ${model} returned an empty response.`, 502);
+  return { text, model, provider: 'groq', usage: groqUsage(response), toolCalls: [] };
 }
 
 async function generateGroqTextWithTools(
   request: TextGenerationRequest & { tools: AssistantTool[]; executeTool: AssistantToolExecutor; maxToolCalls?: number; requiredToolName?: string; requiredToolSequence?: string[] },
   model: string,
-  provider: 'groq' = 'groq',
 ): Promise<TextGenerationResult> {
-  const providerLabel = 'Groq';
-  if (!request.tools.length) return generateGroqText(request, model, provider);
-  if (request.images?.length) throw new ModelProviderError(`The selected ${providerLabel} fallback does not support image attachments. Retry with a text-only request.`, 400);
-  if (request.webSearch) throw new ModelProviderError(`Live web search is not available on the ${providerLabel} fallback route.`, 400);
+  if (!request.tools.length) return generateGroqText(request, model);
+  if (request.images?.length) throw new ModelProviderError('The selected Groq fallback does not support image attachments. Retry with a text-only request.', 400);
+  if (request.webSearch) throw new ModelProviderError('Live web search is not available on the Groq fallback route.', 400);
   if (request.requiredToolName && !request.tools.some(tool => tool.name === request.requiredToolName)) {
     throw new ModelProviderError('The selected tool is not available for this request.', 400);
   }
@@ -269,7 +264,7 @@ async function generateGroqTextWithTools(
       maxOutputTokens, temperature, reasoning: request.reasoning,
       tools: request.tools,
       requiredToolName: nextRequiredToolName(),
-    }, request.signal, provider);
+    }, request.signal);
     if (response.usage) {
       usageReported = true;
       usageInput += response.usage.prompt_tokens || 0;
@@ -316,7 +311,7 @@ async function generateGroqTextWithTools(
   }
   if (!finalText && executionState.toolResults.length) {
     if (!consumeProviderCall(executionState, 8)) throw new ModelProviderError('Bram preserved completed tool results but reached its provider-continuation limit.', 503);
-    const response = await groqChatCompletion(model, messages, { maxOutputTokens, temperature: 0.2, reasoning: request.reasoning }, request.signal, provider);
+    const response = await groqChatCompletion(model, messages, { maxOutputTokens, temperature: 0.2, reasoning: request.reasoning }, request.signal);
     finalText = (response.choices?.[0]?.message?.content || '').trim();
     if (response.usage) {
       usageReported = true;
@@ -324,9 +319,9 @@ async function generateGroqTextWithTools(
       usageOutput += response.usage.completion_tokens || 0;
     }
   }
-  if (!finalText) throw new ModelProviderError(`${providerLabel} model ${model} executed tools but could not produce a final answer.`, 502);
+  if (!finalText) throw new ModelProviderError(`Groq model ${model} executed tools but could not produce a final answer.`, 502);
   return {
-    text: finalText, model, provider,
+    text: finalText, model, provider: 'groq',
     usage: usageReported ? normalizeUsage(usageInput, usageOutput) : null,
     toolCalls: executionState.toolResults.map(result => ({ name: result.tool_name, success: result.success })),
   };
@@ -337,7 +332,7 @@ export async function generateTextWithTools(
 ): Promise<TextGenerationResult> {
   const resolved = resolveModel(request.model);
   if (resolved.provider === 'groq') return generateGroqTextWithTools(request, resolved.model);
-  // Gemini is the primary provider; Groq is the only external fallback provider.
+  // Gemini remains the primary provider; Groq is enabled only through the approved fallback registry.
   if (resolved.provider !== 'google') {
     throw new ModelProviderError('Only Gemini model execution is enabled. Configure GEMINI_API_KEY.', 503);
   }
@@ -428,7 +423,7 @@ export async function generateTextWithTools(
   await persistCheckpoint('provider_ready');
   await recoverPendingToolCalls();
   const temperature = Math.max(0, Math.min(2, request.temperature ?? 0.3));
-  const maxOutputTokens = Math.max(64, Math.min(resolved.model === 'gemini-4-hydrogen' ? 60_000 : 20_000, Math.trunc(request.maxOutputTokens || 1200)));
+  const maxOutputTokens = Math.max(64, Math.min(20_000, Math.trunc(request.maxOutputTokens || 1200)));
   const addUsage = (response: { usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number } | null }) => {
     const usage = response.usageMetadata;
     if (usage?.promptTokenCount !== undefined && usage.candidatesTokenCount !== undefined) {
@@ -448,7 +443,7 @@ export async function generateTextWithTools(
         contents,
         config: {
           maxOutputTokens,
-          ...(resolved.model === 'gemini-4-hydrogen' ? { thinkingConfig: { thinkingLevel: ThinkingLevel.HIGH } } : { temperature }),
+          temperature,
           ...(request.signal ? { abortSignal: request.signal } : {}),
           ...(system ? { systemInstruction: system } : {}),
           tools: [{ functionDeclarations: definitions }],
@@ -462,7 +457,7 @@ export async function generateTextWithTools(
         const recovery = await withProviderError('google', resolved.model, () => client.models.generateContent({
           model: resolved.model,
           contents: [...contents, { role: 'user', parts: [{ text: 'Write a concise, friendly answer using only the work and results already recorded above. Do not call tools or repeat any actions.' }] }],
-          config: { maxOutputTokens: Math.min(maxOutputTokens, 4096), ...(resolved.model === 'gemini-4-hydrogen' ? { thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM } } : { temperature: 0.2 }), ...(request.signal ? { abortSignal: request.signal } : {}), ...(system ? { systemInstruction: system } : {}) },
+          config: { maxOutputTokens: Math.min(maxOutputTokens, 4096), temperature: 0.2, ...(request.signal ? { abortSignal: request.signal } : {}), ...(system ? { systemInstruction: system } : {}) },
         }), request.signal);
         addUsage(recovery);
         finalText = (recovery.text || recovery.candidates?.[0]?.content?.parts?.filter(part => typeof part.text === 'string').map(part => part.text || '').join('') || '').trim();
@@ -473,7 +468,7 @@ export async function generateTextWithTools(
         contents,
         config: {
           maxOutputTokens,
-          ...(resolved.model === 'gemini-4-hydrogen' ? { thinkingConfig: { thinkingLevel: ThinkingLevel.HIGH } } : { temperature }),
+          temperature,
           ...(request.signal ? { abortSignal: request.signal } : {}),
           ...(system ? { systemInstruction: system } : {}),
           tools: [{ functionDeclarations: definitions }],
@@ -502,7 +497,7 @@ export async function generateTextWithTools(
         const continuation = await withProviderError('google', resolved.model, () => client.models.generateContent({
           model: resolved.model,
           contents,
-          config: { maxOutputTokens: Math.min(maxOutputTokens, 4096), ...(resolved.model === 'gemini-4-hydrogen' ? { thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM } } : { temperature: 0.2 }), ...(request.signal ? { abortSignal: request.signal } : {}), ...(system ? { systemInstruction: system } : {}) },
+          config: { maxOutputTokens: Math.min(maxOutputTokens, 4096), temperature: 0.2, ...(request.signal ? { abortSignal: request.signal } : {}), ...(system ? { systemInstruction: system } : {}) },
         }), request.signal);
         addUsage(continuation);
         const continuationCandidate = continuation.candidates?.[0];
@@ -525,8 +520,7 @@ export async function generateTextWithTools(
       break;
     }
 
-    // Preserve the complete provider turn, including Hydrogen thought signatures and
-    // parallel function-call ordering, before any external operation starts.
+    // Persist the provider's function-call turn before starting any external operation.
     if (content) contents.push(content);
     executionState.conversation = contents;
     executionState.pendingToolCalls = calls.map(call => ({
@@ -556,7 +550,7 @@ export async function generateTextWithTools(
       contents,
       config: {
         maxOutputTokens,
-        ...(resolved.model === 'gemini-4-hydrogen' ? { thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM } } : { temperature: 0.2 }),
+        temperature: 0.2,
         ...(request.signal ? { abortSignal: request.signal } : {}),
         ...(system ? { systemInstruction: system } : {}),
       },
@@ -597,7 +591,7 @@ export async function generateTextStream(
 
   const client = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim() || '', httpOptions: { timeout: 30_000 } });
   const system = request.messages.filter(message => message.role === 'system' || message.role === 'developer').map(message => message.content).join('\n\n');
-  const maxOutputTokens = Math.max(64, Math.min(resolved.model === 'gemini-4-hydrogen' ? 60_000 : 20_000, Math.trunc(request.maxOutputTokens || 1200)));
+  const maxOutputTokens = Math.max(64, Math.min(20_000, Math.trunc(request.maxOutputTokens || 1200)));
   const temperature = Math.max(0, Math.min(2, request.temperature ?? 0.3));
   let emittedText = '';
   try {
@@ -605,7 +599,7 @@ export async function generateTextStream(
       const stream = await client.models.generateContentStream({
         model: resolved.model,
         contents: providerContents(request.messages, request.images),
-        config: { maxOutputTokens, ...(resolved.model === 'gemini-4-hydrogen' ? { thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM } } : { temperature }), ...(request.signal ? { abortSignal: request.signal } : {}), ...(system ? { systemInstruction: system } : {}) },
+        config: { maxOutputTokens, temperature, ...(request.signal ? { abortSignal: request.signal } : {}), ...(system ? { systemInstruction: system } : {}) },
       });
       let fullText = '';
       let inputTokens: number | undefined;
@@ -660,14 +654,14 @@ export async function generateText(request: TextGenerationRequest): Promise<Text
 
   const client = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim() || '', httpOptions: { timeout: 30_000 } });
   const system = request.messages.filter(message => message.role === 'system' || message.role === 'developer').map(message => message.content).join('\n\n');
-  const maxOutputTokens = Math.max(64, Math.min(resolved.model === 'gemini-4-hydrogen' ? 60_000 : 20_000, Math.trunc(request.maxOutputTokens || 1200)));
+  const maxOutputTokens = Math.max(64, Math.min(20_000, Math.trunc(request.maxOutputTokens || 1200)));
   const temperature = Math.max(0, Math.min(2, request.temperature ?? 0.3));
   const response = await withProviderError('google', resolved.model, () => client.models.generateContent({
     model: resolved.model,
     contents: providerContents(request.messages, request.images),
     config: {
       maxOutputTokens,
-      ...(resolved.model === 'gemini-4-hydrogen' ? { thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM } } : { temperature }),
+      temperature,
       ...(request.signal ? { abortSignal: request.signal } : {}),
       ...(system ? { systemInstruction: system } : {}),
       ...(request.webSearch ? { tools: [{ googleSearch: {} }] } : {}),

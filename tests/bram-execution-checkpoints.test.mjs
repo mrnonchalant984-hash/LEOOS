@@ -6,6 +6,16 @@ test('accepts bounded object checkpoints', () => {
   assert.equal(validateBramCheckpoint({ messages: [{ role: 'assistant', content: 'saved' }], completedTools: [] }), true);
 });
 
+test('accepts valid execution lifecycle transitions and rejects invalid jumps', () => {
+  assert.equal(canTransitionBramExecution('RECEIVED', 'PLANNING'), true);
+  assert.equal(canTransitionBramExecution('PLANNING', 'EXECUTING'), true);
+  assert.equal(canTransitionBramExecution('EXECUTING', 'VERIFYING'), true);
+  assert.equal(canTransitionBramExecution('VERIFYING', 'COMPLETED'), true);
+  assert.equal(canTransitionBramExecution('FAILED', 'RECOVERING'), true);
+  assert.equal(canTransitionBramExecution('COMPLETED', 'EXECUTING'), false);
+  assert.throws(() => assertBramExecutionTransition('COMPLETED', 'EXECUTING'), /Invalid Bram execution transition/);
+});
+
 test('rejects null, arrays, primitives, and circular values', () => {
   assert.equal(validateBramCheckpoint(null), false);
   assert.equal(validateBramCheckpoint([]), false);
@@ -19,7 +29,17 @@ test('rejects checkpoint objects above the storage limit', () => {
 });
 
 import { createToolExecutionState, restoreToolExecutionState } from '../lib/ai/tool-execution-state.ts';
+import { assertBramExecutionTransition, canTransitionBramExecution } from '../lib/bram/execution-state-machine.ts';
 import { readFile } from 'node:fs/promises';
+
+ test('execution integrity migration creates state and redacted tool ledgers', async () => {
+  const migration = await readFile(new URL('../supabase/migrations/20261213000000_bram_execution_integrity.sql', import.meta.url), 'utf8');
+  assert.match(migration, /bram_executions/);
+  assert.match(migration, /bram_tool_invocations/);
+  assert.match(migration, /arguments_redacted/);
+  assert.match(migration, /verification_status/);
+  assert.match(migration, /auth\.uid\(\) = user_id/);
+});
 
 test('restores provider conversation, completed tools, pending calls, and bounded counters', () => {
   const state = createToolExecutionState('request-restore');
