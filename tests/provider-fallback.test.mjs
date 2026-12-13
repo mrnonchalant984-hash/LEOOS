@@ -36,6 +36,11 @@ test('Hydrogen coding recovery advances to Gemini chat then Groq after transient
   }
 });
 
+test('xAI Grok is selected after Gemini recovery and before optional Groq models', () => {
+  const candidates = getSafeFallbackModels('google/gemini-4-hydrogen', undefined, false, provider => provider === 'google' || provider === 'xai' || provider === 'groq', 'tools');
+  assert.deepEqual(candidates, ['google/gemini-3.5-flash-lite', 'xai/grok-4.7', 'groq/openai/gpt-oss-120b', 'groq/qwen/qwen3.8-27b', 'groq/openai/gpt-oss-20b']);
+});
+
 test('does not replay a failed model turn after a tool side effect started', async () => {
   const calls = [];
   let sideEffectStarted = false;
