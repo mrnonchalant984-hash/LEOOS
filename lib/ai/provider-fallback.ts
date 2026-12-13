@@ -36,12 +36,11 @@ export function getSafeFallbackModels(
   requiredCapability?: string,
 ): string[] {
   const primary = resolveModel(primaryModel);
-  if (!configured('google') && !configured('xai') && !configured('groq')) return [];
+  if (!configured('google') && !configured('groq')) return [];
   // Do not route back through retired Gemini 3.8 Flash. After eligible Gemini
-  // recovery, prefer xAI Grok; retain Groq as an optional additional provider.
+  // recovery, use the configured Groq models as the external fallback.
   const candidates: string[] = [];
   if (configured('google')) candidates.push('google/gemini-3.5-flash-lite');
-  if (configured('xai')) candidates.push('xai/grok-4.7');
   if (configured('groq')) candidates.push('groq/openai/gpt-oss-120b', 'groq/qwen/qwen3.8-27b', 'groq/openai/gpt-oss-20b');
   if (configuredFallback) candidates.push(configuredFallback);
   const seen = new Set([primary.model, `${primary.provider}/${primary.model}`]);
@@ -50,7 +49,7 @@ export function getSafeFallbackModels(
       const fallback = resolveModel(candidate);
       const key = `${fallback.provider}/${fallback.model}`;
       const entry = getModelProviderStatus().find(model => model.provider === fallback.provider && model.model === fallback.model);
-      if (!['google', 'xai', 'groq'].includes(fallback.provider) || !configured(fallback.provider) || seen.has(key) || !entry ||
+      if (!['google', 'groq'].includes(fallback.provider) || !configured(fallback.provider) || seen.has(key) || !entry ||
           (requiredCapability && !entry.capabilities.includes(requiredCapability))) return [];
       seen.add(key);
       return [key];
