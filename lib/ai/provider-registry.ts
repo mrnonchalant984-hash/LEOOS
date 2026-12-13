@@ -474,7 +474,7 @@ export async function generateTextWithTools(
         contents,
         config: {
           maxOutputTokens,
-          temperature,
+          ...(resolved.model === 'gemini-4-hydrogen' ? { thinkingConfig: { thinkingLevel: 'HIGH' as const } } : { temperature }),
           ...(request.signal ? { abortSignal: request.signal } : {}),
           ...(system ? { systemInstruction: system } : {}),
           tools: [{ functionDeclarations: definitions }],
@@ -503,7 +503,7 @@ export async function generateTextWithTools(
         const continuation = await withProviderError('google', resolved.model, () => client.models.generateContent({
           model: resolved.model,
           contents,
-          config: { maxOutputTokens: Math.min(maxOutputTokens, 4096), temperature: 0.2, ...(request.signal ? { abortSignal: request.signal } : {}), ...(system ? { systemInstruction: system } : {}) },
+          config: { maxOutputTokens: Math.min(maxOutputTokens, 4096), ...(resolved.model === 'gemini-4-hydrogen' ? { thinkingConfig: { thinkingLevel: 'MEDIUM' as const } } : { temperature: 0.2 }), ...(request.signal ? { abortSignal: request.signal } : {}), ...(system ? { systemInstruction: system } : {}) },
         }), request.signal);
         addUsage(continuation);
         const continuationCandidate = continuation.candidates?.[0];
@@ -557,7 +557,7 @@ export async function generateTextWithTools(
       contents,
       config: {
         maxOutputTokens,
-        temperature: 0.2,
+        ...(resolved.model === 'gemini-4-hydrogen' ? { thinkingConfig: { thinkingLevel: 'MEDIUM' as const } } : { temperature: 0.2 }),
         ...(request.signal ? { abortSignal: request.signal } : {}),
         ...(system ? { systemInstruction: system } : {}),
       },
@@ -598,7 +598,7 @@ export async function generateTextStream(
 
   const client = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim() || '', httpOptions: { timeout: 30_000 } });
   const system = request.messages.filter(message => message.role === 'system' || message.role === 'developer').map(message => message.content).join('\n\n');
-  const maxOutputTokens = Math.max(64, Math.min(20_000, Math.trunc(request.maxOutputTokens || 1200)));
+  const maxOutputTokens = Math.max(64, Math.min(resolved.model === 'gemini-4-hydrogen' ? 60_000 : 20_000, Math.trunc(request.maxOutputTokens || 1200)));
   const temperature = Math.max(0, Math.min(2, request.temperature ?? 0.3));
   let emittedText = '';
   try {
