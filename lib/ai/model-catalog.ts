@@ -12,11 +12,10 @@ export class ModelProviderError extends Error {
 
 const MODEL_PRESETS: Record<string, { name: string; provider: ModelProvider; model: string; capabilities: string[] }> = {
   'google/gemini-3.5-flash-lite': { name: 'Gemini 3.5 Flash-Lite (Free tier)', provider: 'google', model: 'gemini-3.5-flash-lite', capabilities: ['text', 'tools', 'multimodal'] },
-  'google/gemini-3.8-flash': { name: 'Gemini 3.8 Flash (Free tier)', provider: 'google', model: 'gemini-3.8-flash', capabilities: ['text', 'tools', 'multimodal'] },
   'google/gemini-4-hydrogen': { name: 'Gemini 4 Hydrogen (Free tier fallback)', provider: 'google', model: 'gemini-4-hydrogen', capabilities: ['text', 'tools', 'multimodal'] },
-  'openai/gpt-oss-120b': { name: 'Groq GPT-OSS 120B (primary fallback)', provider: 'groq', model: 'openai/gpt-oss-120b', capabilities: ['text', 'tools'] },
-  'qwen/qwen3.8-27b': { name: 'Groq Qwen 3.8 27B (secondary fallback)', provider: 'groq', model: 'qwen/qwen3.8-27b', capabilities: ['text', 'tools'] },
-  'openai/gpt-oss-20b': { name: 'Groq GPT-OSS 20B (lightweight fallback)', provider: 'groq', model: 'openai/gpt-oss-20b', capabilities: ['text', 'tools'] },
+  'groq/openai/gpt-oss-120b': { name: 'Groq GPT-OSS 120B (fallback)', provider: 'groq', model: 'openai/gpt-oss-120b', capabilities: ['text', 'tools'] },
+  'groq/qwen/qwen3.8-27b': { name: 'Groq Qwen 3.8 27B (fallback)', provider: 'groq', model: 'qwen/qwen3.8-27b', capabilities: ['text', 'tools'] },
+  'groq/openai/gpt-oss-20b': { name: 'Groq GPT-OSS 20B (lightweight fallback)', provider: 'groq', model: 'openai/gpt-oss-20b', capabilities: ['text', 'tools'] },
 };
 
 export function normalizeGeminiModelId(modelName: string) { return modelName.trim(); }
@@ -55,7 +54,9 @@ export function getModelProviderStatus() {
   });
 }
 
-const SUPPORTED_GEMINI_TEXT_MODELS = new Set(['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-4-hydrogen']);
+// Gemini 3.8 Flash has been removed from the supported text-model registry.
+// Gemini 3.5 Flash-Lite is the verified free-tier default for chat, research and agents.
+const SUPPORTED_GEMINI_TEXT_MODELS = new Set(['gemini-3.5-flash-lite', 'gemini-4-hydrogen']);
 
 export function resolveModel(modelName: string): { provider: ModelProvider; model: string } {
   const normalized = modelName.trim();
@@ -76,10 +77,6 @@ export function resolveModel(modelName: string): { provider: ModelProvider; mode
 }
 
 export function getDefaultTextModel(mode: 'chat' | 'reasoning' | 'research' = 'chat') {
-  if (mode === 'research') {
-    if (!configuredProvider('google')) throw new ModelProviderError('Gemini is not configured. Set GEMINI_API_KEY or GOOGLE_API_KEY before using Research.', 503);
-    return 'google/gemini-3.8-flash';
-  }
   const configured = mode === 'reasoning'
     ? process.env.LEO_REASONING_MODEL?.trim() || process.env.LEO_CHAT_MODEL?.trim()
     : process.env.LEO_CHAT_MODEL?.trim();
@@ -88,7 +85,7 @@ export function getDefaultTextModel(mode: 'chat' | 'reasoning' | 'research' = 'c
       const configuredId = configured.includes('/') ? configured : `google/${configured}`;
       const resolved = resolveModel(configuredId);
       if (configuredProvider(resolved.provider)) return `${resolved.provider}/${resolved.model}`;
-    } catch { /* Ignore paid, retired, or invalid overrides and use the free default. */ }
+    } catch { /* Ignore paid, retired, or invalid overrides and use the verified free default. */ }
   }
   if (!configuredProvider('google')) throw new ModelProviderError('Gemini is not configured. Set GEMINI_API_KEY or GOOGLE_API_KEY before using Bram chat.', 503);
   return 'google/gemini-3.5-flash-lite';
