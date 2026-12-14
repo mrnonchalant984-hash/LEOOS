@@ -204,6 +204,8 @@ export async function GET(request: NextRequest) {
         auth_method: 'github_app',
         installation_id: installationId,
         installation_account_id: String(account.id),
+        authorized_github_user_id: String(userIdentity.id),
+        authorized_github_user_login: typeof stateMetadata.github_app_user_login === 'string' ? stateMetadata.github_app_user_login : '',
         account_login: account.login,
         account_id: account.id,
         account_type: account.type || 'User',
