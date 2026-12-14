@@ -11,4 +11,6 @@ where provider = 'github'
   and (
     metadata ->> 'installation_id' is null
     or metadata ->> 'installation_account_id' is null
+    or metadata ->> 'authorized_github_user_id' is null
+    or metadata ->> 'authorized_github_user_login' is null
   );
