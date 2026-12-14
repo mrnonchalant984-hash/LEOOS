@@ -101,10 +101,14 @@ export async function GET(request: NextRequest) {
     const account = installation.account;
     const permissions = installation.permissions || {};
     const canCreateRepositories = permissions.repository_creation === 'write' || permissions.administration === 'write';
+    const isOrganizationInstallation = account?.type === 'Organization';
+    const hasOrganizationMembershipRead = permissions.members === 'read' || permissions.members === 'write';
     if (Number(installation.id) !== Number(installationId)
       || Number(installation.app_id) !== Number(appId)
       || !account?.login
       || !Number.isFinite(Number(account.id))
+      || !['User', 'Organization'].includes(account.type || '')
+      || (isOrganizationInstallation && !hasOrganizationMembershipRead)
       || installation.suspended_at
       || permissions.contents !== 'write'
       || !canCreateRepositories) {
@@ -162,6 +166,37 @@ export async function GET(request: NextRequest) {
     }
     if (!installationOwnedByUser) {
       return redirect(request, 'github_app_installation_not_owned', returnTo);
+    }
+
+    // A personal-account installation must belong to the authenticated user.
+    // For an organization installation, require an active organization-owner
+    // membership; ordinary members must not inherit the App's broader token.
+    if (account.type === 'User') {
+      if (String(userIdentity.id || '') !== String(account.id)) {
+        return redirect(request, 'github_app_installation_not_owned', returnTo);
+      }
+    } else {
+      const membershipResponse = await fetch(`https://api.github.com/user/memberships/orgs/${encodeURIComponent(account.login)}`, {
+        headers: {
+          Authorization: `Bearer ${githubUserToken}`,
+          Accept: 'application/vnd.github+json',
+          'X-GitHub-Api-Version': '2022-11-28',
+          'User-Agent': 'Braverton-GitHub-App',
+        },
+        cache: 'no-store',
+        redirect: 'error',
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!membershipResponse.ok) return redirect(request, 'github_app_installation_not_owned', returnTo);
+      const membership = await membershipResponse.json() as {
+        state?: string;
+        role?: string;
+        organization?: { id?: number };
+      };
+      if (membership.state !== 'active' || membership.role !== 'admin'
+        || String(membership.organization?.id || '') !== String(account.id)) {
+        return redirect(request, 'github_app_installation_not_owned', returnTo);
+      }
     }
 
     // Prove the installation can mint an installation token before marking it verified.
