@@ -17,8 +17,8 @@ test('GitHub App installation IDs accept numeric IDs up to 20 digits only', () =
 test('both GitHub App entry points use the numeric installation ID validator', async () => {
   const buildRoute = await read('app/api/build-deploy/route.ts');
   const integrationRoute = await read('app/api/integrations/[provider]/[action]/route.ts');
-  const expected = String.raw\`!/^\\d{1,20}$/.test(installationId)\`;
-  const broken = String.raw\`!/^\\\\d{1,20}$/.test(installationId)\`;
+  const expected = '!/^\\d{1,20}$/.test(installationId)';
+  const broken = '!/^\\\\d{1,20}$/.test(installationId)';
   assert.ok(buildRoute.includes(expected), 'build route must accept numeric installation IDs');
   assert.ok(integrationRoute.includes(expected), 'integration route must accept numeric installation IDs');
   assert.ok(!buildRoute.includes(broken), 'build route must not use the double-escaped validator');
