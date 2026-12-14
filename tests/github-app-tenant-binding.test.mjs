@@ -12,6 +12,8 @@ test('GitHub connection writes cannot supply App installation identity fields', 
   assert.match(source, /getBoundGitHubAppInstallationId/);
   assert.match(source, /binding\.installation_id !== installationId/);
   assert.match(source, /binding\.installation_account_id/);
+  assert.match(source, /authorized_github_user_id/);
+  assert.match(source, /authorized_github_user_login/);
 });
 
 test('GitHub App callback proves the installation is accessible to the authenticated GitHub identity', async () => {
