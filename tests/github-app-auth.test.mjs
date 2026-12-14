@@ -133,18 +133,45 @@ test('customer installation token exchange uses the stored installation ID and c
   let calls = 0;
   const fetcher = async (url, init) => {
     calls += 1;
+    assert.match(init.headers.Authorization, /^Bearer /);
+    if (url.endsWith('/app/installations/9912345')) {
+      assert.equal(init.method, 'GET');
+      return new Response(JSON.stringify({ id: 9912345, app_id: 902399, account: { login: 'customer-one', type: 'User' }, suspended_at: null }), { status: 200 });
+    }
     assert.equal(url, 'https://api.github.com/app/installations/9912345/access_tokens');
     assert.equal(init.method, 'POST');
     assert.equal(init.body, undefined);
-    assert.match(init.headers.Authorization, /^Bearer /);
-    return new Response(JSON.stringify({
-      token: 'ghs_customer_installation_token',
-      expires_at: new Date(now + 60 * 60_000).toISOString(),
-    }), { status: 201 });
+    return new Response(JSON.stringify({ token: 'ghs_customer_installation_token', expires_at: new Date(now + 60 * 60_000).toISOString() }), { status: 201 });
   };
   const options = { env, now: () => now, fetcher };
-  assert.equal(await getGitHubAppInstallationTokenForId('9912345', options), 'ghs_customer_installation_token');
-  assert.equal(await getGitHubAppInstallationTokenForId('9912345', options), 'ghs_customer_installation_token');
-  assert.equal(calls, 1);
-  await assert.rejects(getGitHubAppInstallationTokenForId('../bad', options), /installation ID is invalid/);
+  const account = { login: 'customer-one', type: 'User' };
+  assert.equal(await getGitHubAppInstallationTokenForId('9912345', account, options), 'ghs_customer_installation_token');
+  assert.equal(await getGitHubAppInstallationTokenForId('9912345', account, options), 'ghs_customer_installation_token');
+  assert.equal(calls, 3, 'live owner identity must be rechecked even when the token is cached');
+  await assert.rejects(getGitHubAppInstallationTokenForId('../bad', account, options), /installation ID is invalid/);
+  await assert.rejects(getGitHubAppInstallationTokenForId('9912345', { login: 'other-tenant', type: 'User' }, options), /ownership verification failed/);
+});
+
+test('customer installation refuses mismatched account, app, type, and suspended installation before token minting', async () => {
+  const { privateKey } = testKeyPair();
+  const env = { GITHUB_APP_ID: '902398', GITHUB_APP_PRIVATE_KEY: privateKey };
+  const now = Date.parse('2026-11-18T12:00:00Z');
+  for (const installation of [
+    { id: 9912345, app_id: 999, account: { login: 'customer-one', type: 'User' }, suspended_at: null },
+    { id: 9912345, app_id: 902398, account: { login: 'other-tenant', type: 'User' }, suspended_at: null },
+    { id: 9912345, app_id: 902398, account: { login: 'customer-one', type: 'Organization' }, suspended_at: null },
+    { id: 9912345, app_id: 902398, account: { login: 'customer-one', type: 'User' }, suspended_at: '2026-11-01T00:00:00Z' },
+  ]) {
+    let postCalls = 0;
+    const fetcher = async (url) => {
+      if (url.endsWith('/app/installations/9912345')) return new Response(JSON.stringify(installation), { status: 200 });
+      postCalls += 1;
+      return new Response(JSON.stringify({ token: 'should-not-be-minted', expires_at: new Date(now + 3600000).toISOString() }), { status: 201 });
+    };
+    await assert.rejects(
+      getGitHubAppInstallationTokenForId('9912345', { login: 'customer-one', type: 'User' }, { env, now: () => now, fetcher }),
+      /ownership verification failed/,
+    );
+    assert.equal(postCalls, 0);
+  }
 });
