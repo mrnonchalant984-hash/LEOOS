@@ -7,7 +7,7 @@ export const runtime = 'nodejs';
 const providers = ['github', 'vercel', 'firebase', 'youtube', 'gmail', 'meta', 'whatsapp_business'] as const;
 type OAuthProvider = typeof providers[number];
 const scopes: Record<OAuthProvider, string[]> = {
-  github: ['read:user', 'user:email', 'read:org', 'repo'],
+  github: ['read:user', 'user:email', 'repo'],
   vercel: ['openid', 'email', 'profile'],
   firebase: ['https://www.googleapis.com/auth/cloud-platform', 'https://www.googleapis.com/auth/firebase'],
   youtube: ['openid', 'email', 'profile', 'https://www.googleapis.com/auth/youtube.readonly', 'https://www.googleapis.com/auth/yt-analytics.readonly'],
