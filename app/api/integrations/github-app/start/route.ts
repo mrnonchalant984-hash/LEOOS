@@ -75,7 +75,15 @@ export async function POST(request: NextRequest) {
   authorizationUrl.searchParams.set('client_id', clientId);
   authorizationUrl.searchParams.set('redirect_uri', callbackUrl);
   authorizationUrl.searchParams.set('state', state);
-  return NextResponse.json({ authorizationUrl: authorizationUrl.toString(), provider: 'github', authMethod: 'github_app', expiresInSeconds: 600 }, {
+  const response = NextResponse.json({ authorizationUrl: authorizationUrl.toString(), provider: 'github', authMethod: 'github_app', expiresInSeconds: 600 }, {
     headers: { 'Cache-Control': 'no-store' },
   });
+  response.cookies.set('braverton_github_app_state', state, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/api/integrations/github-app',
+    maxAge: 600,
+  });
+  return response;
 }
