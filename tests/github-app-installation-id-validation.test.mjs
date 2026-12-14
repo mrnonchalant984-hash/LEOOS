@@ -20,6 +20,6 @@ test('all GitHub App entry points use the shared numeric installation binding va
   const bindingHelper = await read('lib/integrations/customer-connections.ts');
   assert.match(buildRoute, /getBoundGitHubAppInstallationId\\(config, data\\.metadata\\)/);
   assert.match(integrationRoute, /getBoundGitHubAppInstallationId\\(config, data\\.metadata\\)/);
-  assert.ok(bindingHelper.includes("!/^\\\\d{1,20}$/.test(installationId)"), 'shared validator must accept numeric installation IDs');
-  assert.ok(!bindingHelper.includes("!/^\\\\\\\d{1,20}$/.test(installationId)"), 'shared validator must not use the double-escaped pattern');
+  assert.match(bindingHelper, /!\/\^\\d\{1,20\}\$\/.test\(installationId\)/);
+  assert.doesNotMatch(bindingHelper, /!\/\^\\\\d\{1,20\}\$\/.test\(installationId\)/);
 });
