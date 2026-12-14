@@ -20,10 +20,14 @@ test('GitHub App callback proves the installation is accessible to the authentic
   const userCallback = await read('app/api/integrations/github-app/authorize-callback/route.ts');
   assert.match(appStart, /GITHUB_APP_CLIENT_ID/);
   assert.match(appStart, /GITHUB_APP_CLIENT_SECRET/);
+  assert.match(appStart, /response\.cookies\.set\('braverton_github_app_state'/);
   assert.match(userCallback, /GITHUB_APP_CLIENT_ID/);
   assert.match(userCallback, /GITHUB_APP_CLIENT_SECRET/);
   assert.match(userCallback, /github_app_user_token_ciphertext/);
+  assert.match(userCallback, /request\.cookies\.get\('braverton_github_app_state'\)/);
   assert.match(callback, /github_app_user_token_ciphertext/);
+  assert.match(callback, /request\.cookies\.get\('braverton_github_app_state'\)/);
+  assert.match(callback, /metadata: \{ auth_method: 'github_app_installation', return_to: returnTo \}/);
   assert.match(callback, /\.eq\('user_id', stateRow\.user_id\)/);
   assert.match(callback, /api\.github\.com\/user\/installations/);
   assert.match(callback, /String\(item\.id \|\| ''\) === installationId/);
