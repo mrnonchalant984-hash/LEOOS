@@ -176,10 +176,9 @@ export async function getGitHubAppInstallationTokenForId(
       !['User', 'Organization'].includes(expectedAccount.type)) {
     throw new Error('The saved GitHub App account identity is incomplete. Reconnect GitHub.');
   }
-  const normalizedPrivateKey = privateKey.replace(/\\r\\n/g, '\n').replace(/\\n/g, '\n').replace(/\r\n/g, '\n').trim();
   const now = options.now || Date.now;
   const fetcher = options.fetcher || fetch;
-  const jwt = createGitHubAppJwt(appId, normalizedPrivateKey, now());
+  const jwt = createGitHubAppJwt(appId, privateKey, now());
   const headers = {
     Authorization: \`Bearer \${jwt}\`,
     Accept: 'application/vnd.github+json',
