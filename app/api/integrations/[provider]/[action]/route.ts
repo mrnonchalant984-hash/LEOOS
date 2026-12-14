@@ -43,7 +43,11 @@ async function getConnection(userId: string, provider: CustomerProvider, connect
     if (!/^\\d{1,20}$/.test(installationId)) throw new Error('The customer GitHub App installation is invalid. Reconnect GitHub in your own Integrations settings.');
     // The encrypted installation ID is fetched only from this authenticated user's verified integration row.
     // Mint a short-lived installation token for this customer; never fall back to a platform owner's token.
-    config = { ...config, token: await getGitHubAppInstallationTokenForId(installationId) };
+    const metadata = data.metadata && typeof data.metadata === 'object' ? data.metadata as Record<string, unknown> : {};
+    const accountLogin = typeof config.account_login === 'string' ? config.account_login : typeof metadata.account_login === 'string' ? metadata.account_login : '';
+    const accountType = config.account_type === 'Organization' || metadata.account_type === 'Organization' ? 'Organization' : 'User';
+    if (!/^[A-Za-z0-9_.-]{1,100}$/.test(accountLogin)) throw new Error('The saved GitHub App account identity is incomplete. Reconnect GitHub.');
+    config = { ...config, token: await getGitHubAppInstallationTokenForId(installationId, { login: accountLogin, type: accountType }) };
   }
   if ((provider === 'firebase' || provider === 'youtube' || provider === 'gmail') && config.refresh_token && Number(config.expires_at || 0) < Date.now() + 60_000) {
     const refreshed = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: process.env.GOOGLE_OAUTH_CLIENT_ID || '', client_secret: process.env.GOOGLE_OAUTH_CLIENT_SECRET || '', refresh_token: config.refresh_token, grant_type: 'refresh_token' }).toString(), cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15000) });
