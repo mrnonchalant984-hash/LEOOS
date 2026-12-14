@@ -14,6 +14,7 @@ The customer installation callback is `/api/integrations/github-app/callback`; c
    - **Contents: Read and write**
    - **Repository creation: Read and write** (the narrow permission for creating repositories; do not request broad Administration write solely for repository creation)
    - **Metadata: Read-only** (required by GitHub)
+   - **Organization permissions → Members: Read-only** (required to confirm that an organization installation is being linked by an active organization owner)
 3. Save the permission changes. If GitHub prompts for installation permission approval, approve them.
 4. Configure the App's **Callback URL** as `https://YOUR-BRAVERTON-HOST/api/integrations/github-app/authorize-callback` and its **Setup URL** as `https://YOUR-BRAVERTON-HOST/api/integrations/github-app/callback`. The OAuth callback obtains a GitHub App user access token; the Setup URL then verifies the returned installation ID against the installations accessible to that exact user.
 5. Install the App on the account that owns the configured main website repository. Select **Only select repositories** and select `LEOOS` in `mrnonchalant984-hash` (or the exact repository configured in `LEO_MAIN_WEBSITE_REPOSITORY`). Customers will separately install the same App from Braverton Integrations on their own GitHub account.
