@@ -35,6 +35,9 @@ test('GitHub App callback proves the installation is accessible to the authentic
   assert.match(callback, /String\(item\.id \|\| ''\) === installationId/);
   assert.match(callback, /String\(item\.account\?\.id \|\| ''\) === String\(account\.id\)/);
   assert.match(callback, /if \(!installationOwnedByUser\)/);
+  assert.match(callback, /membership\.role !== 'admin'/);
+  assert.match(callback, /membership\.state !== 'active'/);
+  assert.match(callback, /permissions\.members === 'read'/);
   assert.match(callback, /installation_id: installationId/);
   assert.match(callback, /installation_account_id: String\(account\.id\)/);
 
