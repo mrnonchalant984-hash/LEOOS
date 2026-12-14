@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import JSZip from 'jszip';
 import { getProfile, adminSupabase } from '@/lib/auth';
 import { getProjectAccess } from '@/lib/project-access';
-import { openConnectionConfig } from '@/lib/integrations/customer-connections';
+import { getBoundGitHubAppInstallationId, openConnectionConfig } from '@/lib/integrations/customer-connections';
 import { getGitHubAppInstallationTokenForId } from '@/lib/mcp/github-app-auth';
 import { containsGithubSecret, isSafeGithubPath, isSafeGithubRef, isSensitiveGithubPath } from '@/lib/integrations/github-repository-security';
 import { getWorkspaceManifest, downloadWorkspaceArchive, importWorkspaceZip, safeSourcePath, WORKSPACE_SOURCE_MAX_ARCHIVE_BYTES, WorkspaceSourceError } from '@/lib/workspace-source';
@@ -25,13 +25,12 @@ function branchName(value: unknown) {
 }
 async function connectionToken(userId: string) {
   const { data, error } = await adminSupabase().from('user_integrations')
-    .select('id,credential_ciphertext,status').eq('user_id', userId).eq('provider', 'github')
+    .select('id,credential_ciphertext,status,metadata').eq('user_id', userId).eq('provider', 'github')
     .eq('status', 'verified').order('created_at', { ascending: false }).limit(1).maybeSingle();
   if (error || !data) throw new Error('Connect and verify GitHub in Integrations before syncing.');
   const config = openConnectionConfig(data.credential_ciphertext);
   if (config.auth_method === 'github_app') {
-    const installationId = config.installation_id || '';
-    if (!/^\d{1,20}$/.test(installationId)) throw new Error('The saved GitHub App installation is invalid. Reconnect GitHub.');
+    const installationId = getBoundGitHubAppInstallationId(config, data.metadata);
     return await getGitHubAppInstallationTokenForId(installationId);
   }
   if (!config.token) throw new Error('The GitHub connection does not contain a usable credential. Reconnect GitHub.');
