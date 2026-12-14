@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { adminSupabase, getProfile, isPlatformOwner } from '@/lib/auth';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
+import { openConnectionConfig } from '@/lib/integrations/customer-connections';
 
 export const runtime = 'nodejs';
 
@@ -23,6 +24,25 @@ export async function POST(request: NextRequest) {
   }
   if (!/^[a-z0-9-]{1,100}$/i.test(slug) || !/^\d{1,20}$/.test(appId) || !privateKey.includes('PRIVATE KEY-----')) {
     return NextResponse.json({ error: showTechnicalDetails ? 'The Braverton GitHub App configuration is invalid.' : 'This connection is temporarily unavailable. Contact support to enable it.' }, { status: 503 });
+  }
+  // Require a separately authenticated GitHub user credential before beginning
+  // App installation. The callback will use it to verify /user/installations.
+  const { data: identityRows, error: identityError } = await adminSupabase().from('user_integrations')
+    .select('credential_ciphertext,metadata')
+    .eq('user_id', ctx.user.id)
+    .eq('provider', 'github')
+    .eq('status', 'verified')
+    .order('created_at', { ascending: false })
+    .limit(20);
+  const hasGitHubIdentity = !identityError && (identityRows || []).some(row => {
+    try {
+      const metadata = row.metadata && typeof row.metadata === 'object' ? row.metadata as Record<string, unknown> : {};
+      if (metadata.auth_method === 'github_app' || !row.credential_ciphertext) return false;
+      return Boolean(openConnectionConfig(String(row.credential_ciphertext)).token);
+    } catch { return false; }
+  });
+  if (!hasGitHubIdentity) {
+    return NextResponse.json({ error: 'First connect your GitHub account using GitHub OAuth or a verified personal access token. Then install the Braverton GitHub App so we can verify that the installation belongs to your account.' }, { status: 409 });
   }
   const body = await request.json().catch(() => ({})) as Record<string, unknown>;
   const label = typeof body.label === 'string' && body.label.trim()
