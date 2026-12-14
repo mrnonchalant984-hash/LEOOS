@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { adminSupabase, getProfile } from '@/lib/auth';
 import { POST as resumeBramChat } from '@/app/api/chat/route';
 import { createGitHubAppJwt } from '@/lib/mcp/github-app-auth';
-import { sealConnectionConfig } from '@/lib/integrations/customer-connections';
+import { openConnectionConfig, sealConnectionConfig } from '@/lib/integrations/customer-connections';
 
 export const runtime = 'nodejs';
 
@@ -84,6 +84,56 @@ export async function GET(request: NextRequest) {
       return redirect(request, 'github_app_permissions_incomplete', returnTo);
     }
 
+    // Bind the App installation to a GitHub identity independently authenticated
+    // by this same Braverton user. App-JWT lookup alone proves only that the App
+    // can see the installation; it does not prove this user controls it.
+    const { data: identityRows, error: identityRowsError } = await db.from('user_integrations')
+      .select('credential_ciphertext,metadata,status')
+      .eq('user_id', stateRow.user_id)
+      .eq('provider', 'github')
+      .eq('status', 'verified')
+      .order('created_at', { ascending: false })
+      .limit(20);
+    if (identityRowsError) throw new Error('Could not load the authenticated GitHub identity for installation ownership verification.');
+    let installationOwnedByUser = false;
+    for (const identityRow of identityRows || []) {
+      try {
+        const identityMetadata = identityRow.metadata && typeof identityRow.metadata === 'object'
+          ? identityRow.metadata as Record<string, unknown> : {};
+        if (identityMetadata.auth_method === 'github_app' || !identityRow.credential_ciphertext) continue;
+        const identityConfig = openConnectionConfig(String(identityRow.credential_ciphertext));
+        const userToken = typeof identityConfig.token === 'string' ? identityConfig.token : '';
+        if (!userToken) continue;
+        const accessibleResponse = await fetch('https://api.github.com/user/installations?per_page=100', {
+          headers: {
+            Authorization: `Bearer ${userToken}`,
+            Accept: 'application/vnd.github+json',
+            'X-GitHub-Api-Version': '2022-11-28',
+            'User-Agent': 'Braverton-GitHub-App',
+          },
+          cache: 'no-store',
+          redirect: 'error',
+          signal: AbortSignal.timeout(15000),
+        });
+        if (!accessibleResponse.ok) continue;
+        const accessiblePayload = await accessibleResponse.json() as { installations?: Array<{ id?: number; account?: { id?: number; login?: string } }> };
+        const accessibleInstallation = (accessiblePayload.installations || []).find(item =>
+          String(item.id || '') === installationId
+          && String(item.account?.id || '') === String(account.id)
+          && String(item.account?.login || '').toLowerCase() === account.login!.toLowerCase()
+        );
+        if (accessibleInstallation) {
+          installationOwnedByUser = true;
+          break;
+        }
+      } catch {
+        // A bad or expired identity credential cannot authorize an installation.
+      }
+    }
+    if (!installationOwnedByUser) {
+      return redirect(request, 'github_app_installation_not_owned', returnTo);
+    }
+
     // Prove the installation can mint an installation token before marking it verified.
     verificationStage = 'installation_token_exchange';
     const tokenResponse = await fetch(`https://api.github.com/app/installations/${encodeURIComponent(installationId)}/access_tokens`, {
@@ -122,6 +172,8 @@ export async function GET(request: NextRequest) {
       scopes: ['contents:write', 'repository_creation:write'],
       metadata: {
         auth_method: 'github_app',
+        installation_id: installationId,
+        installation_account_id: String(account.id),
         account_login: account.login,
         account_id: account.id,
         account_type: account.type || 'User',
