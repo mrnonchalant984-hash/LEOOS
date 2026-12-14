@@ -16,7 +16,14 @@ test('GitHub connection writes cannot supply App installation identity fields', 
 
 test('GitHub App callback proves the installation is accessible to the authenticated GitHub identity', async () => {
   const callback = await read('app/api/integrations/github-app/callback/route.ts');
-  const oauthStart = await read('app/api/integrations/oauth/start/route.ts');
+  const appStart = await read('app/api/integrations/github-app/start/route.ts');
+  const userCallback = await read('app/api/integrations/github-app/authorize-callback/route.ts');
+  assert.match(appStart, /GITHUB_APP_CLIENT_ID/);
+  assert.match(appStart, /GITHUB_APP_CLIENT_SECRET/);
+  assert.match(userCallback, /GITHUB_APP_CLIENT_ID/);
+  assert.match(userCallback, /GITHUB_APP_CLIENT_SECRET/);
+  assert.match(userCallback, /github_app_user_token_ciphertext/);
+  assert.match(callback, /github_app_user_token_ciphertext/);
   assert.match(callback, /\.eq\('user_id', stateRow\.user_id\)/);
   assert.match(callback, /api\.github\.com\/user\/installations/);
   assert.match(callback, /String\(item\.id \|\| ''\) === installationId/);
@@ -24,7 +31,7 @@ test('GitHub App callback proves the installation is accessible to the authentic
   assert.match(callback, /if \(!installationOwnedByUser\)/);
   assert.match(callback, /installation_id: installationId/);
   assert.match(callback, /installation_account_id: String\(account\.id\)/);
-  assert.match(oauthStart, /'read:org'/);
+
 });
 
 test('every customer GitHub App token-minting route requires the server-written tenant binding', async () => {
