@@ -71,7 +71,7 @@ export async function getChatIntegrationStatus(userId: string, requestedProjectI
       const config = openConnectionConfig(String(github.credential_ciphertext));
       const installationId = typeof config.installation_id === 'string' ? config.installation_id : '';
       if (/^\d{1,20}$/.test(installationId) && typeof githubMeta.account_login === 'string') {
-        await getGitHubAppInstallationTokenForId(installationId);
+        await getGitHubAppInstallationTokenForId(installationId, { login: githubMeta.account_login, type: githubMeta.account_type === 'Organization' ? 'Organization' : 'User' });
         githubConnected = true;
       }
     } catch { githubConnected = false; }
