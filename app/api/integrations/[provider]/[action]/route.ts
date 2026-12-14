@@ -40,7 +40,7 @@ async function getConnection(userId: string, provider: CustomerProvider, connect
   let config = openConnectionConfig(data.credential_ciphertext);
   if (provider === 'github' && config.auth_method === 'github_app') {
     const installationId = config.installation_id || '';
-    if (!/^\\d{1,20}$/.test(installationId)) throw new Error('The customer GitHub App installation is invalid. Reconnect GitHub in your own Integrations settings.');
+    if (!/^\d{1,20}$/.test(installationId)) throw new Error('The customer GitHub App installation is invalid. Reconnect GitHub in your own Integrations settings.');
     // The encrypted installation ID is fetched only from this authenticated user's verified integration row.
     // Mint a short-lived installation token for this customer; never fall back to a platform owner's token.
     config = { ...config, token: await getGitHubAppInstallationTokenForId(installationId) };
