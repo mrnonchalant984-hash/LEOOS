@@ -152,39 +152,77 @@ export async function getMainWebsiteGitHubToken(input: {
 }
 
 /**
- * Mints a short-lived installation token for a customer-owned GitHub App
- * installation. The installation ID is loaded from that customer's encrypted
- * integration record; it is never accepted from an unauthenticated request.
+ * Verify the live GitHub installation owner before returning or minting a token.
+ * The owner check is deliberately performed even when a cached token exists.
  */
+export type ExpectedGitHubInstallationAccount = {
+  login: string;
+  type: 'User' | 'Organization';
+};
+
 export async function getGitHubAppInstallationTokenForId(
   installationId: string,
+  expectedAccount: ExpectedGitHubInstallationAccount,
   options: GitHubAppTokenOptions = {},
 ): Promise<string> {
   const env = options.env || process.env;
   const appId = env.GITHUB_APP_ID?.trim() || '';
   const privateKey = env.GITHUB_APP_PRIVATE_KEY?.trim() || '';
-  if (!/^\d{1,20}$/.test(appId) || !privateKey) {
+  if (!/^[0-9]{1,20}$/.test(appId) || !privateKey) {
     throw new Error('Braverton GitHub App is not configured. Set GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY.');
   }
-  if (!/^\d{1,20}$/.test(installationId)) throw new Error('The saved GitHub App installation ID is invalid.');
+  if (!/^[0-9]{1,20}$/.test(installationId)) throw new Error('The saved GitHub App installation ID is invalid.');
+  if (!expectedAccount || !/^[A-Za-z0-9_.-]{1,100}$/.test(expectedAccount.login) ||
+      !['User', 'Organization'].includes(expectedAccount.type)) {
+    throw new Error('The saved GitHub App account identity is incomplete. Reconnect GitHub.');
+  }
   const normalizedPrivateKey = privateKey.replace(/\\r\\n/g, '\n').replace(/\\n/g, '\n').replace(/\r\n/g, '\n').trim();
   const now = options.now || Date.now;
   const fetcher = options.fetcher || fetch;
-  const cacheKey = `customer-installation:${appId}:${installationId}`;
+  const jwt = createGitHubAppJwt(appId, normalizedPrivateKey, now());
+  const headers = {
+    Authorization: \`Bearer \${jwt}\`,
+    Accept: 'application/vnd.github+json',
+    'X-GitHub-Api-Version': '2022-11-28',
+    'User-Agent': 'Braverton-GitHub-App',
+  };
+
+  let installationResponse: Response;
+  try {
+    installationResponse = await fetcher(\`\${GITHUB_API}/app/installations/\${encodeURIComponent(installationId)}\`, {
+      method: 'GET', headers, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15_000),
+    });
+  } catch {
+    throw new Error('Could not reach GitHub to verify the customer installation owner.');
+  }
+  if (!installationResponse.ok) throw new Error(sanitizedGitHubAuthError(installationResponse.status));
+  let installation: unknown;
+  try { installation = await installationResponse.json(); } catch {
+    throw new Error('GitHub returned an invalid installation verification response.');
+  }
+  if (!installation || typeof installation !== 'object' || Array.isArray(installation)) {
+    throw new Error('GitHub returned an invalid installation verification response.');
+  }
+  const verified = installation as {
+    id?: unknown; app_id?: unknown; account?: { login?: unknown; type?: unknown } | null;
+    suspended_at?: unknown;
+  };
+  const actualLogin = typeof verified.account?.login === 'string' ? verified.account.login : '';
+  if (String(verified.id ?? '') !== installationId || String(verified.app_id ?? '') !== appId ||
+      actualLogin.toLowerCase() !== expectedAccount.login.toLowerCase() ||
+      verified.account?.type !== expectedAccount.type || Boolean(verified.suspended_at)) {
+    throw new Error('GitHub App installation ownership verification failed. The installation does not belong to the connected account. Reconnect GitHub.');
+  }
+
+  const cacheKey = \`customer-installation:\${appId}:\${installationId}:\${expectedAccount.type}:\${expectedAccount.login.toLowerCase()}\`;
   const cached = installationTokenCache.get(cacheKey);
   if (cached && cached.expiresAtMs - TOKEN_REFRESH_SKEW_MS > now()) return cached.token;
-  const jwt = createGitHubAppJwt(appId, normalizedPrivateKey, now());
+
   let response: Response;
   try {
-    response = await fetcher(`${GITHUB_API}/app/installations/${encodeURIComponent(installationId)}/access_tokens`, {
+    response = await fetcher(\`\${GITHUB_API}/app/installations/\${encodeURIComponent(installationId)}/access_tokens\`, {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${jwt}`,
-        Accept: 'application/vnd.github+json',
-        'X-GitHub-Api-Version': '2022-11-28',
-        'Content-Type': 'application/json',
-        'User-Agent': 'Braverton-GitHub-App',
-      },
+      headers: { ...headers, 'Content-Type': 'application/json' },
       signal: AbortSignal.timeout(15_000),
     });
   } catch {
