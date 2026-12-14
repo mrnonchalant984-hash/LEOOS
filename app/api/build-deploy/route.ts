@@ -109,7 +109,7 @@ async function getCustomerGitHubAuth(userId: string): Promise<CustomerGitHubAuth
     const installationId = typeof config.installation_id === 'string' ? config.installation_id : '';
     const accountLogin = typeof config.account_login === 'string' ? config.account_login : '';
     const accountType = config.account_type === 'Organization' ? 'Organization' : 'User';
-    if (!/^\\d{1,20}$/.test(installationId) || !/^[A-Za-z0-9_.-]{1,100}$/.test(accountLogin)) {
+    if (!/^\d{1,20}$/.test(installationId) || !/^[A-Za-z0-9_.-]{1,100}$/.test(accountLogin)) {
       throw new Error('The saved GitHub App installation details are incomplete. Reinstall the Braverton GitHub App.');
     }
     let token: string;
