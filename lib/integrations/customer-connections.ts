@@ -101,7 +101,7 @@ export function getBoundGitHubAppInstallationId(config: Record<string, unknown>,
     || String(binding.installation_account_id || '') !== accountId
     || binding.account_login !== accountLogin
     || binding.account_type !== accountType
-    || !/^\\d{1,20}$/.test(authorizedGitHubUserId)
+    || !/^\d{1,20}$/.test(authorizedGitHubUserId)
     || !/^[A-Za-z0-9_.-]{1,100}$/.test(authorizedGitHubUserLogin)
     || !/^[A-Za-z0-9_.-]{1,100}$/.test(accountLogin)) {
     throw new Error('This GitHub App installation has no verified account binding. Reconnect GitHub through Braverton after connecting your GitHub account.');
