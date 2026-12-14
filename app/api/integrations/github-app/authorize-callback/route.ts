@@ -9,7 +9,12 @@ function redirect(request: NextRequest, status: string, returnTo = '/integration
   const target = new URL(returnTo === '/app' ? '/app' : '/integrations', request.nextUrl.origin);
   target.searchParams.set('oauth', status);
   target.searchParams.set('provider', 'github');
-  return NextResponse.redirect(target, { status: 303 });
+  const response = NextResponse.redirect(target, { status: 303 });
+  response.cookies.set('braverton_github_app_state', '', {
+    httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax',
+    path: '/api/integrations/github-app', maxAge: 0,
+  });
+  return response;
 }
 
 export async function GET(request: NextRequest) {
@@ -17,6 +22,9 @@ export async function GET(request: NextRequest) {
   const state = request.nextUrl.searchParams.get('state') || '';
   if (request.nextUrl.searchParams.get('error')) return redirect(request, 'denied');
   if (!code || code.length > 2000 || !state || state.length > 300) return redirect(request, 'github_app_invalid_authorization');
+  if (request.cookies.get('braverton_github_app_state')?.value !== state) {
+    return redirect(request, 'github_app_invalid_or_expired_state');
+  }
 
   const db = adminSupabase();
   const stateHash = createHash('sha256').update(state).digest('hex');
