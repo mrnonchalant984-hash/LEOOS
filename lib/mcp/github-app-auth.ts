@@ -103,7 +103,7 @@ export async function getGitHubAppInstallationToken(
   const jwt = createGitHubAppJwt(config.appId, config.privateKey, now());
   let response: Response;
   try {
-    response = await fetcher(`${GITHUB_API}/app/installations/${encodeURIComponent(config.installationId)}/access_tokens`, {
+    response = await fetcher(GITHUB_API + '/app/installations/' + encodeURIComponent(installationId) + '/access_tokens', {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${jwt}`,
@@ -188,7 +188,7 @@ export async function getGitHubAppInstallationTokenForId(
 
   let installationResponse: Response;
   try {
-    installationResponse = await fetcher(\`\${GITHUB_API}/app/installations/\${encodeURIComponent(installationId)}\`, {
+    installationResponse = await fetcher(GITHUB_API + '/app/installations/' + encodeURIComponent(installationId), {
       method: 'GET', headers, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15_000),
     });
   } catch {
@@ -219,7 +219,7 @@ export async function getGitHubAppInstallationTokenForId(
 
   let response: Response;
   try {
-    response = await fetcher(\`\${GITHUB_API}/app/installations/\${encodeURIComponent(installationId)}/access_tokens\`, {
+    response = await fetcher(GITHUB_API + '/app/installations/' + encodeURIComponent(installationId) + '/access_tokens', {
       method: 'POST',
       headers: { ...headers, 'Content-Type': 'application/json' },
       signal: AbortSignal.timeout(15_000),
