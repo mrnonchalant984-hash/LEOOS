@@ -103,7 +103,7 @@ export async function getGitHubAppInstallationToken(
   const jwt = createGitHubAppJwt(config.appId, config.privateKey, now());
   let response: Response;
   try {
-    response = await fetcher(GITHUB_API + '/app/installations/' + encodeURIComponent(installationId) + '/access_tokens', {
+    response = await fetcher(GITHUB_API + '/app/installations/' + encodeURIComponent(config.installationId) + '/access_tokens', {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${jwt}`,
