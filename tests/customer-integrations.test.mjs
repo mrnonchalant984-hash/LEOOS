@@ -41,7 +41,7 @@ test('domain operations use the authenticated user’s verified Vercel connectio
 test('Bram build uses the authenticated customer GitHub App installation and never falls back to the platform GitHub token', async () => {
   const source = await read('app/api/build-deploy/route.ts');
   assert.match(source, /getCustomerGitHubAuth\(ctx\.user\.id\)/);
-  assert.match(source, /getGitHubAppInstallationTokenForId\(installationId\)/);
+  assert.match(source, /getGitHubAppInstallationTokenForId\(installationId, \{ login: accountLogin, type: accountType \}\)/);
   assert.match(source, /githubAuth\.accountType === 'Organization'/);
   assert.match(source, /getCustomerProviderToken\(ctx\.user\.id, 'vercel'\)/);
   assert.match(source, /\.eq\('user_id', userId\)/);
