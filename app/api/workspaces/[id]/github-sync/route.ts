@@ -25,14 +25,17 @@ function branchName(value: unknown) {
 }
 async function connectionToken(userId: string) {
   const { data, error } = await adminSupabase().from('user_integrations')
-    .select('id,credential_ciphertext,status').eq('user_id', userId).eq('provider', 'github')
+    .select('id,credential_ciphertext,status,metadata').eq('user_id', userId).eq('provider', 'github')
     .eq('status', 'verified').order('created_at', { ascending: false }).limit(1).maybeSingle();
   if (error || !data) throw new Error('Connect and verify GitHub in Integrations before syncing.');
   const config = openConnectionConfig(data.credential_ciphertext);
   if (config.auth_method === 'github_app') {
     const installationId = config.installation_id || '';
     if (!/^\d{1,20}$/.test(installationId)) throw new Error('The saved GitHub App installation is invalid. Reconnect GitHub.');
-    return await getGitHubAppInstallationTokenForId(installationId);
+    const accountLogin = typeof config.account_login === 'string' ? config.account_login : '';
+    const accountType = config.account_type === 'Organization' ? 'Organization' : 'User';
+    if (!/^[A-Za-z0-9_.-]{1,100}$/.test(accountLogin)) throw new Error('The saved GitHub App account identity is incomplete. Reconnect GitHub.');
+    return await getGitHubAppInstallationTokenForId(installationId, { login: accountLogin, type: accountType });
   }
   if (!config.token) throw new Error('The GitHub connection does not contain a usable credential. Reconnect GitHub.');
   return config.token;
