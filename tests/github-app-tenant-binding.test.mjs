@@ -58,6 +58,8 @@ test('legacy GitHub App rows without ownership proof are invalidated until recon
   const migration = await read('supabase/migrations/20261214120000_bind_github_app_installations_to_user.sql');
   assert.match(migration, /metadata ->> 'installation_id' is null/);
   assert.match(migration, /metadata ->> 'installation_account_id' is null/);
+  assert.match(migration, /metadata ->> 'authorized_github_user_id' is null/);
+  assert.match(migration, /metadata ->> 'authorized_github_user_login' is null/);
   assert.match(migration, /status = 'verification_failed'/);
   assert.match(migration, /GITHUB_APP_OWNERSHIP_UNVERIFIED/);
 });
