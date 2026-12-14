@@ -18,8 +18,8 @@ test('all GitHub App entry points use the shared numeric installation binding va
   const buildRoute = await read('app/api/build-deploy/route.ts');
   const integrationRoute = await read('app/api/integrations/[provider]/[action]/route.ts');
   const bindingHelper = await read('lib/integrations/customer-connections.ts');
-  assert.match(buildRoute, /getBoundGitHubAppInstallationId\\(config, data\\.metadata\\)/);
-  assert.match(integrationRoute, /getBoundGitHubAppInstallationId\\(config, data\\.metadata\\)/);
+  assert.match(buildRoute, /getBoundGitHubAppInstallationId\(config, data\.metadata\)/);
+  assert.match(integrationRoute, /getBoundGitHubAppInstallationId\(config, data\.metadata\)/);
   assert.match(bindingHelper, /!\/\^\\d\{1,20\}\$\/.test\(installationId\)/);
   assert.doesNotMatch(bindingHelper, /!\/\^\\\\d\{1,20\}\$\/.test\(installationId\)/);
 });
