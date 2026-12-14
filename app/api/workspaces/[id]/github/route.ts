@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import JSZip from 'jszip';
 import { getProfile, adminSupabase } from '@/lib/auth';
 import { decryptMcpCredential } from '@/lib/mcp/outbound-security';
+import { getBoundGitHubAppInstallationId } from '@/lib/integrations/customer-connections';
 import { getGitHubAppInstallationTokenForId } from '@/lib/mcp/github-app-auth';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
 import { assertWorkspaceAccess, downloadWorkspaceArchive, getWorkspaceManifest, safeSourcePath, WorkspaceSourceError } from '@/lib/workspace-source';
@@ -26,15 +27,14 @@ async function github(token: string, path: string, init: RequestInit = {}) {
   return payload as Record<string, any>;
 }
 async function getGithubAuth(userId: string): Promise<GithubAuth> {
-  const { data, error } = await adminSupabase().from('user_integrations').select('credential_ciphertext,status')
+  const { data, error } = await adminSupabase().from('user_integrations').select('credential_ciphertext,status,metadata')
     .eq('user_id', userId).eq('provider', 'github').order('created_at', { ascending: false }).limit(1).maybeSingle();
   if (error || !data?.credential_ciphertext || data.status !== 'verified') throw new Error('Connect and verify the Braverton GitHub App in Integrations first.');
   const config = JSON.parse(decryptMcpCredential(data.credential_ciphertext)) as Record<string, unknown>;
   if (config.auth_method !== 'github_app') throw new Error('Reconnect GitHub using the Braverton GitHub App. Legacy OAuth connections cannot sync project files.');
-  const installationId = typeof config.installation_id === 'string' ? config.installation_id : '';
+  const installationId = getBoundGitHubAppInstallationId(config, data.metadata);
   const accountLogin = typeof config.account_login === 'string' ? config.account_login : '';
   const accountType = config.account_type === 'Organization' ? 'Organization' : 'User';
-  if (!/^\d{1,20}$/.test(installationId) || !/^[A-Za-z0-9_.-]{1,100}$/.test(accountLogin)) throw new Error('The saved GitHub App installation details are incomplete.');
   return { token: await getGitHubAppInstallationTokenForId(installationId), accountLogin, accountType };
 }
 function repoName(value: unknown, fallback: string) {
