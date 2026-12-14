@@ -180,7 +180,7 @@ export async function getGitHubAppInstallationTokenForId(
   const fetcher = options.fetcher || fetch;
   const jwt = createGitHubAppJwt(appId, privateKey, now());
   const headers = {
-    Authorization: \`Bearer \${jwt}\`,
+    Authorization: 'Bearer ' + jwt,
     Accept: 'application/vnd.github+json',
     'X-GitHub-Api-Version': '2022-11-28',
     'User-Agent': 'Braverton-GitHub-App',
@@ -213,7 +213,7 @@ export async function getGitHubAppInstallationTokenForId(
     throw new Error('GitHub App installation ownership verification failed. The installation does not belong to the connected account. Reconnect GitHub.');
   }
 
-  const cacheKey = \`customer-installation:\${appId}:\${installationId}:\${expectedAccount.type}:\${expectedAccount.login.toLowerCase()}\`;
+  const cacheKey = 'customer-installation:' + appId + ':' + installationId + ':' + expectedAccount.type + ':' + expectedAccount.login.toLowerCase();
   const cached = installationTokenCache.get(cacheKey);
   if (cached && cached.expiresAtMs - TOKEN_REFRESH_SKEW_MS > now()) return cached.token;
 
