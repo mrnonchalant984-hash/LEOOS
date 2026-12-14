@@ -93,7 +93,7 @@ export function getBoundGitHubAppInstallationId(config: Record<string, unknown>,
   const accountType = config.account_type === 'Organization' ? 'Organization' : config.account_type === 'User' ? 'User' : '';
   if (config.auth_method !== 'github_app'
     || binding.auth_method !== 'github_app'
-    || !/^\\d{1,20}$/.test(installationId)
+    || !/^\d{1,20}$/.test(installationId)
     || binding.installation_id !== installationId
     || !accountId
     || String(binding.installation_account_id || '') !== accountId
