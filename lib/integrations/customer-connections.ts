@@ -91,6 +91,8 @@ export function getBoundGitHubAppInstallationId(config: Record<string, unknown>,
   const accountId = typeof config.account_id === 'string' ? config.account_id : '';
   const accountLogin = typeof config.account_login === 'string' ? config.account_login : '';
   const accountType = config.account_type === 'Organization' ? 'Organization' : config.account_type === 'User' ? 'User' : '';
+  const authorizedGitHubUserId = typeof binding.authorized_github_user_id === 'string' ? binding.authorized_github_user_id : '';
+  const authorizedGitHubUserLogin = typeof binding.authorized_github_user_login === 'string' ? binding.authorized_github_user_login : '';
   if (config.auth_method !== 'github_app'
     || binding.auth_method !== 'github_app'
     || !/^\d{1,20}$/.test(installationId)
@@ -99,6 +101,8 @@ export function getBoundGitHubAppInstallationId(config: Record<string, unknown>,
     || String(binding.installation_account_id || '') !== accountId
     || binding.account_login !== accountLogin
     || binding.account_type !== accountType
+    || !/^\\d{1,20}$/.test(authorizedGitHubUserId)
+    || !/^[A-Za-z0-9_.-]{1,100}$/.test(authorizedGitHubUserLogin)
     || !/^[A-Za-z0-9_.-]{1,100}$/.test(accountLogin)) {
     throw new Error('This GitHub App installation has no verified account binding. Reconnect GitHub through Braverton after connecting your GitHub account.');
   }
