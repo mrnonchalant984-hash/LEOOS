@@ -21,7 +21,7 @@ export default function AboutPage() {
         url: SITE_ORIGIN + '/about',
         worksFor: { '@id': SITE_ORIGIN + '/#organization' },
       }} />
-      <section className="mx-auto grid max-w-7xl items-center gap-12 px-5 py-20 sm:px-8 lg:grid-cols-[.85fr_1.15fr] lg:px-12 lg:py-28">
+      <section className="mx-auto max-w-5xl px-5 py-20 sm:px-8 lg:px-12 lg:py-28">
         <div>
           <p className="inline-flex rounded-full border border-cyan-300/20 bg-cyan-300/[.07] px-4 py-2 text-xs font-semibold uppercase tracking-[.18em] text-cyan-200">About Braverton</p>
           <h1 className="mt-6 text-4xl font-semibold leading-tight tracking-[-.05em] sm:text-6xl">I’m building a clearer way to turn ideas into software.</h1>
