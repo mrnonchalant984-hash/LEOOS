@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { AvatarStack } from "@/components/AvatarStack";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
@@ -77,7 +76,7 @@ const FRAMEWORK_DESCRIPTIONS: Record<string, string> = {
 
 function frameworkBadge(mode: string) {
   if (mode === "instant_static_preview") return "Instant preview";
-  if (mode === "hosted_node_build_check") return "Build & checks";
+  if (mode === "hosted_node_build_check") return "Build and test checks";
   if (mode === "vercel_deployment") return "Vercel deployment";
   if (mode === "expo_native_build") return "Native workflow";
   return "Language build & tests";
@@ -88,7 +87,7 @@ export default function BravertonLandingExperience() {
   const [promptHandoffError, setPromptHandoffError] = useState("");
   const [projectMode, setProjectMode] = useState("Web App");
   const [activeFrameworkCategory, setActiveFrameworkCategory] = useState("Web");
-  const socialProofLabel = "For founders, creators and builders";
+  const socialProofLabel = "An AI software workspace for founders, creators, students and small businesses";
   const router = useRouter();
   const reduced = useReducedMotion() ?? false;
 
@@ -142,17 +141,7 @@ export default function BravertonLandingExperience() {
 
         <section className="relative mx-auto max-w-[1440px] px-5 pb-24 pt-16 text-center sm:px-8 md:pb-28 md:pt-20 lg:px-12 lg:pt-24">
           <motion.div {...reveal(reduced)} className="mx-auto flex max-w-5xl flex-col items-center">
-            <div role="group" aria-label={socialProofLabel} className="mb-8 inline-flex max-w-full items-center gap-3 rounded-full border border-white/15 bg-white/[.055] px-3 py-2.5 shadow-[0_12px_50px_rgba(0,0,0,.25)] backdrop-blur-xl">
-              <AvatarStack items={[
-                { src: "/avatars/avatar-1.jpg", alt: "Builder portrait" },
-                { src: "/avatars/avatar-2.jpg", alt: "Builder portrait" },
-                { src: "/avatars/avatar-3.jpg", alt: "Builder portrait" },
-                { src: "/avatars/avatar-4.jpg", alt: "Builder portrait" },
-                { src: "/avatars/avatar-5.jpg", alt: "Builder portrait" },
-              ]} />
-              <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-300 shadow-[0_0_12px_rgba(110,231,183,.75)] motion-safe:animate-pulse" />
-              <span className="max-w-[220px] text-left text-[11px] font-medium leading-4 text-slate-200 sm:max-w-none sm:text-xs">{socialProofLabel}</span>
-            </div>
+            <div role="note" aria-label={socialProofLabel} className="mb-8 inline-flex max-w-full items-center gap-2 rounded-full border border-white/15 bg-white/[.055] px-4 py-2.5 text-xs font-medium text-slate-200 shadow-[0_12px_50px_rgba(0,0,0,.25)] backdrop-blur-xl"><span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-cyan-300" />{socialProofLabel}</div>
             <h1 className="max-w-5xl text-balance text-[clamp(3rem,8vw,7.1rem)] font-semibold leading-[.98] tracking-[-.075em]">
               Build what you <span className="bg-gradient-to-r from-cyan-200 via-blue-300 to-fuchsia-300 bg-clip-text text-transparent">imagine.</span>
             </h1>
@@ -211,7 +200,7 @@ export default function BravertonLandingExperience() {
             <div className="relative overflow-hidden rounded-[28px] border border-white/15 bg-[#0c1425] shadow-[0_35px_110px_rgba(0,0,0,.42)]">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-5 py-4">
                 <div><p className="text-[9px] font-bold uppercase tracking-[.18em] text-slate-500">Project activity</p><p className="mt-1 text-sm font-semibold text-white">A clear trail from idea to release</p></div>
-                <span className="rounded-full border border-violet-200/20 bg-violet-200/[.08] px-3 py-1.5 text-[9px] font-bold uppercase tracking-wider text-violet-100">Illustrative product tour</span>
+                <span className="rounded-full border border-violet-200/20 bg-violet-200/[.08] px-3 py-1.5 text-[9px] font-bold uppercase tracking-wider text-violet-100">Workspace walkthrough</span>
               </div>
               <div className="grid gap-0 md:grid-cols-[.78fr_1.22fr]">
                 <div className="border-b border-white/10 bg-[#080e1b] p-5 md:border-b-0 md:border-r">
@@ -241,7 +230,7 @@ export default function BravertonLandingExperience() {
                   </div>
                 </div>
               </div>
-              <div className="border-t border-white/10 bg-white/[.02] px-5 py-3 text-[9px] leading-5 text-slate-500">Illustrative interface only. Your workspace displays actual project events and check results from your own runs.</div>
+              <div className="border-t border-white/10 bg-white/[.02] px-5 py-3 text-[9px] leading-5 text-slate-500">Interface walkthrough. For project-specific results, use the activity and verification records in your workspace.</div>
             </div>
           </motion.div>
         </div>
@@ -299,13 +288,10 @@ export default function BravertonLandingExperience() {
               return <article key={framework.id} className="rounded-2xl border border-white/10 bg-[#080e1b]/65 p-4 transition duration-150 hover:border-sky-200/25 hover:bg-[#111b30] motion-reduce:transition-none">
                 <div className="flex items-center gap-3">
                   <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/[.045]"><img src={"https://cdn.simpleicons.org/" + framework.logoSlug} alt="" width={21} height={21} loading="lazy" className="h-[21px] w-[21px] object-contain" /></span>
-                  <div className="min-w-0"><h3 className="truncate text-sm font-semibold text-slate-100">{framework.name}</h3><span className={"mt-1 inline-flex rounded-full border px-2 py-1 text-[9px] font-bold " + (badge === "Instant preview" ? "border-cyan-200/15 bg-cyan-300/[.08] text-cyan-100" : badge === "Vercel deployment" ? "border-violet-200/15 bg-violet-300/[.08] text-violet-100" : badge === "Native workflow" ? "border-emerald-200/15 bg-emerald-300/[.08] text-emerald-100" : badge === "Build & checks" ? "border-sky-200/15 bg-sky-300/[.08] text-sky-100" : "border-amber-200/15 bg-amber-300/[.08] text-amber-100")}>{badge}</span></div>
+                  <div className="min-w-0"><h3 className="truncate text-sm font-semibold text-slate-100">{framework.name}</h3><span className={"mt-1 inline-flex rounded-full border px-2 py-1 text-[9px] font-bold " + (badge === "Instant preview" ? "border-cyan-200/15 bg-cyan-300/[.08] text-cyan-100" : badge === "Vercel deployment" ? "border-violet-200/15 bg-violet-300/[.08] text-violet-100" : badge === "Native workflow" ? "border-emerald-200/15 bg-emerald-300/[.08] text-emerald-100" : badge === "Build and test checks" ? "border-sky-200/15 bg-sky-300/[.08] text-sky-100" : "border-amber-200/15 bg-amber-300/[.08] text-amber-100")}>{badge}</span></div>
                 </div>
                 <p className="mt-3 text-[11px] leading-5 text-slate-400">{FRAMEWORK_DESCRIPTIONS[framework.id]}</p>
-                <details className="mt-3 border-t border-white/[.07] pt-2 text-[10px] text-slate-500">
-                  <summary className="w-fit cursor-pointer rounded-sm font-semibold text-slate-300 underline decoration-white/20 underline-offset-4 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300">Details</summary>
-                  <p className="mt-2 leading-5">{framework.note}</p>
-                </details>
+                <p className="mt-3 border-t border-white/[.07] pt-3 text-[10px] leading-5 text-slate-500">Build and test support depends on the selected runtime. See the documentation for runtime-specific limits and publishing requirements.</p>
               </article>;
             })}
           </div>
@@ -332,10 +318,10 @@ export default function BravertonLandingExperience() {
             ].map(([title, copy]) => <article key={title} className="rounded-2xl border border-white/10 bg-white/[.035] p-5"><h3 className="text-sm font-semibold text-white">{title}</h3><p className="mt-2 text-xs leading-6 text-slate-400">{copy}</p></article>)}
           </div>
           <div className="mt-10 grid gap-4 lg:grid-cols-2">
-            <article className="rounded-2xl border border-violet-300/15 bg-violet-300/[.05] p-6"><p className="text-[10px] font-bold uppercase tracking-[.2em] text-violet-200">Interactive preview</p><h3 className="mt-3 text-xl font-semibold text-white">See the work in context.</h3><p className="mt-2 text-sm leading-6 text-slate-400">The workspace keeps source files and preview surfaces connected while making clear that a preview is not a deployment.</p></article>
-            <article className="rounded-2xl border border-cyan-300/15 bg-cyan-300/[.05] p-6"><p className="text-[10px] font-bold uppercase tracking-[.2em] text-cyan-200">Hands-on services</p><h3 className="mt-3 text-xl font-semibold text-white">Additional engineering support.</h3><p className="mt-2 text-sm leading-6 text-slate-400">Bring in expert support for defined implementation, review or delivery needs when appropriate.</p></article>
+            <article className="rounded-2xl border border-violet-300/15 bg-violet-300/[.05] p-6"><p className="text-[10px] font-bold uppercase tracking-[.2em] text-violet-200">Platform first</p><h3 className="mt-3 text-xl font-semibold text-white">Build independently with Bram.</h3><p className="mt-2 text-sm leading-6 text-slate-400">Braverton is a self-serve software workspace for founders, creators, students and small businesses. Plan, build, inspect and improve your own projects.</p><Link href="/about" className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-violet-100">Why I built it <ArrowRight size={14}/></Link></article>
+            <article className="rounded-2xl border border-cyan-300/15 bg-cyan-300/[.05] p-6"><p className="text-[10px] font-bold uppercase tracking-[.2em] text-cyan-200">Optional add-on</p><h3 className="mt-3 text-xl font-semibold text-white">Hands-on help when needed.</h3><p className="mt-2 text-sm leading-6 text-slate-400">I also take on selected, clearly scoped implementation, technical review and product work. This is optional support—not the product itself.</p><Link href="/services" className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-cyan-100">Discuss a project <ArrowRight size={14}/></Link></article>
           </div>
-          <div className="mt-10 rounded-2xl border border-white/10 bg-white/[.025] p-6"><p className="text-[10px] font-bold uppercase tracking-[.2em] text-slate-400">Founder note</p><p className="mt-3 max-w-4xl text-sm leading-7 text-slate-300">Braverton is being built around a simple principle: software work should be understandable, connected and verifiable—from the first brief through ongoing improvement.</p></div>
+          <div className="mt-10 grid gap-5 rounded-2xl border border-white/10 bg-white/[.025] p-6 sm:grid-cols-[120px_1fr] sm:items-center"><div className="grid aspect-square place-items-center rounded-xl border border-dashed border-white/25 bg-white/[.03] text-center text-[10px] font-semibold text-slate-500">[ADD FOUNDER PHOTO]</div><div><p className="text-[10px] font-bold uppercase tracking-[.2em] text-slate-400">A note from the founder</p><h3 className="mt-2 text-lg font-semibold text-white">I’m Leonard Udoh, the founder of Braverton.</h3><p className="mt-2 max-w-4xl text-sm leading-7 text-slate-300">I’m building Braverton for people who have useful ideas but need a clearer, more connected way to turn them into software. My focus is practical tools, visible work and honest delivery—not claims that a preview is a finished product.</p></div></div>
         </div>
       </section>
 
@@ -351,7 +337,6 @@ export default function BravertonLandingExperience() {
 
       <section className="px-5 pb-24 sm:px-8 lg:px-12 lg:pb-32"><div className="relative mx-auto max-w-[1440px] overflow-hidden rounded-[34px] border border-white/15 bg-gradient-to-br from-[#15516a] via-[#243a83] to-[#5c267d] p-8 shadow-[0_35px_120px_rgba(42,87,190,.2)] sm:p-12 lg:p-16"><div aria-hidden="true" className="absolute -right-20 -top-32 h-96 w-96 rounded-full border border-white/15 bg-white/[.04] blur-sm" /><div aria-hidden="true" className="absolute -bottom-48 left-1/3 h-96 w-96 rounded-full bg-fuchsia-400/20 blur-[90px]" /><div className="relative max-w-3xl"><p className="text-[10px] font-bold uppercase tracking-[.22em] text-cyan-100">Build what you imagine</p><h2 className="mt-5 text-4xl font-semibold tracking-[-.055em] sm:text-5xl lg:text-6xl">Your next product starts with one good idea.</h2><p className="mt-5 max-w-xl text-sm leading-7 text-white/75 sm:text-base">Bring your idea. Bram can help you turn it into a project you can review, improve and share.</p><Link href="/app" className="mt-8 inline-flex items-center gap-2 rounded-full bg-white px-6 py-3.5 text-xs font-extrabold text-slate-950 shadow-xl transition hover:-translate-y-0.5 hover:bg-cyan-100">Start building with Bram <ArrowUpRight size={15} /></Link></div></div></section>
 
-      <footer className="border-t border-white/10 px-5 py-8 sm:px-8 lg:px-12"><div className="mx-auto flex max-w-[1440px] flex-col gap-5 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between"><div><span className="font-bold text-white">braverton.</span><span className="ml-3">Build what you imagine.</span></div><div className="flex flex-wrap gap-5"><Link href="/about" className="hover:text-white">About</Link><Link href="/pricing" className="hover:text-white">Pricing</Link><Link href="/integrations" className="hover:text-white">Integrations</Link><Link href="/terms" className="hover:text-white">Terms</Link></div><span>© {new Date().getFullYear()} Braverton</span></div></footer>
     </main>
   );
 }
