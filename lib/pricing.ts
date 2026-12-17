@@ -36,7 +36,7 @@ export const planConfig: Record<PaidPlanKey, PlanDefinition> = {
     projectTypes: ['website', 'web_app', 'saas'], limits: { maxProjects: 25, monthlyBuilds: 100, monthlyImageCredits: 500, monthlyMessages: 5_000, dailyMessages: 500, seats: 1 },
   },
   team: {
-    key: 'team', monthlyPriceNgn: 49_000, name: 'TEAM', description: 'Shared development for a five-person team, with collaborative projects and role-based access.',
+    key: 'team', monthlyPriceNgn: 49_000, name: 'TEAM', description: 'Shared team projects for up to five seats, with role-based access.',
     features: ['chat', 'file-review', 'image-generation', 'code-review', 'agent-access', 'video-generation', 'website-builder', 'web-app-builder', 'saas-builder', 'voice', 'team-projects', 'team-roles'],
     projectTypes: ['website', 'web_app', 'saas'], limits: { maxProjects: 10, monthlyBuilds: 30, monthlyImageCredits: 100, monthlyMessages: 300, dailyMessages: 50, seats: 5 },
   },
