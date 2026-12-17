@@ -643,6 +643,7 @@ export async function generateTextStream(
             if (done) break;
           }
           if (buffer.trim()) consumeLine(buffer);
+          if (!finished) throw new ModelProviderError('Groq streaming response ended before its completion marker.', 502);
         } finally {
           reader.releaseLock();
         }
