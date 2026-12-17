@@ -47,7 +47,7 @@ test('pricing makes AI mockups and code review included plan capabilities, not o
   const page = await readFile(new URL('../app/pricing/page.tsx', import.meta.url), 'utf8');
   assert.match(page, /Every plan includes Bram.{0,2}s core capabilities/);
   assert.doesNotMatch(page, /Every plan includes Bram&apos;s core AI capabilities, including AI mockups, code review, voice, research/);
-  assert.match(page, /Each plan lists its own additional tools and monthly usage limits/);
+  assert.match(page, /plan\.features\.map/);
 });
 
 test('pricing configuration no longer exposes a separate one-time AI service catalog', () => {
