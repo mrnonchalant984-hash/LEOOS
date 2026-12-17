@@ -1,10 +1,11 @@
 "use client";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
 import { Search, ChevronRight, BookOpen, ArrowLeft, ArrowRight } from "lucide-react";
 import type { DocsArticle } from "@/lib/docs-content";
 
-export function DocsShell({ children, activeSlug, article }: { children: React.ReactNode; activeSlug?: string; article?: DocsArticle }) {
+export function DocsShell({ children, activeSlug, article }: { children: ReactNode; activeSlug?: string; article?: DocsArticle }) {
  const [query,setQuery]=useState("");
  const filtered=useMemo(()=>DOCS_ARTICLES.filter((item)=>[item.title,item.description,item.group,...item.sections.flatMap(s=>[s.heading,...s.body])].join(" ").toLowerCase().includes(query.toLowerCase())),[query]);
  const groups=Array.from(new Set(DOCS_ARTICLES.map(item=>item.group)));
