@@ -76,7 +76,7 @@ export async function POST(request: NextRequest) {
   try {
     tools = await discoverMcpTools(endpoint, bearerToken || undefined);
   } catch (error) {
-    console.error('[mcp] remote tool discovery failed', { endpoint, message: error instanceof Error ? error.message : 'unknown error' });
+    console.error('[mcp] remote tool discovery failed', { host: new URL(endpoint).hostname, message: error instanceof Error ? error.message : 'unknown error' });
     return NextResponse.json({ error: 'The MCP server could not be contacted or returned an invalid tool list. Check the endpoint, credentials, and operator allowlist.' }, { status: 502 });
   }
   const db = adminSupabase();
