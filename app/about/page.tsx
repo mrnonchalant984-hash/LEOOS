@@ -20,7 +20,6 @@ export default function AboutPage() {
         jobTitle: 'Founder of Braverton',
         url: SITE_ORIGIN + '/about',
         worksFor: { '@id': SITE_ORIGIN + '/#organization' },
-        image: SITE_ORIGIN + '/[ADD-FOUNDER-PHOTO]',
       }} />
       <section className="mx-auto grid max-w-7xl items-center gap-12 px-5 py-20 sm:px-8 lg:grid-cols-[.85fr_1.15fr] lg:px-12 lg:py-28">
         <div className="mx-auto w-full max-w-sm">
