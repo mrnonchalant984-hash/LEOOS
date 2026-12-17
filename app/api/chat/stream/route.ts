@@ -10,6 +10,7 @@ import { getEffectiveUserPlan } from '@/lib/plan-access';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
 import { enforceLeoCodeDailyQuota } from '@/lib/leocode-entitlement';
 import { isExplicitDeploymentRequest, isExplicitWebsiteBuildRequest, isExplicitWorkspaceWriteRequest } from '@/lib/agents/workspace-write-intent';
+import { inspectImageUpload, MAX_STUDIO_IMAGE_BYTES } from '@/lib/generation/image-input';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -60,7 +61,7 @@ export async function POST(req: NextRequest) {
   const limited = await enforceUserRateLimit(ctx.user.id, 'leo-chat-stream', 30, 60);
   if (limited) return limited;
 
-  let body: { session_id?: unknown; message?: unknown; model?: unknown; local_context?: unknown; design_preset?: unknown };
+  let body: { session_id?: unknown; message?: unknown; model?: unknown; local_context?: unknown; design_preset?: unknown; image_asset_ids?: unknown };
   try { body = await req.json(); } catch { return NextResponse.json({ error: 'Invalid request body.' }, { status: 400 }); }
   const requestId = req.headers.get('x-request-id') || req.headers.get('idempotency-key') || randomUUID();
   if (!/^[A-Za-z0-9._:-]{1,128}$/.test(requestId)) return NextResponse.json({ error: 'Invalid request ID.' }, { status: 400 });
@@ -96,6 +97,38 @@ export async function POST(req: NextRequest) {
   const { data: chat, error: chatError } = await db.from('chats_v2').select('messages,user_id').eq('id', sessionId).maybeSingle();
   if (chatError) return NextResponse.json({ error: 'Chat history is temporarily unavailable.' }, { status: 503 });
   if (chat && chat.user_id !== ctx.user.id) return NextResponse.json({ error: 'Chat not found.' }, { status: 404 });
+  const imageAssetIds = body.image_asset_ids === undefined ? [] : body.image_asset_ids;
+  if (!Array.isArray(imageAssetIds) || imageAssetIds.length > 7 ||
+    imageAssetIds.some(id => typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) ||
+    new Set(imageAssetIds).size !== imageAssetIds.length) {
+    return NextResponse.json({ error: 'Attach up to seven valid images to a chat message.' }, { status: 400 });
+  }
+  const chatImages: Array<{ assetId: string; mimeType: 'image/png' | 'image/jpeg' | 'image/webp'; data: string }> = [];
+  if (imageAssetIds.length) {
+    const { data: assets, error: imageError } = await db.from('media_assets')
+      .select('id,bucket,storage_path,mime_type,size_bytes,metadata')
+      .eq('user_id', ctx.user.id).eq('kind', 'image').in('id', imageAssetIds);
+    if (imageError) return NextResponse.json({ error: 'Attached images could not be loaded.' }, { status: 503 });
+    const byId = new Map((assets || []).map(asset => [asset.id, asset]));
+    for (const id of imageAssetIds as string[]) {
+      const asset = byId.get(id);
+      const metadata = asset?.metadata && typeof asset.metadata === 'object' ? asset.metadata as Record<string, unknown> : {};
+      if (!asset || metadata.chat_image !== true || !['image/png', 'image/jpeg', 'image/webp'].includes(asset.mime_type) || Number(asset.size_bytes) > MAX_STUDIO_IMAGE_BYTES) {
+        return NextResponse.json({ error: 'An attached image is unavailable or invalid. Re-upload it and try again.' }, { status: 404 });
+      }
+      const { data: file, error: downloadError } = await db.storage.from(asset.bucket).download(asset.storage_path);
+      if (downloadError || !file) return NextResponse.json({ error: 'An attached image could not be read from private storage.' }, { status: 503 });
+      const bytes = Buffer.from(await file.arrayBuffer());
+      const inspected = inspectImageUpload(bytes, asset.mime_type);
+      if (!inspected) return NextResponse.json({ error: 'An attached image failed content validation.' }, { status: 415 });
+      chatImages.push({ assetId: id, mimeType: inspected.mimeType, data: bytes.toString('base64') });
+    }
+  }
+  const attachedImageCards = (imageAssetIds as string[]).map(id => ({
+    assetId: id,
+    mimeType: chatImages.find(image => image.assetId === id)?.mimeType || 'image/png',
+    previewUrl: `/api/media/${encodeURIComponent(id)}?view=1`,
+  }));
   const history = Array.isArray(chat?.messages) ? chat.messages as Array<{ role?: unknown; content?: unknown }> : [];
   let historyBudget = 24_000;
   const boundedHistory: ModelMessage[] = [];
@@ -136,7 +169,7 @@ export async function POST(req: NextRequest) {
         let receivedAnyChunk = false;
         let responsePersisted = false;
         const persistAssistant = async (content: string) => {
-          const updated = [...history, { role: 'user' as const, content: message }, { role: 'assistant' as const, content }];
+          const updated = [...history, { role: 'user' as const, content: message, ...(imageAssetIds.length ? { image_asset_ids: imageAssetIds, images: attachedImageCards } : {}) }, { role: 'assistant' as const, content }];
           const write = chat
             ? await db.from('chats_v2').update({ messages: updated, updated_at: new Date().toISOString() }).eq('id', sessionId).eq('user_id', ctx.user.id)
             : await db.from('chats_v2').insert({ id: sessionId, user_id: ctx.user.id, title: message.slice(0, 60), messages: updated, updated_at: new Date().toISOString() });
@@ -149,7 +182,7 @@ export async function POST(req: NextRequest) {
             model,
             fallbackModels,
             selectedModel => generateTextStream(
-              { model: selectedModel, messages, signal: generationSignal, temperature: 0.7, maxOutputTokens: 1200 },
+              { model: selectedModel, messages, ...(chatImages.length ? { images: chatImages.map(({ mimeType, data }) => ({ mimeType, data })) } : {}), signal: generationSignal, temperature: 0.7, maxOutputTokens: 1200 },
               chunk => { receivedAnyChunk = true; safeEmitter.push(chunk); },
             ),
             undefined,
