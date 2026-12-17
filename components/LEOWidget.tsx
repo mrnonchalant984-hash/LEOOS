@@ -1457,7 +1457,16 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         if (hasUsefulPartial) setError("");
         else {
           setFailedChatPrompt(next);
-          setError("That took a bit too much detail at once—tap Try again or ask me to break it into shorter parts.");
+          // Preserve the server's actionable error. A generic "too much detail"
+          // message incorrectly blamed short prompts for provider, network,
+          // authentication, rate-limit, and tool-execution failures.
+          const failureMessage = e instanceof Error ? e.message.trim() : "";
+          const isGenericNetworkFailure = /^(?:failed to fetch|load failed|network request failed)$/i.test(failureMessage);
+          setError(
+            failureMessage && !isGenericNetworkFailure
+              ? failureMessage
+              : "Bram couldn't reach the service to complete this request. Your prompt is still in the conversation; check your connection and try again."
+          );
         }
       }
     } finally {
