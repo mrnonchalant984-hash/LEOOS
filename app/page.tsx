@@ -10,14 +10,14 @@ export const metadata: Metadata = {
   openGraph: {
     type: 'website',
     siteName: SITE_NAME,
-    title: 'Braverton — Build Websites and Apps with AI',
+    title: 'Braverton | AI Software Workspace',
     description: 'An AI software workspace for founders, creators, students and small businesses.',
     url: SITE_ORIGIN + '/',
     images: [{ url: SOCIAL_IMAGE_PATH, width: 1200, height: 630, alt: SOCIAL_IMAGE_ALT }],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Braverton — Build Websites and Apps with AI',
+    title: 'Braverton | AI Software Workspace',
     description: 'Turn your idea into a website or app with Bram. Plan your project, create it, review your work and publish through supported services.',
     images: [SOCIAL_IMAGE_PATH],
   },
