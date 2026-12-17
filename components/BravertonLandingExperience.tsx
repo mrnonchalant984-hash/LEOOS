@@ -311,7 +311,7 @@ export default function BravertonLandingExperience() {
                   <div className="min-w-0"><h3 className="truncate text-sm font-semibold text-slate-100">{framework.name}</h3><span className={"mt-1 inline-flex rounded-full border px-2 py-1 text-[9px] font-bold " + (badge === "Instant preview" ? "border-cyan-200/15 bg-cyan-300/[.08] text-cyan-100" : badge === "Vercel deployment" ? "border-violet-200/15 bg-violet-300/[.08] text-violet-100" : badge === "Native workflow" ? "border-emerald-200/15 bg-emerald-300/[.08] text-emerald-100" : badge === "Build and test checks" ? "border-sky-200/15 bg-sky-300/[.08] text-sky-100" : "border-amber-200/15 bg-amber-300/[.08] text-amber-100")}>{badge}</span></div>
                 </div>
                 <p className="mt-3 text-[11px] leading-5 text-slate-400">{FRAMEWORK_DESCRIPTIONS[framework.id]}</p>
-                <p className="mt-3 border-t border-white/[.07] pt-3 text-[10px] leading-5 text-slate-500">Build and test support depends on the selected runtime. See the documentation for runtime-specific limits and publishing requirements.</p>
+                <p className="mt-3 border-t border-white/[.07] pt-3 text-[10px] leading-5 text-slate-500">Build and test checks are included where supported. Read the documentation for runtime-specific details.</p>
               </article>;
             })}
           </div>
