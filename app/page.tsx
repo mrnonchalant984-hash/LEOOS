@@ -4,14 +4,14 @@ import BravertonLandingExperience from '@/components/BravertonLandingExperience'
 import { SITE_NAME, SITE_ORIGIN, SOCIAL_IMAGE_ALT, SOCIAL_IMAGE_PATH } from '@/lib/seo';
 
 export const metadata: Metadata = {
-  title: { absolute: 'Braverton — Build Websites and Apps with AI' },
-  description: 'Turn an idea into a website or app with Bram. Plan your project, create it, review your work and publish through supported services.',
+  title: { absolute: 'Braverton | AI Software Workspace' },
+  description: 'Plan, build and review software in one workspace with Bram, Braverton’s AI Software Architect.',
   alternates: { canonical: '/' },
   openGraph: {
     type: 'website',
     siteName: SITE_NAME,
     title: 'Braverton — Build Websites and Apps with AI',
-    description: 'Turn your idea into a website or app with Bram and the tools you need to keep improving it.',
+    description: 'An AI software workspace for founders, creators, students and small businesses.',
     url: SITE_ORIGIN + '/',
     images: [{ url: SOCIAL_IMAGE_PATH, width: 1200, height: 630, alt: SOCIAL_IMAGE_ALT }],
   },
@@ -34,7 +34,7 @@ export default function Home() {
         applicationCategory: 'BusinessApplication',
         operatingSystem: 'Web',
         url: SITE_ORIGIN + '/app',
-        description: 'An AI workspace that helps people create websites, apps and digital products.',
+        description: 'An AI-assisted software workspace for planning, building, testing and improving digital products.',
         image: SITE_ORIGIN + SOCIAL_IMAGE_PATH,
         publisher: { '@id': SITE_ORIGIN + '/#organization' },
       }} />
