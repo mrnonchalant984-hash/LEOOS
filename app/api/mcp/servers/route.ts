@@ -67,6 +67,7 @@ export async function POST(request: NextRequest) {
     try {
       credentialCiphertext = encryptMcpCredential(bearerToken);
     } catch (error) {
+      console.error('[mcp] credential encryption failed', error instanceof Error ? error.message : 'unknown error');
       return NextResponse.json({ error: showTechnicalDetails ? (error instanceof Error ? error.message : 'MCP credential encryption is not configured.') : 'Connection setup is temporarily unavailable. Contact support to enable this service.' }, { status: 503 });
     }
   }
@@ -74,7 +75,8 @@ export async function POST(request: NextRequest) {
   let tools;
   try {
     tools = await discoverMcpTools(endpoint, bearerToken || undefined);
-  } catch {
+  } catch (error) {
+    console.error('[mcp] remote tool discovery failed', { endpoint, message: error instanceof Error ? error.message : 'unknown error' });
     return NextResponse.json({ error: 'The MCP server could not be contacted or returned an invalid tool list. Check the endpoint, credentials, and operator allowlist.' }, { status: 502 });
   }
   const db = adminSupabase();
@@ -87,6 +89,7 @@ export async function POST(request: NextRequest) {
     enabled: true,
   }).select('id,name,endpoint_url,discovered_tools,enabled,created_at').single();
   if (error) {
+    console.error('[mcp] remote server persistence failed', { code: error.code, message: error.message });
     if (error.code === '23505') return NextResponse.json({ error: 'A connection with this name already exists.' }, { status: 409 });
     return NextResponse.json({ error: 'The MCP connection could not be saved.' }, { status: 503 });
   }
