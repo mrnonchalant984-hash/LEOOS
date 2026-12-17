@@ -72,14 +72,14 @@ export const billingIntervalMonths: Record<BillingPeriod, number> = {
 
 /** Prepaid totals are derived from the monthly catalog so price changes stay
  * consistent across checkout, the public page, and agent price lookups.
- * Quarterly billing includes 5% off (rounded to the nearest ₦100); yearly
+ * Quarterly billing includes an exact 5% discount; yearly
  * billing charges 10 months for 12 months of access. */
 export const planPeriodPricingNgn: Record<PublicPaidPlanKey, Record<BillingPeriod, number>> =
   Object.fromEntries(PUBLIC_PAID_PLAN_KEYS.map((key) => {
     const monthly = planPricingNgn[key];
     return [key, {
       monthly,
-      quarterly: Math.round((monthly * 285) / 10_000) * 100,
+      quarterly: Math.round(monthly * 3 * 0.95),
       yearly: monthly * 10,
     }];
   })) as Record<PublicPaidPlanKey, Record<BillingPeriod, number>>;
