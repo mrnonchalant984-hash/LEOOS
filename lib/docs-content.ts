@@ -21,7 +21,7 @@ export const DOCS_ARTICLES: DocsArticle[] = [
 {heading:"Build troubleshooting",body:["If a build fails, use the error shown in the workspace and preserve the project brief. [PLACEHOLDER: add recovery steps, retry rules and support escalation path.]"]}
 ]},
 {slug:"preview-deployment-verification",title:"Preview, deployment and verification",description:"The difference between inspecting a preview, publishing a deployment and verifying the result.",group:"Ship",sections:[
-{heading:"Preview",body:["A preview is an environment for inspecting a project before release. A working preview does not mean the project is live for production users."]},
+{heading:"Preview",body:["A preview is an environment for inspecting a project before release. A working preview does not mean the project is live for production users.","A preview link does not automatically grant access to your Braverton account or private workspace. Access to those areas remains controlled by sign-in and project permissions."]},
 {heading:"Deployment",body:["Deployment publishes a project through a connected hosting provider. The available provider and workflow depend on project type and configuration."]},
 {heading:"Verification",body:["Verification means checking the actual result and recording evidence, such as a successful provider status or an accessible deployed URL. Do not treat a generated URL or a queued job as proof of a completed deployment."]},
 {heading:"Production checklist",body:["[PLACEHOLDER: add environment-variable, domain, database migration, security and rollback checklist.]"]}
