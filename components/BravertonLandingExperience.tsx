@@ -35,9 +35,9 @@ const integrations: Array<{ name: string; note: string; icon: LucideIcon; tone: 
 
 const steps = [
   { number: "01", title: "Describe the idea", copy: "Start with a plain-language brief. Bram helps clarify the product, users, and the outcome you want.", icon: Sparkles, color: "text-violet-200 bg-violet-400/15" },
-  { number: "02", title: "Plan the architecture", copy: "Break the work into an implementation plan, system boundaries, and ordered specialist tasks.", icon: Workflow, color: "text-sky-200 bg-sky-400/15" },
-  { number: "03", title: "Build in context", copy: "Create and update project files in a workspace that keeps the work connected.", icon: Code2, color: "text-cyan-200 bg-cyan-400/15" },
-  { number: "04", title: "Verify and ship", copy: "Run supported checks, inspect browser evidence, and deploy through connected providers.", icon: Rocket, color: "text-emerald-200 bg-emerald-400/15" },
+  { number: "02", title: "Shape the plan", copy: "Bram helps organise the work into clear steps, so you know what will happen next.", icon: Workflow, color: "text-sky-200 bg-sky-400/15" },
+  { number: "03", title: "Create your project", copy: "Bring your website or app together in one place, with your ideas and progress kept in context.", icon: Code2, color: "text-cyan-200 bg-cyan-400/15" },
+  { number: "04", title: "Review and publish", copy: "Review your result, make changes and publish when you are ready.", icon: Rocket, color: "text-emerald-200 bg-emerald-400/15" },
 ];
 
 function reveal(reduced: boolean, delay = 0) {
@@ -76,11 +76,11 @@ const FRAMEWORK_DESCRIPTIONS: Record<string, string> = {
 };
 
 function frameworkBadge(mode: string) {
-  if (mode === "instant_static_preview") return "Instant preview";
-  if (mode === "hosted_node_build_check") return "Build and test checks included";
-  if (mode === "vercel_deployment") return "Vercel deployment";
-  if (mode === "expo_native_build") return "Native workflow";
-  return "Language build & tests";
+  if (mode === "instant_static_preview") return "Preview available";
+  if (mode === "hosted_node_build_check") return "Website checks included";
+  if (mode === "vercel_deployment") return "Publish with Vercel";
+  if (mode === "expo_native_build") return "Mobile app build";
+  return "Project checks available";
 }
 
 export default function BravertonLandingExperience() {
@@ -194,7 +194,7 @@ export default function BravertonLandingExperience() {
             <h2 className="mt-5 text-4xl font-semibold tracking-[-.055em] sm:text-5xl lg:text-6xl">See what actually happened.</h2>
             <p className="mt-5 max-w-xl text-sm leading-7 text-slate-400 sm:text-base">A useful build workspace should make the work legible. Braverton separates saved source files, previews, verification and production release—so a green label never pretends to mean more than it does.</p>
             <ul className="mt-8 space-y-4 text-sm text-slate-300">
-              {["File changes belong to the selected project.", "A preview is not the same as a production deployment.", "Checks are tied to the run that produced them.", "Production release stays a deliberate, approved step."].map(item => <li key={item} className="flex items-start gap-3"><CheckCircle2 size={17} className="mt-0.5 shrink-0 text-emerald-300" /><span>{item}</span></li>)}
+              {["Your work stays organised in the right project.", "You can review your website before making it public.", "You can see which checks have been completed.", "You decide when your project is ready to publish."].map(item => <li key={item} className="flex items-start gap-3"><CheckCircle2 size={17} className="mt-0.5 shrink-0 text-emerald-300" /><span>{item}</span></li>)}
             </ul>
             <Link href="/app" className="mt-9 inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 text-xs font-extrabold text-slate-950 transition hover:-translate-y-0.5 hover:bg-cyan-100">Explore the workspace <ArrowUpRight size={14} /></Link>
           </motion.div>
@@ -311,7 +311,7 @@ export default function BravertonLandingExperience() {
               return <article key={framework.id} className="rounded-2xl border border-white/10 bg-[#080e1b]/65 p-4 transition duration-150 hover:border-sky-200/25 hover:bg-[#111b30] motion-reduce:transition-none">
                 <div className="flex items-center gap-3">
                   <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/[.045]"><img src={"https://cdn.simpleicons.org/" + framework.logoSlug} alt="" width={21} height={21} loading="lazy" className="h-[21px] w-[21px] object-contain" /></span>
-                  <div className="min-w-0"><h3 className="truncate text-sm font-semibold text-slate-100">{framework.name}</h3><span className={"mt-1 inline-flex rounded-full border px-2 py-1 text-[9px] font-bold " + (badge === "Instant preview" ? "border-cyan-200/15 bg-cyan-300/[.08] text-cyan-100" : badge === "Vercel deployment" ? "border-violet-200/15 bg-violet-300/[.08] text-violet-100" : badge === "Native workflow" ? "border-emerald-200/15 bg-emerald-300/[.08] text-emerald-100" : badge === "Build and test checks included" ? "border-sky-200/15 bg-sky-300/[.08] text-sky-100" : "border-amber-200/15 bg-amber-300/[.08] text-amber-100")}>{badge}</span></div>
+                  <div className="min-w-0"><h3 className="truncate text-sm font-semibold text-slate-100">{framework.name}</h3><span className={"mt-1 inline-flex rounded-full border px-2 py-1 text-[9px] font-bold " + (badge === "Preview available" ? "border-cyan-200/15 bg-cyan-300/[.08] text-cyan-100" : badge === "Publish with Vercel" ? "border-violet-200/15 bg-violet-300/[.08] text-violet-100" : badge === "Mobile app build" ? "border-emerald-200/15 bg-emerald-300/[.08] text-emerald-100" : badge === "Website checks included" ? "border-sky-200/15 bg-sky-300/[.08] text-sky-100" : "border-amber-200/15 bg-amber-300/[.08] text-amber-100")}>{badge}</span></div>
                 </div>
                 <p className="mt-3 text-[11px] leading-5 text-slate-400">{FRAMEWORK_DESCRIPTIONS[framework.id]}</p>
                 <p className="mt-3 border-t border-white/[.07] pt-3 text-[10px] leading-5 text-slate-500">Read the documentation for runtime-specific checks, preview support and publishing requirements.</p>
