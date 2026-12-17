@@ -56,3 +56,10 @@ test('the former standalone Studio route redirects into Bram Main Chat', () => {
   assert.match(studio, /redirect\('\/app\?intent=media'\)/);
   assert.doesNotMatch(studio, /StudioWorkspace|<Studio/i);
 });
+
+test('Bram model picker exposes live provider health without treating configured keys as verified', () => {
+  assert.match(widget, /health_status\?: "healthy" \| "unavailable" \| "unknown"/);
+  assert.match(widget, /item\.health_status === "healthy" \? "ready"/);
+  assert.match(widget, /item\.health_status === "unavailable" \? "provider issue"/);
+  assert.match(widget, /item\.health_status === "unknown" \? "not tested"/);
+});
