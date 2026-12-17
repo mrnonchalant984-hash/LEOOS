@@ -40,8 +40,10 @@ async function getConnection(userId: string, provider: CustomerProvider, connect
   let config = openConnectionConfig(data.credential_ciphertext);
   if (provider === 'github' && config.auth_method === 'github_app') {
     const installationId = getBoundGitHubAppInstallationId(config, data.metadata);
-    // Require callback-created, server-written ownership proof before token minting.
-    config = { ...config, token: await getGitHubAppInstallationTokenForId(installationId) };
+    const accountLogin = config.account_login;
+    const accountType = config.account_type === 'Organization' ? 'Organization' : 'User';
+    // Require callback-created, server-written ownership proof and verify the live installation owner before token minting.
+    config = { ...config, token: await getGitHubAppInstallationTokenForId(installationId, { login: accountLogin, type: accountType }) };
   }
   if ((provider === 'firebase' || provider === 'youtube' || provider === 'gmail') && config.refresh_token && Number(config.expires_at || 0) < Date.now() + 60_000) {
     const refreshed = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: process.env.GOOGLE_OAUTH_CLIENT_ID || '', client_secret: process.env.GOOGLE_OAUTH_CLIENT_SECRET || '', refresh_token: config.refresh_token, grant_type: 'refresh_token' }).toString(), cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15000) });
