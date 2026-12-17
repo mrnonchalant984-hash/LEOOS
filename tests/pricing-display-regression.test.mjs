@@ -45,7 +45,7 @@ test('public pricing advertises the five-seat Team plan and post-trial hosting r
 
 test('pricing makes AI mockups and code review included plan capabilities, not one-time service purchases', async () => {
   const page = await readFile(new URL('../app/pricing/page.tsx', import.meta.url), 'utf8');
-  assert.match(page, /Every plan includes Bram&apos;s core capabilities/);
+  assert.match(page, /Every plan includes Bram.{0,2}s core capabilities/);
   assert.doesNotMatch(page, /Every plan includes Bram&apos;s core AI capabilities, including AI mockups, code review, voice, research/);
   assert.match(page, /Each plan lists its own additional tools and monthly usage limits/);
 });
