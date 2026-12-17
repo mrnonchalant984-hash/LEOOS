@@ -20,6 +20,7 @@ const publicPages: SitemapPage[] = [
   { path: '/developers/docs', priority: 0.8, changeFrequency: 'monthly' },
   { path: '/developers/pricing', priority: 0.75, changeFrequency: 'monthly' },
   { path: '/docs', priority: 0.8, changeFrequency: 'monthly' },
+  ...['getting-started','working-with-bram','projects-and-builds','preview-deployment-verification','developer-api-v1','integrations-and-mcp','deployments','billing-and-plans','security-and-permissions','teams'].map((slug): SitemapPage => ({ path: `/docs/${slug}`, priority: 0.7, changeFrequency: 'monthly' })),
   { path: '/docs/api', priority: 0.75, changeFrequency: 'monthly' },
   { path: '/docs/sdk', priority: 0.75, changeFrequency: 'monthly' },
   { path: '/cli', priority: 0.7, changeFrequency: 'monthly' },
