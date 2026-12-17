@@ -137,3 +137,11 @@ test('Braverton Market department navigation uses category filters and current b
   assert.doesNotMatch(navigation, /href=\{\`\/store\\?q=\$\{encodeURIComponent\(name\)\}\`\}/);
   assert.match(navigation, /href=\{\`\/store\\?category=\$\{encodeURIComponent\(name\)\}\`\}/);
 });
+
+
+test('marketplace search preserves the selected department so filters compose', () => {
+  const page = source('app/store/page.tsx');
+  assert.match(page, /name="category" value=\{category\}/);
+  assert.match(page, /if \(term\) query = query\.ilike\('title'/);
+  assert.match(page, /if \(category\) query = query\.eq\('category', category\)/);
+});
