@@ -50,11 +50,11 @@ test('workspace client binds created project into state and URL, and persists th
 });
 
 test('landing page has clear product positioning, interactive starter prompts and six consolidated sections', () => {
-  assert.match(read('../app/page.tsx'), /Braverton — Build Websites and Apps with AI/);
+  assert.match(read('../app/page.tsx'), /Braverton \\| AI Software Workspace/);
   assert.match(landing, /From your first idea to a project you can shape, review and share/);
-  assert.match(landing, /Interactive preview/);
-  assert.match(landing, /Hands-on services/);
-  assert.match(landing, /Founder note/);
+  assert.match(landing, /Product interface preview/);
+  assert.match(landing, /Hands-on help when needed/);
+  assert.match(landing, /A note from the founder/);
   assert.match(hero, /Describe what you want to build/);
   assert.match(hero, /SaaS booking app with Paystack/);
   assert.match(hero, /Client portal with Supabase Auth/);
