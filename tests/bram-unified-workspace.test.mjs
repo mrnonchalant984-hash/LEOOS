@@ -20,6 +20,13 @@ test('Code view reads and saves actual persisted workspace files', () => {
   assert.match(widget, /Source code:/);
 });
 
+test('Bram follows persisted project source changes while a build is running', () => {
+  assert.match(widget, /While Bram is building, follow the active project's persisted source revisions/);
+  assert.match(widget, /window\.setInterval\(\(\) => \{ void refreshSource\(\); \}, 1200\)/);
+  assert.match(widget, /if \(editingWorkspaceFile && !workspaceFileDirty && !workspaceFileBusy\)/);
+  assert.match(widget, /setWorkspaceFileDirty\(true\)/);
+});
+
 test('the former standalone Studio route redirects into Bram Main Chat', () => {
   assert.match(studio, /redirect\('\/app\?intent=media'\)/);
   assert.doesNotMatch(studio, /StudioWorkspace|<Studio/i);
