@@ -55,3 +55,12 @@ test('Bram streams multimodal chat responses for up to seven owner-verified imag
   assert.doesNotMatch(widget, /!attachedImages\.length && !isCurrentResearchRequest/);
   assert.match(widget, /image_asset_ids: attachedImages\.map\(image => image\.assetId\)/);
 });
+
+test('Groq fallback uses real SSE deltas rather than emitting a completed response as one chunk', () => {
+  const groqBranch = provider.slice(provider.indexOf("if (resolved.provider === 'groq')"), provider.indexOf("if (resolved.provider !== 'google')", provider.indexOf("export async function generateTextStream")));
+  assert.match(groqBranch, /stream: true/);
+  assert.match(groqBranch, /stream_options: \{ include_usage: true \}/);
+  assert.match(groqBranch, /delta\?\.content/);
+  assert.match(groqBranch, /retryStreamBeforeFirstChunk/);
+  assert.match(groqBranch, /recordModelHealth\(resolved\.model, true\)/);
+});
