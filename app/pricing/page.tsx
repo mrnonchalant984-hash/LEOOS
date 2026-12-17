@@ -369,7 +369,7 @@ export default function Pricing() {
           <table className="w-full min-w-[720px] text-left text-sm">
             <thead className="bg-white/[.04] text-zinc-300"><tr>{["Plan","Monthly","Projects","Builds / month","Image credits / month","Seats","Hosting"].map(x=><th key={x} className="px-4 py-3 font-semibold">{x}</th>)}</tr></thead>
             <tbody>
-              <tr className="border-t border-white/10"><td className="px-4 py-3 font-semibold">Free</td><td className="px-4 py-3">₦0</td><td className="px-4 py-3">{freePlan.limits.maxProjects}</td><td className="px-4 py-3">{freePlan.limits.monthlyBuilds}</td><td className="px-4 py-3">{freePlan.limits.monthlyImageCredits}</td><td className="px-4 py-3">{freePlan.limits.seats}</td><td className="px-4 py-3">90-day trial; then [PLACEHOLDER: confirm Free hosting renewal]</td></tr>
+              <tr className="border-t border-white/10"><td className="px-4 py-3 font-semibold">Free</td><td className="px-4 py-3">₦0</td><td className="px-4 py-3">{freePlan.limits.maxProjects}</td><td className="px-4 py-3">{freePlan.limits.monthlyBuilds}</td><td className="px-4 py-3">{freePlan.limits.monthlyImageCredits}</td><td className="px-4 py-3">{freePlan.limits.seats}</td><td className="px-4 py-3">[PLACEHOLDER: confirm Free plan hosting and trial terms]</td></tr>
               {PUBLIC_PAID_PLAN_KEYS.map((key) => { const plan=planConfig[publicPlanToInternal[key]]; return <tr key={key} className="border-t border-white/10"><td className="px-4 py-3 font-semibold">{plan.name}</td><td className="px-4 py-3">{formatNairaKobo(getPlanPrice(publicPlanToInternal[key],"monthly"))}/mo</td><td className="px-4 py-3">{plan.limits.maxProjects}</td><td className="px-4 py-3">{plan.limits.monthlyBuilds}</td><td className="px-4 py-3">{plan.limits.monthlyImageCredits}</td><td className="px-4 py-3">{plan.limits.seats}</td><td className="px-4 py-3">{key==="standard"?"₦5,000/mo after trial":"Included"}</td></tr> })}
             </tbody>
           </table>
@@ -382,7 +382,7 @@ export default function Pricing() {
         <div className="mt-4 divide-y divide-white/10 rounded-2xl border border-white/10 px-5">
           {[
             ["What happens when my plan ends?","Your prepaid access period ends. [PLACEHOLDER: confirm grace period, project read-only access and renewal behavior.]"],
-            ["Is hosting included?","Eligible projects receive a 90-day hosting trial. Hosting is included after the trial on Pro, Business and Team. Standard hosting is ₦5,000/month. [PLACEHOLDER: confirm Free hosting after trial.]"],
+            ["Is hosting included?","Standard, Pro, Business and Team include a 90-day hosting trial. Hosting is included after the trial on Pro, Business and Team. Standard hosting is ₦5,000/month. [PLACEHOLDER: confirm Free hosting after trial.]"],
             ["What is the refund policy?","See the Braverton refund policy for eligibility and request steps."],
             ["What counts as a build?","A successful build is a completed build operation recorded by Braverton. [PLACEHOLDER: define which retries, previews and failed runs count.]"],
             ["Can I switch plans?","You can select another plan and complete a new prepaid Paystack payment. [PLACEHOLDER: confirm proration and remaining-balance treatment.]"],
