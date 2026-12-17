@@ -93,3 +93,28 @@ test('Gemini output continuation is bounded and does not replay tools', async ()
   assert.ok(continuationStart >= 0 && continuationEnd > continuationStart);
   assert.doesNotMatch(provider.slice(continuationStart, continuationEnd), /functionDeclarations/);
 });
+
+
+test('public pages have no unfinished photo, screenshot, video or copy slots', async () => {
+  const [about, pricing, landing, docs] = await Promise.all([
+    read('app/about/page.tsx'),
+    read('app/pricing/page.tsx'),
+    read('components/BravertonLandingExperience.tsx'),
+    read('lib/docs-content.ts'),
+  ]);
+  for (const [name, content] of [['About', about], ['Pricing', pricing], ['Homepage', landing], ['Documentation', docs]]) {
+    assert.doesNotMatch(content, /\\[PLACEHOLDER:|\\[ADD (?:REAL|APPROVED)|upload placeholder|add (?:a )?(?:photo|screenshot|video)/i, name + ' contains unfinished customer-facing content');
+  }
+  assert.doesNotMatch(landing, /ADD PRODUCT DEMO VIDEO|ADD FOUNDER PHOTO|ADD REAL WORKSPACE SCREENSHOT/i);
+});
+
+test('public social proof counts registered profiles instead of active users', async () => {
+  const metric = await read('app/api/public/metrics/route.ts');
+  const social = await read('components/BravertonSocialProof.tsx');
+  assert.match(metric, /from\\('profiles'\\)/);
+  assert.match(metric, /count: 'exact', head: true/);
+  assert.match(metric, /registeredUsers: count/);
+  assert.match(social, /Registered users/);
+  assert.match(social, /data\\.registeredUsers/);
+  assert.doesNotMatch(social, /Active builders|activeUsers|last 30 days/i);
+});
