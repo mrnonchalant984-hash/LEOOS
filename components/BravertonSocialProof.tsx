@@ -46,7 +46,7 @@ export function BravertonSocialProof() {
           <div className="rounded-2xl border border-white/10 bg-white/[.035] p-6">
             <p className="text-xs font-semibold uppercase tracking-[.16em] text-slate-400">Made with Bram</p>
             <p className="mt-3 text-4xl font-bold tracking-tight text-white tabular-nums">12</p>
-            <p className="mt-2 text-xs text-slate-400">Websites created with Bram and Claude</p>
+            <p className="mt-2 text-xs text-slate-400">Websites created with Bram</p>
           </div>
         </div>
       </section>
@@ -57,7 +57,7 @@ export function BravertonSocialProof() {
             <div>
               <p className="text-[10px] font-bold uppercase tracking-[.22em] text-cyan-200">Made with Braverton</p>
               <h2 id="braverton-projects-heading" className="mt-3 text-3xl font-semibold tracking-tight text-white sm:text-4xl">12 websites. Built from ideas into real projects.</h2>
-              <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-400">A selection of websites created with Bram and Claude, showing the range of work you can bring to life with Braverton.</p>
+              <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-400">A selection of websites created with Bram, showing the range of work you can bring to life with Braverton.</p>
             </div>
             <Link href="/wall-of-love" className="inline-flex w-fit items-center gap-2 text-sm font-semibold text-cyan-200 hover:text-white">Read customer experiences <ArrowUpRight size={15} /></Link>
           </div>

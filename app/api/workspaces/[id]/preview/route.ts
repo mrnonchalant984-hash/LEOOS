@@ -6,6 +6,7 @@ import { getProjectAccess } from '@/lib/project-access';
 import { downloadWorkspaceArchive, mergeWorkspaceFiles, WorkspaceSourceError } from '@/lib/workspace-source';
 import { getCloudflarePreviewConfig } from '@/lib/cloudflare-preview/config';
 import { detectLivePreviewRuntime } from '@/lib/cloudflare-preview/live-runtime';
+import { createInstantReactPreviewFiles } from '@/lib/cloudflare-preview/react-preview';
 import {
   MAX_CLOUDFLARE_PREVIEW_FILE_BYTES,
   MAX_CLOUDFLARE_PREVIEW_FILES,
@@ -29,6 +30,7 @@ async function resolvePreviewSource(userId: string, projectId: string, fallback:
       const name = String(entry.name || '');
       return name === `${candidateRoot}/package.json` || name === `${candidateRoot}/index.html`
         || name === `${candidateRoot}/app/page.tsx` || name === `${candidateRoot}/src/app/page.tsx`
+        || ['page.tsx','page.jsx','page.js','App.tsx','App.jsx','App.js'].some(file => name === `${candidateRoot}/${file}`)
         || name === `${candidateRoot}/pages/index.tsx` || name === `${candidateRoot}/src/pages/index.tsx`;
     });
     const wrapper = hasProjectRoot && projectEntries.every(entry => String(entry.name || '').startsWith(candidateRoot + '/')) ? candidateRoot : '';
@@ -140,8 +142,13 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
     return createLivePreview(req, { params });
   }
 
-  const scaffold = ensureNextJsPreviewScaffold(previewSource);
-  if (Object.keys(scaffold.addedFiles).length) {
+  // Browser-renderable React/Next pages use a preview-only HTML entry. The
+  // original workspace source is never scaffolded, rewritten, or overwritten.
+  const instantReactFiles = createInstantReactPreviewFiles(previewSource);
+  const scaffold = instantReactFiles
+    ? { files: instantReactFiles, addedFiles: {} }
+    : ensureNextJsPreviewScaffold(previewSource);
+  if (!instantReactFiles && Object.keys(scaffold.addedFiles).length) {
     try { await mergeWorkspaceFiles(context.user.id, id, scaffold.addedFiles); }
     catch (error) {
       return NextResponse.json({ error: error instanceof Error ? error.message : 'Required Next.js preview files could not be saved.' }, { status: error instanceof WorkspaceSourceError ? error.status : 503 });
