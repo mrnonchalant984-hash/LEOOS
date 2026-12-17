@@ -133,12 +133,10 @@ test('web push is user-opt-in, VAPID-configured, and prunes expired subscription
 
 test('Braverton Market department navigation uses category filters and current branding', () => {
   const navigation = source('components/StoreChrome.tsx');
-  assert.match(navigation, /shadow-sm\\\">B<\\\/span>/);
-  assert.doesNotMatch(navigation, /href=\{\`\/store\\?q=\$\{encodeURIComponent\(name\)\}\`\}/);
-  assert.match(navigation, /href=\{\`\/store\\?category=\$\{encodeURIComponent\(name\)\}\`\}/);
+  assert.ok(navigation.includes('shadow-sm">B</span>'));
+  assert.ok(navigation.includes('href={`/store?category=${encodeURIComponent(name)}`}'));
+  assert.ok(!navigation.includes('href={`/store?q=${encodeURIComponent(name)}`}'));
 });
-
-
 test('marketplace search preserves the selected department so filters compose', () => {
   const page = source('app/store/page.tsx');
   assert.match(page, /name="category" value=\{category\}/);
