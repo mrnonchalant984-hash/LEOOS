@@ -35,7 +35,7 @@ async function getGithubAuth(userId: string): Promise<GithubAuth> {
   const installationId = getBoundGitHubAppInstallationId(config, data.metadata);
   const accountLogin = typeof config.account_login === 'string' ? config.account_login : '';
   const accountType = config.account_type === 'Organization' ? 'Organization' : 'User';
-  return { token: await getGitHubAppInstallationTokenForId(installationId), accountLogin, accountType };
+  return { token: await getGitHubAppInstallationTokenForId(installationId, { login: accountLogin, type: accountType }), accountLogin, accountType };
 }
 function repoName(value: unknown, fallback: string) {
   const name = (typeof value === 'string' ? value : fallback).trim().toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 90);
