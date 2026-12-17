@@ -85,6 +85,8 @@ function validateJob(value, expectedPrefix) {
   let framework = 'static';
   let packageJson = null;
   try { packageJson = JSON.parse(files['package.json'] || ''); } catch { packageJson = null; }
+  let previewRuntime = null;
+  try { previewRuntime = JSON.parse(files['braverton-preview-runtime.json'] || ''); } catch { previewRuntime = null; }
   const dependencies = {
     ...(packageJson?.dependencies && typeof packageJson.dependencies === 'object' ? packageJson.dependencies : {}),
     ...(packageJson?.devDependencies && typeof packageJson.devDependencies === 'object' ? packageJson.devDependencies : {}),
@@ -93,7 +95,8 @@ function validateJob(value, expectedPrefix) {
   const hasAppPage = ['app/page.tsx', 'app/page.jsx', 'app/page.js', 'src/app/page.tsx', 'src/app/page.jsx', 'src/app/page.js'].some(file => Object.hasOwn(files, file));
   const hasAppLayout = ['app/layout.tsx', 'app/layout.jsx', 'app/layout.js', 'src/app/layout.tsx', 'src/app/layout.jsx', 'src/app/layout.js'].some(file => Object.hasOwn(files, file));
   const hasPagesIndex = ['pages/index.tsx', 'pages/index.jsx', 'pages/index.js', 'src/pages/index.tsx', 'src/pages/index.jsx', 'src/pages/index.js'].some(file => Object.hasOwn(files, file));
-  if (hasNext && ((hasAppPage && hasAppLayout) || hasPagesIndex)) framework = 'nextjs';
+  if (previewRuntime?.framework === 'react' && previewRuntime?.version === 1 && Object.hasOwn(files, 'index.html')) framework = 'react';
+  else if (hasNext && ((hasAppPage && hasAppLayout) || hasPagesIndex)) framework = 'nextjs';
   else if (!Object.hasOwn(files, 'index.html')) {
     throw new Error('A root index.html or supported Next.js application entry is required.');
   }
@@ -446,7 +449,9 @@ async function main() {
       await buildNextProject(directory, job.workerName, usesTypeScript);
     } else {
       const assetsDirectory = path.join(directory, 'preview-assets');
-      await writeProjectFiles(assetsDirectory, job.files);
+      const staticFiles = { ...job.files };
+      delete staticFiles['braverton-preview-runtime.json'];
+      await writeProjectFiles(assetsDirectory, staticFiles);
       await writeFile(path.join(directory, 'worker.mjs'),
         'export default { async fetch(request, env) { const response = await env.ASSETS.fetch(request); if (response.status !== 404) return response; const url = new URL(request.url); url.pathname = "/index.html"; return env.ASSETS.fetch(new Request(url.toString(), request)); } };\n',
         'utf8');

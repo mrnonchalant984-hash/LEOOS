@@ -8,6 +8,7 @@ import {
   WORKER_WRANGLER_VERSION,
 } from '../scripts/cloudflare-preview-versions.mjs';
 import { readFile } from 'node:fs/promises';
+import { createInstantReactPreviewFiles } from '../lib/cloudflare-preview/react-preview.ts';
 import {
   getCloudflarePreviewWorkerName,
   isVerifiedCloudflareWorkerPreviewUrl,
@@ -168,4 +169,55 @@ test('Next.js scaffold preserves existing user layout and package dependencies',
   assert.equal(scaffold.files['app/layout.tsx'], layout);
   assert.equal(scaffold.addedFiles['app/layout.tsx'], undefined);
   assert.equal(typeof manifest.dependencies['lucide-react'], 'string');
+});
+
+
+test('page-only React and Next.js source gets a preview-only browser entry without changing workspace source', () => {
+  const source = {
+    'package.json': JSON.stringify({ dependencies: { next: '16.3.6', react: '19.1.0', 'react-dom': '19.1.0', 'lucide-react': '^0.468.0', 'framer-motion': '^11.18.2' } }),
+    'app/page.tsx': "'use client';\\nimport Link from 'next/link';\\nimport Hero from '@/components/Hero';\\nexport default function Page() { return <main><Hero /><Link href='/about'>About</Link></main>; }",
+    'components/Hero.tsx': "export default function Hero() { return <h1 className='text-3xl'>Hello Braverton</h1>; }",
+    'app/globals.css': 'body { margin: 0; }',
+  };
+  const originalPage = source['app/page.tsx'];
+  const preview = createInstantReactPreviewFiles(source);
+  assert.ok(preview);
+  assert.match(preview['index.html'], /cdn\.tailwindcss\.com/);
+  assert.match(preview['index.html'], /type="importmap"/);
+  assert.match(preview['index.html'], /react-dom\/client/);
+  assert.match(preview['index.html'], /lucide-react/);
+  assert.match(preview['index.html'], /framer-motion/);
+  assert.match(preview['index.html'], /@babel\/standalone@7\.28\.5/);
+  assert.match(preview['index.html'], /next\/link/);
+  assert.match(preview['index.html'], /braverton-preview-sources/);
+  assert.equal(preview['app/globals.css'], source['app/globals.css']);
+  assert.deepEqual(JSON.parse(preview['braverton-preview-runtime.json']), {
+    framework: 'react', version: 1, entry: 'app/page.tsx',
+  });
+  assert.equal(source['app/page.tsx'], originalPage);
+  assert.equal(source['app/layout.tsx'], undefined);
+});
+
+test('instant React preview declines server-only, async, CSS-module, and existing static-entry projects', () => {
+  assert.equal(createInstantReactPreviewFiles({
+    'app/page.tsx': "import { headers } from 'next/headers'; export default function Page(){return <main/>}",
+  }), null);
+  assert.equal(createInstantReactPreviewFiles({
+    'app/page.tsx': 'export default async function Page(){return <main/>}',
+  }), null);
+  assert.equal(createInstantReactPreviewFiles({
+    'app/page.tsx': "import styles from './page.module.css'; export default function Page(){return <main className={styles.root}/>}",
+    'app/page.module.css': '.root { color: red }',
+  }), null);
+  assert.equal(createInstantReactPreviewFiles({
+    'index.html': '<!doctype html><div>Existing static preview</div>',
+    'App.tsx': 'export default function App(){return <main/>}',
+  }), null);
+});
+
+test('Cloudflare preview worker deploys the generated React entry as static assets without OpenNext', () => {
+  assert.match(workerScript, /previewRuntime\?\.framework === 'react'/);
+  assert.match(workerScript, /delete staticFiles\['braverton-preview-runtime\.json'\]/);
+  assert.match(previewRoute, /createInstantReactPreviewFiles\(previewSource\)/);
+  assert.match(previewRoute, /!instantReactFiles && Object\.keys\(scaffold\.addedFiles\)\.length/);
 });
