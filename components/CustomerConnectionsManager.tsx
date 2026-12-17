@@ -30,7 +30,7 @@ function connectionErrorMessage(cause: unknown, fallback: string, showTechnicalD
  if (/GitHub App/i.test(message)) return 'GitHub App connection is not available yet. Please try again later or use another supported connection method.';
  if (/OAuth client|callback URL/i.test(message)) return 'This service needs its account connection to be completed before Braverton can use it. Contact support for help with setup.';
  if (/migration/i.test(message)) return 'Connection settings are temporarily unavailable while a Braverton update is completed. Your account has not been connected; try again later.';
- return 'This service is not configured for connections in the current environment. Your credentials were not confirmed; contact support for the next setup step.';
+ return 'This connection is not available yet. Your credentials were not confirmed; try again later or contact support.';
 }
 
 export function CustomerConnectionsManager({ showTechnicalDetails = false }: { showTechnicalDetails?: boolean }) {
