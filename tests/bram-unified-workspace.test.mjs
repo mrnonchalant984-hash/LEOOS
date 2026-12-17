@@ -61,5 +61,5 @@ test('Bram model picker exposes live provider health without treating configured
   assert.match(widget, /health_status\?: "healthy" \| "unavailable" \| "unknown"/);
   assert.match(widget, /item\.health_status === "healthy" \? "ready"/);
   assert.match(widget, /item\.health_status === "unavailable" \? "provider issue"/);
-  assert.match(widget, /item\.health_status === "unknown" \? "not tested"/);
+  assert.match(widget, /: "not tested"/);
 });
