@@ -20,7 +20,7 @@ export type PlanDefinition = {
 
 export const planConfig: Record<PaidPlanKey, PlanDefinition> = {
   standard: {
-    key: 'standard', name: 'STANDARD', description: 'Websites, web apps, and SaaS projects with standard build capacity.',
+    key: 'standard', name: 'STANDARD', description: 'For individuals building websites, web apps and SaaS products.',
     features: ['chat', 'file-review', 'image-generation', 'code-review', 'website-builder', 'web-app-builder', 'saas-builder'],
     projectTypes: ['website', 'web_app', 'saas'], limits: { maxProjects: 3, monthlyBuilds: 10, monthlyImageCredits: 30, monthlyMessages: 500, dailyMessages: 100, seats: 1 },
   },
@@ -30,7 +30,7 @@ export const planConfig: Record<PaidPlanKey, PlanDefinition> = {
     projectTypes: ['website', 'web_app', 'saas'], limits: { maxProjects: 10, monthlyBuilds: 30, monthlyImageCredits: 100, monthlyMessages: 1_500, dailyMessages: 200, seats: 1 },
   },
   unlimited: {
-    key: 'unlimited', name: 'BUSINESS', description: 'Higher-capacity development for teams and growing businesses.',
+    key: 'unlimited', name: 'BUSINESS', description: 'For heavy solo builders and growing products.',
     features: ['chat', 'file-review', 'image-generation', 'code-review', 'agent-access', 'video-generation', 'website-builder', 'web-app-builder', 'saas-builder', 'voice'],
     projectTypes: ['website', 'web_app', 'saas'], limits: { maxProjects: 25, monthlyBuilds: 100, monthlyImageCredits: 500, monthlyMessages: 5_000, dailyMessages: 500, seats: 1 },
   },
