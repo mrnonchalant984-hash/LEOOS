@@ -1,57 +1,64 @@
-import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowRight, Sparkles } from 'lucide-react';
-import { profileImage, siteData } from '@/data/site';
-const notes = [
-  'I am Leonard Udoh, founder of Braverton. I help businesses and creators turn digital ideas into clear, useful websites and software.',
-  'My work combines thoughtful design, responsive development, and practical AI-assisted tools to solve real project needs.',
-  'Whether you need a website concept, a guided software build, or a code review, we start by understanding your goals and agreeing on a clear scope.',
+import { ArrowRight, Bot, CheckCircle2, Code2, Compass, ShieldCheck, Workflow } from 'lucide-react';
+import { JsonLd } from '@/components/JsonLd';
+import { SITE_ORIGIN } from '@/lib/seo';
+
+const principles = [
+  { title: 'Clear scope', copy: 'A project should have an understandable goal, agreed boundaries and visible next steps before anyone treats it as ready.' },
+  { title: 'Honest delivery', copy: 'I distinguish work that is drafted, saved, tested, previewed and deployed. I do not present one state as another.' },
+  { title: 'Preview is not production', copy: 'A preview helps you inspect a change. Production requires its own release process, configuration and verification.' },
 ];
 
 export default function AboutPage() {
   return (
-    <main className="about-page mx-auto max-w-6xl px-4 py-16 sm:py-24">
-      <section className="about-hero grid items-center gap-10 lg:grid-cols-[.8fr_1.2fr]">
-        <div className="about-portrait mx-auto w-full max-w-md [perspective:1200px]">
-          <div className="group relative overflow-hidden rounded-[2rem] border border-yellow-500/30 bg-zinc-950 p-3 shadow-2xl transition-transform duration-700 hover:rotate-y-3 hover:rotate-x-2">
-            <div className="relative aspect-[4/5] overflow-hidden rounded-[1.5rem]">
-              <Image src={profileImage} alt="Leonard Udoh" fill priority className="object-cover object-top transition duration-700 group-hover:scale-105" />
-            </div>
-            <div className="absolute inset-x-8 bottom-8 rounded-2xl border border-white/10 bg-black/70 p-4 backdrop-blur-xl">
-              <p className="font-bold">{siteData.owner}</p>
-              <p className="text-sm text-yellow-300">{siteData.title}</p>
-            </div>
-          </div>
+    <main className="min-h-screen bg-[#080b18] text-white">
+      <JsonLd data={{
+        '@context': 'https://schema.org',
+        '@type': 'Person',
+        '@id': SITE_ORIGIN + '/about#leonard-udoh',
+        name: 'Leonard Udoh',
+        jobTitle: 'Founder of Braverton',
+        url: SITE_ORIGIN + '/about',
+        worksFor: { '@id': SITE_ORIGIN + '/#organization' },
+        image: SITE_ORIGIN + '/[ADD-FOUNDER-PHOTO]',
+      }} />
+      <section className="mx-auto grid max-w-7xl items-center gap-12 px-5 py-20 sm:px-8 lg:grid-cols-[.85fr_1.15fr] lg:px-12 lg:py-28">
+        <div className="mx-auto w-full max-w-sm">
+          <div className="flex aspect-[4/5] items-center justify-center rounded-[2rem] border border-dashed border-white/25 bg-white/[.03] p-8 text-center text-sm font-semibold text-slate-400">[ADD REAL FOUNDER PHOTO]</div>
+          <p className="mt-4 text-center text-sm font-semibold text-white">Leonard Udoh</p>
+          <p className="text-center text-xs text-slate-400">Founder and builder, Braverton</p>
         </div>
-        <div className="about-copy">
-          <div className="about-badge mb-4 inline-flex items-center gap-2 rounded-full border border-yellow-500/30 bg-yellow-500/10 px-4 py-2 text-sm text-yellow-300">
-            <Sparkles size={16} /> About Braverton
-          </div>
-          <h1 className="text-4xl font-black tracking-tight sm:text-6xl">Digital services built around what your business needs.</h1>
-          <div className="about-notes mt-7 space-y-4 text-lg leading-8 text-zinc-300">
-            {notes.map((note) => <p key={note}>{note}</p>)}
-          </div>
+        <div>
+          <p className="inline-flex rounded-full border border-cyan-300/20 bg-cyan-300/[.07] px-4 py-2 text-xs font-semibold uppercase tracking-[.18em] text-cyan-200">About Braverton</p>
+          <h1 className="mt-6 text-4xl font-semibold leading-tight tracking-[-.05em] sm:text-6xl">I’m building a clearer way to turn ideas into software.</h1>
+          <p className="mt-6 max-w-2xl text-base leading-8 text-slate-300">Braverton is an AI-assisted software workspace. It brings project planning, code creation, review, testing and connected delivery into one place—with Bram, an AI Software Architect, coordinating the work.</p>
+          <p className="mt-4 max-w-2xl text-sm leading-7 text-slate-400">The platform is the main product. If a project needs personal engineering support, I offer selected hands-on services as an optional add-on.</p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Link href="/services" className="inline-flex items-center gap-2 rounded-xl bg-yellow-400 px-5 py-3 font-bold text-black">
-              Explore services <ArrowRight size={17} />
-            </Link>
-            <Link href="/contact" className="inline-flex items-center rounded-xl border border-white/20 px-5 py-3 font-semibold">
-              Discuss a project
-            </Link>
+            <Link href="/app" className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-slate-950">Start building with Bram <ArrowRight size={16}/></Link>
+            <Link href="/contact" className="inline-flex items-center gap-2 rounded-xl border border-white/20 px-5 py-3 text-sm font-semibold text-white">Discuss a project</Link>
           </div>
         </div>
       </section>
-      <section className="about-cards mt-20 grid gap-5 md:grid-cols-2">
-        <div className="about-card rounded-3xl border border-zinc-800 bg-zinc-950 p-7">
-          <h2 className="text-2xl font-black">A service-first approach</h2>
-          <p className="mt-3 text-zinc-400">We focus on the outcome you need: a clearer website direction, a working digital product, or practical improvements to your existing code.</p>
-        </div>
-        <div className="about-card about-card-accent rounded-3xl border border-yellow-500/20 bg-yellow-500/5 p-7">
-          <h2 className="text-2xl font-black">Clear scope, honest delivery</h2>
-          <p className="mt-3 text-zinc-400">Before work begins, we’ll confirm the deliverables, price, and next steps. No demo concept is presented as completed client work.</p>
-          <Link href="/services" className="mt-5 inline-flex items-center text-yellow-300">View services <ArrowRight className="ml-2" size={16} /></Link>
+
+      <section className="border-y border-white/10 bg-[#0c1222]">
+        <div className="mx-auto max-w-7xl px-5 py-20 sm:px-8 lg:px-12">
+          <div className="max-w-3xl"><p className="text-xs font-bold uppercase tracking-[.2em] text-cyan-200">Why I built it</p><h2 className="mt-4 text-3xl font-semibold tracking-tight sm:text-4xl">Good ideas should not get lost between planning and implementation.</h2><p className="mt-5 text-sm leading-7 text-slate-300">I started Braverton to make software creation feel more connected and understandable. A brief, architecture decisions, source files, previews and release checks should belong to the same project—not disappear into disconnected chats and tools. I want people to be able to see what has been created, what has been checked and what still needs attention.</p></div>
+          <div className="mt-10 grid gap-4 md:grid-cols-2"><article className="rounded-2xl border border-white/10 bg-white/[.03] p-6"><Compass className="text-cyan-200" size={22}/><h3 className="mt-4 text-lg font-semibold">My background</h3><p className="mt-2 text-sm leading-7 text-slate-400">I’m an independent builder and product developer. My work on Braverton brings together interface design, full-stack web development and practical AI-assisted engineering. I’m building the platform in public-facing increments and treating reliability as part of the product.</p><p className="mt-3 text-xs text-slate-500">[ADD VERIFIED BIO DETAILS, EXPERIENCE OR PORTFOLIO LINKS]</p></article><article className="rounded-2xl border border-white/10 bg-white/[.03] p-6"><Workflow className="text-violet-200" size={22}/><h3 className="mt-4 text-lg font-semibold">Who it is for</h3><p className="mt-2 text-sm leading-7 text-slate-400">Founders validating a product, creators building an online presence, students learning by making, and small businesses improving how they work. You bring the goal and make the decisions; Braverton helps organise and execute the software work.</p></article></div>
         </div>
       </section>
+
+      <section className="mx-auto max-w-7xl px-5 py-20 sm:px-8 lg:px-12">
+        <div className="max-w-3xl"><p className="text-xs font-bold uppercase tracking-[.2em] text-violet-200">Meet Bram</p><h2 className="mt-4 text-3xl font-semibold tracking-tight sm:text-4xl">An AI Software Architect with specialist roles.</h2><p className="mt-5 text-sm leading-7 text-slate-400">Bram is the central assistant in the Braverton workspace. Bram helps clarify the brief, plan the architecture, coordinate specialist tasks and keep the project context connected. Depending on the task and available tools, specialist roles support planning, building, research, quality review, testing and delivery preparation.</p></div>
+        <div className="mt-9 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {[{name:'Bram',role:'Architecture and coordination',icon:Bot},{name:'Planner',role:'Scope and implementation steps',icon:Workflow},{name:'Builder',role:'Code and project changes',icon:Code2},{name:'Review and testing',role:'Checks and quality feedback',icon:ShieldCheck}].map(({name,role,icon:Icon})=><article key={name} className="rounded-2xl border border-white/10 bg-white/[.03] p-5"><Icon size={22} className="text-cyan-200"/><h3 className="mt-4 font-semibold">{name}</h3><p className="mt-2 text-sm text-slate-400">{role}</p></article>)}
+        </div>
+      </section>
+
+      <section className="border-y border-white/10 bg-[#0c1222]">
+        <div className="mx-auto max-w-7xl px-5 py-20 sm:px-8 lg:px-12"><p className="text-xs font-bold uppercase tracking-[.2em] text-cyan-200">How I work</p><div className="mt-5 grid gap-4 md:grid-cols-3">{principles.map(({title,copy})=><article key={title} className="rounded-2xl border border-white/10 bg-white/[.03] p-6"><CheckCircle2 className="text-emerald-300" size={21}/><h3 className="mt-4 text-lg font-semibold">{title}</h3><p className="mt-2 text-sm leading-7 text-slate-400">{copy}</p></article>)}</div></div>
+      </section>
+
+      <section className="mx-auto max-w-7xl px-5 py-20 sm:px-8 lg:px-12"><div className="rounded-3xl border border-cyan-300/20 bg-gradient-to-br from-cyan-300/[.10] to-violet-400/[.06] p-8 sm:p-12"><p className="text-xs font-bold uppercase tracking-[.2em] text-cyan-200">Build with Braverton</p><h2 className="mt-4 max-w-2xl text-3xl font-semibold tracking-tight sm:text-4xl">Bring the idea. Keep control of the decisions.</h2><p className="mt-4 max-w-2xl text-sm leading-7 text-slate-300">Start in the workspace with Bram. If you need a defined piece of hands-on implementation or review, you can discuss that separately with me.</p><div className="mt-7 flex flex-wrap gap-3"><Link href="/app" className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-slate-950">Start building with Bram <ArrowRight size={16}/></Link><Link href="/contact" className="inline-flex items-center gap-2 rounded-xl border border-white/20 px-5 py-3 text-sm font-semibold text-white">Discuss a project</Link></div></div></section>
     </main>
   );
 }
