@@ -119,7 +119,7 @@ type VoiceStatus =
   | "Bram Voice ready · speak naturally";
 type ToolOption = { name: string; description: string };
 type CustomAgentOption = { id: string; name: string; description: string; allowed_tools: string[] };
-type ModelOption = { id: string; name: string; provider: string; model: string; capabilities: string[]; configured: boolean };
+type ModelOption = { id: string; name: string; provider: string; model: string; capabilities: string[]; configured: boolean; operational?: boolean; health_status?: "healthy" | "unavailable" | "unknown"; health_checked_at?: string | null; health_status_code?: number | null };
 type OfflineDraft = { text: string; mode: "normal" | "deep" | "tools"; selectedToolName?: string; selectedAgentId?: string; savedAt: string };
 type GeminiLiveSession = Awaited<ReturnType<GoogleGenAI["live"]["connect"]>>;
 const OFFLINE_DRAFT_KEY = "leo_offline_chat_draft_v1";
@@ -2453,7 +2453,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             <label className="sr-only" htmlFor="leo-model-select">Bram model</label>
             <select id="leo-model-select" value={selectedModel} onChange={(event) => setSelectedModel(event.target.value)} disabled={!modelOptions.some((item) => item.configured)} title={modelLoadError || (!modelOptions.some((item) => item.configured) ? "No configured text model is available." : "Choose the model for this message")} className="min-w-0 max-w-[60px] shrink rounded-lg border border-white/10 bg-white/[.04] px-1 py-2.5 text-[10px] text-zinc-300 outline-none focus:border-[var(--gold)] disabled:opacity-50 sm:max-w-[150px] sm:px-2">
               {modelOptions.some((item) => item.configured) ? <option value="auto">Auto</option> : <option value="unavailable">No AI model connected</option>}
-              {modelOptions.filter((item) => item.configured).map((item) => <option key={item.id} value={item.id}>{item.name} · {item.model}</option>)}
+              {modelOptions.filter((item) => item.configured).map((item) => <option key={item.id} value={item.id}>{item.name} · {item.model} · {item.health_status === "healthy" ? "ready" : item.health_status === "unavailable" ? "provider issue" : "not tested"}</option>)}
             </select>
             <label className="inline-flex h-9 items-center gap-1 rounded-lg border border-white/10 px-1.5 text-[10px] text-zinc-400 sm:px-2">
               <span className="sr-only">Speed</span>
