@@ -386,7 +386,9 @@ export default function Pricing() {
             ["What is the refund policy?","See the Braverton refund policy for eligibility and request steps."],
             ["What counts as a build?","A successful build is a completed build operation recorded by Braverton. [PLACEHOLDER: define which retries, previews and failed runs count.]"],
             ["Can I switch plans?","You can select another plan and complete a new prepaid Paystack payment. [PLACEHOLDER: confirm proration and remaining-balance treatment.]"],
-            ["What is a seat?","A seat is one person with access to a shared Braverton team workspace. Team includes five seats; Business currently includes one."]
+            ["What is a seat?","A seat is one person with access to a shared Braverton team workspace. Team includes five seats; Business currently includes one. [PLACEHOLDER: confirm Business additional-seat availability and the exact role permissions.]"],
+            ["How do image credits work?","Each plan includes the image-generation credits shown above. [PLACEHOLDER: confirm whether failed generations, retries, edits and variations consume credits, and whether unused credits roll over.]"],
+            ["Which plans include Research?","Research availability depends on the plan and current feature access. [PLACEHOLDER: confirm whether Research is included in Free, Standard, Pro, Business and Team before publishing a plan-by-plan answer.]"]
           ].map(([question,answer])=><details key={question} className="py-4"><summary className="cursor-pointer font-semibold text-white">{question}</summary><p className="mt-2 text-sm leading-6 text-zinc-400">{answer}</p></details>)}
         </div>
         <p className="mt-4 text-sm text-zinc-400">Refund terms are available in the <Link href="/refund-policy" className="text-white underline underline-offset-4">Braverton refund policy</Link>.</p>
