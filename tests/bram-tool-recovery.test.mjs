@@ -198,7 +198,7 @@ test('provider continuation is bounded and the chat route returns partial result
   const widget = await readFile(new URL('../components/LEOWidget.tsx', import.meta.url), 'utf8');
   assert.doesNotMatch(widget, /d\.partial_results/);
   assert.doesNotMatch(widget, /That took a bit too much detail at once/);
-  assert.match(widget, /const failureMessage = e instanceof Error \? e\.message\.trim\(\) : ''/);
+  assert.match(widget, /const failureMessage = e instanceof Error \? e\.message\.trim\(\) : ""/);
   assert.match(widget, /isGenericNetworkFailure/);
   assert.match(widget, /Bram couldn't reach the service to complete this request/);
   assert.match(widget, /partialResponseRef\.current/);
