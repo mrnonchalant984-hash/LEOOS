@@ -13,7 +13,8 @@ test('homepage uses the colorful, motion-led Braverton landing experience', asyn
   assert.match(experience, /from-cyan-200 via-blue-300 to-fuchsia-300/);
   assert.match(experience, /One idea\./);
   assert.match(experience, /Every step connected/);
-  assert.doesNotMatch(experience, /Illustrative interface/);\n  assert.match(experience, /Product interface preview/);
+  assert.doesNotMatch(experience, /Illustrative interface/);
+  assert.match(experience, /Product interface preview/);
   assert.match(experience, /Your AI building partner/);
   assert.match(experience, /Browser checks with Bram/);
   assert.match(experience, /Browser checks are limited to public pages/);
@@ -48,11 +49,9 @@ test('integration cards use provider identity without claiming logos mean connec
     read('../app/integrations/page.tsx'),
     read('../components/BravertonLandingExperience.tsx'),
   ]);
-  for (const provider of ['supabase', 'github', 'vercel', 'cloudflare', 'paystack']) {
-    assert.ok(integrations.toLowerCase().includes(provider) || experience.toLowerCase().includes(provider), provider + ' should be listed');
-  }
-  assert.match(integrations, /does not mean your account is already linked/);
-  assert.match(integrations, /CustomerConnectionsManager/);
+  assert.match(integrations, /Google Gemini is the configured AI provider that powers Bram/);
+  assert.match(integrations, /OpenAI or Claude/);
+  assert.doesNotMatch(integrations, /Supabase.*CONFIGURED|Paystack.*CONFIGURED/);
   assert.match(integrations, /McpConnectionManager/);
 });
 
