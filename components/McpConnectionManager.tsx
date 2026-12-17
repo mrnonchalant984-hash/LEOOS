@@ -42,7 +42,7 @@ function mcpErrorMessage(cause: unknown, fallback: string, showTechnicalDetails:
   return 'This connection needs additional Braverton setup before it can be used. No connection was created; contact support for help.';
 }
 
-export function McpConnectionManager({ configuredLeonardXMcpUrl, showTechnicalDetails = false }: { configuredLeonardXMcpUrl?: string; showTechnicalDetails?: boolean }) {
+export function McpConnectionManager({ configuredBravertonMcpUrl, showTechnicalDetails = false }: { configuredLeonardXMcpUrl?: string; showTechnicalDetails?: boolean }) {
   const [servers, setServers] = useState<McpServer[]>([]);
   const [agentOptions, setAgentOptions] = useState<McpAgentOption[]>([]);
   const [name, setName] = useState('');
@@ -56,7 +56,7 @@ export function McpConnectionManager({ configuredLeonardXMcpUrl, showTechnicalDe
     () => window.location.origin,
     () => '',
   );
-  const leonardXMcpEndpoint = configuredLeonardXMcpUrl || (browserOrigin ? `${browserOrigin}/mcp` : '');
+  const bravertonMcpEndpoint = configuredLeonardXMcpUrl || (browserOrigin ? `${browserOrigin}/mcp` : '');
   const tinyFishConnection = servers.find(server => isTinyFishEndpoint(server.endpoint_url));
   const tinyFishConnected = Boolean(tinyFishConnection?.enabled);
 
@@ -138,7 +138,7 @@ export function McpConnectionManager({ configuredLeonardXMcpUrl, showTechnicalDe
       <div className="mb-5 rounded-xl border border-violet-300/20 bg-violet-300/[.05] p-4">
         <h3 className="font-semibold">Connect Braverton to ChatGPT or Claude</h3>
         <p className="mt-1 text-sm leading-6 text-zinc-300">
-          Add this Braverton MCP endpoint in your AI assistant’s connector settings. Do not enter <code>chatgpt.com</code> or <code>claude.ai</code> in the remote-server form below; those are assistant websites, not MCP servers.
+          Use this endpoint as the remote MCP server URL in your AI assistant. In Claude, open Settings → Connectors, add a custom connector, paste the endpoint and complete authorization. In ChatGPT, open Settings → Apps or Connectors, choose the option to add a custom MCP server if it is enabled for your account, paste the endpoint and complete authorization. [PLACEHOLDER: verify current menu labels and account availability before publishing these steps.]
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <code className="min-w-0 flex-1 break-all rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-sm text-zinc-100">
@@ -160,7 +160,7 @@ export function McpConnectionManager({ configuredLeonardXMcpUrl, showTechnicalDe
             Copy endpoint
           </button>
         </div>
-        <p className="mt-2 text-xs text-zinc-500">New connections request project access so the assistant can create projects, save code, and build/deploy within your plan. Review and approve those permissions on the consent screen. If an existing connection is read-only, remove it from Claude or ChatGPT and connect again to refresh its permissions.</p>
+        <p className="mt-2 text-xs text-zinc-500">Review the access requested on the consent screen before approving. Only grant the project access you need. If a write action is requested, Braverton requires confirmation before carrying it out.</p>
       </div>
 
       <div className="mb-5 rounded-xl border border-sky-300/20 bg-sky-300/[.05] p-4">
@@ -168,7 +168,7 @@ export function McpConnectionManager({ configuredLeonardXMcpUrl, showTechnicalDe
           <div>
             <h3 className="font-semibold">Browser automation</h3>
             <p className="mt-1 text-sm leading-6 text-zinc-300">
-              Bram has a built-in, read-only browser runner on Braverton’s private, temporary GitHub Actions runtime. TinyFish is an optional external MCP provider for additional tools; its hostname being allowlisted does not connect or authorize a user account.
+              Browser automation lets Bram inspect pages and gather information from websites. When you connect TinyFish, you choose which tools Braverton can use and what level of access they receive.
             </p>
           </div>
           <span className={tinyFishConnected ? 'rounded-full border border-emerald-400/30 px-3 py-1 text-xs text-emerald-300' : 'rounded-full border border-amber-300/30 px-3 py-1 text-xs text-amber-200'}>
@@ -176,9 +176,9 @@ export function McpConnectionManager({ configuredLeonardXMcpUrl, showTechnicalDe
           </span>
         </div>
         <ul className="mt-3 grid gap-2 text-xs leading-5 text-zinc-400">
-          <li>• Built-in browser jobs use a fresh temporary runner, public-host allowlists and bounded read-only actions. They do not support persistent sessions, logins, credential entry, form submissions, payments, deletion or publishing.</li>
-          <li>• TinyFish is optional. Connect it below to discover its tools; each tool remains blocked until you approve it and choose read-only or write access.</li>
-          <li>• Any approved external MCP write tool still requires explicit confirmation when executed. If TinyFish requires a bearer credential, enter it below; credentials are encrypted at rest.</li>
+          <li>• Read-only tasks can inspect pages and collect information. The browser connection does not automatically grant access to your signed-in accounts.</li>
+          <li>• Connecting TinyFish may require access to the pages or services you choose. Review the requested permissions and approve only the tools you intend to use.</li>
+          <li>• Actions that submit, edit, publish or otherwise change information require your confirmation before they run. Never approve a request you do not recognize.</li>
         </ul>
         {tinyFishConnection && (
           <p className="mt-3 text-xs text-zinc-300">
