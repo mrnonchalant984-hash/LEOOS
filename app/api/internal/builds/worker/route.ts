@@ -83,7 +83,51 @@ export async function GET(req: NextRequest) {
     }
   }
   // Jobs whose final lease expired are terminalized instead of remaining stuck forever.
-  await db.from('leo_build_jobs').update({ status: 'failed', error_code: 'worker_attempts_exhausted', completed_at: new Date().toISOString(), lease_owner: null, lease_expires_at: null })
-    .eq('status', 'running').gte('attempts', 3).not('lease_expires_at', 'is', null).lt('lease_expires_at', new Date().toISOString());
+  // Return the affected rows so the failure is visible in both deployment history and Bram.
+  const { data: exhaustedJobs, error: exhaustedError } = await db.from('leo_build_jobs')
+    .update({
+      status: 'failed',
+      error_code: 'worker_attempts_exhausted',
+      completed_at: new Date().toISOString(),
+      lease_owner: null,
+      lease_expires_at: null,
+    })
+    .eq('status', 'running')
+    .gte('attempts', 3)
+    .not('lease_expires_at', 'is', null)
+    .lt('lease_expires_at', new Date().toISOString())
+    .select('id,user_id,website_project_id');
+
+  if (exhaustedError) {
+    console.error('Exhausted Bram build jobs could not be finalized:', exhaustedError.code || 'unknown');
+  }
+  for (const exhausted of exhaustedJobs || []) {
+    await db.from('deployment_events').insert({
+      website_project_id: exhausted.website_project_id,
+      event_type: 'build_queue_failed',
+      status: 'error',
+      message: 'Background build stopped after its worker lease expired on the final allowed attempt.',
+      metadata: { queue_job_id: exhausted.id, code: 'worker_attempts_exhausted' },
+    }).catch(() => undefined);
+    const { data: project } = await db.from('website_projects')
+      .select('source_project_id')
+      .eq('id', exhausted.website_project_id)
+      .eq('owner_user_id', exhausted.user_id)
+      .maybeSingle();
+    if (project?.source_project_id) {
+      await recordBramWorkerEvent({
+        userId: exhausted.user_id,
+        projectId: project.source_project_id,
+        jobId: exhausted.id,
+        workerId,
+        workerType: 'build',
+        eventType: 'failed',
+        status: 'failed',
+        message: 'Background build stopped after the final worker lease expired.',
+        metadata: { code: 'worker_attempts_exhausted' },
+      }).catch(() => console.warn('Bram terminal build failure event could not be persisted.'));
+    }
+    results.push({ job_id: exhausted.id, status: 'failed', code: 'worker_attempts_exhausted' });
+  }
   return NextResponse.json({ claimed: jobs?.length || 0, processed, results }, { headers: { 'Cache-Control': 'no-store' } });
 }
