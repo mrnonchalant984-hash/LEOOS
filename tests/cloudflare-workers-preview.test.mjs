@@ -233,3 +233,13 @@ test('instant preview recognizes the alternate Next.js and React page entry loca
   }
   assert.match(previewRoute, /candidateRoot}\/\$\{file\}/);
 });
+
+
+test('instant preview falls back when browser code references server environment or async components', () => {
+  assert.equal(createInstantReactPreviewFiles({
+    'app/page.tsx': 'export default function Page(){return <main>{process.env.SECRET}</main>}',
+  }), null);
+  assert.equal(createInstantReactPreviewFiles({
+    'app/page.tsx': 'async function Page(){return <main/>} export default Page;',
+  }), null);
+});
