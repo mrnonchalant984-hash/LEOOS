@@ -46,6 +46,12 @@ test('multi-image prompts persist separate outputs and render every returned ass
   assert.match(widget, /m\.generatedImages\.map/);
 });
 
+test('workspace file saves require exact persisted-content read-back', () => {
+  assert.match(widget, /generated file was not confirmed by an exact source read-back/);
+  assert.match(widget, /saved file could not be confirmed by an exact source read-back/);
+  assert.match(widget, /fileReadbackData\.data\?\.content !== workspaceFileContent/);
+});
+
 test('the former standalone Studio route redirects into Bram Main Chat', () => {
   assert.match(studio, /redirect\('\/app\?intent=media'\)/);
   assert.doesNotMatch(studio, /StudioWorkspace|<Studio/i);
