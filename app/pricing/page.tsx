@@ -168,9 +168,6 @@ export default function Pricing() {
         <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-zinc-300 sm:text-lg">
           Every plan includes Bram’s core capabilities. Choose the project capacity and monthly allowances that fit your work. Plans are prepaid for the selected period and do not automatically renew.
         </p>
-        <p className="mx-auto mt-4 max-w-2xl text-sm leading-6 text-zinc-400">
-          Every plan includes Bram&apos;s core capabilities. Each plan lists its own additional tools and monthly usage limits below; availability depends on the selected plan.
-        </p>
         <div className="mt-6 inline-flex items-center gap-2 text-sm text-zinc-400">
           <ShieldCheck aria-hidden="true" size={16} />
           Secure checkout with Paystack. One payment covers the selected period; access follows verified payment.
@@ -256,6 +253,7 @@ export default function Pricing() {
                   {period === "monthly" ? "for 1 month" : `total for ${periodMonths[period]} months`}
                 </p>
                 <p className="mt-1 text-xs text-zinc-500">{displayedPeriod}</p>
+                {period !== "monthly" && <p className="mt-2 text-xs font-medium text-emerald-200">Total {formatNairaKobo(amount)} · Save {formatNairaKobo(savings)} compared with monthly payments.</p>}
                 {period !== "monthly" && <p className="mt-2 text-xs font-medium text-emerald-200">Pay {formatNairaKobo(amount)} instead of {formatNairaKobo(expectedTotal)} · save {formatNairaKobo(savings)}.</p>}
               </div>
 
