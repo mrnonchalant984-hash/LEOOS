@@ -138,8 +138,33 @@ export function McpConnectionManager({ configuredBravertonMcpUrl, showTechnicalD
       <div className="mb-5 rounded-xl border border-violet-300/20 bg-violet-300/[.05] p-4">
         <h3 className="font-semibold">Connect Braverton to ChatGPT or Claude</h3>
         <p className="mt-1 text-sm leading-6 text-zinc-300">
-          Use this endpoint as the remote MCP server URL in your AI assistant. In Claude, open Settings → Connectors, add a custom connector, paste the endpoint and complete authorization. In ChatGPT, open Settings → Apps or Connectors, choose the option to add a custom MCP server if it is enabled for your account, paste the endpoint and complete authorization. [PLACEHOLDER: verify current menu labels and account availability before publishing these steps.]
+          Connect Braverton as a remote Model Context Protocol (MCP) server. Copy the endpoint below, then follow the steps for your client. Your account plan and workspace administrator may affect availability.
         </p>
+        <div className="mt-4 grid gap-4 md:grid-cols-2">
+          <div className="rounded-lg border border-white/10 bg-black/20 p-3">
+            <h4 className="text-sm font-semibold text-white">Claude</h4>
+            <ol className="mt-2 list-decimal space-y-1 pl-4 text-xs leading-5 text-zinc-300">
+              <li>Open <strong>Customize → Connectors</strong>.</li>
+              <li>Select <strong>Add → Custom → Web</strong>.</li>
+              <li>Name the connection Braverton and paste the endpoint below.</li>
+              <li>Select Continue, review authentication and permissions, then finish the sign-in flow and select Add.</li>
+              <li>Enable Braverton from the Connectors menu in a conversation.</li>
+            </ol>
+            <p className="mt-2 text-[11px] leading-5 text-zinc-500">Custom connectors are available on Claude Free, Pro, Max, Ultra, Team and Enterprise. Free accounts are limited to one custom connector. Team and Enterprise may require an organization owner or administrator.</p>
+          </div>
+          <div className="rounded-lg border border-white/10 bg-black/20 p-3">
+            <h4 className="text-sm font-semibold text-white">ChatGPT</h4>
+            <ol className="mt-2 list-decimal space-y-1 pl-4 text-xs leading-5 text-zinc-300">
+              <li>Open ChatGPT on the web and go to <strong>Plugins</strong>.</li>
+              <li>Select the <strong>+</strong> button, then <strong>Add custom MCP server</strong>.</li>
+              <li>Name it Braverton and paste the endpoint below.</li>
+              <li>Configure the authentication method, review the risk notice and permissions, then create the plugin and inspect its tools.</li>
+              <li>Start a new conversation, select the Braverton plugin (for example, by typing @), and test a read-only action first.</li>
+            </ol>
+            <p className="mt-2 text-[11px] leading-5 text-zinc-500">OpenAI currently documents custom MCP server connections for ChatGPT Business and Enterprise/Edu workspaces on the web. Workspace permissions and administrator approval apply.</p>
+          </div>
+        </div>
+        <p className="mt-3 text-[11px] leading-5 text-zinc-500">These steps reflect the providers’ published setup guidance as checked on 17 December 2026. Provider interfaces and plan availability can change. <a className="underline underline-offset-2 text-cyan-200" href="https://support.claude.com/en/articles/11176164-use-connectors-to-extend-claude-s-capabilities" target="_blank" rel="noreferrer">Claude instructions</a> · <a className="underline underline-offset-2 text-cyan-200" href="https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt" target="_blank" rel="noreferrer">ChatGPT instructions</a>.</p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <code className="min-w-0 flex-1 break-all rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-sm text-zinc-100">
             {bravertonMcpEndpoint || 'https://your-braverton-domain.example/mcp'}
