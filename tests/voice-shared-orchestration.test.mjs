@@ -67,7 +67,7 @@ test('voice endpoint preserves transcript and Bram answer when optional speech s
   assert.ok(voice.includes('catch (speechError)'));
   assert.ok(voice.includes("audio: speech ? { contentType: speech.contentType, data: speech.bytes.toString('base64') } : null"));
   assert.ok(voice.includes('audioUnavailable: !speech'));
-  assert.match(voice, /NextResponse\\.json\\(/);
+  assert.match(voice, /NextResponse\.json\(/);
   assert.match(voice, /maxDuration = 60/);
 });
 
