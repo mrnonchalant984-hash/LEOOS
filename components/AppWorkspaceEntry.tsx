@@ -10,6 +10,7 @@ const intentPrompts: Record<string, string> = {
   automation: "Help me create or manage an automation workflow here in Bram. Ask for the goal and configure the workflow through the connected backend.",
   ide: "Open the code editor and project preview in this Bram workspace. Keep file editing, build, test, terminal-safe checks and GitHub actions connected to this chat.",
   import: "I want to import an existing project. Help me import it from GitHub or a ZIP file into this Bram workspace.",
+  media: "Help me create, edit and manage images or videos here in Bram Main Chat. Keep the conversation, generation controls, saved assets and project context together in this one workspace.",
 };
 
 export function AppWorkspaceEntry() {

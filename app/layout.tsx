@@ -126,11 +126,6 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         />
       </head>
       <body className="min-h-screen">
-        <Script
-          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8872751811502892"
-          strategy="beforeInteractive"
-          crossOrigin="anonymous"
-        />
         <VisualBackground />
         <Providers>
           <StoreChrome>{children}</StoreChrome>
