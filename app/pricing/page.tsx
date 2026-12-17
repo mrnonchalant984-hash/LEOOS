@@ -168,7 +168,7 @@ export default function Pricing() {
           Choose the project capacity and tools that fit your work. Each plan is prepaid for the selected period and does not automatically renew.
         </p>
         <p className="mx-auto mt-4 max-w-2xl text-sm leading-6 text-zinc-400">
-          Every plan includes Bram&apos;s core AI capabilities, including AI mockups, code review, voice, research and project building, within the usage allowances shown below. These are not separate one-time service purchases.
+          Every plan includes Bram&apos;s core capabilities. Each plan lists its own additional tools and monthly usage limits below; availability depends on the selected plan.
         </p>
         <div className="mt-6 inline-flex items-center gap-2 text-sm text-zinc-400">
           <ShieldCheck aria-hidden="true" size={16} />
@@ -243,7 +243,7 @@ export default function Pricing() {
               <p className="mt-2 min-h-14 text-sm leading-6 text-zinc-400">{plan.description}</p>
               <p className="mt-2 text-xs leading-5 text-zinc-500">
                 {publicKey === "standard"
-                  ? "After the 90-day trial, hosting is ₦5,000/month."
+                  ? "₦12,500/month + ₦5,000/month hosting after the 90-day trial."
                   : "After the 90-day trial, hosting is included with this plan."}
               </p>
 
@@ -285,7 +285,7 @@ export default function Pricing() {
                 ))}
                 <li className="flex items-start gap-2.5 border-t border-white/10 pt-3 text-zinc-400">
                   <Check aria-hidden="true" size={16} className="mt-0.5 shrink-0 text-zinc-500" />
-                  <span>{plan.projectTypes.map((type) => type.replaceAll("_", " ")).join(", ")} projects</span>
+                  <span></span>
                 </li>
               </ul>
 
@@ -320,7 +320,7 @@ export default function Pricing() {
             Verify through Studid using your university’s sign-in. The discount is available once per Braverton account after Studid confirms your institution and student affiliation. Institution availability depends on Studid’s supported network.
           </p>
           <p className="mt-2 text-xs leading-5 text-zinc-400">
-            No email-domain or manual-document fallback. Business and Team plans are not eligible.
+            No email-domain or manual-document fallback. Business and Team plans are not eligible. Standard is ₦7,500/month after the 40% discount; Pro is ₦14,940/month. The discount duration is [PLACEHOLDER: CONFIRM DURATION].
           </p>
           {studentMessage && <p className="mt-3 text-sm text-sky-100" role="status" aria-live="polite">{studentMessage}</p>}
         </div>
@@ -364,8 +364,37 @@ export default function Pricing() {
           Developer API plans <ArrowRight aria-hidden="true" size={15} />
         </Link>
       </div>
+
+      <section className="mx-auto mt-10 max-w-6xl">
+        <h2 className="text-2xl font-bold text-white">Compare plans</h2>
+        <p className="mt-2 text-sm text-zinc-400">The same shared plan configuration powers these limits and the plan cards above.</p>
+        <div className="mt-4 overflow-x-auto rounded-2xl border border-white/10">
+          <table className="w-full min-w-[720px] text-left text-sm">
+            <thead className="bg-white/[.04] text-zinc-300"><tr>{["Plan","Monthly","Projects","Builds / month","Image credits / month","Seats","Hosting"].map(x=><th key={x} className="px-4 py-3 font-semibold">{x}</th>)}</tr></thead>
+            <tbody>
+              <tr className="border-t border-white/10"><td className="px-4 py-3 font-semibold">Free</td><td className="px-4 py-3">₦0</td><td className="px-4 py-3">{freePlan.limits.maxProjects}</td><td className="px-4 py-3">{freePlan.limits.monthlyBuilds}</td><td className="px-4 py-3">{freePlan.limits.monthlyImageCredits}</td><td className="px-4 py-3">{freePlan.limits.seats}</td><td className="px-4 py-3">90-day trial; then [PLACEHOLDER: confirm Free hosting renewal]</td></tr>
+              {PUBLIC_PAID_PLAN_KEYS.map((key) => { const plan=planConfig[publicPlanToInternal[key]]; return <tr key={key} className="border-t border-white/10"><td className="px-4 py-3 font-semibold">{plan.name}</td><td className="px-4 py-3">{formatNairaKobo(getPlanPrice(publicPlanToInternal[key],"monthly"))}/mo</td><td className="px-4 py-3">{plan.limits.maxProjects}</td><td className="px-4 py-3">{plan.limits.monthlyBuilds}</td><td className="px-4 py-3">{plan.limits.monthlyImageCredits}</td><td className="px-4 py-3">{plan.limits.seats}</td><td className="px-4 py-3">{key==="standard"?"₦5,000/mo after trial":"Included"}</td></tr> })}
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-3 text-xs text-zinc-500">Image credits are monthly allowances for image generation. [PLACEHOLDER: confirm how retries, variations and failed generations affect credit use.]</p>
+        <p className="mt-3 text-xs text-zinc-500">Business currently includes one seat. [PLACEHOLDER: confirm whether Business should include additional seats.]</p>
+      </section>
+      <section className="mx-auto mt-10 max-w-4xl">
+        <h2 className="text-2xl font-bold text-white">Pricing questions</h2>
+        <div className="mt-4 divide-y divide-white/10 rounded-2xl border border-white/10 px-5">
+          {[
+            ["What happens when my plan ends?","Your prepaid access period ends. [PLACEHOLDER: confirm grace period, project read-only access and renewal behavior.]"],
+            ["Is hosting included?","Eligible projects receive a 90-day hosting trial. Hosting is included after the trial on Pro, Business and Team. Standard hosting is ₦5,000/month. [PLACEHOLDER: confirm Free hosting after trial.]"],
+            ["What is the refund policy?","See the Braverton refund policy for eligibility and request steps."],
+            ["What counts as a build?","A successful build is a completed build operation recorded by Braverton. [PLACEHOLDER: define which retries, previews and failed runs count.]"],
+            ["Can I switch plans?","You can select another plan and complete a new prepaid Paystack payment. [PLACEHOLDER: confirm proration and remaining-balance treatment.]"],
+            ["What is a seat?","A seat is one person with access to a shared Braverton team workspace. Team includes five seats; Business currently includes one."]
+          ].map(([question,answer])=><details key={question} className="py-4"><summary className="cursor-pointer font-semibold text-white">{question}</summary><p className="mt-2 text-sm leading-6 text-zinc-400">{answer}</p></details>)}
+        </div>
+      </section>
       <p className="mx-auto mt-5 max-w-6xl text-xs leading-5 text-zinc-500">
-        Save 5% when you pay quarterly and get 2 months free when you pay yearly. These are prepaid, time-limited plan purchases—not automatic recurring Paystack subscriptions. No credit surprises. Prepaid in naira, no auto-charges. You can choose another period and pay again when you want to extend access. Plan access unlocks only after Paystack confirms payment. Eligible projects include a 90-day hosting trial. After the trial, hosting is included with Pro, Business and Team; Standard hosting is ₦5,000 per month.
+        Save 5% when you pay quarterly and get 2 months free when you pay yearly. These are prepaid, time-limited plan purchases—not automatic recurring Paystack subscriptions. Prepaid in naira, with no automatic charges. You can choose another period and pay again when you want to extend access. Plan access unlocks only after Paystack confirms payment. Eligible projects include a 90-day hosting trial. After the trial, hosting is included with Pro, Business and Team; Standard hosting is ₦5,000 per month.
       </p>
     </main>
   );
