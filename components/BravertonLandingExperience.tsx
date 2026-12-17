@@ -122,23 +122,7 @@ export default function BravertonLandingExperience() {
           <div className="absolute bottom-[-18rem] left-1/3 h-[540px] w-[540px] rounded-full bg-fuchsia-600/15 blur-[130px]" />
         </div>
 
-        <header className="mx-auto flex max-w-[1440px] items-center justify-between px-5 py-5 sm:px-8 lg:px-12">
-          <Link href="/" className="group flex items-center gap-3" aria-label="Braverton home">
-            <span className="grid h-10 w-10 place-items-center rounded-2xl bg-gradient-to-br from-cyan-300 via-blue-500 to-violet-600 shadow-lg shadow-blue-500/25 ring-1 ring-white/20"><Sparkles size={19} /></span>
-            <span className="text-[17px] font-bold tracking-[-.04em]">braverton<span className="text-cyan-300">.</span><span className="mt-0.5 block text-[9px] font-medium uppercase tracking-[.24em] text-slate-400">Build what you imagine</span></span>
-          </Link>
-          <nav className="hidden items-center gap-8 text-[13px] font-medium text-slate-300 lg:flex">
-            <a href="#proof" className="transition hover:text-white">Product tour</a>
-            <a href="#workflow" className="transition hover:text-white">How it works</a>
-            <a href="#agents" className="transition hover:text-white">How Bram helps</a>
-            <a href="#frameworks" className="transition hover:text-white">Frameworks</a>
-            <a href="#integrations" className="transition hover:text-white">Integrations</a>
-          </nav>
-          <div className="flex items-center gap-2">
-            <Link href="/auth" className="hidden rounded-full px-4 py-2.5 text-xs font-semibold text-slate-300 transition hover:bg-white/5 hover:text-white sm:inline-flex">Sign in</Link>
-            <Link href="/app" className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2.5 text-xs font-bold text-slate-950 shadow-lg shadow-white/10 transition hover:-translate-y-0.5 hover:bg-cyan-100 sm:px-5">Open workspace <ArrowUpRight size={14} /></Link>
-          </div>
-        </header>
+
 
         <section className="relative mx-auto max-w-[1440px] px-5 pb-24 pt-16 text-center sm:px-8 md:pb-28 md:pt-20 lg:px-12 lg:pt-24">
           <motion.div {...reveal(reduced)} className="mx-auto flex max-w-5xl flex-col items-center">
