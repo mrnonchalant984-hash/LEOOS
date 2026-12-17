@@ -290,10 +290,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Web Search must be enabled or disabled explicitly." }, { status: 400 });
     }
     if (requestedImageAssetIds !== undefined &&
-      (!Array.isArray(requestedImageAssetIds) || requestedImageAssetIds.length > 3 ||
+      (!Array.isArray(requestedImageAssetIds) || requestedImageAssetIds.length > 7 ||
         requestedImageAssetIds.some((id: unknown) => typeof id !== 'string' || !PROJECT_ID_RE.test(id)) ||
         new Set(requestedImageAssetIds).size !== requestedImageAssetIds.length)) {
-      return NextResponse.json({ error: 'Attach up to three valid images to a chat message.' }, { status: 400 });
+      return NextResponse.json({ error: 'Attach up to seven valid images to a chat message.' }, { status: 400 });
     }
     if (requestedDocumentAssetIds !== undefined &&
       (!Array.isArray(requestedDocumentAssetIds) ||
