@@ -81,8 +81,13 @@ type Msg = {
   content: string;
   selectedToolLabel?: string;
   image?: string;
+  generatedImages?: Array<{ image: string; assetId: string; platformCreditsCharged?: number }>;
   video?: string;
   assetId?: string;
+  voiceTurnId?: string;
+  voicePlaybackState?: "preparing" | "playing" | "ended" | "failed";
+  voiceCurrentTime?: number;
+  voiceDuration?: number;
   documents?: ChatDocument[];
   images?: ChatImage[];
   citations?: ChatCitation[];
@@ -114,7 +119,7 @@ type VoiceStatus =
   | "Bram Voice ready · speak naturally";
 type ToolOption = { name: string; description: string };
 type CustomAgentOption = { id: string; name: string; description: string; allowed_tools: string[] };
-type ModelOption = { id: string; name: string; provider: string; model: string; capabilities: string[]; configured: boolean };
+type ModelOption = { id: string; name: string; provider: string; model: string; capabilities: string[]; configured: boolean; operational?: boolean; health_status?: "healthy" | "unavailable" | "unknown"; health_checked_at?: string | null; health_status_code?: number | null };
 type OfflineDraft = { text: string; mode: "normal" | "deep" | "tools"; selectedToolName?: string; selectedAgentId?: string; savedAt: string };
 type GeminiLiveSession = Awaited<ReturnType<GoogleGenAI["live"]["connect"]>>;
 const OFFLINE_DRAFT_KEY = "leo_offline_chat_draft_v1";
@@ -337,11 +342,13 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
   }, [initialPrompt]);
   const [open, setOpen] = useState(full),
     [workspaceMode, setWorkspaceMode] = useState<"chat" | "work">(initialProjectId ? "work" : "chat"),
+    [workspacePanelView, setWorkspacePanelView] = useState<"preview" | "code">("preview"),
     [workProject, setWorkProject] = useState<{ id: string; name: string } | null>(initialProjectId ? { id: initialProjectId, name: initialProjectName || "Current project" } : null),
     [workManifest, setWorkManifest] = useState<{ revision: number; files: Array<{ path: string; size: number; kind: string }>; totalBytes: number } | null>(null),
     [workUploading, setWorkUploading] = useState(false),
     [editingWorkspaceFile, setEditingWorkspaceFile] = useState(""),
     [workspaceFileContent, setWorkspaceFileContent] = useState(""),
+    [workspaceFileDirty, setWorkspaceFileDirty] = useState(false),
     [workspaceFileBusy, setWorkspaceFileBusy] = useState(false),
     [workspaceRevisions, setWorkspaceRevisions] = useState<Array<{ revision: number; file_count: number; total_bytes: number; created_at: string | null; current: boolean }>>([]),
     [workspaceHistoryBusy, setWorkspaceHistoryBusy] = useState(false),
@@ -521,6 +528,36 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
     }, 1000);
     return () => { cancelled = true; window.clearInterval(timer); };
   }, [loading, toolActivitySince]);
+
+  // While Bram is building, follow the active project's persisted source revisions.
+  // This makes each saved file appear in Code without replacing unsaved user edits.
+  useEffect(() => {
+    if (!loading || !workProject?.id) return;
+    let cancelled = false;
+    let inFlight = false;
+    const refreshSource = async () => {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const response = await fetch(`/api/workspaces/${encodeURIComponent(workProject.id)}/source`, { cache: "no-store" });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || !result.data || cancelled) return;
+        const nextManifest = result.data as { revision: number; files: Array<{ path: string; size: number; kind: string }>; totalBytes: number };
+        setWorkManifest(current => !current || Number(nextManifest.revision) > Number(current.revision) ? nextManifest : current);
+        if (editingWorkspaceFile && !workspaceFileDirty && !workspaceFileBusy) {
+          const fileResponse = await fetch(`/api/workspaces/${encodeURIComponent(workProject.id)}/source?path=${encodeURIComponent(editingWorkspaceFile)}`, { cache: "no-store" });
+          const fileResult = await fileResponse.json().catch(() => ({}));
+          if (!cancelled && fileResponse.ok && typeof fileResult.data?.content === "string") {
+            setWorkspaceFileContent(fileResult.data.content);
+          }
+        }
+      } catch { /* The final source read-back remains authoritative. */ }
+      finally { inFlight = false; }
+    };
+    void refreshSource();
+    const timer = window.setInterval(() => { void refreshSource(); }, 1200);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, [loading, workProject?.id, editingWorkspaceFile, workspaceFileDirty, workspaceFileBusy]);
 
   useEffect(() => {
     if (loading || !workProject?.id) return;
@@ -1129,7 +1166,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           || lowerNext.includes(`drop ${name}`) || lowerNext.includes(`drop @${name}`);
       });
       const teamMembershipAction = Boolean(activeWorkforce && (addSpecialistIntent || specialistToRemove));
-      const shouldStream = workspaceMode !== "work" && !workProject && !selectedPreviewElement && effectiveMode === "normal" && !attachedTool && !attachedAgent && !buildIntent && !imageIntent && !repositoryIntent && !forceWebSearch && !attachedDocuments.length && !attachedImages.length && !isCurrentResearchRequest(next) && !teamCreationIntent && !teamRunIntent && !teamMembershipAction;
+      const shouldStream = workspaceMode !== "work" && !workProject && !selectedPreviewElement && effectiveMode === "normal" && !attachedTool && !attachedAgent && !buildIntent && !imageIntent && !repositoryIntent && !forceWebSearch && !attachedDocuments.length && !isCurrentResearchRequest(next) && !teamCreationIntent && !teamRunIntent && !teamMembershipAction;
       if (shouldStream) {
         const aborter = new AbortController();
         chatAbortController.current = aborter;
@@ -1138,7 +1175,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           method: "POST",
           signal: aborter.signal,
           headers: { "Content-Type": "application/json", ...(t ? { Authorization: `Bearer ${t}` } : {}) },
-          body: JSON.stringify({ session_id: sidRef.current, message: next, design_preset: designPreset, ...(selectedModel !== 'auto' && selectedModel !== 'unavailable' ? { model: selectedModel } : {}), local_context: { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", local_datetime: new Date().toString(), ...(localContextEnabled && localLocation ? { location: localLocation } : {}) } }),
+          body: JSON.stringify({ session_id: sidRef.current, message: next, design_preset: designPreset, ...(attachedImages.length ? { image_asset_ids: attachedImages.map(image => image.assetId) } : {}), ...(selectedModel !== 'auto' && selectedModel !== 'unavailable' ? { model: selectedModel } : {}), local_context: { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", local_datetime: new Date().toString(), ...(localContextEnabled && localLocation ? { location: localLocation } : {}) } }),
         });
         if (!response.ok) {
           const failure = await response.json().catch(() => ({}));
@@ -1343,7 +1380,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           const updated = incomingIntegrationCard && hasCard
             ? current.map(item => item.integrationCard ? { ...item, integrationCard: incomingIntegrationCard } : item)
             : current;
-          return [...updated, { role: "assistant", content: d.reply, ...(typeof d.image === "string" ? { image: d.image } : {}), ...(typeof d.assetId === "string" ? { assetId: d.assetId } : {}), ...(citations.length ? { citations } : {}), ...(incomingIntegrationCard && !hasCard ? { integrationCard: incomingIntegrationCard } : {}) }];
+          return [...updated, { role: "assistant", content: d.reply, ...(typeof d.image === "string" ? { image: d.image } : {}), ...(typeof d.assetId === "string" ? { assetId: d.assetId } : {}), ...(Array.isArray(d.generatedImages) ? { generatedImages: d.generatedImages.filter((item: any) => typeof item?.image === "string" && typeof item?.assetId === "string") } : {}), ...(citations.length ? { citations } : {}), ...(incomingIntegrationCard && !hasCard ? { integrationCard: incomingIntegrationCard } : {}) }];
         });
         if (d.integrationCard?.project?.id && /^[0-9a-f-]{36}$/i.test(d.integrationCard.project.id)) { setWorkProject({ id: d.integrationCard.project.id, name: d.integrationCard.project.name || "Current project" }); setWorkspaceMode("work"); }
         if (d.projectContext && typeof d.projectContext.projectId === "string" && /^[0-9a-f-]{36}$/i.test(d.projectContext.projectId)) {
@@ -1519,8 +1556,16 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       setError(cause instanceof Error ? cause.message : 'The uploaded image could not be removed.');
     }
   }
+  async function uploadChatImages(files: File[]) {
+    const availableSlots = Math.max(0, 7 - pendingImages.length);
+    const imageFiles = files.filter(file => file.type.startsWith('image/'));
+    if (imageFiles.length > availableSlots) setError('A Bram message can include up to seven images. Extra images were not added.');
+    for (const file of imageFiles.slice(0, availableSlots)) {
+      await uploadChatImage(file);
+    }
+  }
   async function uploadChatImage(file: File, replaceAssetId?: string) {
-    if (!replaceAssetId && pendingImages.length >= 3) { setError('Attach up to three images to one message.'); return; }
+    if (!replaceAssetId && pendingImages.length >= 7) { setError('Attach up to seven images to one message.'); return; }
     if (file.size < 1 || file.size > 4 * 1024 * 1024) { setReplacingImageId(null); setError('Choose an image no larger than 4 MB.'); return; }
     if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) { setReplacingImageId(null); setError('Use a PNG, JPEG, or WebP image.'); return; }
     setUploadingDocument(true);
@@ -1535,7 +1580,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       const image = data.image as ChatImage;
       setPendingImages(current => replaceAssetId
         ? current.map(item => item.assetId === replaceAssetId ? image : item)
-        : current.length < 3 ? [...current, image] : current);
+        : current.length < 7 ? [...current, image] : current);
       setReplacingImageId(null);
       setMenu(false);
       if (replaceAssetId) {
@@ -1584,6 +1629,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       if (!response.ok) throw new Error(result.error || "This file could not be opened.");
       setEditingWorkspaceFile(path);
       setWorkspaceFileContent(result.data.content || "");
+      setWorkspaceFileDirty(false);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "File could not be opened."); }
     finally { setWorkspaceFileBusy(false); }
   }
@@ -1605,6 +1651,11 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       if (!manifestResponse.ok) throw new Error(manifestData.error || "Code was saved, but project read-back failed.");
       if (!manifestData.data?.files?.some((file: { path: string }) => file.path === path)) {
         throw new Error("The save endpoint did not confirm the new file during read-back.");
+      }
+      const fileReadback = await fetch(`/api/workspaces/${encodeURIComponent(workProject.id)}/source?path=${encodeURIComponent(path)}`, { cache: "no-store" });
+      const fileReadbackData = await fileReadback.json().catch(() => ({}));
+      if (!fileReadback.ok || fileReadbackData.data?.content !== code) {
+        throw new Error("The generated file was not confirmed by an exact source read-back.");
       }
       setWorkManifest(manifestData.data);
       setWorkspaceMode("work");
@@ -1628,8 +1679,14 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       const manifestResponse = await fetch(`/api/workspaces/${encodeURIComponent(workProject.id)}/source`, { cache: "no-store" });
       const manifestData = await manifestResponse.json();
       if (!manifestResponse.ok) throw new Error(manifestData.error || "File saved, but workspace metadata could not refresh.");
+      const fileReadback = await fetch(`/api/workspaces/${encodeURIComponent(workProject.id)}/source?path=${encodeURIComponent(editingWorkspaceFile)}`, { cache: "no-store" });
+      const fileReadbackData = await fileReadback.json().catch(() => ({}));
+      if (!fileReadback.ok || fileReadbackData.data?.content !== workspaceFileContent) {
+        throw new Error("The saved file could not be confirmed by an exact source read-back.");
+      }
       setWorkManifest(manifestData.data);
-      setEditingWorkspaceFile("");
+      setWorkspaceFileDirty(false);
+      // Keep the active file open after saving so the user can continue inspecting it.
     } catch (cause) { setError(cause instanceof Error ? cause.message : "File could not be saved."); }
     finally { setWorkspaceFileBusy(false); }
   }
@@ -1943,6 +2000,11 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           return;
         }
         setVoiceStatus("Thinking");
+        const voiceTurnId = crypto.randomUUID();
+        setMessages(current => [...current,
+          { role: "user", content: "Transcribing voice message…", voiceTurnId },
+          { role: "assistant", content: "Bram is preparing a response…", voiceTurnId, voicePlaybackState: "preparing" },
+        ]);
         try {
           const form = new FormData();
           form.append("audio", new Blob(chunks, { type: recorder.mimeType || "audio/webm" }), "bram-voice.webm");
@@ -1965,7 +2027,9 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           if (!response.ok) throw new Error(result.error || "Bram could not process that voice turn.");
           if (!result.transcript?.trim()) throw new Error("No speech was detected. Please try again.");
           if (!result.assistantReply?.trim()) throw new Error("Bram received your transcript but did not return an answer.");
-          setMessages(current => [...current, { role: "user", content: result.transcript! }, { role: "assistant", content: result.assistantReply! }]);
+          setMessages(current => current.map(item => item.voiceTurnId !== voiceTurnId ? item : item.role === "user"
+            ? { ...item, content: result.transcript! }
+            : { ...item, content: result.assistantReply!, voicePlaybackState: result.audio?.data ? "preparing" : "ended" }));
           if (result.audio?.data) {
             const binary = atob(result.audio.data);
             const bytes = new Uint8Array(binary.length);
@@ -1973,7 +2037,12 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             const audioUrl = URL.createObjectURL(new Blob([bytes], { type: result.audio.contentType || "audio/wav" }));
             const playback = new Audio(audioUrl);
             voicePlayback.current = playback;
+            const updateVoiceMessage = (patch: Partial<Msg>) => setMessages(current => current.map(item => item.voiceTurnId === voiceTurnId && item.role === "assistant" ? { ...item, ...patch } : item));
+            playback.onloadedmetadata = () => updateVoiceMessage({ voiceDuration: Number.isFinite(playback.duration) ? playback.duration : 0 });
+            playback.onplay = () => updateVoiceMessage({ voicePlaybackState: "playing" });
+            playback.ontimeupdate = () => updateVoiceMessage({ voiceCurrentTime: playback.currentTime, voiceDuration: Number.isFinite(playback.duration) ? playback.duration : 0 });
             playback.onended = () => {
+              updateVoiceMessage({ voicePlaybackState: "ended", voiceCurrentTime: playback.duration });
               URL.revokeObjectURL(audioUrl);
               if (voicePlayback.current === playback) voicePlayback.current = null;
               if (voiceLoopActive.current) {
@@ -1982,6 +2051,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
               }
             };
             playback.onerror = () => {
+              updateVoiceMessage({ voicePlaybackState: "failed" });
               URL.revokeObjectURL(audioUrl);
               if (voicePlayback.current === playback) voicePlayback.current = null;
               if (voiceLoopActive.current) window.setTimeout(() => { void captureHandsFreeVoiceTurn(); }, 400);
@@ -1993,6 +2063,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             window.setTimeout(() => { void captureHandsFreeVoiceTurn(); }, 250);
           }
         } catch (error) {
+          setMessages(current => current.map(item => item.voiceTurnId === voiceTurnId ? { ...item, content: item.role === "user" && item.content === "Transcribing voice message…" ? "Voice message could not be transcribed." : item.role === "assistant" ? "Bram could not complete this voice response." : item.content, ...(item.role === "assistant" ? { voicePlaybackState: "failed" as const } : {}) } : item));
           if (!(error instanceof DOMException && error.name === "AbortError")) {
             setError(error instanceof Error ? error.message : "Voice chat failed.");
             setVoiceStatus("Listening");
@@ -2232,10 +2303,11 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         ref={photoRef}
         type="file"
         accept="image/*"
+        multiple
         className="hidden"
         onChange={(e) => {
-          const f = e.target.files?.[0];
-          if (f) replacingImageId ? void uploadChatImage(f, replacingImageId) : void reviewFile(f);
+          const files = Array.from(e.target.files || []);
+          if (files.length) replacingImageId ? void uploadChatImage(files[0], replacingImageId) : void uploadChatImages(files);
           else setReplacingImageId(null);
           e.currentTarget.value = "";
         }}
@@ -2264,7 +2336,8 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           if (files.length) {
             if (replacingImageId && files[0]) void uploadChatImage(files[0], replacingImageId);
             else if (workspaceMode === "work") void uploadWorkFiles(files.slice(0, 20));
-            else if (files[0]) void reviewFile(files[0]);
+            else if (files.every(file => file.type.startsWith('image/'))) void uploadChatImages(files);
+            else void (async () => { for (const file of files) await reviewFile(file); })();
           } else setReplacingImageId(null);
           e.currentTarget.value = "";
         }}
@@ -2390,7 +2463,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             <label className="sr-only" htmlFor="leo-model-select">Bram model</label>
             <select id="leo-model-select" value={selectedModel} onChange={(event) => setSelectedModel(event.target.value)} disabled={!modelOptions.some((item) => item.configured)} title={modelLoadError || (!modelOptions.some((item) => item.configured) ? "No configured text model is available." : "Choose the model for this message")} className="min-w-0 max-w-[60px] shrink rounded-lg border border-white/10 bg-white/[.04] px-1 py-2.5 text-[10px] text-zinc-300 outline-none focus:border-[var(--gold)] disabled:opacity-50 sm:max-w-[150px] sm:px-2">
               {modelOptions.some((item) => item.configured) ? <option value="auto">Auto</option> : <option value="unavailable">No AI model connected</option>}
-              {modelOptions.filter((item) => item.configured).map((item) => <option key={item.id} value={item.id}>{item.name} · {item.model}</option>)}
+              {modelOptions.filter((item) => item.configured).map((item) => <option key={item.id} value={item.id}>{item.name} · {item.model} · {item.health_status === "healthy" ? "ready" : item.health_status === "unavailable" ? "provider issue" : "not tested"}</option>)}
             </select>
             <label className="inline-flex h-9 items-center gap-1 rounded-lg border border-white/10 px-1.5 text-[10px] text-zinc-400 sm:px-2">
               <span className="sr-only">Speed</span>
@@ -2663,6 +2736,10 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           }
         >
           {m.role === "user" && m.selectedToolLabel && <p className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-black/20 bg-black/10 px-2.5 py-1 text-[11px] font-semibold"><Wrench size={12}/> {m.selectedToolLabel}</p>}
+          {m.role === "assistant" && m.voiceTurnId && <div className="mt-2 flex items-center gap-2 text-[10px] text-zinc-500" role="status" aria-live="polite">
+            <Volume2 size={12}/><span>{m.voicePlaybackState === "preparing" ? "Preparing audio…" : m.voicePlaybackState === "playing" ? "Bram is speaking" : m.voicePlaybackState === "failed" ? "Audio playback unavailable" : "Voice response ready"}</span>
+            {typeof m.voiceDuration === "number" && m.voiceDuration > 0 && <span>{Math.floor(m.voiceCurrentTime || 0)}s / {Math.floor(m.voiceDuration)}s</span>}
+          </div>}
           {m.role === "assistant" && m.workforceCard && <section className="mt-3 w-full max-w-[min(100%,520px)] overflow-hidden rounded-2xl border border-sky-400/20 bg-[#0c111b] p-3 shadow-[0_8px_30px_rgba(0,0,0,.18)]">
             <div className="mb-2 flex items-center justify-between gap-2">
               <div className="min-w-0"><p className="truncate text-xs font-semibold text-white">{m.workforceCard.name}</p><p className="text-[10px] text-zinc-500">{m.workforceCard.agents.length} specialist teammates</p></div>
@@ -2734,7 +2811,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
               </button>;
             })}
           </div>}
-          {m.image && <ChatGeneratedImage src={m.image} assetId={m.assetId} />}
+          {m.generatedImages?.length ? <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">{m.generatedImages.map(image => <div key={image.assetId} className="min-w-0"><ChatGeneratedImage src={image.image} assetId={image.assetId}/><a href={`/api/media/${encodeURIComponent(image.assetId)}?download=1`} className="mt-1 inline-block text-xs text-[var(--gold)] underline">Download image</a></div>)}</div> : m.image && <ChatGeneratedImage src={m.image} assetId={m.assetId} />}
           {m.video && <video src={m.video} controls playsInline preload="metadata" className="mt-3 max-h-72 w-full rounded-2xl border border-white/10" aria-label="Generated video" />}
           {m.assetId && m.image && (
             <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -2922,7 +2999,31 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
               {composer}
             </div></div>}
             </div>
-            {workProject ? <div className={`min-h-0 min-w-0 flex-1 ${workspaceMode === "work" && !previewCollapsed ? "flex" : "hidden"} lg:w-1/2 lg:min-w-[440px] lg:flex-none`}><BramWorkspacePreview projectId={workProject.id} projectName={workProject.name} onSelectElement={setSelectedPreviewElement} onRequestEdit={(prompt, element) => { setSelectedPreviewElement(element); setInput(prompt); }} /></div> : <aside aria-label="Project preview" className={`min-h-0 min-w-0 flex-1 flex-col border-l border-white/10 bg-[#0E0E12] text-zinc-400 ${workspaceMode === "work" && !previewCollapsed ? "flex" : "hidden"} lg:w-1/2 lg:min-w-[440px] lg:flex-none`}><header className="flex items-center justify-between border-b border-white/10 bg-[#111116] px-3 py-3"><div><p className="text-[10px] font-semibold uppercase tracking-[.14em] text-violet-400">Live workspace</p><h2 className="text-sm font-semibold text-zinc-200">Project preview</h2></div><span className="rounded-full border border-white/10 px-2.5 py-1 text-[10px] text-zinc-500">Waiting for project</span></header><div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-4"><div className="max-w-sm text-center"><div className="mx-auto grid h-11 w-11 place-items-center rounded-2xl bg-white/[.06] text-zinc-400"><Monitor size={21}/></div><h3 className="mt-3 text-sm font-semibold text-zinc-200">Your preview will appear here</h3><p className="mt-2 text-xs leading-5 text-zinc-500">Keep chatting with Bram. Once a project is created or connected, its real preview will load in this panel.</p></div></div><footer className="border-t border-white/10 bg-[#111116] px-3 py-2 text-[10px] text-zinc-500">No project is connected yet · Nothing has been deployed</footer></aside>}
+            {workProject ? <div className={`min-h-0 min-w-0 flex-1 ${workspaceMode === "work" && !previewCollapsed ? "flex" : "hidden"} lg:w-1/2 lg:min-w-[440px] lg:flex-none`}><div className="flex h-full min-h-0 flex-col bg-[#0E0E12]">
+              <header className="flex shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-[#111116] px-3 py-2.5">
+                <div className="min-w-0"><p className="text-[10px] font-semibold uppercase tracking-[.14em] text-violet-400">Bram workspace</p><h2 className="truncate text-sm font-semibold text-zinc-100">{workProject.name}</h2></div>
+                <div className="flex shrink-0 items-center gap-1 rounded-lg border border-white/10 bg-black/20 p-1" role="group" aria-label="Workspace view">
+                  <button type="button" onClick={() => setWorkspacePanelView("preview")} aria-pressed={workspacePanelView === "preview"} className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${workspacePanelView === "preview" ? "bg-white text-black" : "text-zinc-400 hover:text-white"}`}><Monitor size={13} className="mr-1 inline"/>Preview</button>
+                  <button type="button" onClick={() => { setWorkspacePanelView("code"); if (!editingWorkspaceFile) { const firstFile = workManifest?.files.find(file => file.kind === "text"); if (firstFile) void openWorkspaceFile(firstFile.path); } }} aria-pressed={workspacePanelView === "code"} disabled={!workManifest?.files.some(file => file.kind === "text")} className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${workspacePanelView === "code" ? "bg-white text-black" : "text-zinc-400 hover:text-white"} disabled:cursor-not-allowed disabled:opacity-40`}><Code2 size={13} className="mr-1 inline"/>Code</button>
+                </div>
+              </header>
+              {workspacePanelView === "preview" ? <div className="min-h-0 flex-1"><BramWorkspacePreview projectId={workProject.id} projectName={workProject.name} onSelectElement={setSelectedPreviewElement} onRequestEdit={(prompt, element) => { setSelectedPreviewElement(element); setInput(prompt); }} /></div> : <section className="grid min-h-0 flex-1 grid-cols-[minmax(125px,30%)_minmax(0,1fr)] text-zinc-200">
+                <aside className="min-h-0 overflow-y-auto border-r border-white/10 bg-[#101116] p-2" aria-label="Project files">
+                  <p className="px-2 py-2 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">Project files</p>
+                  {!workManifest && <p className="px-2 py-3 text-xs text-zinc-500">Loading saved project files…</p>}
+                  {workManifest?.files.filter(file => file.kind === "text").map(file => <button key={file.path} type="button" onClick={() => void openWorkspaceFile(file.path)} disabled={workspaceFileBusy} aria-current={editingWorkspaceFile === file.path ? "page" : undefined} className={`mb-0.5 block w-full truncate rounded-md px-2 py-2 text-left text-[11px] transition ${editingWorkspaceFile === file.path ? "bg-violet-400/15 text-violet-200" : "text-zinc-400 hover:bg-white/[.06] hover:text-white"} disabled:opacity-50`} title={file.path}>{file.path}</button>)}
+                  {workManifest && !workManifest.files.some(file => file.kind === "text") && <p className="px-2 py-3 text-xs text-zinc-500">No text source files are saved in this project yet.</p>}
+                </aside>
+                <div className="flex min-h-0 min-w-0 flex-col">
+                  <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-3 py-2">
+                    <p className="min-w-0 truncate font-mono text-[11px] text-zinc-400">{editingWorkspaceFile || "Select a source file"}</p>
+                    <button type="button" onClick={() => void saveWorkspaceFile()} disabled={!editingWorkspaceFile || workspaceFileBusy} className="shrink-0 rounded-md bg-[var(--gold)] px-3 py-1.5 text-[11px] font-bold text-black disabled:cursor-not-allowed disabled:opacity-40">{workspaceFileBusy ? "Saving…" : "Save file"}</button>
+                  </div>
+                  {editingWorkspaceFile ? <textarea aria-label={`Source code: ${editingWorkspaceFile}`} value={workspaceFileContent} onChange={event => { setWorkspaceFileContent(event.target.value); setWorkspaceFileDirty(true); }} spellCheck={false} autoCapitalize="off" autoCorrect="off" className="min-h-0 flex-1 resize-none bg-[#090b10] p-4 font-mono text-[12px] leading-6 text-zinc-200 outline-none selection:bg-violet-500/30" /> : <div className="flex flex-1 items-center justify-center p-6 text-center text-xs text-zinc-500">{workspaceFileBusy ? "Opening source file…" : "Choose a file to inspect and edit the actual saved project source."}</div>}
+                  <div className="shrink-0 border-t border-white/10 px-3 py-2 text-[10px] text-zinc-500">Edits save to this project&apos;s workspace source. Preview uses the same project.</div>
+                </div>
+              </section>}
+            </div></div> : <aside aria-label="Project preview" className={`min-h-0 min-w-0 flex-1 flex-col border-l border-white/10 bg-[#0E0E12] text-zinc-400 ${workspaceMode === "work" && !previewCollapsed ? "flex" : "hidden"} lg:w-1/2 lg:min-w-[440px] lg:flex-none`}><header className="flex items-center justify-between border-b border-white/10 bg-[#111116] px-3 py-3"><div><p className="text-[10px] font-semibold uppercase tracking-[.14em] text-violet-400">Live workspace</p><h2 className="text-sm font-semibold text-zinc-200">Project preview</h2></div><span className="rounded-full border border-white/10 px-2.5 py-1 text-[10px] text-zinc-500">Waiting for project</span></header><div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-4"><div className="max-w-sm text-center"><div className="mx-auto grid h-11 w-11 place-items-center rounded-2xl bg-white/[.06] text-zinc-400"><Monitor size={21}/></div><h3 className="mt-3 text-sm font-semibold text-zinc-200">Your preview will appear here</h3><p className="mt-2 text-xs leading-5 text-zinc-500">Keep chatting with Bram. Once a project is created or connected, its real preview will load in this panel.</p></div></div><footer className="border-t border-white/10 bg-[#111116] px-3 py-2 text-[10px] text-zinc-500">No project is connected yet · Nothing has been deployed</footer></aside>}
             </div>
             {voiceOpen && (
               <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xl">

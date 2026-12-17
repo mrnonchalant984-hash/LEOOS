@@ -582,9 +582,87 @@ export async function generateTextStream(
 ): Promise<TextGenerationResult> {
   const resolved = resolveModel(request.model);
   if (resolved.provider === 'groq') {
-    const result = await generateText(request);
-    if (result.text) onText(result.text);
-    return result;
+    if (request.images?.length) throw new ModelProviderError('The selected Groq fallback does not support image attachments. Retry with a text-only request.', 400);
+    if (request.webSearch) throw new ModelProviderError('Live web search is not available on the Groq fallback route.', 400);
+    const apiKey = process.env.GROQ_API_KEY?.trim();
+    if (!apiKey) throw new ModelProviderError('Groq fallback is not configured. Set GROQ_API_KEY on the server.', 503);
+    const messages = groqMessages(request.messages);
+    const maxOutputTokens = Math.max(64, Math.min(20_000, Math.trunc(request.maxOutputTokens || 1200)));
+    const temperature = Math.max(0, Math.min(2, request.temperature ?? 0.3));
+    try {
+      const streamed = await retryStreamBeforeFirstChunk(async emit => {
+        const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+          signal: request.signal,
+          body: JSON.stringify({
+            model: resolved.model,
+            messages,
+            max_completion_tokens: maxOutputTokens,
+            temperature,
+            stream: true,
+            stream_options: { include_usage: true },
+            ...(request.reasoning && resolved.model.startsWith('openai/gpt-oss-') ? { reasoning_effort: request.reasoning.effort } : {}),
+          }),
+        });
+        if (!response.ok) {
+          throw new ModelProviderError(`Groq model ${resolved.model} request failed (HTTP ${response.status}).`, response.status);
+        }
+        if (!response.body) throw new ModelProviderError('Groq returned an empty streaming response.', 502);
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        let fullText = '';
+        let usage: { inputTokens: number; outputTokens: number; totalTokens: number } | null = null;
+        let finished = false;
+        const consumeLine = (line: string) => {
+          const trimmed = line.trim();
+          if (!trimmed.startsWith('data:')) return;
+          const payload = trimmed.slice(5).trim();
+          if (!payload || payload === '[DONE]') { if (payload === '[DONE]') finished = true; return; }
+          let chunk: { choices?: Array<{ delta?: { content?: string | null }; finish_reason?: string | null }>; usage?: { prompt_tokens?: number; completion_tokens?: number } };
+          try { chunk = JSON.parse(payload); } catch { return; }
+          const delta = chunk.choices?.[0]?.delta?.content;
+          if (typeof delta === 'string' && delta) {
+            fullText += delta;
+            emit(delta);
+          }
+          if (chunk.usage) usage = normalizeUsage(chunk.usage.prompt_tokens, chunk.usage.completion_tokens);
+        };
+        try {
+          while (!finished) {
+            if (request.signal?.aborted) throw request.signal.reason ?? new Error('Request aborted');
+            const { value, done } = await reader.read();
+            buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
+            let newline = buffer.indexOf('\n');
+            while (newline >= 0) {
+              consumeLine(buffer.slice(0, newline).replace(/\r$/, ''));
+              buffer = buffer.slice(newline + 1);
+              newline = buffer.indexOf('\n');
+            }
+            if (done) break;
+          }
+          if (buffer.trim()) consumeLine(buffer);
+          if (!finished) throw new ModelProviderError('Groq streaming response ended before its completion marker.', 502);
+        } finally {
+          reader.releaseLock();
+        }
+        if (!fullText.trim()) throw new ModelProviderError('Groq returned an empty response.', 502);
+        return { text: fullText, usage };
+      }, onText, { signal: request.signal, maxAttempts: 2, baseDelayMs: 400, maxDelayMs: 1_800 });
+      recordModelHealth(resolved.model, true);
+      return { text: streamed.text, model: resolved.model, provider: 'groq', usage: streamed.usage, toolCalls: [] };
+    } catch (error) {
+      const candidate = error && typeof error === 'object' ? error as { status?: unknown; statusCode?: unknown } : {};
+      const status = error instanceof ModelProviderError ? error.statusCode
+        : typeof candidate.status === 'number' ? candidate.status
+          : typeof candidate.statusCode === 'number' ? candidate.statusCode : request.signal?.aborted ? 504 : 502;
+      const safeStatus = status >= 400 && status <= 599 ? status : 502;
+      recordModelHealth(resolved.model, false, safeStatus);
+      if (request.signal?.aborted) throw request.signal.reason ?? error;
+      if (error instanceof ModelProviderError) throw error;
+      throw new ModelProviderError(`Groq model ${resolved.model} could not complete the streamed response (HTTP ${safeStatus}).`, safeStatus);
+    }
   }
   if (resolved.provider !== 'google') throw new ModelProviderError('Only Gemini model execution is enabled. Configure GEMINI_API_KEY.', 503);
   if (!isProviderConfigured('google')) throw new ModelProviderError('Gemini is not configured. Set GEMINI_API_KEY on the server.', 503);

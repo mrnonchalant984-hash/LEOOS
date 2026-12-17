@@ -74,10 +74,11 @@ test('source persistence queues Cloudflare preview before independent QA and exp
   const tools = await read('lib/ai/tool-orchestrator.ts');
   const prompt = await read('lib/agents/website-builder.ts');
   const saveStart = tools.indexOf("if (reference.kind === 'save_project_files')");
-  const persisted = tools.indexOf('const saved = await mergeWorkspaceFiles(userId, sourceId, files)', saveStart);
-  const queued = tools.indexOf('await postAsUser(options.request!, `/api/workspaces/${encodeURIComponent(sourceId)}/preview`, {})', persisted);
-  assert.ok(saveStart >= 0 && persisted > saveStart, 'source must be persisted first');
-  assert.ok(queued > persisted, 'preview must be queued immediately after persistence');
+  const persisted = tools.indexOf('const fileEntries = Object.entries(files)', saveStart);
+  const batchPersisted = tools.indexOf('await mergeWorkspaceFiles(userId, sourceId, batch)', persisted);
+  const queued = tools.indexOf('await postAsUser(options.request!, `/api/workspaces/${encodeURIComponent(sourceId)}/preview`, {})', batchPersisted);
+  assert.ok(saveStart >= 0 && persisted > saveStart && batchPersisted > persisted, 'source must be persisted in verified batches');
+  assert.ok(queued > batchPersisted, 'preview must be queued only after all batches are persisted and verified');
   assert.ok(tools.includes('deployment_url as soon as it exists, regardless of separate QA job status'));
   assert.ok(prompt.includes('Do not wait for separate QA, lint, typecheck, or test jobs before sharing an issued preview URL'));
   assert.match(prompt, /6\. Immediately queue an isolated preview[\s\S]*?7\. Queue available inspect, typecheck, lint, test, and build operations independently/);

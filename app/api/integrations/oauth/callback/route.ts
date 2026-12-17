@@ -8,7 +8,12 @@ export const runtime = 'nodejs';
 function redirect(request: NextRequest, status: string, provider = '', returnTo = '/integrations') {
   const target = new URL(returnTo === '/app' ? '/app' : '/integrations', request.nextUrl.origin);
   target.searchParams.set('oauth', status); if (provider) target.searchParams.set('provider', provider);
-  return NextResponse.redirect(target, { status: 303 });
+  const response = NextResponse.redirect(target, { status: 303 });
+  response.cookies.set('braverton_integration_oauth_state', '', {
+    httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax',
+    path: '/api/integrations/oauth', maxAge: 0,
+  });
+  return response;
 }
 async function tokenRequest(url: string, body: URLSearchParams, headers: Record<string, string> = {}) {
   const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json', ...headers }, body: body.toString(), cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15000) });
@@ -22,6 +27,11 @@ export async function GET(request: NextRequest) {
   const providerError = request.nextUrl.searchParams.get('error');
   if (providerError) return redirect(request, 'denied');
   if (!code || !state || state.length > 300) return redirect(request, 'invalid_state');
+  // Reject a forwarded authorization URL: only the browser that initiated the
+  // OAuth request may redeem its state and receive the resulting credential.
+  if (request.cookies.get('braverton_integration_oauth_state')?.value !== state) {
+    return redirect(request, 'invalid_or_expired_state');
+  }
   const stateHash = createHash('sha256').update(state).digest('hex');
   const db = adminSupabase();
   const { data: stateRow, error: readError } = await db.from('integration_oauth_states').select('*').eq('state_hash', stateHash).is('used_at', null).gt('expires_at', new Date().toISOString()).maybeSingle();

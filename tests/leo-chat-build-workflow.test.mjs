@@ -57,7 +57,7 @@ test('Bram project IDs distinguish source projects from linked website build rec
   assert.match(tools, /resolveSourceProjectId/);
   assert.match(tools, /source_project_id: project\.id/);
   assert.match(tools, /website_project_id: websiteId/);
-  assert.match(tools, /mergeWorkspaceFiles\(userId, sourceId, files\)/);
+  assert.match(tools, /mergeWorkspaceFiles\(userId, sourceId, batch\)/);
   assert.match(tools, /restorable_revision_created: true/);
   assert.match(tools, /reference\.kind === 'get_project_status'/);
 });

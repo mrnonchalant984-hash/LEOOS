@@ -42,8 +42,8 @@ test('archive-backed edits require the exact path and a verified revision', () =
 
 test('save_project_files fails as a tool error unless every file is read back', () => {
   const orchestrator = fs.readFileSync(new URL('../lib/ai/tool-orchestrator.ts', import.meta.url), 'utf8');
-  assert.match(orchestrator, /saved\.persisted !== true \|\| saved\.readback_verified !== true/);
-  assert.match(orchestrator, /saved\.verified_files\.length !== saved\.files_saved/);
+  assert.match(orchestrator, /!saved\.persisted \|\| !saved\.readback_verified/);
+  assert.match(orchestrator, /saved\.files_saved !== fileEntries\.length/);
   assert.match(orchestrator, /The workspace did not confirm every saved file/);
   assert.match(orchestrator, /isError: true/);
 });

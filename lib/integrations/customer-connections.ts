@@ -42,7 +42,11 @@ export function getCustomerProviderCapabilities(provider: CustomerProvider, scop
 export function validateConnectionConfig(provider: CustomerProvider, config: unknown): CustomerConnectionConfig {
   if (!config || typeof config !== 'object' || Array.isArray(config)) throw new Error('Connection configuration must be an object.');
   const result: CustomerConnectionConfig = {};
+  const githubAllowedKeys = new Set(['token', 'token_type', 'scope']);
   for (const [key, value] of Object.entries(config as Record<string, unknown>)) {
+    if (provider === 'github' && !githubAllowedKeys.has(key)) {
+      throw new Error('GitHub App installation identity is managed by Braverton and cannot be supplied in connection settings.');
+    }
     if (!/^[a-zA-Z][a-zA-Z0-9_]{0,49}$/.test(key) || typeof value !== 'string' || value.length > 12000) {
       throw new Error('Connection configuration contains an invalid field.');
     }
@@ -72,6 +76,37 @@ export function validateConnectionConfig(provider: CustomerProvider, config: unk
     if (url.protocol !== 'https:' || url.username || url.password || url.hash) throw new Error('Custom MCP endpoints must use HTTPS without embedded credentials or fragments.');
   }
   return result;
+}
+
+
+/**
+ * Returns a GitHub App installation ID only when the encrypted config agrees
+ * with the server-written callback metadata. Client-supplied connection data
+ * cannot create this binding.
+ */
+export function getBoundGitHubAppInstallationId(config: Record<string, unknown>, metadata: unknown): string {
+  const binding = metadata && typeof metadata === 'object' && !Array.isArray(metadata)
+    ? metadata as Record<string, unknown> : {};
+  const installationId = typeof config.installation_id === 'string' ? config.installation_id : '';
+  const accountId = typeof config.account_id === 'string' ? config.account_id : '';
+  const accountLogin = typeof config.account_login === 'string' ? config.account_login : '';
+  const accountType = config.account_type === 'Organization' ? 'Organization' : config.account_type === 'User' ? 'User' : '';
+  const authorizedGitHubUserId = typeof binding.authorized_github_user_id === 'string' ? binding.authorized_github_user_id : '';
+  const authorizedGitHubUserLogin = typeof binding.authorized_github_user_login === 'string' ? binding.authorized_github_user_login : '';
+  if (config.auth_method !== 'github_app'
+    || binding.auth_method !== 'github_app'
+    || !/^\d{1,20}$/.test(installationId)
+    || binding.installation_id !== installationId
+    || !accountId
+    || String(binding.installation_account_id || '') !== accountId
+    || binding.account_login !== accountLogin
+    || binding.account_type !== accountType
+    || !/^\d{1,20}$/.test(authorizedGitHubUserId)
+    || !/^[A-Za-z0-9_.-]{1,100}$/.test(authorizedGitHubUserLogin)
+    || !/^[A-Za-z0-9_.-]{1,100}$/.test(accountLogin)) {
+    throw new Error('This GitHub App installation has no verified account binding. Reconnect GitHub through Braverton after connecting your GitHub account.');
+  }
+  return installationId;
 }
 
 export function sealConnectionConfig(config: CustomerConnectionConfig) {

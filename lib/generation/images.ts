@@ -114,6 +114,32 @@ async function getImageBytes(image: any): Promise<{ bytes: Buffer; mime: string 
   throw new Error('Provider returned no image data.');
 }
 
+
+export async function generateMultipleAndPersistImages(options: ImageJobOptions & { count: number }) {
+  const count = Number.isSafeInteger(options.count) ? Math.max(1, Math.min(4, options.count)) : 1;
+  const requestKey = options.requestKey?.trim().slice(0, 112) || randomUUID();
+  const results: Awaited<ReturnType<typeof generateAndPersistImage>>[] = [];
+  const errors: string[] = [];
+
+  // Each output is a separately tracked and billed generation job. Continue after
+  // an individual failure so successful private assets are not discarded.
+  for (let index = 0; index < count; index += 1) {
+    try {
+      results.push(await generateAndPersistImage({
+        ...options,
+        requestKey: `${requestKey}:${index + 1}`,
+      }));
+    } catch (error) {
+      errors.push(error instanceof Error ? error.message : 'An image could not be generated.');
+    }
+  }
+
+  if (!results.length) {
+    throw new Error(errors[0] || 'Image generation failed.');
+  }
+  return { results, errors, requested: count, completed: results.length };
+}
+
 export async function generateAndPersistImage(options: ImageJobOptions) {
   if (process.env.LEO_OFFLINE_MODE === 'true') {
     throw Object.assign(new Error('Image generation is unavailable while hosted providers are disabled.'), { statusCode: 503 });

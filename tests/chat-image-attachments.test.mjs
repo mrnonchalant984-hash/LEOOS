@@ -37,3 +37,15 @@ test('Leo chat previews, removes, and submits image attachments with text', () =
   assert.match(widget, /Remove \$\{image\.fileName\}/);
   assert.match(widget, /m\.images\?\.map/);
 });
+
+
+test('Bram accepts up to seven validated image attachments and the composer can upload multiple images', () => {
+  assert.match(chat, /requestedImageAssetIds\.length > 7/);
+  assert.match(chat, /Attach up to seven valid images to a chat message/);
+  assert.match(widget, /async function uploadChatImages\(files: File\[\]\)/);
+  assert.match(widget, /Math\.max\(0, 7 - pendingImages\.length\)/);
+  assert.match(widget, /current\.length < 7 \? \[\.\.\.current, image\]/);
+  const photoPicker = widget.slice(widget.indexOf('ref={photoRef}'), widget.indexOf('ref={photoRef}') + 800);
+  assert.ok(photoPicker.includes('multiple'));
+  assert.ok(photoPicker.includes('uploadChatImages(files)') || photoPicker.includes('void uploadChatImages(files)'));
+});

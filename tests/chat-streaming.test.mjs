@@ -43,3 +43,28 @@ test('Bram UI consumes server-sent deltas, supports cancellation, and displays r
   assert.match(widget, /const \[activityLabel, setActivityLabel\] = useState\("Thinking"\)/);
   assert.match(widget, /setActivityLabel\("Thinking"\)/);
 });
+
+
+test('Bram streams multimodal chat responses for up to seven owner-verified image attachments', () => {
+  assert.match(route, /image_asset_ids\?: unknown/);
+  assert.match(route, /imageAssetIds\.length > 7/);
+  assert.match(route, /metadata\.chat_image !== true/);
+  assert.match(route, /inspectImageUpload\(bytes, asset\.mime_type\)/);
+  assert.match(route, /images: chatImages\.map\(\(\{ mimeType, data \}\) => \(\{ mimeType, data \}\)\)/);
+  assert.match(route, /image_asset_ids: imageAssetIds, images: attachedImageCards/);
+  assert.doesNotMatch(widget, /!attachedImages\.length && !isCurrentResearchRequest/);
+  assert.match(widget, /image_asset_ids: attachedImages\.map\(image => image\.assetId\)/);
+});
+
+test('Groq fallback uses real SSE deltas rather than emitting a completed response as one chunk', () => {
+  const streamStart = provider.indexOf('export async function generateTextStream');
+  const groqStart = provider.indexOf("if (resolved.provider === 'groq')", streamStart);
+  const groqBranch = provider.slice(groqStart, provider.indexOf("if (resolved.provider !== 'google')", groqStart));
+  assert.match(groqBranch, /stream: true/);
+  assert.match(groqBranch, /stream_options: \{ include_usage: true \}/);
+  assert.match(groqBranch, /delta\?\.content/);
+  assert.match(groqBranch, /retryStreamBeforeFirstChunk/);
+  assert.match(groqBranch, /streaming response ended before its completion marker/);
+  assert.match(groqBranch, /recordModelHealth\(resolved\.model, true\)/);
+  assert.doesNotMatch(groqBranch, /generateText\(request\)/);
+});

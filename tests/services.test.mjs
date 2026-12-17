@@ -23,7 +23,7 @@ test('public navigation and legacy portfolio URL direct visitors to services', a
   const sidebar = await read('components/LEOAppShell.tsx');
   const config = await read('next.config.js');
   const sitemap = await read('app/sitemap.ts');
-  assert.match(header, /\['Services','\/services'\]/);
+  assert.match(header, /\['Services',\s*'\/services'\]/);
   assert.match(footer, /href="\/services">Services/);
   assert.match(sidebar, /\['Services','\/services',Sparkles\]/);
   assert.match(config, /source: '\/portfolio', destination: '\/services', permanent: true/);

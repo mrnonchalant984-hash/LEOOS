@@ -75,5 +75,14 @@ export async function POST(request: NextRequest) {
     url.searchParams.set('access_type', 'offline'); url.searchParams.set('prompt', 'consent');
     url.searchParams.set('include_granted_scopes', 'true');
   }
-  return NextResponse.json({ authorizationUrl: url.toString(), provider, expiresInSeconds: 600 }, { headers: { 'Cache-Control': 'no-store' } });
+  const response = NextResponse.json({ authorizationUrl: url.toString(), provider, expiresInSeconds: 600 }, { headers: { 'Cache-Control': 'no-store' } });
+  // Bind the authorization response to the browser that initiated this OAuth state.
+  response.cookies.set('braverton_integration_oauth_state', state, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/api/integrations/oauth',
+    maxAge: 600,
+  });
+  return response;
 }

@@ -18,10 +18,19 @@ export async function POST(request: NextRequest) {
   const slug = process.env.GITHUB_APP_SLUG?.trim();
   const appId = process.env.GITHUB_APP_ID?.trim();
   const privateKey = process.env.GITHUB_APP_PRIVATE_KEY?.trim();
-  if (!slug || !appId || !privateKey) {
-    return NextResponse.json({ error: showTechnicalDetails ? 'The Braverton GitHub App is not configured yet. Set GITHUB_APP_SLUG, GITHUB_APP_ID, and GITHUB_APP_PRIVATE_KEY.' : 'This connection is coming soon. Contact support to enable it.' }, { status: 503 });
+  const clientId = process.env.GITHUB_APP_CLIENT_ID?.trim();
+  const clientSecret = process.env.GITHUB_APP_CLIENT_SECRET?.trim();
+  const callbackUrl = process.env.GITHUB_APP_OAUTH_CALLBACK_URL?.trim() || new URL('/api/integrations/github-app/authorize-callback', request.nextUrl.origin).toString();
+  if (!slug || !appId || !privateKey || !clientId || !clientSecret) {
+    return NextResponse.json({ error: showTechnicalDetails ? 'The Braverton GitHub App is not fully configured. Set GITHUB_APP_SLUG, GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY, GITHUB_APP_CLIENT_ID, and GITHUB_APP_CLIENT_SECRET.' : 'This connection is coming soon. Contact support to enable it.' }, { status: 503 });
   }
-  if (!/^[a-z0-9-]{1,100}$/i.test(slug) || !/^\d{1,20}$/.test(appId) || !privateKey.includes('PRIVATE KEY-----')) {
+  if (process.env.NODE_ENV === 'production' && !process.env.GITHUB_APP_OAUTH_CALLBACK_URL) {
+    return NextResponse.json({ error: showTechnicalDetails ? 'Set GITHUB_APP_OAUTH_CALLBACK_URL to the exact registered GitHub App OAuth callback URL.' : 'This connection is temporarily unavailable. Contact support to enable it.' }, { status: 503 });
+  }
+  if (!callbackUrl.startsWith('https://') && process.env.NODE_ENV === 'production') {
+    return NextResponse.json({ error: 'GitHub App OAuth callback must use HTTPS.' }, { status: 503 });
+  }
+  if (!/^[a-z0-9-]{1,100}$/i.test(slug) || !/^\d{1,20}$/.test(appId) || !privateKey.includes('PRIVATE KEY-----') || !/^Iv1\.[A-Za-z0-9]+$/.test(clientId)) {
     return NextResponse.json({ error: showTechnicalDetails ? 'The Braverton GitHub App configuration is invalid.' : 'This connection is temporarily unavailable. Contact support to enable it.' }, { status: 503 });
   }
   const body = await request.json().catch(() => ({})) as Record<string, unknown>;
@@ -62,9 +71,19 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  const authorizationUrl = new URL(`https://github.com/apps/${slug}/installations/new`);
+  const authorizationUrl = new URL('https://github.com/login/oauth/authorize');
+  authorizationUrl.searchParams.set('client_id', clientId);
+  authorizationUrl.searchParams.set('redirect_uri', callbackUrl);
   authorizationUrl.searchParams.set('state', state);
-  return NextResponse.json({ authorizationUrl: authorizationUrl.toString(), provider: 'github', authMethod: 'github_app', expiresInSeconds: 600 }, {
+  const response = NextResponse.json({ authorizationUrl: authorizationUrl.toString(), provider: 'github', authMethod: 'github_app', expiresInSeconds: 600 }, {
     headers: { 'Cache-Control': 'no-store' },
   });
+  response.cookies.set('braverton_github_app_state', state, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/api/integrations/github-app',
+    maxAge: 600,
+  });
+  return response;
 }

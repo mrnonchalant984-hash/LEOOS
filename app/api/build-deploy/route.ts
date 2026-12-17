@@ -17,6 +17,7 @@ import { normalizeVercelDomain, resolveVerifiedVercelMainUrl, toVercelSubdomain,
 import { buildDeployRequestHash, getBuildDeployRateLimitPerHour, resolveBuildDeployIdempotencyKey } from '@/lib/build-deploy-idempotency';
 import { ProviderHttpError, requestProviderJson } from '@/lib/provider-http';
 import { decryptMcpCredential } from '@/lib/mcp/outbound-security';
+import { getBoundGitHubAppInstallationId } from '@/lib/integrations/customer-connections';
 import { getGitHubAppInstallationTokenForId } from '@/lib/mcp/github-app-auth';
 import type { DeploymentProvider } from '@/lib/provider-http';
 
@@ -91,7 +92,7 @@ type CustomerGitHubAuth = { token: string; accountLogin: string; accountType: 'U
 
 async function getCustomerGitHubAuth(userId: string): Promise<CustomerGitHubAuth> {
   const { data, error } = await adminSupabase().from('user_integrations')
-    .select('id,credential_ciphertext,status')
+    .select('id,credential_ciphertext,status,metadata')
     .eq('user_id', userId).eq('provider', 'github')
     .order('created_at', { ascending: false }).limit(1).maybeSingle();
   if (error) throw new Error('Your GitHub connection could not be loaded. Reconnect the Braverton GitHub App in Integrations.');
@@ -106,7 +107,7 @@ async function getCustomerGitHubAuth(userId: string): Promise<CustomerGitHubAuth
     if (config.auth_method !== 'github_app') {
       throw new Error('Legacy GitHub OAuth connections are not used by Bram builds. Install the Braverton GitHub App from Integrations.');
     }
-    const installationId = typeof config.installation_id === 'string' ? config.installation_id : '';
+    const installationId = getBoundGitHubAppInstallationId(config, data.metadata);
     const accountLogin = typeof config.account_login === 'string' ? config.account_login : '';
     const accountType = config.account_type === 'Organization' ? 'Organization' : 'User';
     if (!/^\\d{1,20}$/.test(installationId) || !/^[A-Za-z0-9_.-]{1,100}$/.test(accountLogin)) {

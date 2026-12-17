@@ -31,8 +31,8 @@ test('workspace source writes automatically queue an isolated preview after read
 });
 
 test('bulk project file saves automatically queue a preview after persistence', () => {
-  assert.match(tools, /const saved = await mergeWorkspaceFiles\(userId, sourceId, files\)/);
-  assert.match(tools, /const saved = await mergeWorkspaceFiles\(userId, sourceId, files\);[\s\S]{0,1500}\/api\/workspaces\//);
+  assert.match(tools, /await mergeWorkspaceFiles\(userId, sourceId, batch\)/);
+  assert.match(tools, /await mergeWorkspaceFiles\(userId, sourceId, batch\)[\s\S]{0,5000}\/api\/workspaces\//);
 });
 
 test('Bram must use write tools and obey the exact Next.js client directive', () => {

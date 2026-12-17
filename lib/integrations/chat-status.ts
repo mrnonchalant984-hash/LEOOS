@@ -1,5 +1,5 @@
 import { adminSupabase } from '@/lib/auth';
-import { openConnectionConfig } from '@/lib/integrations/customer-connections';
+import { getBoundGitHubAppInstallationId, openConnectionConfig } from '@/lib/integrations/customer-connections';
 import { verifyProviderCredential } from '@/lib/integrations/provider-verification';
 import { getGitHubAppInstallationTokenForId } from '@/lib/mcp/github-app-auth';
 
@@ -69,11 +69,11 @@ export async function getChatIntegrationStatus(userId: string, requestedProjectI
   if (github?.status === 'verified' && githubMeta.auth_method === 'github_app' && github.credential_ciphertext) {
     try {
       const config = openConnectionConfig(String(github.credential_ciphertext));
-      const installationId = typeof config.installation_id === 'string' ? config.installation_id : '';
-      if (/^\d{1,20}$/.test(installationId) && typeof githubMeta.account_login === 'string') {
-        await getGitHubAppInstallationTokenForId(installationId, { login: githubMeta.account_login, type: githubMeta.account_type === 'Organization' ? 'Organization' : 'User' });
-        githubConnected = true;
-      }
+      const installationId = getBoundGitHubAppInstallationId(config, githubMeta);
+      const accountLogin = typeof githubMeta.account_login === 'string' ? githubMeta.account_login : '';
+      const accountType = githubMeta.account_type === 'Organization' ? 'Organization' : 'User';
+      await getGitHubAppInstallationTokenForId(installationId, { login: accountLogin, type: accountType });
+      githubConnected = true;
     } catch { githubConnected = false; }
   }
 

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import JSZip from 'jszip';
 import { getProfile, adminSupabase } from '@/lib/auth';
 import { getProjectAccess } from '@/lib/project-access';
-import { openConnectionConfig } from '@/lib/integrations/customer-connections';
+import { getBoundGitHubAppInstallationId, openConnectionConfig } from '@/lib/integrations/customer-connections';
 import { getGitHubAppInstallationTokenForId } from '@/lib/mcp/github-app-auth';
 import { containsGithubSecret, isSafeGithubPath, isSafeGithubRef, isSensitiveGithubPath } from '@/lib/integrations/github-repository-security';
 import { getWorkspaceManifest, downloadWorkspaceArchive, importWorkspaceZip, safeSourcePath, WORKSPACE_SOURCE_MAX_ARCHIVE_BYTES, WorkspaceSourceError } from '@/lib/workspace-source';
@@ -30,9 +30,8 @@ async function connectionToken(userId: string) {
   if (error || !data) throw new Error('Connect and verify GitHub in Integrations before syncing.');
   const config = openConnectionConfig(data.credential_ciphertext);
   if (config.auth_method === 'github_app') {
-    const installationId = config.installation_id || '';
-    if (!/^\d{1,20}$/.test(installationId)) throw new Error('The saved GitHub App installation is invalid. Reconnect GitHub.');
-    const accountLogin = typeof config.account_login === 'string' ? config.account_login : '';
+    const installationId = getBoundGitHubAppInstallationId(config, data.metadata);
+    const accountLogin = config.account_login;
     const accountType = config.account_type === 'Organization' ? 'Organization' : 'User';
     if (!/^[A-Za-z0-9_.-]{1,100}$/.test(accountLogin)) throw new Error('The saved GitHub App account identity is incomplete. Reconnect GitHub.');
     return await getGitHubAppInstallationTokenForId(installationId, { login: accountLogin, type: accountType });

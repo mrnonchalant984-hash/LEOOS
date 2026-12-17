@@ -73,7 +73,7 @@ test('Bram voice chat automatically detects speech pauses, displays both transcr
   assert.match(widget, /captureHandsFreeVoiceTurn/);
   assert.match(widget, /silenceStartedAt/);
   assert.match(widget, /now - silenceStartedAt >= 1200/);
-  assert.match(widget, /setMessages\(current => \[\.\.\.current, \{ role: "user", content: result\.transcript!/);
+  assert.match(widget, /setMessages\(current => current\.map\(item => item\.voiceTurnId !== voiceTurnId/);
   assert.match(widget, /playback\.onended/);
   assert.match(widget, /speak naturally; Bram replies automatically/);
   assert.doesNotMatch(widget, /Stop speaking/);
