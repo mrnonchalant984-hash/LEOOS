@@ -40,6 +40,15 @@ export default function Home() {
       }} />
       <JsonLd data={{
         '@context': 'https://schema.org',
+        '@type': 'Person',
+        '@id': SITE_ORIGIN + '/about#leonard-udoh',
+        name: 'Leonard Udoh',
+        jobTitle: 'Founder of Braverton',
+        url: SITE_ORIGIN + '/about',
+        worksFor: { '@id': SITE_ORIGIN + '/#organization' },
+      }} />
+      <JsonLd data={{
+        '@context': 'https://schema.org',
         '@type': 'FAQPage',
         mainEntity: [
           { '@type': 'Question', name: 'What is Braverton?', acceptedAnswer: { '@type': 'Answer', text: 'Braverton helps people turn ideas into websites, apps and digital products with AI.' } },
