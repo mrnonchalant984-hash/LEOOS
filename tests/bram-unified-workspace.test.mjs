@@ -14,7 +14,7 @@ test('Bram keeps Code and Preview inside the same Main Chat project workspace', 
 
 test('Code view reads and saves actual persisted workspace files', () => {
   assert.match(widget, /openWorkspaceFile\(firstFile\.path\)/);
-  assert.match(widget, /workManifest\?\.files\.filter\(file => file\.kind === 'text'\)/);
+  assert.match(widget, /workManifest\?\.files\.filter\(file => file\.kind === [\"']text[\"']\)/);
   assert.match(widget, /value=\{workspaceFileContent\}/);
   assert.match(widget, /saveWorkspaceFile\(\)/);
   assert.match(widget, /Source code:/);
