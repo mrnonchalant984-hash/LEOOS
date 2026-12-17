@@ -11,7 +11,7 @@ const principles = [
 
 export default function AboutPage() {
   return (
-    <main className="min-h-screen bg-[#080b18] text-white">
+    <main className="min-h-screen bg-[var(--bg)] text-white">
       <JsonLd data={{
         '@context': 'https://schema.org',
         '@type': 'Person',
@@ -39,7 +39,7 @@ export default function AboutPage() {
         </div>
       </section>
 
-      <section className="border-y border-white/10 bg-[#0c1222]">
+      <section className="border-y border-white/10 bg-[var(--braverton-surface)]">
         <div className="mx-auto max-w-7xl px-5 py-20 sm:px-8 lg:px-12">
           <div className="max-w-3xl"><p className="text-xs font-bold uppercase tracking-[.2em] text-cyan-200">Why I built it</p><h2 className="mt-4 text-3xl font-semibold tracking-tight sm:text-4xl">Good ideas should not get lost between planning and implementation.</h2><p className="mt-5 text-sm leading-7 text-slate-300">I started Braverton to make software creation feel more connected and understandable. A brief, architecture decisions, source files, previews and release checks should belong to the same project—not disappear into disconnected chats and tools. I want people to be able to see what has been created, what has been checked and what still needs attention.</p></div>
           <div className="mt-10 grid gap-4 md:grid-cols-2"><article className="rounded-2xl border border-white/10 bg-white/[.03] p-6"><Compass className="text-cyan-200" size={22}/><h3 className="mt-4 text-lg font-semibold">My background</h3><p className="mt-2 text-sm leading-7 text-slate-400">I’m an independent builder and product developer. My work on Braverton brings together interface design, full-stack web development and practical AI-assisted engineering. I’m building the platform in public-facing increments and treating reliability as part of the product.</p><p className="mt-3 text-xs text-slate-500">[ADD VERIFIED BIO DETAILS, EXPERIENCE OR PORTFOLIO LINKS]</p></article><article className="rounded-2xl border border-white/10 bg-white/[.03] p-6"><Workflow className="text-violet-200" size={22}/><h3 className="mt-4 text-lg font-semibold">Who it is for</h3><p className="mt-2 text-sm leading-7 text-slate-400">Founders validating a product, creators building an online presence, students learning by making, and small businesses improving how they work. You bring the goal and make the decisions; Braverton helps organise and execute the software work.</p></article></div>
@@ -53,7 +53,7 @@ export default function AboutPage() {
         </div>
       </section>
 
-      <section className="border-y border-white/10 bg-[#0c1222]">
+      <section className="border-y border-white/10 bg-[var(--braverton-surface)]">
         <div className="mx-auto max-w-7xl px-5 py-20 sm:px-8 lg:px-12"><p className="text-xs font-bold uppercase tracking-[.2em] text-cyan-200">How I work</p><div className="mt-5 grid gap-4 md:grid-cols-3">{principles.map(({title,copy})=><article key={title} className="rounded-2xl border border-white/10 bg-white/[.03] p-6"><CheckCircle2 className="text-emerald-300" size={21}/><h3 className="mt-4 text-lg font-semibold">{title}</h3><p className="mt-2 text-sm leading-7 text-slate-400">{copy}</p></article>)}</div></div>
       </section>
 
