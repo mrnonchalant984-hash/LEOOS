@@ -102,13 +102,14 @@ export async function GET(req: NextRequest) {
     console.error('Exhausted Bram build jobs could not be finalized:', exhaustedError.code || 'unknown');
   }
   for (const exhausted of exhaustedJobs || []) {
-    await db.from('deployment_events').insert({
+    const { error: timelineError } = await db.from('deployment_events').insert({
       website_project_id: exhausted.website_project_id,
       event_type: 'build_queue_failed',
       status: 'error',
       message: 'Background build stopped after its worker lease expired on the final allowed attempt.',
       metadata: { queue_job_id: exhausted.id, code: 'worker_attempts_exhausted' },
-    }).catch(() => undefined);
+    });
+    if (timelineError) console.warn('Terminal build failure could not be added to deployment history.');
     const { data: project } = await db.from('website_projects')
       .select('source_project_id')
       .eq('id', exhausted.website_project_id)
