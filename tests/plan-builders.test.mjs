@@ -77,7 +77,7 @@ test("mobile builds require Expo configuration while browser games need no nativ
   }
 });
 
-test("central NGN pricing uses exact undiscounted interval totals and kobo integers", () => {
+test("central NGN pricing uses exact prepaid interval totals and kobo integers", () => {
   assert.equal(PLAN_CURRENCY, "NGN");
   assert.equal(getPlanPriceNgn("standard", "monthly"), 12_500);
   assert.equal(getPlanPriceNgn("standard", "quarterly"), 35_625);
