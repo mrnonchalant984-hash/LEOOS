@@ -47,3 +47,11 @@ test('GitHub Actions worker is serialized and protected by deployment secrets', 
   assert.match(workflow, /timeout-minutes: 6/);
   assert.match(workflow, /cancel-in-progress: false/);
 });
+
+test('exhausted worker leases emit terminal deployment and Bram failure events', () => {
+  assert.match(workerRoute, /worker_attempts_exhausted/);
+  assert.match(workerRoute, /\.select\('id,user_id,website_project_id'\)/);
+  assert.match(workerRoute, /event_type: 'build_queue_failed'/);
+  assert.match(workerRoute, /recordBramWorkerEvent\(/);
+  assert.match(workerRoute, /eventType: 'failed'/);
+});
