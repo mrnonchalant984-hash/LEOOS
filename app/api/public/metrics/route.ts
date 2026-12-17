@@ -23,7 +23,7 @@ export async function GET() {
       definition: 'Total registered Braverton accounts recorded in the profiles table.',
     }, { headers: { 'Cache-Control': 'public, max-age=300, stale-while-revalidate=300' } });
   } catch {
-    return NextResponse.json({ error: 'Usage totals are temporarily unavailable.' }, {
+    return NextResponse.json({ error: 'Registered user count is temporarily unavailable.' }, {
       status: 503,
       headers: { 'Cache-Control': 'no-store' },
     });
