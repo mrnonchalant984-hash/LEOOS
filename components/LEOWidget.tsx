@@ -81,6 +81,7 @@ type Msg = {
   content: string;
   selectedToolLabel?: string;
   image?: string;
+  generatedImages?: Array<{ image: string; assetId: string; platformCreditsCharged?: number }>;
   video?: string;
   assetId?: string;
   voiceTurnId?: string;
@@ -1379,7 +1380,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           const updated = incomingIntegrationCard && hasCard
             ? current.map(item => item.integrationCard ? { ...item, integrationCard: incomingIntegrationCard } : item)
             : current;
-          return [...updated, { role: "assistant", content: d.reply, ...(typeof d.image === "string" ? { image: d.image } : {}), ...(typeof d.assetId === "string" ? { assetId: d.assetId } : {}), ...(citations.length ? { citations } : {}), ...(incomingIntegrationCard && !hasCard ? { integrationCard: incomingIntegrationCard } : {}) }];
+          return [...updated, { role: "assistant", content: d.reply, ...(typeof d.image === "string" ? { image: d.image } : {}), ...(typeof d.assetId === "string" ? { assetId: d.assetId } : {}), ...(Array.isArray(d.generatedImages) ? { generatedImages: d.generatedImages.filter((item: any) => typeof item?.image === "string" && typeof item?.assetId === "string") } : {}), ...(citations.length ? { citations } : {}), ...(incomingIntegrationCard && !hasCard ? { integrationCard: incomingIntegrationCard } : {}) }];
         });
         if (d.integrationCard?.project?.id && /^[0-9a-f-]{36}$/i.test(d.integrationCard.project.id)) { setWorkProject({ id: d.integrationCard.project.id, name: d.integrationCard.project.name || "Current project" }); setWorkspaceMode("work"); }
         if (d.projectContext && typeof d.projectContext.projectId === "string" && /^[0-9a-f-]{36}$/i.test(d.projectContext.projectId)) {
@@ -2790,7 +2791,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
               </button>;
             })}
           </div>}
-          {m.image && <ChatGeneratedImage src={m.image} assetId={m.assetId} />}
+          {m.generatedImages?.length ? <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">{m.generatedImages.map(image => <div key={image.assetId} className="min-w-0"><ChatGeneratedImage src={image.image} assetId={image.assetId}/><a href={`/api/media/${encodeURIComponent(image.assetId)}?download=1`} className="mt-1 inline-block text-xs text-[var(--gold)] underline">Download image</a></div>)}</div> : m.image && <ChatGeneratedImage src={m.image} assetId={m.assetId} />}
           {m.video && <video src={m.video} controls playsInline preload="metadata" className="mt-3 max-h-72 w-full rounded-2xl border border-white/10" aria-label="Generated video" />}
           {m.assetId && m.image && (
             <div className="mt-3 flex flex-wrap items-center gap-2">
