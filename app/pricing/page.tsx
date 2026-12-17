@@ -255,7 +255,7 @@ export default function Pricing() {
                 <p className="mt-2 text-sm text-zinc-400">
                   {period === "monthly" ? "for 1 month" : `total for ${periodMonths[period]} months`}
                 </p>
-                <p className="mt-1 text-xs text-zinc-500">{displayedPeriod}</p>\n                {savings > 0 && <p className="mt-2 text-xs text-emerald-200">Pay {formatNairaKobo(amount)} instead of {formatNairaKobo(expectedTotal)} · save {formatNairaKobo(savings)}</p>}
+                <p className="mt-1 text-xs text-zinc-500">{displayedPeriod}</p>
                 {period !== "monthly" && <p className="mt-2 text-xs font-medium text-emerald-200">Total {formatNairaKobo(amount)} · Save {formatNairaKobo(savings)} compared with monthly payments.</p>}
               </div>
 
@@ -322,7 +322,7 @@ export default function Pricing() {
             Verify through Studid using your university’s sign-in. The discount is available once per Braverton account after Studid confirms your institution and student affiliation. Institution availability depends on Studid’s supported network.
           </p>
           <p className="mt-2 text-xs leading-5 text-zinc-400">
-            Standard is ₦7,500/month and Pro is ₦14,940/month after the 40% discount. Discount duration: [PLACEHOLDER: confirm duration]. Business and Team plans are not eligible. Standard is <strong>{formatNairaKobo(Math.round(planPricingNgn.standard * (1 - (planConfig.standard.studentDiscountPercent || 0) / 100)) * 100)}/month</strong> after the 40% discount; Pro is <strong>{formatNairaKobo(Math.round(planPricingNgn.pro * (1 - (planConfig.pro.studentDiscountPercent || 0) / 100)) * 100)}/month</strong>. The discount duration is [PLACEHOLDER: CONFIRM DURATION].
+            Business and Team plans are not eligible. Standard is <strong>{formatNairaKobo(Math.round(planPricingNgn.standard * (1 - (planConfig.standard.studentDiscountPercent || 0) / 100)) * 100)}/month</strong> after the 40% discount; Pro is <strong>{formatNairaKobo(Math.round(planPricingNgn.pro * (1 - (planConfig.pro.studentDiscountPercent || 0) / 100)) * 100)}/month</strong>. The discount duration is [PLACEHOLDER: CONFIRM DURATION].
           </p>
           {studentMessage && <p className="mt-3 text-sm text-sky-100" role="status" aria-live="polite">{studentMessage}</p>}
         </div>
