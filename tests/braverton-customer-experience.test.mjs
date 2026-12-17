@@ -31,7 +31,7 @@ test('homepage accepts large project briefs and uses plain-language product copy
   assert.match(widget, /initialPrompt\.slice\(0, 80000\)/);
   const alternateHero = await read('components/LeonardXEditorialHero.tsx');
   assert.match(alternateHero, /sessionStorage\.setItem\("braverton:initial-prompt"/);
-  assert.match(metadata, /Braverton \\| AI Software Workspace/);
+  assert.match(metadata, /Braverton \| AI Software Workspace/);
   assert.doesNotMatch(metadata, /DeveloperApplication/);
 });
 
