@@ -13,7 +13,7 @@ export async function GET(request: NextRequest) {
   if (!ctx) return NextResponse.json({ error: 'Sign in to view your connections.' }, { status: 401 });
   const { data, error } = await adminSupabase().from('user_integrations').select(safeSelect)
     .eq('user_id', ctx.user.id).order('created_at', { ascending: false }).limit(100);
-  if (error) return NextResponse.json({ error: isAdmin(ctx.profile) ? 'Connections could not be loaded. Apply the user integrations migration first.' : 'Your connections are temporarily unavailable. Please try again or contact support.' }, { status: 503 });
+  if (error) { console.error('[integrations] connection list query failed', { code: error.code, message: error.message }); return NextResponse.json({ error: isAdmin(ctx.profile) ? 'Connections could not be loaded. Apply the user integrations migration first.' : 'Your connections are temporarily unavailable. Please try again or contact support.' }, { status: 503 }); }
   const connections = (data || []).map(connection => ({
     ...connection,
     capabilities: isCustomerProvider(connection.provider)
@@ -41,10 +41,10 @@ export async function POST(request: NextRequest) {
     delete verificationConfig.scope;
     verification = await verifyProviderCredential(body.provider, verificationConfig);
   }
-  catch { verification = { status: 'verification_failed', code: 'PROVIDER_UNAVAILABLE', message: 'Provider verification could not be completed. Check connectivity and retry.' }; }
+  catch (error) { console.error('[integrations] provider verification failed', { provider: body.provider, message: error instanceof Error ? error.message : 'unknown error' }); verification = { status: 'verification_failed', code: 'PROVIDER_UNAVAILABLE', message: 'Provider verification could not be completed. Check connectivity and retry.' }; }
   let ciphertext: string;
   try { ciphertext = sealConnectionConfig(config); }
-  catch { return NextResponse.json({ error: isAdmin(ctx.profile) ? 'Credential encryption is unavailable. Configure MCP_CREDENTIAL_ENCRYPTION_KEY before saving customer credentials.' : 'Connection setup is temporarily unavailable. Contact support to enable this service.' }, { status: 503 }); }
+  catch (error) { console.error('[integrations] credential encryption failed', error instanceof Error ? error.message : 'unknown error'); return NextResponse.json({ error: isAdmin(ctx.profile) ? 'Credential encryption is unavailable. Configure MCP_CREDENTIAL_ENCRYPTION_KEY before saving customer credentials.' : 'Connection setup is temporarily unavailable. Contact support to enable this service.' }, { status: 503 }); }
   const { data, error } = await adminSupabase().from('user_integrations').upsert({
     user_id: ctx.user.id, provider: body.provider, label, credential_ciphertext: ciphertext,
     status: verification.status, scopes: verification.scopes || [],
@@ -52,6 +52,7 @@ export async function POST(request: NextRequest) {
     last_error_code: verification.code || null,
   }, { onConflict: 'user_id,provider,label' }).select(safeSelect).single();
   if (error) {
+    console.error('[integrations] connection persistence failed', { code: error.code, message: error.message });
     if (error.code === '23505') return NextResponse.json({ error: 'A connection with this provider and label already exists.' }, { status: 409 });
     return NextResponse.json({ error: isAdmin(ctx.profile) ? 'Connection could not be saved. Confirm the user integrations migration is applied.' : 'Your connection could not be saved right now. Please try again or contact support.' }, { status: 503 });
   }
