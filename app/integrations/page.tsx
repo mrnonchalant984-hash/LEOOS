@@ -10,7 +10,7 @@ export default async function IntegrationsPage() {
   // MCP_PUBLIC_URL is configured as an origin, not a path. The Streamable HTTP
   // handler is mounted at /mcp, so always expose the complete endpoint URL.
   const mcpOrigin = (process.env.MCP_PUBLIC_URL || origin).replace(/\/+$/, '');
-  const mcpUrl = mcpOrigin.endsWith('/mcp') ? mcpOrigin : `${mcpOrigin}/mcp`;
+  const mcpUrl = `${mcpOrigin}/mcp`;
   return <LEOAppShell title="Integrations" subtitle="Connect the services your projects need.">
     <div className="page-hero">
       <span className="mini-label">Your connected tools</span>
