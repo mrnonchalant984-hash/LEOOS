@@ -11,6 +11,7 @@ import {
   TestTube2, Workflow, Zap, type LucideIcon,
 } from "lucide-react";
 import { FRAMEWORK_SUPPORT } from "@/lib/builders/framework-support";
+import { BravertonSocialProof } from "@/components/BravertonSocialProof";
 
 const specialists: Array<{ name: string; role: string; detail: string; icon: LucideIcon; tone: string }> = [
   { name: "Bram", role: "Your AI building partner", detail: "Helps you shape an idea, choose a direction and move your project forward.", icon: Bot, tone: "from-violet-500/25 to-indigo-500/5" },
@@ -182,6 +183,8 @@ export default function BravertonLandingExperience() {
           </motion.div>
         </section>
       </div>
+
+      <BravertonSocialProof />
 
       <section id="proof" className="relative overflow-hidden border-b border-white/10 bg-[#0a1020] px-5 py-24 sm:px-8 lg:px-12 lg:py-32">
         <div aria-hidden="true" className="pointer-events-none absolute -left-40 top-10 h-[420px] w-[420px] rounded-full bg-cyan-500/10 blur-[120px]" />
