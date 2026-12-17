@@ -589,7 +589,6 @@ export async function generateTextStream(
     const messages = groqMessages(request.messages);
     const maxOutputTokens = Math.max(64, Math.min(20_000, Math.trunc(request.maxOutputTokens || 1200)));
     const temperature = Math.max(0, Math.min(2, request.temperature ?? 0.3));
-    let emitted = false;
     try {
       const streamed = await retryStreamBeforeFirstChunk(async emit => {
         const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
@@ -607,7 +606,6 @@ export async function generateTextStream(
           }),
         });
         if (!response.ok) {
-          const failure = await response.json().catch(() => ({})) as { error?: { message?: string } };
           throw new ModelProviderError(`Groq model ${resolved.model} request failed (HTTP ${response.status}).`, response.status);
         }
         if (!response.body) throw new ModelProviderError('Groq returned an empty streaming response.', 502);
@@ -627,7 +625,6 @@ export async function generateTextStream(
           const delta = chunk.choices?.[0]?.delta?.content;
           if (typeof delta === 'string' && delta) {
             fullText += delta;
-            emitted = true;
             emit(delta);
           }
           if (chunk.usage) usage = normalizeUsage(chunk.usage.prompt_tokens, chunk.usage.completion_tokens);
