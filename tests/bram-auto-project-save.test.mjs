@@ -38,7 +38,7 @@ test('create_project binds its workspace and never claims empty starter files we
 
 test('the active chat session is bound before source files are merged', () => {
   const bindingIndex = toolSource.indexOf('sessionMetadata = { ...existingMetadata, projectContext }');
-  const saveIndex = toolSource.indexOf('mergeWorkspaceFiles(userId, sourceId, files)', bindingIndex);
+  const saveIndex = toolSource.indexOf('await mergeWorkspaceFiles(userId, sourceId, batch)', bindingIndex);
   assert.ok(bindingIndex > 0, 'project context must be written to chats_v2');
   assert.ok(saveIndex > bindingIndex, 'file merge must happen after session binding');
   assert.match(toolSource, /session_id: sessionId/);
