@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 
-export const SITE_ORIGIN = (process.env.NEXT_PUBLIC_SITE_URL || 'https://leoos-omega.vercel.app').replace(/\\/$/, '');
+export const SITE_ORIGIN = (process.env.NEXT_PUBLIC_SITE_URL || 'https://leoos-omega.vercel.app').replace(/\/+$/, '');
 export const SITE_NAME = 'Braverton';
 export const SITE_TITLE = 'Braverton — Build What You Imagine';
 export const SITE_DESCRIPTION =
