@@ -31,7 +31,9 @@ async function connectionToken(userId: string) {
   const config = openConnectionConfig(data.credential_ciphertext);
   if (config.auth_method === 'github_app') {
     const installationId = getBoundGitHubAppInstallationId(config, data.metadata);
-    return await getGitHubAppInstallationTokenForId(installationId);
+    const accountLogin = config.account_login;
+    const accountType = config.account_type === 'Organization' ? 'Organization' : 'User';
+    return await getGitHubAppInstallationTokenForId(installationId, { login: accountLogin, type: accountType });
   }
   if (!config.token) throw new Error('The GitHub connection does not contain a usable credential. Reconnect GitHub.');
   return config.token;
