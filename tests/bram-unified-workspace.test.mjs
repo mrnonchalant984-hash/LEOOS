@@ -27,6 +27,15 @@ test('Bram follows persisted project source changes while a build is running', (
   assert.match(widget, /setWorkspaceFileDirty\(true\)/);
 });
 
+test('voice turns remain linked to their transcript, response, and audio playback state', () => {
+  assert.match(widget, /voicePlaybackState\?: "preparing" \| "playing" \| "ended" \| "failed"/);
+  assert.match(widget, /Transcribing voice message…/);
+  assert.match(widget, /Bram is preparing a response…/);
+  assert.match(widget, /playback\.ontimeupdate/);
+  assert.match(widget, /updateVoiceMessage\(\{ voicePlaybackState: "playing" \}\)/);
+  assert.match(widget, /updateVoiceMessage\(\{ voicePlaybackState: "ended"/);
+});
+
 test('the former standalone Studio route redirects into Bram Main Chat', () => {
   assert.match(studio, /redirect\('\/app\?intent=media'\)/);
   assert.doesNotMatch(studio, /StudioWorkspace|<Studio/i);
