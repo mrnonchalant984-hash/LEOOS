@@ -10,7 +10,7 @@ test('Team is priced at ₦49,000 and prepaid totals derive from monthly pricing
     read('../app/pricing/page.tsx'),
   ]);
   assert.match(pricing, /monthlyPriceNgn: 49_000/);
-  assert.match(pricing, /quarterly: Math\\.round\\(monthly \\* 3 \\* 0\\.95\\)/);
+  assert.match(pricing, /quarterly: Math\.round\(monthly \* 3 \* 0\.95\)/);
   assert.match(pricing, /yearly: monthly \* 10/);
   assert.match(pricing, /team-projects/);
   assert.match(pricing, /team-roles/);
