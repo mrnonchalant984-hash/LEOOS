@@ -63,10 +63,10 @@ test('realtime session setup reports infrastructure failures as an actionable 50
 test('voice endpoint preserves transcript and Bram answer when optional speech synthesis fails', () => {
   assert.match(voice, /transcript,/);
   assert.match(voice, /assistantReply,/);
-  assert.match(voice, /speech = await geminiSpeak\\(speechText\\)/);
-  assert.match(voice, /catch \\(speechError\\)/);
-  assert.match(voice, /audio: speech \\? \\{ contentType: speech\\.contentType, data: speech\\.bytes\\.toString\\('base64'\\) \\} : null/);
-  assert.match(voice, /audioUnavailable: !speech/);
+  assert.ok(voice.includes('speech = await geminiSpeak(speechText)'));
+  assert.ok(voice.includes('catch (speechError)'));
+  assert.ok(voice.includes("audio: speech ? { contentType: speech.contentType, data: speech.bytes.toString('base64') } : null"));
+  assert.ok(voice.includes('audioUnavailable: !speech'));
   assert.match(voice, /NextResponse\\.json\\(/);
   assert.match(voice, /maxDuration = 60/);
 });
