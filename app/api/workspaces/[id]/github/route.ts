@@ -35,6 +35,7 @@ async function getGithubAuth(userId: string): Promise<GithubAuth> {
   const installationId = getBoundGitHubAppInstallationId(config, data.metadata);
   const accountLogin = typeof config.account_login === 'string' ? config.account_login : '';
   const accountType = config.account_type === 'Organization' ? 'Organization' : 'User';
+  if (!/^[A-Za-z0-9_.-]{1,100}$/.test(accountLogin)) throw new Error('The saved GitHub App account identity is incomplete. Reconnect GitHub.');
   return { token: await getGitHubAppInstallationTokenForId(installationId, { login: accountLogin, type: accountType }), accountLogin, accountType };
 }
 function repoName(value: unknown, fallback: string) {
