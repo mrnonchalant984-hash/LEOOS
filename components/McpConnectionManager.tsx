@@ -42,7 +42,7 @@ function mcpErrorMessage(cause: unknown, fallback: string, showTechnicalDetails:
   return 'This connection needs additional Braverton setup before it can be used. No connection was created; contact support for help.';
 }
 
-export function McpConnectionManager({ configuredBravertonMcpUrl, showTechnicalDetails = false }: { configuredLeonardXMcpUrl?: string; showTechnicalDetails?: boolean }) {
+export function McpConnectionManager({ configuredBravertonMcpUrl, showTechnicalDetails = false }: { configuredBravertonMcpUrl?: string; showTechnicalDetails?: boolean }) {
   const [servers, setServers] = useState<McpServer[]>([]);
   const [agentOptions, setAgentOptions] = useState<McpAgentOption[]>([]);
   const [name, setName] = useState('');
@@ -56,7 +56,7 @@ export function McpConnectionManager({ configuredBravertonMcpUrl, showTechnicalD
     () => window.location.origin,
     () => '',
   );
-  const bravertonMcpEndpoint = configuredLeonardXMcpUrl || (browserOrigin ? `${browserOrigin}/mcp` : '');
+  const bravertonMcpEndpoint = configuredBravertonMcpUrl || (browserOrigin ? `${browserOrigin}/mcp` : '');
   const tinyFishConnection = servers.find(server => isTinyFishEndpoint(server.endpoint_url));
   const tinyFishConnected = Boolean(tinyFishConnection?.enabled);
 
@@ -142,14 +142,14 @@ export function McpConnectionManager({ configuredBravertonMcpUrl, showTechnicalD
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <code className="min-w-0 flex-1 break-all rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-sm text-zinc-100">
-            {leonardXMcpEndpoint || 'https://your-braverton-domain.example/mcp'}
+            {bravertonMcpEndpoint || 'https://your-braverton-domain.example/mcp'}
           </code>
           <button
             type="button"
-            disabled={!leonardXMcpEndpoint}
+            disabled={!bravertonMcpEndpoint}
             onClick={() => void (async () => {
               try {
-                await navigator.clipboard.writeText(leonardXMcpEndpoint);
+                await navigator.clipboard.writeText(bravertonMcpEndpoint);
                 setNotice('Braverton MCP endpoint copied. Add it in ChatGPT or Claude connector settings.');
               } catch {
                 setError('Copy failed. Select and copy the Braverton MCP endpoint manually.');
