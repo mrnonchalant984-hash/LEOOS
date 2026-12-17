@@ -43,7 +43,7 @@ test('multi-image prompts persist separate outputs and render every returned ass
   assert.match(imageService, /Math\.min\(4, options\.count\)/);
   assert.match(imageService, /requestKey: `\$\{requestKey\}:\$\{index \+ 1\}`/);
   assert.match(chatRoute, /generatedImages = batch\.results\.map/);
-  assert.match(widget, /m\.generatedImages\?\.map/);
+  assert.match(widget, /m\.generatedImages\.map/);
 });
 
 test('the former standalone Studio route redirects into Bram Main Chat', () => {
