@@ -19,3 +19,9 @@ test('customer docs explain preview versus deployment and do not claim preview i
  assert.match(content,/does not automatically grant access/);
  assert.match(content,/\[PLACEHOLDER:/);
 });
+
+test('public customer pages and plan descriptions contain no unfinished media or content placeholders',async()=>{
+ const files=await Promise.all([read('app/page.tsx'),read('components/BravertonLandingExperience.tsx'),read('app/about/page.tsx'),read('app/pricing/page.tsx'),read('lib/pricing.ts'),read('lib/docs-content.ts')]);
+ const publicContent=files.join('\\n');
+ assert.doesNotMatch(publicContent,/\\[(?:PLACEHOLDER|ADD REAL|ADD VERIFIED|ADD APPROVED|UPLOAD|INSERT|REPLACE WITH)/i);
+});
