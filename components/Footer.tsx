@@ -2,9 +2,22 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { siteData } from '@/data/site';
+
 const appPrefixes = ['/dashboard','/app','/projects','/agents','/deployments','/analytics','/api-keys','/audit','/auth','/account','/admin','/developers','/docs','/integrations','/notifications','/observability','/organizations','/engineering','/leocode-early-access','/resources','/setup/keys','/support','/status','/team','/templates','/tutorials','/webhooks','/cli','/plugins','/ide','/meeting-room','/offline','/mcp','/payment','/studio','/settings','/workflows','/workforce'];
-export function Footer(){
-  const pathname=usePathname();
+
+export function Footer() {
+  const pathname = usePathname();
   if (appPrefixes.some(prefix => pathname === prefix || pathname.startsWith(`${prefix}/`))) return null;
-  return <footer className="site-footer border-t border-zinc-900 py-12"><div className="mx-auto grid max-w-7xl gap-8 px-4 md:grid-cols-4"><div><div className="text-xl font-black tracking-tight">Braverton</div><p className="mt-3 text-sm text-zinc-400">{siteData.tagline}</p></div><div><h3 className="font-bold">Explore</h3><div className="mt-3 grid gap-2 text-sm text-zinc-400"><Link href="/about">About</Link><Link href="/services">Services</Link><Link href="/pricing">Pricing</Link><Link href="/resources">Resources</Link><Link href="/docs">Documentation</Link><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link><Link href="/refund-policy">Refund Policy</Link></div></div><div><h3 className="font-bold">Support</h3><div className="mt-3 grid gap-2 text-sm text-zinc-400"><Link href="/contact">Contact</Link><Link href="/support">Help center</Link><Link href="/status">System status</Link><Link href="/donate">Donate</Link><a href={`mailto:${siteData.email}`}>{siteData.email}</a></div></div><div><h3 className="font-bold">Platform</h3><div className="mt-3 grid gap-2 text-sm text-zinc-400"><Link href="/app">Bram Workspace</Link><Link href="/projects">Projects</Link><Link href="/integrations">Integrations</Link><Link href="/developers">Developer platform</Link></div></div></div><div className="mx-auto mt-8 max-w-7xl px-4 text-xs text-zinc-400">© 2026 Braverton. Built with Next.js.</div></footer>
+
+  return (
+    <footer className="border-t border-white/10 bg-[#080b18] px-5 py-12 text-white sm:px-8 lg:px-12">
+      <div className="mx-auto grid max-w-7xl gap-9 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="lg:col-span-1"><Link href="/" className="text-xl font-black tracking-tight">Braverton<span className="text-cyan-300">.</span></Link><p className="mt-3 text-sm leading-6 text-slate-400">Build what you imagine. A software workspace with Bram at the centre.</p><p className="mt-4 text-xs text-slate-500">© {new Date().getFullYear()} Braverton</p></div>
+        <div><h2 className="text-sm font-semibold">Explore</h2><nav className="mt-4 grid gap-3 text-sm text-slate-400"><Link href="/about">About</Link><Link href="/pricing">Pricing</Link><Link href="/services">Hands-on services</Link><Link href="/store">Braverton Store</Link><Link href="/resources">Resources</Link><Link href="/blog">Blog</Link></nav></div>
+        <div><h2 className="text-sm font-semibold">Support</h2><nav className="mt-4 grid gap-3 text-sm text-slate-400"><Link href="/contact">Contact</Link><Link href="/support">Help centre</Link><Link href="/status">System status</Link><a href={`mailto:${siteData.email}`}>{siteData.email}</a></nav></div>
+        <div><h2 className="text-sm font-semibold">Platform</h2><nav className="mt-4 grid gap-3 text-sm text-slate-400"><Link href="/app">Bram workspace</Link><Link href="/projects">Projects</Link><Link href="/integrations">Integrations</Link><Link href="/templates">Templates</Link><Link href="/docs">Documentation</Link></nav></div>
+        <div><h2 className="text-sm font-semibold">Legal</h2><nav className="mt-4 grid gap-3 text-sm text-slate-400"><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link><Link href="/refund-policy">Refund policy</Link></nav></div>
+      </div>
+    </footer>
+  );
 }
