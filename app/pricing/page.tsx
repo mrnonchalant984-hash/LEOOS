@@ -383,7 +383,7 @@ export default function Pricing() {
           {[
             ["What happens when my plan ends?","Your prepaid access period ends. [PLACEHOLDER: confirm grace period, project read-only access and renewal behavior.]"],
             ["Is hosting included?","Standard, Pro, Business and Team include a 90-day hosting trial. Hosting is included after the trial on Pro, Business and Team. Standard hosting is ₦5,000/month. [PLACEHOLDER: confirm Free hosting after trial.]"],
-            ["What is the refund policy?","See the Braverton refund policy for eligibility and request steps."],
+            ["What is the refund policy?","See the Braverton refund policy for eligibility and request steps. [PLACEHOLDER: review the published refund-policy wording and confirm it matches the actual payment and support process before launch.]"],
             ["What counts as a build?","A successful build is a completed build operation recorded by Braverton. [PLACEHOLDER: define which retries, previews and failed runs count.]"],
             ["Can I switch plans?","You can select another plan and complete a new prepaid Paystack payment. [PLACEHOLDER: confirm proration and remaining-balance treatment.]"],
             ["What is a seat?","A seat is one person with access to a shared Braverton team workspace. Team includes five seats; Business currently includes one. [PLACEHOLDER: confirm Business additional-seat availability and the exact role permissions.]"],
