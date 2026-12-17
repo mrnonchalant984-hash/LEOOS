@@ -1644,6 +1644,11 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       if (!manifestData.data?.files?.some((file: { path: string }) => file.path === path)) {
         throw new Error("The save endpoint did not confirm the new file during read-back.");
       }
+      const fileReadback = await fetch(`/api/workspaces/${encodeURIComponent(workProject.id)}/source?path=${encodeURIComponent(path)}`, { cache: "no-store" });
+      const fileReadbackData = await fileReadback.json().catch(() => ({}));
+      if (!fileReadback.ok || fileReadbackData.data?.content !== code) {
+        throw new Error("The generated file was not confirmed by an exact source read-back.");
+      }
       setWorkManifest(manifestData.data);
       setWorkspaceMode("work");
       setEditingWorkspaceFile(path);
@@ -1666,6 +1671,11 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       const manifestResponse = await fetch(`/api/workspaces/${encodeURIComponent(workProject.id)}/source`, { cache: "no-store" });
       const manifestData = await manifestResponse.json();
       if (!manifestResponse.ok) throw new Error(manifestData.error || "File saved, but workspace metadata could not refresh.");
+      const fileReadback = await fetch(`/api/workspaces/${encodeURIComponent(workProject.id)}/source?path=${encodeURIComponent(editingWorkspaceFile)}`, { cache: "no-store" });
+      const fileReadbackData = await fileReadback.json().catch(() => ({}));
+      if (!fileReadback.ok || fileReadbackData.data?.content !== workspaceFileContent) {
+        throw new Error("The saved file could not be confirmed by an exact source read-back.");
+      }
       setWorkManifest(manifestData.data);
       setWorkspaceFileDirty(false);
       // Keep the active file open after saving so the user can continue inspecting it.
