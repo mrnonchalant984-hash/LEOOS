@@ -11,6 +11,7 @@ export const HOSTING_RENEWAL_PRICE_NGN = 5_000;
 export const HOSTING_RENEWAL_PRICE_KOBO = HOSTING_RENEWAL_PRICE_NGN * 100;
 export type PlanDefinition = {
   key: PlanKey;
+  monthlyPriceNgn?: number;
   name: string;
   description: string;
   features: string[];
@@ -20,22 +21,22 @@ export type PlanDefinition = {
 
 export const planConfig: Record<PaidPlanKey, PlanDefinition> = {
   standard: {
-    key: 'standard', name: 'STANDARD', description: 'For individuals building websites, web apps and SaaS products.',
+    key: 'standard', monthlyPriceNgn: 12_500, name: 'STANDARD', description: 'For individuals building websites, web apps and SaaS products.',
     features: ['chat', 'file-review', 'image-generation', 'code-review', 'website-builder', 'web-app-builder', 'saas-builder'],
     projectTypes: ['website', 'web_app', 'saas'], limits: { maxProjects: 3, monthlyBuilds: 10, monthlyImageCredits: 30, monthlyMessages: 500, dailyMessages: 100, seats: 1 },
   },
   pro: {
-    key: 'pro', name: 'PRO', description: 'Advanced web product development with higher project and build capacity.',
+    key: 'pro', monthlyPriceNgn: 24_900, name: 'PRO', description: 'Advanced web product development with higher project and build capacity.',
     features: ['chat', 'file-review', 'image-generation', 'code-review', 'agent-access', 'video-generation', 'website-builder', 'web-app-builder', 'saas-builder', 'voice'],
     projectTypes: ['website', 'web_app', 'saas'], limits: { maxProjects: 10, monthlyBuilds: 30, monthlyImageCredits: 100, monthlyMessages: 1_500, dailyMessages: 200, seats: 1 },
   },
   unlimited: {
-    key: 'unlimited', name: 'BUSINESS', description: 'For heavy solo builders and growing products.',
+    key: 'unlimited', monthlyPriceNgn: 52_000, name: 'BUSINESS', description: 'For heavy solo builders and growing products.',
     features: ['chat', 'file-review', 'image-generation', 'code-review', 'agent-access', 'video-generation', 'website-builder', 'web-app-builder', 'saas-builder', 'voice'],
     projectTypes: ['website', 'web_app', 'saas'], limits: { maxProjects: 25, monthlyBuilds: 100, monthlyImageCredits: 500, monthlyMessages: 5_000, dailyMessages: 500, seats: 1 },
   },
   team: {
-    key: 'team', name: 'TEAM', description: 'Shared development for a five-person team, with collaborative projects and role-based access.',
+    key: 'team', monthlyPriceNgn: 49_000, name: 'TEAM', description: 'Shared development for a five-person team, with collaborative projects and role-based access.',
     features: ['chat', 'file-review', 'image-generation', 'code-review', 'agent-access', 'video-generation', 'website-builder', 'web-app-builder', 'saas-builder', 'voice', 'team-projects', 'team-roles'],
     projectTypes: ['website', 'web_app', 'saas'], limits: { maxProjects: 10, monthlyBuilds: 30, monthlyImageCredits: 100, monthlyMessages: 300, dailyMessages: 50, seats: 5 },
   },
@@ -56,10 +57,10 @@ export function getPlan(key: string): PlanDefinition {
 
 /** Prices are integer NGN amounts; the persisted `unlimited` plan ID is retained as Business. */
 export const planPricingNgn: Record<PublicPaidPlanKey, number> = {
-  standard: 12_500,
-  pro: 24_900,
-  business: 52_000,
-  team: 49_000,
+  standard: planConfig.standard.monthlyPriceNgn!,
+  pro: planConfig.pro.monthlyPriceNgn!,
+  business: planConfig.unlimited.monthlyPriceNgn!,
+  team: planConfig.team.monthlyPriceNgn!,
 };
 
 export const billingIntervalMonths: Record<BillingPeriod, number> = {
