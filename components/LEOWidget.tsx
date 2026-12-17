@@ -539,13 +539,21 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       if (inFlight) return;
       inFlight = true;
       try {
-        const response = await fetch(`/api/workspaces/${encodeURIComponent(workProject.id)}/source`, { cache: "no-store" });
+        const accessToken = await token();
+        if (cancelled) return;
+        const response = await fetch(`/api/workspaces/${encodeURIComponent(workProject.id)}/source`, {
+          headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+          cache: "no-store",
+        });
         const result = await response.json().catch(() => ({}));
         if (!response.ok || !result.data || cancelled) return;
         const nextManifest = result.data as { revision: number; files: Array<{ path: string; size: number; kind: string }>; totalBytes: number };
         setWorkManifest(current => !current || Number(nextManifest.revision) > Number(current.revision) ? nextManifest : current);
         if (editingWorkspaceFile && !workspaceFileDirty && !workspaceFileBusy) {
-          const fileResponse = await fetch(`/api/workspaces/${encodeURIComponent(workProject.id)}/source?path=${encodeURIComponent(editingWorkspaceFile)}`, { cache: "no-store" });
+          const fileResponse = await fetch(`/api/workspaces/${encodeURIComponent(workProject.id)}/source?path=${encodeURIComponent(editingWorkspaceFile)}`, {
+            headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+            cache: "no-store",
+          });
           const fileResult = await fileResponse.json().catch(() => ({}));
           if (!cancelled && fileResponse.ok && typeof fileResult.data?.content === "string") {
             setWorkspaceFileContent(fileResult.data.content);
@@ -1449,7 +1457,16 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         if (hasUsefulPartial) setError("");
         else {
           setFailedChatPrompt(next);
-          setError("That took a bit too much detail at once—tap Try again or ask me to break it into shorter parts.");
+          // Preserve the server's actionable error. A generic "too much detail"
+          // message incorrectly blamed short prompts for provider, network,
+          // authentication, rate-limit, and tool-execution failures.
+          const failureMessage = e instanceof Error ? e.message.trim() : "";
+          const isGenericNetworkFailure = /^(?:failed to fetch|load failed|network request failed)$/i.test(failureMessage);
+          setError(
+            failureMessage && !isGenericNetworkFailure
+              ? failureMessage
+              : "Bram couldn't reach the service to complete this request. Your prompt is still in the conversation; check your connection and try again."
+          );
         }
       }
     } finally {

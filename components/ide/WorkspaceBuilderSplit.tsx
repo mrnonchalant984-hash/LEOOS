@@ -31,6 +31,46 @@ export function WorkspaceBuilderSplit({ projectId, projectName, previewUrl, prev
   const onInstantPreviewError = useCallback((message: string) => setFrameError(message), []);
   const endRef = useRef<HTMLDivElement>(null);
 
+  // Reflect each verified workspace save in the preview while Bram is still
+  // working. The API is owner/access checked and returns the persisted file map;
+  // this deliberately never renders speculative, unsaved provider output.
+  useEffect(() => {
+    if (!busy || !projectId) return;
+    let stopped = false;
+    let timer: number | null = null;
+    let token = '';
+    const refreshSavedFiles = async () => {
+      try {
+        if (!token) {
+          const supabase = createBrowserClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
+          const { data } = await supabase.auth.getSession();
+          token = data.session?.access_token || '';
+        }
+        if (!token || stopped) return;
+        const response = await fetch('/api/workspaces/' + encodeURIComponent(projectId) + '/files', {
+          headers: { Authorization: 'Bearer ' + token },
+          cache: 'no-store',
+        });
+        if (!response.ok || stopped) return;
+        const body = await response.json().catch(() => null);
+        const files = body?.data?.files;
+        if (!files || typeof files !== 'object' || Array.isArray(files) || stopped) return;
+        setPreviewFiles(current => {
+          const next = files as Record<string, string>;
+          return JSON.stringify(current) === JSON.stringify(next) ? current : next;
+        });
+      } catch {
+        // A transient poll failure must not interrupt Bram's active build.
+      }
+    };
+    void refreshSavedFiles();
+    timer = window.setInterval(() => { void refreshSavedFiles(); }, 800);
+    return () => {
+      stopped = true;
+      if (timer !== null) window.clearInterval(timer);
+    };
+  }, [busy, projectId]);
+
   useEffect(() => {
     if (!initialSessionId) return;
     sessionIdRef.current = initialSessionId;

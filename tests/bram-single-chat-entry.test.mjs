@@ -122,7 +122,9 @@ test('assistant chat hides tool payloads and exposes only a friendly retry for f
   assert.doesNotMatch(widget, /Tool activity · confirmed events/);
   assert.doesNotMatch(widget, /m\.toolStatuses/);
   assert.doesNotMatch(widget, /partial_results/);
-  assert.match(widget, /That took a bit too much detail at once—tap Try again/);
+  assert.doesNotMatch(widget, /That took a bit too much detail at once/);
+  assert.match(widget, /const failureMessage = e instanceof Error \? e\.message\.trim\(\) : ""/);
+  assert.match(widget, /Bram couldn't reach the service to complete this request/);
   assert.match(widget, /Try again/);
   assert.match(widget, /partialResponseRef\.current/);
   assert.doesNotMatch(route, /partial_results:/);

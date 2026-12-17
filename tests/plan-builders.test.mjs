@@ -77,19 +77,19 @@ test("mobile builds require Expo configuration while browser games need no nativ
   }
 });
 
-test("central NGN pricing uses exact undiscounted interval totals and kobo integers", () => {
+test("central NGN pricing uses exact prepaid interval totals and kobo integers", () => {
   assert.equal(PLAN_CURRENCY, "NGN");
   assert.equal(getPlanPriceNgn("standard", "monthly"), 12_500);
-  assert.equal(getPlanPriceNgn("standard", "quarterly"), 35_600);
+  assert.equal(getPlanPriceNgn("standard", "quarterly"), 35_625);
   assert.equal(getPlanPriceNgn("standard", "yearly"), 125_000);
   assert.equal(getPlanPriceNgn("pro", "monthly"), 24_900);
-  assert.equal(getPlanPriceNgn("pro", "quarterly"), 71_000);
+  assert.equal(getPlanPriceNgn("pro", "quarterly"), 70_965);
   assert.equal(getPlanPriceNgn("pro", "yearly"), 249_000);
   assert.equal(getPlanPriceNgn("business", "monthly"), 52_000);
   assert.equal(getPlanPriceNgn("business", "quarterly"), 148_200);
   assert.equal(getPlanPriceNgn("business", "yearly"), 520_000);
   assert.equal(getPlanPriceNgn("team", "monthly"), 49_000);
-  assert.equal(getPlanPriceNgn("team", "quarterly"), 139_700);
+  assert.equal(getPlanPriceNgn("team", "quarterly"), 139_650);
   assert.equal(getPlanPriceNgn("team", "yearly"), 490_000);
   assert.equal(getPlanPrice("unlimited", "yearly"), 52_000_000);
   assert.equal(getPlan("business").key, "unlimited");

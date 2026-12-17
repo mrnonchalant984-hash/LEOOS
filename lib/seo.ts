@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
 
-export const SITE_ORIGIN = 'https://leoos-omega.vercel.app';
+export const SITE_ORIGIN = (process.env.NEXT_PUBLIC_SITE_URL || 'https://leoos-omega.vercel.app').replace(/\/+$/, '');
 export const SITE_NAME = 'Braverton';
 export const SITE_TITLE = 'Braverton — Build What You Imagine';
 export const SITE_DESCRIPTION =
-  'Braverton helps people turn ideas into websites, apps and digital products with Bram, an AI building partner.';
+  'Braverton is an AI software workspace where founders, creators and small businesses plan, build and review software with Bram.';
 export const SOCIAL_IMAGE_PATH = '/braverton-og.svg';
 export const SOCIAL_IMAGE_ALT = 'Braverton — Build What You Imagine';
 
@@ -32,7 +32,7 @@ export function createPublicMetadata({
       siteName: SITE_NAME,
       title: fullTitle,
       description,
-      url: path,
+      url: SITE_ORIGIN + path,
       images: [{
         url: SOCIAL_IMAGE_PATH,
         width: 1200,

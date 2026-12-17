@@ -60,9 +60,9 @@ test('Bram exposes its private ephemeral browser runner and keeps TinyFish optio
   const manager = read('components/McpConnectionManager.tsx');
   assert.match(manager, /agent\.tinyfish\.ai\/mcp/);
   assert.match(manager, /Browser automation/);
-  assert.match(manager, /Bram has a built-in, read-only browser runner/);
-  assert.match(manager, /private, temporary GitHub Actions runtime/);
-  assert.match(manager, /TinyFish is an optional external MCP provider/);
-  assert.match(manager, /persistent sessions, logins, credential entry, form submissions/);
-  assert.match(manager, /Any approved external MCP write tool still requires explicit confirmation/);
+  assert.match(manager, /Browser automation lets Bram inspect pages and gather information/);
+  assert.match(manager, /The browser connection does not automatically grant access/);
+  assert.match(manager, /Connecting TinyFish may require access to the pages or services you choose/);
+  assert.match(manager, /Review the requested permissions and approve only the tools you intend to use/);
+  assert.match(manager, /Actions that submit, edit, publish or otherwise change information require your confirmation/);
 });

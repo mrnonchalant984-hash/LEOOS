@@ -1,9 +1,12 @@
 import { createPublicMetadata } from '@/lib/seo';
+
 export const metadata = createPublicMetadata({
-  title: 'About',
-  description: "Meet Leonard Udoh and learn about Braverton, an AI-assisted software workspace built to help turn project ideas into working software.",
-  path: "/about",
-  type: "website",
+  title: 'About Braverton — Built by Leonard Udoh',
+  description: 'Why I built Braverton, how Bram coordinates software work, and the principles behind an honest AI-assisted development workspace.',
+  path: '/about',
+  type: 'website',
 });
 
-export default function PublicPageLayout({ children }: Readonly<{ children: React.ReactNode }>) { return children; }
+export default function PublicPageLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  return children;
+}

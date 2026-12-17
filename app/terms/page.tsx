@@ -2,95 +2,21 @@ export default function Terms() {
   return (
     <main className="mx-auto max-w-4xl px-4 py-16">
       <article className="rounded-3xl border border-white/10 bg-white/[.04] p-7 md:p-10">
-        <p className="text-sm font-bold text-yellow-300">Braverton · LEGAL</p>
+        <p className="text-sm font-bold text-yellow-300">BRAVERTON · CUSTOMER TERMS</p>
         <h1 className="mt-2 text-4xl font-black">Terms of Service</h1>
-        <p className="mt-3 text-sm text-zinc-500">
-          Last updated: October 2, 2026
-        </p>
-        <p className="mt-6 leading-7 text-zinc-300">
-          These terms apply to Braverton accounts, subscriptions, project builders, generated project artifacts, and hosting services. Braverton uses AI and third-party providers to assist with project creation. Available project types and usage are determined by the current plan and configured providers.
-        </p>
+        <p className="mt-3 text-sm text-zinc-500">Last updated: December 17, 2026</p>
+        <p className="mt-6 leading-7 text-zinc-300">Welcome to Braverton. These terms explain the rules for using our website, AI-assisted workspace, project-building features, subscriptions and optional services. By creating an account or using a paid feature, you agree to these terms.</p>
         <div className="mt-8 space-y-7 text-zinc-300 leading-7">
-          <section>
-            <h2 className="text-xl font-bold text-white">
-              1. Scope and written agreement
-            </h2>
-            <p className="mt-2">
-              Before paid project work begins, the final scope, deliverables,
-              price, dependencies and estimated timeline must be agreed in
-              writing, such as by an accepted proposal or written confirmation.
-              Changes to scope may affect fees and delivery dates and require
-              written agreement.
-            </p>
-          </section>
-          <section>
-            <h2 className="text-xl font-bold text-white">
-              2. Client responsibilities
-            </h2>
-            <p className="mt-2">
-              You are responsible for providing accurate project information,
-              timely feedback, required approvals, and content or assets you
-              have permission to use. Delays in receiving these may move the
-              agreed schedule.
-            </p>
-          </section>
-          <section>
-            <h2 className="text-xl font-bold text-white">
-              3. Fees and payment
-            </h2>
-            <p className="mt-2">
-              Subscription prices and included limits are shown on the existing pricing page. Plans are prepaid for the selected period and do not automatically renew. Building websites, web apps, and SaaS projects uses the applicable plan limits; customers do not purchase those builders as separate website-development products. A 90-day hosting trial begins after a successful project deployment. Continued hosting after that trial is a separate paid service and is not charged automatically.
-            </p>
-          </section>
-          <section>
-            <h2 className="text-xl font-bold text-white">
-              4. Delivery and acceptance
-            </h2>
-            <p className="mt-2">
-              Build and deployment status is reported from connected providers. A project is described as live only after the deployment provider confirms it is ready and returns a URL. Hosting, domains, third-party subscriptions, and usage beyond plan limits may require separate configuration or payment.
-            </p>
-          </section>
-          <section>
-            <h2 className="text-xl font-bold text-white">
-              5. Intellectual property
-            </h2>
-            <p className="mt-2">
-              You retain rights to materials you provide and are responsible for having permission to use them. Generated project source may be stored in a customer-specific repository when GitHub integration is configured. Third-party provider terms apply to their services and artifacts.
-            </p>
-          </section>
-          <section>
-            <h2 className="text-xl font-bold text-white">
-              6. AI-assisted work
-            </h2>
-            <p className="mt-2">
-              Generated output may contain errors and requires review before production use. Braverton does not invent or verify customer credentials, regulated claims, or supplied facts. Customers must review code, content, security, legal obligations, and third-party dependencies before launch.
-            </p>
-          </section>
-          <section>
-            <h2 className="text-xl font-bold text-white">
-              7. Liability and applicable rights
-            </h2>
-            <p className="mt-2">
-              Nothing in these terms excludes rights or remedies that cannot
-              legally be excluded. To the extent permitted by law, I am not
-              responsible for indirect losses or interruptions caused by
-              third-party hosting, payment, domain or software providers beyond
-              my reasonable control.
-            </p>
-          </section>
-          <section>
-            <h2 className="text-xl font-bold text-white">8. Contact</h2>
-            <p className="mt-2">
-              Questions about a proposal or these terms can be sent to{" "}
-              <a
-                className="text-yellow-300 underline"
-                href="mailto:leonardudoh5@gmail.com"
-              >
-                leonardudoh5@gmail.com
-              </a>
-              .
-            </p>
-          </section>
+          <section><h2 className="text-xl font-bold text-white">1. Your account</h2><p className="mt-2">Provide accurate account information, keep your sign-in details private and tell us promptly if you believe someone has accessed your account without permission. You are responsible for activity carried out through your account, except where applicable law says otherwise. If you are not legally able to enter a binding agreement where you live, you may use paid services only with the permission and involvement of a parent or legal guardian.</p></section>
+          <section><h2 className="text-xl font-bold text-white">2. Using Braverton</h2><p className="mt-2">Braverton helps you plan, create, review and manage websites and software with the assistance of Bram and other available tools. Features, usage allowances and project capacity depend on the plan shown on our pricing page. We may improve, replace or retire features, but we will make reasonable efforts to communicate material changes that affect paid customers.</p><p className="mt-2">Do not use Braverton to break the law, violate another person&apos;s rights, distribute harmful or deceptive material, interfere with the service, or attempt to access another customer’s account or work.</p></section>
+          <section><h2 className="text-xl font-bold text-white">3. Your content and project ownership</h2><p className="mt-2">You keep ownership of the materials you provide, provided you have the rights needed to use them. You are responsible for your instructions, text, images, data and other materials. Subject to third-party rights and applicable provider terms, you may use the work created for your projects. You must check that your intended use is lawful and that you have permission for any third-party material included in a project.</p></section>
+          <section><h2 className="text-xl font-bold text-white">4. AI-assisted results</h2><p className="mt-2">Bram and other AI features can make mistakes, misunderstand instructions or produce incomplete results. Review important content and have a qualified person check security, accessibility, legal requirements and business-critical decisions before relying on a project. Braverton does not promise that every result will be error-free or suitable for a particular purpose.</p></section>
+          <section><h2 className="text-xl font-bold text-white">5. Plans and payments</h2><p className="mt-2">Prices, included features and usage limits are displayed on the pricing page before checkout. Plans are prepaid for the period you select and do not automatically renew. Your paid access continues until the end of that period unless it is suspended for a permitted reason. Payment is treated as complete only after confirmation from our payment provider.</p><p className="mt-2">A 90-day hosting trial begins after a successful project deployment where the offer applies. Hosting after the trial is a separate service and requires a clearly presented renewal payment. It is not charged automatically.</p></section>
+          <section><h2 className="text-xl font-bold text-white">6. Optional services</h2><p className="mt-2">Any separately agreed design, implementation, consultation or review service will have its own written description of the work, price, expected delivery and any important dependencies. Work outside that agreed description may require a revised quote and your approval before it begins.</p></section>
+          <section><h2 className="text-xl font-bold text-white">7. Connected services and availability</h2><p className="mt-2">Some features rely on providers such as AI, payment, source-control and hosting services. Their availability and terms may affect the experience. We will take reasonable steps to keep Braverton available and to explain material interruptions, but we cannot guarantee uninterrupted access to services controlled by third parties.</p></section>
+          <section><h2 className="text-xl font-bold text-white">8. Pausing or closing accounts</h2><p className="mt-2">We may restrict access where reasonably necessary to protect customers, investigate suspected misuse, comply with law or address a serious security issue. Where practical, we will explain the reason and provide a way to contact support. You may stop using Braverton and request account closure; some records may need to be retained for payment, security or legal reasons.</p></section>
+          <section><h2 className="text-xl font-bold text-white">9. Responsibility and legal rights</h2><p className="mt-2">You remain responsible for reviewing and approving your project before publishing or using it with customers. Nothing in these terms removes consumer rights or remedies that cannot legally be excluded. To the extent permitted by law, Braverton is not responsible for indirect loss or interruptions caused by third-party services outside our reasonable control.</p></section>
+          <section><h2 className="text-xl font-bold text-white">10. Updates and contact</h2><p className="mt-2">We may update these terms when the service or applicable requirements change. The current version and its update date will appear on this page. For questions, contact <a className="text-yellow-300 underline" href="mailto:leonardudoh5@gmail.com">leonardudoh5@gmail.com</a>.</p></section>
         </div>
       </article>
     </main>

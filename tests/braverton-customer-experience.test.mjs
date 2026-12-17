@@ -31,15 +31,15 @@ test('homepage accepts large project briefs and uses plain-language product copy
   assert.match(widget, /initialPrompt\.slice\(0, 80000\)/);
   const alternateHero = await read('components/LeonardXEditorialHero.tsx');
   assert.match(alternateHero, /sessionStorage\.setItem\("braverton:initial-prompt"/);
-  assert.match(metadata, /Build Websites and Apps with AI/);
+  assert.match(metadata, /Braverton \| AI Software Workspace/);
   assert.doesNotMatch(metadata, /DeveloperApplication/);
 });
 
 test('customer integration errors explain real setup blockers instead of claiming features are coming soon', async () => {
   const integrations = await read('components/CustomerConnectionsManager.tsx');
   assert.doesNotMatch(integrations, /This connection is coming soon/);
-  assert.match(integrations, /not configured for connections in the current environment/);
-  assert.match(integrations, /available GitHub sign-in option/);
+  assert.match(integrations, /This connection is not available yet/);
+  assert.match(integrations, /GitHub App connection is not available yet/);
 });
 
 test('plugin registry distinguishes a listed manifest from an activated plugin', async () => {
@@ -62,7 +62,7 @@ test('MCP connection errors identify setup blockers without false coming-soon cl
   const manager = await read('components/McpConnectionManager.tsx');
   assert.doesNotMatch(manager, /This connection is coming soon/);
   assert.match(manager, /No connection was created/);
-  assert.match(manager, /Secure storage is not configured/);
+  assert.match(manager, /This connection is not available yet/);
 });
 
 test('the chat route keeps the complete current instruction and summarizes older conversation', async () => {

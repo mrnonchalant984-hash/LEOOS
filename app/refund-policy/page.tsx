@@ -2,71 +2,17 @@ export default function RefundPolicyPage() {
   return (
     <main className="mx-auto max-w-4xl px-4 py-16">
       <article className="rounded-3xl border border-white/10 bg-white/[.04] p-8 md:p-10">
-        <p className="text-sm font-bold text-yellow-300">
-          Braverton · LEGAL
-        </p>
-        <h1 className="text-4xl font-black">Refund Policy</h1>
-        <p className="mt-3 text-sm text-zinc-500">
-          Last updated: October 2, 2026
-        </p>
-        <p className="mt-6 leading-7 text-zinc-300">
-          This policy applies to Braverton subscriptions and separately paid hosting. Nothing here limits rights or remedies that cannot legally be excluded.
-        </p>
+        <p className="text-sm font-bold text-yellow-300">BRAVERTON · CUSTOMER POLICY</p>
+        <h1 className="text-4xl font-black">Refund and Cancellation Policy</h1>
+        <p className="mt-3 text-sm text-zinc-500">Last updated: December 17, 2026</p>
+        <p className="mt-6 leading-7 text-zinc-300">We want you to understand what you are paying for and what happens if something goes wrong. This policy covers Braverton plans, hosting and separately agreed services. It does not limit any refund or consumer rights that apply by law.</p>
         <div className="mt-8 space-y-7 leading-7 text-zinc-300">
-          <section>
-            <h2 className="text-xl font-bold text-white">
-              1. AI Mockups — ₦50,000
-            </h2>
-            <p className="mt-2">
-              An AI Mockup is a rapid, digital and consultative deliverable.
-              Once the mockup and agreed accompanying materials have been
-              delivered, the sale is final and is not refundable, except where a
-              refund is required by applicable law or the deliverable was not
-              provided as agreed.
-            </p>
-          </section>
-          <section>
-            <h2 className="text-xl font-bold text-white">
-              2. Code Review / Audit — ₦20,000
-            </h2>
-            <p className="mt-2">
-              A Code Review or Audit is a digital consultancy deliverable. Once
-              the review, findings or agreed report has been delivered, the sale
-              is final and is not refundable, except where required by
-              applicable law or the service was not provided as agreed.
-            </p>
-          </section>
-          <section>
-            <h2 className="text-xl font-bold text-white">
-              3. Braverton subscriptions
-            </h2>
-            <p className="mt-2">
-              Plans are prepaid and do not automatically renew. There is no recurring plan charge to cancel; access continues through the paid period and then expires unless another period is purchased. Contact support promptly about duplicate, unauthorized, or incorrectly processed charges. Refund requests are reviewed under applicable law and payment-provider rules.
-            </p>
-          </section>
-          <section>
-            <h2 className="text-xl font-bold text-white">
-              4. Hosting after the 90-day trial
-            </h2>
-            <p className="mt-2">
-              Each successfully deployed project receives one 90-day hosting trial. Hosting is not charged during the trial and does not automatically renew. After expiry, continued hosting requires an explicit renewal payment confirmed server-side. Contact support about duplicate or incorrectly processed hosting charges.
-            </p>
-          </section>
-          <section>
-            <h2 className="text-xl font-bold text-white">5. Requesting help</h2>
-            <p className="mt-2">
-              For a payment or delivery question, contact{" "}
-              <a
-                href="mailto:leonardudoh5@gmail.com"
-                className="text-yellow-300 underline"
-              >
-                leonardudoh5@gmail.com
-              </a>{" "}
-              and include your project name and payment reference. Nothing in
-              this policy limits consumer rights that cannot legally be
-              excluded.
-            </p>
-          </section>
+          <section><h2 className="text-xl font-bold text-white">1. Braverton plans</h2><p className="mt-2">Plans are paid in advance for the period selected at checkout and do not automatically renew. You can simply choose not to purchase another period. Access remains available through the paid period, subject to these terms.</p><p className="mt-2">Once a plan period has started, payments are generally not refundable for unused time or allowances, except where a refund is required by law, a payment was duplicated or unauthorised, or Braverton was unable to provide the paid service as agreed. We will review the circumstances fairly.</p></section>
+          <section><h2 className="text-xl font-bold text-white">2. Payment problems</h2><p className="mt-2">If you were charged more than once, do not recognise a payment, or paid but did not receive the access you purchased, contact us promptly. Include the email address on your account and your payment reference. We will check the payment with our payment provider and arrange the appropriate correction or refund where due.</p></section>
+          <section><h2 className="text-xl font-bold text-white">3. Hosting</h2><p className="mt-2">Where offered, a 90-day hosting trial begins after a successful project deployment. No hosting payment is due during the trial. After it ends, continued hosting requires a separate renewal payment that you choose to make; it is not automatically charged. If a hosting payment is duplicated or the paid hosting service is not provided as agreed, contact support for review.</p></section>
+          <section><h2 className="text-xl font-bold text-white">4. Separately agreed services</h2><p className="mt-2">For a separately purchased design, implementation, consultation or review service, the agreed proposal will describe the work and price. If you cancel before work begins, we will refund amounts paid for work not started, less any unavoidable third-party costs that were disclosed and agreed in advance. If work has started, we will explain what has been completed and calculate any refund against the work not yet provided, subject to applicable law.</p></section>
+          <section><h2 className="text-xl font-bold text-white">5. Digital work already delivered</h2><p className="mt-2">Where a digital deliverable has been completed and supplied as agreed, the payment will generally not be refundable simply because you change your mind or no longer need it. This does not affect your rights if the work was not supplied as agreed or the law provides another remedy.</p></section>
+          <section><h2 className="text-xl font-bold text-white">6. How to request a refund</h2><p className="mt-2">Email <a href="mailto:leonardudoh5@gmail.com" className="text-yellow-300 underline">leonardudoh5@gmail.com</a> with the account email, payment reference and a short explanation. Please do not send your password or full card details. We will review the request and, where a refund is approved, return it through the original payment method where possible. The payment provider or bank may determine how long the funds take to appear.</p></section>
         </div>
       </article>
     </main>

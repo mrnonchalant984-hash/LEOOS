@@ -9,8 +9,8 @@ test('Team is priced at ₦49,000 and prepaid totals derive from monthly pricing
     read('../lib/pricing.ts'),
     read('../app/pricing/page.tsx'),
   ]);
-  assert.match(pricing, /team: 49_000/);
-  assert.match(pricing, /quarterly: Math\.round\(\(monthly \* 285\) \/ 10_000\) \* 100/);
+  assert.match(pricing, /monthlyPriceNgn: 49_000/);
+  assert.match(pricing, /quarterly: Math\.round\(monthly \* 3 \* 0\.95\)/);
   assert.match(pricing, /yearly: monthly \* 10/);
   assert.match(pricing, /team-projects/);
   assert.match(pricing, /team-roles/);
@@ -59,12 +59,14 @@ test('integration and status pages hide setup diagnostics from non-admin visitor
     read('../app/plugins/page.tsx'),
   ]);
   assert.match(integrations, /showTechnicalDetails/);
-  assert.match(connections, /not configured for connections in the current environment/);
-  assert.match(connections, /showTechnicalDetails \?/);
+  assert.match(connections, /This connection is not available yet/);
+  assert.match(connections, /showTechnicalDetails \|\|/);
   assert.doesNotMatch(connections, /Disconnecting removes LeonardX/);
   assert.match(oauth, /showTechnicalDetails \?/);
   assert.match(github, /showTechnicalDetails \?/);
   assert.match(mcp, /mcpErrorMessage/);
+  assert.match(await read('../app/api/integrations/connections/route.ts'), /console\.error\('\[integrations\]/);
+  assert.match(await read('../app/api/mcp/servers/route.ts'), /console\.error\('\[mcp\]/);
   assert.match(status, /Service status is monitored by Braverton operations/);
   assert.match(plugins, /Plugin listings could not be loaded/);
 });
