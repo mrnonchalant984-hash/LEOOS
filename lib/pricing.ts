@@ -44,7 +44,7 @@ export const planConfig: Record<PaidPlanKey, PlanDefinition> = {
 };
 
 export const freePlan: PlanDefinition = {
-  key: 'free', name: 'FREE', description: 'One free website project and three successful builds each month. Eligible deployments include a 90-day hosting trial; hosting renewal is separate.',
+  key: 'free', name: 'FREE', description: 'One free website project and three successful builds each month. Hosting terms for the Free plan: [PLACEHOLDER: confirm whether a trial or renewal applies].',
   features: ['chat', 'image-generation', 'website-builder'], projectTypes: ['website'],
   limits: { maxProjects: 1, monthlyBuilds: 3, monthlyImageCredits: 1, monthlyMessages: 30, dailyMessages: 5, seats: 1 },
 };
