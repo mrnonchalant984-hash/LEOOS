@@ -62,5 +62,6 @@ test('Groq fallback uses real SSE deltas rather than emitting a completed respon
   assert.match(groqBranch, /stream_options: \{ include_usage: true \}/);
   assert.match(groqBranch, /delta\?\.content/);
   assert.match(groqBranch, /retryStreamBeforeFirstChunk/);
+  assert.match(groqBranch, /streaming response ended before its completion marker/);
   assert.match(groqBranch, /recordModelHealth\(resolved\.model, true\)/);
 });
