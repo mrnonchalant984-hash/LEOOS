@@ -93,3 +93,34 @@ test('Gemini output continuation is bounded and does not replay tools', async ()
   assert.ok(continuationStart >= 0 && continuationEnd > continuationStart);
   assert.doesNotMatch(provider.slice(continuationStart, continuationEnd), /functionDeclarations/);
 });
+
+
+test('public pages have no unfinished photo, screenshot, video or copy slots', async () => {
+  const [about, pricing, landing, docs] = await Promise.all([
+    read('app/about/page.tsx'),
+    read('app/pricing/page.tsx'),
+    read('components/BravertonLandingExperience.tsx'),
+    read('lib/docs-content.ts'),
+  ]);
+  for (const [name, content] of [['About', about], ['Pricing', pricing], ['Homepage', landing], ['Documentation', docs]]) {
+    assert.equal(content.includes('[PLACEHOLDER:'), false, name + ' contains a placeholder');
+    assert.equal(content.includes('[ADD REAL'), false, name + ' contains a media placeholder');
+    assert.equal(content.includes('[ADD APPROVED'), false, name + ' contains a testimonial placeholder');
+  }
+  assert.equal(landing.includes('ADD PRODUCT DEMO VIDEO'), false);
+  assert.equal(landing.includes('ADD FOUNDER PHOTO'), false);
+  assert.equal(landing.includes('ADD REAL WORKSPACE SCREENSHOT'), false);
+});
+
+test('public social proof counts registered profiles instead of active users', async () => {
+  const metric = await read('app/api/public/metrics/route.ts');
+  const social = await read('components/BravertonSocialProof.tsx');
+  assert.ok(metric.includes(".from('profiles')"));
+  assert.ok(metric.includes("count: 'exact', head: true"));
+  assert.ok(metric.includes('registeredUsers: count'));
+  assert.ok(social.includes('Registered users'));
+  assert.ok(social.includes('data.registeredUsers'));
+  assert.equal(social.includes('Active builders'), false);
+  assert.equal(social.includes('activeUsers'), false);
+  assert.equal(social.includes('last 30 days'), false);
+});

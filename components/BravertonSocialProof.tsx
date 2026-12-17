@@ -6,7 +6,7 @@ import { ArrowUpRight, ExternalLink, Star } from "lucide-react";
 import { big12Projects } from "@/data/site";
 
 export function BravertonSocialProof() {
-  const [activeUsers, setActiveUsers] = useState<number | null>(null);
+  const [registeredUsers, setRegisteredUsers] = useState<number | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -16,12 +16,12 @@ export function BravertonSocialProof() {
         return response.json();
       })
       .then(data => {
-        if (Number.isSafeInteger(data.activeUsers) && data.activeUsers >= 0) {
-          setActiveUsers(data.activeUsers);
+        if (Number.isSafeInteger(data.registeredUsers) && data.registeredUsers >= 0) {
+          setRegisteredUsers(data.registeredUsers);
         }
       })
       .catch(() => {
-        if (!controller.signal.aborted) setActiveUsers(null);
+        if (!controller.signal.aborted) setRegisteredUsers(null);
       });
     return () => controller.abort();
   }, []);
@@ -39,9 +39,9 @@ export function BravertonSocialProof() {
             <p className="mt-2 text-xs text-slate-400">Trustpilot rating</p>
           </div>
           <div className="rounded-2xl border border-white/10 bg-white/[.035] p-6">
-            <p className="text-xs font-semibold uppercase tracking-[.16em] text-slate-400">Active builders</p>
-            <p className="mt-3 text-4xl font-bold tracking-tight text-white tabular-nums">{activeUsers === null ? "—" : activeUsers.toLocaleString()}</p>
-            <p className="mt-2 text-xs text-slate-400">Accounts active in the last 30 days</p>
+            <p className="text-xs font-semibold uppercase tracking-[.16em] text-slate-400">Registered users</p>
+            <p className="mt-3 text-4xl font-bold tracking-tight text-white tabular-nums">{registeredUsers === null ? "—" : registeredUsers.toLocaleString()}</p>
+            <p className="mt-2 text-xs text-slate-400">Registered Braverton accounts</p>
           </div>
           <div className="rounded-2xl border border-white/10 bg-white/[.035] p-6">
             <p className="text-xs font-semibold uppercase tracking-[.16em] text-slate-400">Made with Bram</p>

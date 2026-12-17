@@ -36,6 +36,8 @@ test('robots exposes canonical sitemap and private surfaces stay out of the inde
 test('homepage has visible product positioning, founder and FAQ content',()=>{
  const home=read('../components/BravertonLandingExperience.tsx');
  assert.ok(home.includes('COMMON QUESTIONS'));assert.ok(home.includes('What is Braverton?'));
- assert.ok(home.includes('What does Bram do?'));assert.ok(home.includes('I’m Leonard Udoh'));
+ assert.ok(home.includes('What does Bram do?'));
+ const about=read('../app/about/page.tsx');
+ assert.ok(about.includes('I’m Leonard Udoh'));
  assert.ok(home.includes('Hands-on help when needed'));assert.ok(read('../app/page.tsx').includes('FAQPage'));
 });

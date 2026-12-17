@@ -54,7 +54,8 @@ test('landing page has clear product positioning, interactive starter prompts an
   assert.match(landing, /From your first idea to a project you can shape, review and share/);
   assert.match(landing, /Product interface preview/);
   assert.match(landing, /Hands-on help when needed/);
-  assert.match(landing, /A note from the founder/);
+  assert.match(landing, /Hands-on help when needed/);
+  assert.doesNotMatch(landing, /A note from the founder|founder photo|founder portrait/i);
   assert.match(hero, /Describe what you want to build/);
   assert.match(hero, /SaaS booking app with Paystack/);
   assert.match(hero, /Client portal with Supabase Auth/);

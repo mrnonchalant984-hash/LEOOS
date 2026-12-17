@@ -66,3 +66,11 @@ test('Bram exposes its private ephemeral browser runner and keeps TinyFish optio
   assert.match(manager, /Review the requested permissions and approve only the tools you intend to use/);
   assert.match(manager, /Actions that submit, edit, publish or otherwise change information require your confirmation/);
 });
+
+test('integrations page publishes the canonical Streamable HTTP MCP endpoint path', () => {
+  const page = read('app/integrations/page.tsx');
+  const route = read('app/mcp/route.ts');
+  assert.match(page, /MCP_PUBLIC_URL \|\| origin/);
+  assert.match(page, /const mcpUrl = `\$\{mcpOrigin\}\/mcp`/);
+  assert.match(route, /export async function POST\(request: NextRequest\)/);
+});
