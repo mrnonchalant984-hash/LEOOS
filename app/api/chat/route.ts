@@ -29,7 +29,7 @@ import { getActiveDeveloperPlan, getUserDeveloperAgent } from '@/lib/developer-a
 import { calculateApiCredits, type ApiModel } from '@/lib/api-plan-catalog';
 import { getModelProviderStatus, isProviderConfigured, resolveModel } from '@/lib/ai/model-catalog';
 import { requestsImageGeneration } from '@/lib/ai/chat-image-intent';
-import { generateAndPersistImage } from '@/lib/generation/images';
+import { generateAndPersistImage, generateMultipleAndPersistImages } from '@/lib/generation/images';
 import { inspectImageUpload, MAX_STUDIO_IMAGE_BYTES } from '@/lib/generation/image-input';
 import { getWorkspaceManifest, readWorkspaceTextFile } from '@/lib/workspace-source';
 import { requireWorkspaceAccess } from '@/lib/workspace-access';
@@ -915,8 +915,11 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
       platformCreditsRemaining: number | null;
       creditSource: string | null;
     } | undefined;
+    let generatedImages: Array<{ image: string; assetId: string; platformCreditsCharged: number; platformCreditsRemaining: number | null; creditSource: string | null }> = [];
     let usage: { inputTokens: number; outputTokens: number; totalTokens: number } | null = null;
     const directImageRequest = explicitImageIntent && !buildMode;
+    const requestedImageCountMatch = message.match(/\b([2-9]|1[0-9])\s+(?:images?|pictures?|variations?)\b/i);
+    const requestedImageCount = requestedImageCountMatch ? Math.min(4, Number(requestedImageCountMatch[1])) : 1;
     let selectedModel = typeof requestedModel === 'string' && requestedModel.trim()
       ? requestedModel.trim()
       : 'auto';
@@ -959,19 +962,22 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
       const limited = await enforceUserRateLimit(ctx.user.id, 'image-generation', 10, 60);
       if (limited) return limited;
       try {
-        const result = await generateAndPersistImage({
+        const batch = await generateMultipleAndPersistImages({
           userId: ctx.user.id,
           prompt: buildContextualImagePrompt(message, history),
           mode: requestedImageMode === '3d' || requestedImageMode === 'diagram' ? requestedImageMode : 'image',
           requestKey: requestId,
+          count: requestedImageCount,
         });
-        generatedImage = {
+        generatedImages = batch.results.map(result => ({
           image: `/api/media/${encodeURIComponent(result.asset_id)}?view=1`,
           assetId: result.asset_id,
           platformCreditsCharged: result.platform_credits_charged,
           platformCreditsRemaining: result.platform_credits_remaining,
           creditSource: result.credit_source,
-        };
+        }));
+        const result = batch.results[0];
+        generatedImage = generatedImages[0];
         const billingNotice = result.credit_source === 'owner'
           ? 'No credits were charged (owner access).'
           : result.platform_credits_charged > 0
@@ -979,7 +985,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
             : result.credit_source === 'legacy_feature'
               ? 'Your plan image allowance was used.'
               : 'No credits were charged.';
-        reply = `I generated the image and saved it to your private assets. ${billingNotice}`;
+        reply = `I generated ${batch.completed} of ${batch.requested} requested image${batch.requested === 1 ? '' : 's'} and saved ${batch.completed === 1 ? 'it' : 'them'} to your private assets. ${billingNotice}${batch.errors.length ? ` ${batch.errors.length} additional output${batch.errors.length === 1 ? '' : 's'} could not be generated.` : ''}`;
       } catch (error) {
         reportFailure(error);
         const errorStatusCode = typeof error === 'object' && error !== null && 'statusCode' in error && typeof error.statusCode === 'number'
@@ -1514,7 +1520,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
       const messages = [
         ...persistedHistory,
         { role: "user" as const, content: message, ...(documentAssetIds.length ? { document_asset_ids: documentAssetIds, documents: attachedDocumentCards } : {}), ...(imageAssetIds.length ? { image_asset_ids: imageAssetIds, images: attachedImageCards } : {}) },
-        { role: "assistant" as const, content: reply, ...(createdProjectContext ? { projectContext: createdProjectContext } : {}), ...(integrationCard && !hasPriorIntegrationCard ? { integrationCard } : {}), ...(deploymentResult ? { deploymentResult } : {}), ...(citations.length ? { citations } : {}), ...(generatedImage ? { image: generatedImage.image, assetId: generatedImage.assetId } : {}) },
+        { role: "assistant" as const, content: reply, ...(createdProjectContext ? { projectContext: createdProjectContext } : {}), ...(integrationCard && !hasPriorIntegrationCard ? { integrationCard } : {}), ...(deploymentResult ? { deploymentResult } : {}), ...(citations.length ? { citations } : {}), ...(generatedImage ? { image: generatedImage.image, assetId: generatedImage.assetId } : {}), ...(generatedImages.length ? { generatedImages } : {}) },
       ];
       const chat = {
         title: message.slice(0, 60),
@@ -1577,10 +1583,11 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
       ...(generatedImage ? {
         image: generatedImage.image,
         assetId: generatedImage.assetId,
-        platformCreditsCharged: generatedImage.platformCreditsCharged,
+        platformCreditsCharged: generatedImages.reduce((sum, item) => sum + item.platformCreditsCharged, 0),
         platformCreditsRemaining: generatedImage.platformCreditsRemaining,
         creditSource: generatedImage.creditSource,
       } : {}),
+      ...(generatedImages.length ? { generatedImages } : {}),
     });
   } catch (e) {
     reportFailure(e);
