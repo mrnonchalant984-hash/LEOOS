@@ -75,7 +75,8 @@ test('source persistence queues Cloudflare preview before independent QA and exp
   const prompt = await read('lib/agents/website-builder.ts');
   const saveStart = tools.indexOf("if (reference.kind === 'save_project_files')");
   const persisted = tools.indexOf('const fileEntries = Object.entries(files)', saveStart);
-  const batchPersisted = tools.indexOf('await mergeWorkspaceFiles(userId, sourceId, batch)', persisted);\n  const queued = tools.indexOf('await postAsUser(options.request!, `/api/workspaces/${encodeURIComponent(sourceId)}/preview`, {})', batchPersisted);
+  const batchPersisted = tools.indexOf('await mergeWorkspaceFiles(userId, sourceId, batch)', persisted);
+  const queued = tools.indexOf('await postAsUser(options.request!, `/api/workspaces/${encodeURIComponent(sourceId)}/preview`, {})', batchPersisted);
   assert.ok(saveStart >= 0 && persisted > saveStart && batchPersisted > persisted, 'source must be persisted in verified batches');
   assert.ok(queued > batchPersisted, 'preview must be queued only after all batches are persisted and verified');
   assert.ok(tools.includes('deployment_url as soon as it exists, regardless of separate QA job status'));
