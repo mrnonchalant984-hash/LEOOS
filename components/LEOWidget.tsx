@@ -550,7 +550,10 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         const nextManifest = result.data as { revision: number; files: Array<{ path: string; size: number; kind: string }>; totalBytes: number };
         setWorkManifest(current => !current || Number(nextManifest.revision) > Number(current.revision) ? nextManifest : current);
         if (editingWorkspaceFile && !workspaceFileDirty && !workspaceFileBusy) {
-          const fileResponse = await fetch(`/api/workspaces/${encodeURIComponent(workProject.id)}/source?path=${encodeURIComponent(editingWorkspaceFile)}`, { cache: "no-store" });
+          const fileResponse = await fetch(`/api/workspaces/${encodeURIComponent(workProject.id)}/source?path=${encodeURIComponent(editingWorkspaceFile)}`, {
+            headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+            cache: "no-store",
+          });
           const fileResult = await fileResponse.json().catch(() => ({}));
           if (!cancelled && fileResponse.ok && typeof fileResult.data?.content === "string") {
             setWorkspaceFileContent(fileResult.data.content);
