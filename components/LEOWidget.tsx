@@ -343,6 +343,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
     [workUploading, setWorkUploading] = useState(false),
     [editingWorkspaceFile, setEditingWorkspaceFile] = useState(""),
     [workspaceFileContent, setWorkspaceFileContent] = useState(""),
+    [workspaceFileDirty, setWorkspaceFileDirty] = useState(false),
     [workspaceFileBusy, setWorkspaceFileBusy] = useState(false),
     [workspaceRevisions, setWorkspaceRevisions] = useState<Array<{ revision: number; file_count: number; total_bytes: number; created_at: string | null; current: boolean }>>([]),
     [workspaceHistoryBusy, setWorkspaceHistoryBusy] = useState(false),
@@ -522,6 +523,36 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
     }, 1000);
     return () => { cancelled = true; window.clearInterval(timer); };
   }, [loading, toolActivitySince]);
+
+  // While Bram is building, follow the active project's persisted source revisions.
+  // This makes each saved file appear in Code without replacing unsaved user edits.
+  useEffect(() => {
+    if (!loading || !workProject?.id) return;
+    let cancelled = false;
+    let inFlight = false;
+    const refreshSource = async () => {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const response = await fetch(`/api/workspaces/${encodeURIComponent(workProject.id)}/source`, { cache: "no-store" });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || !result.data || cancelled) return;
+        const nextManifest = result.data as { revision: number; files: Array<{ path: string; size: number; kind: string }>; totalBytes: number };
+        setWorkManifest(current => !current || Number(nextManifest.revision) > Number(current.revision) ? nextManifest : current);
+        if (editingWorkspaceFile && !workspaceFileDirty && !workspaceFileBusy) {
+          const fileResponse = await fetch(`/api/workspaces/${encodeURIComponent(workProject.id)}/source?path=${encodeURIComponent(editingWorkspaceFile)}`, { cache: "no-store" });
+          const fileResult = await fileResponse.json().catch(() => ({}));
+          if (!cancelled && fileResponse.ok && typeof fileResult.data?.content === "string") {
+            setWorkspaceFileContent(fileResult.data.content);
+          }
+        }
+      } catch { /* The final source read-back remains authoritative. */ }
+      finally { inFlight = false; }
+    };
+    void refreshSource();
+    const timer = window.setInterval(() => { void refreshSource(); }, 1200);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, [loading, workProject?.id, editingWorkspaceFile, workspaceFileDirty, workspaceFileBusy]);
 
   useEffect(() => {
     if (loading || !workProject?.id) return;
@@ -1585,6 +1616,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       if (!response.ok) throw new Error(result.error || "This file could not be opened.");
       setEditingWorkspaceFile(path);
       setWorkspaceFileContent(result.data.content || "");
+      setWorkspaceFileDirty(false);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "File could not be opened."); }
     finally { setWorkspaceFileBusy(false); }
   }
@@ -1630,6 +1662,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       const manifestData = await manifestResponse.json();
       if (!manifestResponse.ok) throw new Error(manifestData.error || "File saved, but workspace metadata could not refresh.");
       setWorkManifest(manifestData.data);
+      setWorkspaceFileDirty(false);
       // Keep the active file open after saving so the user can continue inspecting it.
     } catch (cause) { setError(cause instanceof Error ? cause.message : "File could not be saved."); }
     finally { setWorkspaceFileBusy(false); }
@@ -2943,7 +2976,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
                     <p className="min-w-0 truncate font-mono text-[11px] text-zinc-400">{editingWorkspaceFile || "Select a source file"}</p>
                     <button type="button" onClick={() => void saveWorkspaceFile()} disabled={!editingWorkspaceFile || workspaceFileBusy} className="shrink-0 rounded-md bg-[var(--gold)] px-3 py-1.5 text-[11px] font-bold text-black disabled:cursor-not-allowed disabled:opacity-40">{workspaceFileBusy ? "Saving…" : "Save file"}</button>
                   </div>
-                  {editingWorkspaceFile ? <textarea aria-label={`Source code: ${editingWorkspaceFile}`} value={workspaceFileContent} onChange={event => setWorkspaceFileContent(event.target.value)} spellCheck={false} autoCapitalize="off" autoCorrect="off" className="min-h-0 flex-1 resize-none bg-[#090b10] p-4 font-mono text-[12px] leading-6 text-zinc-200 outline-none selection:bg-violet-500/30" /> : <div className="flex flex-1 items-center justify-center p-6 text-center text-xs text-zinc-500">{workspaceFileBusy ? "Opening source file…" : "Choose a file to inspect and edit the actual saved project source."}</div>}
+                  {editingWorkspaceFile ? <textarea aria-label={`Source code: ${editingWorkspaceFile}`} value={workspaceFileContent} onChange={event => { setWorkspaceFileContent(event.target.value); setWorkspaceFileDirty(true); }} spellCheck={false} autoCapitalize="off" autoCorrect="off" className="min-h-0 flex-1 resize-none bg-[#090b10] p-4 font-mono text-[12px] leading-6 text-zinc-200 outline-none selection:bg-violet-500/30" /> : <div className="flex flex-1 items-center justify-center p-6 text-center text-xs text-zinc-500">{workspaceFileBusy ? "Opening source file…" : "Choose a file to inspect and edit the actual saved project source."}</div>}
                   <div className="shrink-0 border-t border-white/10 px-3 py-2 text-[10px] text-zinc-500">Edits save to this project's workspace source. Preview uses the same project.</div>
                 </div>
               </section>}
