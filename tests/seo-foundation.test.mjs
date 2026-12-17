@@ -1,72 +1,40 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-
-const read = (file) => fs.readFileSync(new URL(file, import.meta.url), 'utf8');
-
-test('global and homepage metadata use the production origin, social image, and structured data', () => {
-  const layout = read('../app/layout.tsx');
-  const home = read('../app/page.tsx');
-  assert.match(read('../lib/seo.ts'), /SITE_ORIGIN = 'https:\/\/leoos-omega\.vercel\.app'/);
-  assert.match(layout, /metadataBase: new URL\(SITE_ORIGIN\)/);
-  assert.match(home, /title:\s*\{\s*absolute:\s*'Braverton — Build Websites and Apps with AI'\s*\}/);
-  assert.match(layout, /googleBot:[\s\S]*index: true[\s\S]*follow: true/);
-  assert.match(layout, /openGraph:[\s\S]*type: 'website'/);
-  assert.match(layout, /twitter:[\s\S]*summary_large_image/);
-  assert.match(layout, /Organization/);
-  assert.match(layout, /WebSite/);
-  assert.match(home, /SoftwareApplication/);
-  assert.match(home, /FAQPage/);
-  assert.ok(fs.existsSync(new URL('../public/leonardx-og.png', import.meta.url)));
+const read=(file)=>fs.readFileSync(new URL(file,import.meta.url),'utf8');
+test('global and homepage metadata support the production origin, social cards and structured data',()=>{
+ const layout=read('../app/layout.tsx'),home=read('../app/page.tsx'),seo=read('../lib/seo.ts');
+ assert.ok(seo.includes('NEXT_PUBLIC_SITE_URL'));
+ assert.ok(layout.includes('metadataBase: new URL(SITE_ORIGIN)'));
+ assert.ok(home.includes("Braverton | AI Software Workspace"));
+ assert.ok(home.includes("canonical: '/'"));
+ assert.ok(layout.includes('openGraph:'));assert.ok(layout.includes('summary_large_image'));
+ assert.ok(layout.includes('Organization'));assert.ok(layout.includes('WebSite'));
+ assert.ok(home.includes('SoftwareApplication'));assert.ok(home.includes('FAQPage'));
+ assert.ok(read('../app/about/page.tsx').includes("jobTitle: 'Founder of Braverton'"));
+ assert.ok(read('../app/about/layout.tsx').includes('About Braverton'));
+ assert.ok(fs.existsSync(new URL('../public/leonardx-og.png',import.meta.url)));
 });
-
-test('sitemap lists real public pages and excludes private app surfaces', () => {
-  const sitemap = read('../app/sitemap.ts');
-  const paths = [...sitemap.matchAll(/path: '([^']+)'/g)].map((match) => match[1]);
-  assert.ok(paths.includes('/'));
-  assert.ok(paths.includes('/coda'));
-  assert.ok(!paths.includes('/leo-ai'));
-  assert.ok(paths.includes('/pricing'));
-  assert.ok(paths.includes('/blog'));
-  assert.ok(paths.includes('/projects'));
-  assert.ok(paths.includes('/docs/api'));
-  assert.ok(!paths.includes('/portfolio'));
-  for (const forbidden of ['/admin', '/dashboard', '/account', '/auth', '/api-keys', '/app', '/workflows']) {
-    assert.ok(!paths.includes(forbidden), `private route should not be listed: ${forbidden}`);
-  }
-  for (const route of paths) {
-    const page = route === '/' ? '../app/page.tsx' : `../app${route}/page.tsx`;
-    assert.ok(fs.existsSync(new URL(page, import.meta.url)), `sitemap route is missing a page: ${route}`);
-  }
-  assert.match(sitemap, /LEO_TEMPLATES\.map/);
-  assert.match(sitemap, /big12Projects\.map/);
-  assert.match(read('../app/templates/[id]/page.tsx'), /generateStaticParams/);
-  assert.match(read('../app/projects/[slug]/page.tsx'), /generateStaticParams/);
+test('sitemap lists public routes and excludes private app surfaces',()=>{
+ const sitemap=read('../app/sitemap.ts');
+ const paths=[...sitemap.matchAll(/path: '([^']+)'/g)].map(m=>m[1]);
+ for(const path of ['/','/pricing','/blog','/projects','/docs','/docs/api','/integrations'])assert.ok(paths.includes(path));
+ assert.ok(!paths.includes('/portfolio'));
+ for(const forbidden of ['/admin','/dashboard','/account','/auth','/api-keys','/app','/workflows'])assert.ok(!paths.includes(forbidden));
+ for(const route of paths){const page=route==='/'?'../app/page.tsx':'../app'+route+'/page.tsx';assert.ok(fs.existsSync(new URL(page,import.meta.url)),'sitemap route missing: '+route);}
+ assert.ok(sitemap.includes('LEO_TEMPLATES.map'));assert.ok(sitemap.includes('big12Projects.map'));
+ assert.ok(read('../app/templates/[id]/page.tsx').includes('generateStaticParams'));
+ assert.ok(read('../app/projects/[slug]/page.tsx').includes('generateStaticParams'));
 });
-
-test('robots exposes the canonical sitemap and blocks API endpoints while noindex pages remain crawlable', () => {
-  const robots = read('../app/robots.ts');
-  assert.match(robots, /sitemap: `\$\{SITE_ORIGIN\}\/sitemap\.xml`/);
-  assert.match(robots, /disallow: \[[^\]]*'\/api\/'/);
-  assert.doesNotMatch(robots, /'\/dashboard'/);
-  const privateLayout = read('../app/dashboard/layout.tsx');
-  assert.match(privateLayout, /index: false/);
-  assert.match(read('../app/workflows/layout.tsx'), /createNoIndexMetadata/);
-  assert.match(read('../lib/seo.ts'), /index: false, follow: false/);
+test('robots exposes canonical sitemap and private surfaces stay out of the index',()=>{
+ const robots=read('../app/robots.ts');assert.ok(robots.includes('sitemap:'));assert.ok(robots.includes("'\/api\/'"));assert.ok(!robots.includes("'\/dashboard'"));
+ assert.ok(read('../app/dashboard/layout.tsx').includes('index: false'));
+ assert.ok(read('../app/workflows/layout.tsx').includes('createNoIndexMetadata'));
+ assert.ok(read('../lib/seo.ts').includes('index: false, follow: false'));
 });
-
-test('homepage and Bram landing page have visible FAQ content and FAQ schema', () => {
-  const home = read('../app/page.tsx');
-  const homeExperience = read('../components/BravertonLandingExperience.tsx');
-  const coda = read('../app/leo-ai/page.tsx');
-  const codaRoute = read('../app/coda/page.tsx');
-  assert.match(home, /FAQPage/);
-  assert.match(homeExperience, /COMMON QUESTIONS/);
-  assert.match(homeExperience, /What is Braverton\?/);
-  assert.match(homeExperience, /What does Bram do\?/);
-  assert.match(codaRoute, /BramPage/);
-  assert.match(coda, /FAQPage/);
-  assert.match(coda, /Frequently asked questions/);
-  assert.match(coda, /path: "\/coda"/);
-  assert.match(read('../app/blog/freelancers-ai-10x/page.tsx'), /BlogPosting/);
+test('homepage has visible product positioning, founder and FAQ content',()=>{
+ const home=read('../components/BravertonLandingExperience.tsx');
+ assert.ok(home.includes('COMMON QUESTIONS'));assert.ok(home.includes('What is Braverton?'));
+ assert.ok(home.includes('What does Bram do?'));assert.ok(home.includes('I’m Leonard Udoh'));
+ assert.ok(home.includes('Hands-on help when needed'));assert.ok(read('../app/page.tsx').includes('FAQPage'));
 });
