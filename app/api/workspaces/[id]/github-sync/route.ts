@@ -33,6 +33,7 @@ async function connectionToken(userId: string) {
     const installationId = getBoundGitHubAppInstallationId(config, data.metadata);
     const accountLogin = config.account_login;
     const accountType = config.account_type === 'Organization' ? 'Organization' : 'User';
+    if (!/^[A-Za-z0-9_.-]{1,100}$/.test(accountLogin)) throw new Error('The saved GitHub App account identity is incomplete. Reconnect GitHub.');
     return await getGitHubAppInstallationTokenForId(installationId, { login: accountLogin, type: accountType });
   }
   if (!config.token) throw new Error('The GitHub connection does not contain a usable credential. Reconnect GitHub.');
