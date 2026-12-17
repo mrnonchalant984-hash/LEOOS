@@ -221,3 +221,15 @@ test('Cloudflare preview worker deploys the generated React entry as static asse
   assert.match(previewRoute, /createInstantReactPreviewFiles\(previewSource\)/);
   assert.match(previewRoute, /!instantReactFiles && Object\.keys\(scaffold\.addedFiles\)\.length/);
 });
+
+
+test('instant preview recognizes the alternate Next.js and React page entry locations', () => {
+  for (const entry of ['src/app/page.tsx', 'page.tsx', 'App.tsx']) {
+    const preview = createInstantReactPreviewFiles({
+      [entry]: 'export default function Page(){return <main>Ready</main>}',
+    });
+    assert.ok(preview, entry);
+    assert.equal(JSON.parse(preview['braverton-preview-runtime.json']).entry, entry);
+  }
+  assert.match(previewRoute, /candidateRoot}\/\$\{file\}/);
+});

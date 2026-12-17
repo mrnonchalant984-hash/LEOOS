@@ -30,7 +30,7 @@ async function resolvePreviewSource(userId: string, projectId: string, fallback:
       const name = String(entry.name || '');
       return name === `${candidateRoot}/package.json` || name === `${candidateRoot}/index.html`
         || name === `${candidateRoot}/app/page.tsx` || name === `${candidateRoot}/src/app/page.tsx`
-        || name === `${candidateRoot}/page.tsx` || name === `${candidateRoot}/App.tsx`
+        || ['page.tsx','page.jsx','page.js','App.tsx','App.jsx','App.js'].some(file => name === `${candidateRoot}/${file}`)
         || name === `${candidateRoot}/pages/index.tsx` || name === `${candidateRoot}/src/pages/index.tsx`;
     });
     const wrapper = hasProjectRoot && projectEntries.every(entry => String(entry.name || '').startsWith(candidateRoot + '/')) ? candidateRoot : '';

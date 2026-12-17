@@ -85,7 +85,8 @@ export function createInstantReactPreviewFiles(value: unknown): Record<string, s
   const layoutPath = ['app/layout.tsx','app/layout.jsx','app/layout.js','src/app/layout.tsx','src/app/layout.jsx','src/app/layout.js'].find(path => typeof files[path] === 'string');
   if (layoutPath && /<\w*(?:Provider|Context|Theme)\b/.test(files[layoutPath])) return null;
   const allSource = Object.values(files).join('\n');
-  if (SERVER_ONLY_IMPORT.test(allSource) || ASYNC_PAGE.test(files[entry]) || CSS_MODULE_IMPORT.test(allSource)) return null;
+  if (SERVER_ONLY_IMPORT.test(allSource) || ASYNC_PAGE.test(files[entry]) || CSS_MODULE_IMPORT.test(allSource)
+    || /\\bprocess\\.env\\b|\\basync\\b|['\"]use server['\"]/.test(allSource)) return null;
   let packageJson: Record<string, unknown> = {};
   try {
     const parsed = JSON.parse(typeof value['package.json'] === 'string' ? value['package.json'] as string : '{}');
