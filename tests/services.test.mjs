@@ -24,7 +24,7 @@ test('public navigation and legacy portfolio URL direct visitors to services', a
   const config = await read('next.config.js');
   const sitemap = await read('app/sitemap.ts');
   assert.match(header, /\['Services',\s*'\/services'\]/);
-  assert.match(footer, /href="\\/services">Hands-on services/);
+  assert.match(footer, /href="\/services">Hands-on services/);
   assert.match(sidebar, /\['Services','\/services',Sparkles\]/);
   assert.match(config, /source: '\/portfolio', destination: '\/services', permanent: true/);
   assert.match(sitemap, /path: '\/services'/);
