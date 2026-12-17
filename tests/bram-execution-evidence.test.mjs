@@ -23,7 +23,7 @@ test('Bram cannot complete source-writing tasks without verified file persistenc
 });
 
 test('save_project_files reads each persisted file back before returning success', () => {
-  assert.ok(tools.includes('const saved = await mergeWorkspaceFiles(userId, sourceId, files)'));
+  assert.ok(tools.includes('await mergeWorkspaceFiles(userId, sourceId, batch)'));
   assert.ok(workspace.includes('export async function mergeWorkspaceFiles'));
   assert.ok(workspace.includes('const readBack = await readWorkspaceTextFile(userId, projectId, path)'));
   assert.ok(workspace.includes('readBack.content !== expectedContent'));
