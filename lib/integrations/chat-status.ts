@@ -70,7 +70,9 @@ export async function getChatIntegrationStatus(userId: string, requestedProjectI
     try {
       const config = openConnectionConfig(String(github.credential_ciphertext));
       const installationId = getBoundGitHubAppInstallationId(config, githubMeta);
-      await getGitHubAppInstallationTokenForId(installationId);
+      const accountLogin = typeof githubMeta.account_login === 'string' ? githubMeta.account_login : '';
+      const accountType = githubMeta.account_type === 'Organization' ? 'Organization' : 'User';
+      await getGitHubAppInstallationTokenForId(installationId, { login: accountLogin, type: accountType });
       githubConnected = true;
     } catch { githubConnected = false; }
   }
