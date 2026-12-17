@@ -539,7 +539,12 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       if (inFlight) return;
       inFlight = true;
       try {
-        const response = await fetch(`/api/workspaces/${encodeURIComponent(workProject.id)}/source`, { cache: "no-store" });
+        const accessToken = await token();
+        if (cancelled) return;
+        const response = await fetch(`/api/workspaces/${encodeURIComponent(workProject.id)}/source`, {
+          headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+          cache: "no-store",
+        });
         const result = await response.json().catch(() => ({}));
         if (!response.ok || !result.data || cancelled) return;
         const nextManifest = result.data as { revision: number; files: Array<{ path: string; size: number; kind: string }>; totalBytes: number };
