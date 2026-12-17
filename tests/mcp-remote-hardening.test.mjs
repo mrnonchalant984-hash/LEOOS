@@ -71,6 +71,6 @@ test('integrations page publishes the canonical Streamable HTTP MCP endpoint pat
   const page = read('app/integrations/page.tsx');
   const route = read('app/mcp/route.ts');
   assert.match(page, /MCP_PUBLIC_URL \|\| origin/);
-  assert.match(page, /mcpOrigin\.endsWith\('\/mcp'\) \? mcpOrigin : `\$\{mcpOrigin\}\/mcp`/);
+  assert.match(page, /const mcpUrl = `\$\{mcpOrigin\}\/mcp`/);
   assert.match(route, /export async function POST\(request: NextRequest\)/);
 });
