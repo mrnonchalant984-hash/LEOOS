@@ -24,7 +24,7 @@ test('public navigation and legacy portfolio URL direct visitors to services', a
   const config = await read('next.config.js');
   const sitemap = await read('app/sitemap.ts');
   assert.match(header, /\['Services',\s*'\/services'\]/);
-  assert.match(footer, /href="\/services">Services/);
+  assert.match(footer, /href="\\/services">Hands-on services/);
   assert.match(sidebar, /\['Services','\/services',Sparkles\]/);
   assert.match(config, /source: '\/portfolio', destination: '\/services', permanent: true/);
   assert.match(sitemap, /path: '\/services'/);
@@ -33,7 +33,8 @@ test('public navigation and legacy portfolio URL direct visitors to services', a
 
 test('about page describes the service business rather than a personal portfolio', async () => {
   const about = await read('app/about/page.tsx');
-  assert.match(about, /Digital services built around what your business needs/);
-  assert.match(about, /Explore services/);
+  assert.match(about, /Braverton is an AI-assisted software workspace/);
+  assert.match(about, /The platform is the main product/);
+  assert.match(about, /Start building with Bram/);
   assert.doesNotMatch(about, /My portfolio|View portfolio|developer portfolio/i);
 });
