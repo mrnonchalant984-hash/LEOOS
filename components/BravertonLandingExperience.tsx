@@ -76,7 +76,7 @@ const FRAMEWORK_DESCRIPTIONS: Record<string, string> = {
 
 function frameworkBadge(mode: string) {
   if (mode === "instant_static_preview") return "Instant preview";
-  if (mode === "hosted_node_build_check") return "Build and test checks";
+  if (mode === "hosted_node_build_check") return "Build and test checks included";
   if (mode === "vercel_deployment") return "Vercel deployment";
   if (mode === "expo_native_build") return "Native workflow";
   return "Language build & tests";
