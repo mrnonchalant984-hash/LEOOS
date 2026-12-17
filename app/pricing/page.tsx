@@ -256,7 +256,7 @@ export default function Pricing() {
                   {period === "monthly" ? "for 1 month" : `total for ${periodMonths[period]} months`}
                 </p>
                 <p className="mt-1 text-xs text-zinc-500">{displayedPeriod}</p>
-                {period !== "monthly" && <p className="mt-2 text-xs font-medium text-emerald-200">Total {formatNairaKobo(amount)} · Save {formatNairaKobo(savings)} compared with monthly payments.</p>}
+                {period !== "monthly" && <p className="mt-2 text-xs font-medium text-emerald-200">Pay {formatNairaKobo(amount)} instead of {formatNairaKobo(expectedTotal)} · save {formatNairaKobo(savings)}.</p>}
               </div>
 
               <div className="mt-5 grid grid-cols-4 gap-2 border-y border-white/10 py-4 text-center">
@@ -285,10 +285,7 @@ export default function Pricing() {
                     <span>{featureLabels[feature] || feature}</span>
                   </li>
                 ))}
-                <li className="flex items-start gap-2.5 border-t border-white/10 pt-3 text-zinc-400">
-                  <Check aria-hidden="true" size={16} className="mt-0.5 shrink-0 text-zinc-500" />
-                  <span></span>
-                </li>
+                
               </ul>
 
               <button
