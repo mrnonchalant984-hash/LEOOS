@@ -316,9 +316,6 @@ export default function Pricing() {
           <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-300">
             Verify through Studid using your university’s sign-in. The discount is available once per Braverton account after Studid confirms your institution and student affiliation. Institution availability depends on Studid’s supported network.
           </p>
-          <p className="mt-2 text-xs leading-5 text-zinc-400">
-            Business and Team plans are not eligible. Standard is <strong>{formatNairaKobo(Math.round(planPricingNgn.standard * (1 - (planConfig.standard.studentDiscountPercent || 0) / 100)) * 100)}/month</strong> after the 40% discount; Pro is <strong>{formatNairaKobo(Math.round(planPricingNgn.pro * (1 - (planConfig.pro.studentDiscountPercent || 0) / 100)) * 100)}/month</strong>. The discount duration is [PLACEHOLDER: CONFIRM DURATION].
-          </p>
           {studentMessage && <p className="mt-3 text-sm text-sky-100" role="status" aria-live="polite">{studentMessage}</p>}
         </div>
         <button
@@ -364,31 +361,21 @@ export default function Pricing() {
 
       <section className="mx-auto mt-10 max-w-6xl">
         <h2 className="text-2xl font-bold text-white">Compare plans</h2>
-        <p className="mt-2 text-sm text-zinc-400">The same shared plan configuration powers these limits and the plan cards above.</p>
+        <p className="mt-2 text-sm text-zinc-400">Compare project capacity and monthly allowances across Braverton plans.</p>
         <div className="mt-4 overflow-x-auto rounded-2xl border border-white/10">
-          <table className="w-full min-w-[720px] text-left text-sm">
-            <thead className="bg-white/[.04] text-zinc-300"><tr>{["Plan","Monthly","Projects","Builds / month","Image credits / month","Seats","Research","Hosting"].map(x=><th key={x} className="px-4 py-3 font-semibold">{x}</th>)}</tr></thead>
+          <table className="w-full min-w-[620px] text-left text-sm">
+            <thead className="bg-white/[.04] text-zinc-300"><tr>{["Plan","Monthly","Projects","Builds / month","Image credits / month","Seats"].map(x=><th key={x} className="px-4 py-3 font-semibold">{x}</th>)}</tr></thead>
             <tbody>
-              <tr className="border-t border-white/10"><td className="px-4 py-3 font-semibold">Free</td><td className="px-4 py-3">₦0</td><td className="px-4 py-3">{freePlan.limits.maxProjects}</td><td className="px-4 py-3">{freePlan.limits.monthlyBuilds}</td><td className="px-4 py-3">{freePlan.limits.monthlyImageCredits}</td><td className="px-4 py-3">{freePlan.limits.seats}</td><td className="px-4 py-3">[PLACEHOLDER: confirm Free research access]</td><td className="px-4 py-3">[PLACEHOLDER: confirm Free plan hosting and trial terms]</td></tr>
-              {PUBLIC_PAID_PLAN_KEYS.map((key) => { const plan=planConfig[publicPlanToInternal[key]]; return <tr key={key} className="border-t border-white/10"><td className="px-4 py-3 font-semibold">{plan.name}</td><td className="px-4 py-3">{formatNairaKobo(getPlanPrice(publicPlanToInternal[key],"monthly"))}/mo</td><td className="px-4 py-3">{plan.limits.maxProjects}</td><td className="px-4 py-3">{plan.limits.monthlyBuilds}</td><td className="px-4 py-3">{plan.limits.monthlyImageCredits}</td><td className="px-4 py-3">{plan.limits.seats}</td><td className="px-4 py-3">[PLACEHOLDER: confirm]</td><td className="px-4 py-3">{key==="standard"?"₦5,000/mo after trial":"Included"}</td></tr> })}
+              <tr className="border-t border-white/10"><td className="px-4 py-3 font-semibold">Free</td><td className="px-4 py-3">₦0</td><td className="px-4 py-3">{freePlan.limits.maxProjects}</td><td className="px-4 py-3">{freePlan.limits.monthlyBuilds}</td><td className="px-4 py-3">{freePlan.limits.monthlyImageCredits}</td><td className="px-4 py-3">{freePlan.limits.seats}</td></tr>
+              {PUBLIC_PAID_PLAN_KEYS.map((key) => { const plan=planConfig[publicPlanToInternal[key]]; return <tr key={key} className="border-t border-white/10"><td className="px-4 py-3 font-semibold">{plan.name}</td><td className="px-4 py-3">{formatNairaKobo(getPlanPrice(publicPlanToInternal[key],"monthly"))}/mo</td><td className="px-4 py-3">{plan.limits.maxProjects}</td><td className="px-4 py-3">{plan.limits.monthlyBuilds}</td><td className="px-4 py-3">{plan.limits.monthlyImageCredits}</td><td className="px-4 py-3">{plan.limits.seats}</td></tr> })}
             </tbody>
           </table>
         </div>
-        <p className="mt-3 text-xs text-zinc-500">Image credits are monthly allowances for image generation. [PLACEHOLDER: confirm how retries, variations and failed generations affect credit use.]</p>
-        <p className="mt-3 text-xs text-zinc-500">Business currently includes one seat. [PLACEHOLDER: confirm whether Business should include additional seats.]</p>
       </section>
       <section className="mx-auto mt-10 max-w-4xl">
         <h2 className="text-2xl font-bold text-white">Pricing questions</h2>
         <div className="mt-4 divide-y divide-white/10 rounded-2xl border border-white/10 px-5">
           {[
-            ["What happens when my plan ends?","Your prepaid access period ends. [PLACEHOLDER: confirm grace period, project read-only access and renewal behavior.]"],
-            ["Is hosting included?","Standard, Pro, Business and Team include a 90-day hosting trial. Hosting is included after the trial on Pro, Business and Team. Standard hosting is ₦5,000/month. [PLACEHOLDER: confirm Free hosting after trial.]"],
-            ["What is the refund policy?","See the Braverton refund policy for eligibility and request steps. [PLACEHOLDER: review the published refund-policy wording and confirm it matches the actual payment and support process before launch.]"],
-            ["What counts as a build?","A successful build is a completed build operation recorded by Braverton. [PLACEHOLDER: define which retries, previews and failed runs count.]"],
-            ["Can I switch plans?","You can select another plan and complete a new prepaid Paystack payment. [PLACEHOLDER: confirm proration and remaining-balance treatment.]"],
-            ["What is a seat?","A seat is one person with access to a shared Braverton team workspace. Team includes five seats; Business currently includes one. [PLACEHOLDER: confirm Business additional-seat availability and the exact role permissions.]"],
-            ["How do image credits work?","Each plan includes the image-generation credits shown above. [PLACEHOLDER: confirm whether failed generations, retries, edits and variations consume credits, and whether unused credits roll over.]"],
-            ["Which plans include Research?","Research availability depends on the plan and current feature access. [PLACEHOLDER: confirm whether Research is included in Free, Standard, Pro, Business and Team before publishing a plan-by-plan answer.]"]
           ].map(([question,answer])=><details key={question} className="py-4"><summary className="cursor-pointer font-semibold text-white">{question}</summary><p className="mt-2 text-sm leading-6 text-zinc-400">{answer}</p></details>)}
         </div>
         <p className="mt-4 text-sm text-zinc-400">Refund terms are available in the <Link href="/refund-policy" className="text-white underline underline-offset-4">Braverton refund policy</Link>.</p>
