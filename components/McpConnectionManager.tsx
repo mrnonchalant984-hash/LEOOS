@@ -39,7 +39,7 @@ function mcpErrorMessage(cause: unknown, fallback: string, showTechnicalDetails:
   if (showTechnicalDetails || !/(MCP_CREDENTIAL|migration|environment|configured|configuration|credential encryption|database|secret key)/i.test(message)) return message;
   if (/migration|database/i.test(message)) return 'Secure connection settings are temporarily unavailable while a Braverton update is completed. No connection was created; try again later.';
   if (/secret key|credential/i.test(message)) return 'This connection is not available yet. Your credentials were not saved; try again later or contact support.';
-  return 'This connection needs additional Braverton setup before it can be used. No connection was created; contact support for help.';
+  return 'This connection is not available yet. No connection was created; try again later or contact support.';
 }
 
 export function McpConnectionManager({ configuredBravertonMcpUrl, showTechnicalDetails = false }: { configuredBravertonMcpUrl?: string; showTechnicalDetails?: boolean }) {
