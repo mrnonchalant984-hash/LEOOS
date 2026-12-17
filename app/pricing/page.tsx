@@ -11,7 +11,6 @@ import {
   getPlanPrice,
   freePlan,
   planConfig,
-  planPricingNgn,
   PUBLIC_PAID_PLAN_KEYS,
   publicPlanToInternal,
   type BillingPeriod,
@@ -373,12 +372,7 @@ export default function Pricing() {
         </div>
       </section>
       <section className="mx-auto mt-10 max-w-4xl">
-        <h2 className="text-2xl font-bold text-white">Pricing questions</h2>
-        <div className="mt-4 divide-y divide-white/10 rounded-2xl border border-white/10 px-5">
-          {[
-          ].map(([question,answer])=><details key={question} className="py-4"><summary className="cursor-pointer font-semibold text-white">{question}</summary><p className="mt-2 text-sm leading-6 text-zinc-400">{answer}</p></details>)}
-        </div>
-        <p className="mt-4 text-sm text-zinc-400">Refund terms are available in the <Link href="/refund-policy" className="text-white underline underline-offset-4">Braverton refund policy</Link>.</p>
+        <p className="text-sm text-zinc-400">Refund terms are available in the <Link href="/refund-policy" className="text-white underline underline-offset-4">Braverton refund policy</Link>.</p>
       </section>
       <p className="mx-auto mt-5 max-w-6xl text-xs leading-5 text-zinc-500">
         Save 5% when you pay quarterly and get 2 months free when you pay yearly. These are prepaid, time-limited plan purchases—not automatic recurring Paystack subscriptions. Prepaid in naira, with no automatic charges. You can choose another period and pay again when you want to extend access. Plan access unlocks only after Paystack confirms payment. Eligible projects include a 90-day hosting trial. After the trial, hosting is included with Pro, Business and Team; Standard hosting is ₦5,000 per month.
