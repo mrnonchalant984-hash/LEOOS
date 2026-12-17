@@ -85,6 +85,6 @@ export function CustomerConnectionsManager({ showTechnicalDetails = false }: { s
    </div>
   </div>
   {notice&&<p role="status" className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3 text-sm text-emerald-300">{notice}</p>}{error&&<p role="alert" className="rounded-xl border border-red-500/20 bg-red-500/5 p-3 text-sm text-red-300">{error}</p>}
-  <p className="text-xs text-zinc-600"><ExternalLink size={12} className="mr-1 inline"/>Disconnecting removes Braverton&apos;s stored credential; revoke the token at its provider to invalidate it everywhere.</p>
+  <p className="text-xs text-zinc-600"><ExternalLink size={12} className="mr-1 inline"/>Disconnecting removes Braverton’s stored credential. Revoke the token at its provider to invalidate it everywhere.</p>
  </section>;
 }
