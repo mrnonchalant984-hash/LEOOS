@@ -13,7 +13,7 @@ test('homepage uses the colorful, motion-led Braverton landing experience', asyn
   assert.match(experience, /from-cyan-200 via-blue-300 to-fuchsia-300/);
   assert.match(experience, /One idea\./);
   assert.match(experience, /Every step connected/);
-  assert.match(experience, /Illustrative interface/);
+  assert.doesNotMatch(experience, /Illustrative interface/);\n  assert.match(experience, /Product interface preview/);
   assert.match(experience, /Your AI building partner/);
   assert.match(experience, /Browser checks with Bram/);
   assert.match(experience, /Browser checks are limited to public pages/);
