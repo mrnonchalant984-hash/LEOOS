@@ -165,7 +165,7 @@ export default function Pricing() {
           Build at your pace.
         </h1>
         <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-zinc-300 sm:text-lg">
-          Choose the project capacity and tools that fit your work. Each plan is prepaid for the selected period and does not automatically renew.
+          Every plan includes Bram’s core capabilities. Choose the project capacity and monthly allowances that fit your work. Plans are prepaid for the selected period and do not automatically renew.
         </p>
         <p className="mx-auto mt-4 max-w-2xl text-sm leading-6 text-zinc-400">
           Every plan includes Bram&apos;s core capabilities. Each plan lists its own additional tools and monthly usage limits below; availability depends on the selected plan.
@@ -244,7 +244,7 @@ export default function Pricing() {
               <p className="mt-2 text-xs leading-5 text-zinc-500">
                 {publicKey === "standard"
                   ? "₦12,500/month + ₦5,000/month hosting after the 90-day trial."
-                  : "After the 90-day trial, hosting is included with this plan."}
+                  : "Hosting is included with this plan."}
               </p>
 
               <div className="mt-6">
@@ -254,7 +254,7 @@ export default function Pricing() {
                 <p className="mt-2 text-sm text-zinc-400">
                   {period === "monthly" ? "for 1 month" : `total for ${periodMonths[period]} months`}
                 </p>
-                <p className="mt-1 text-xs text-zinc-500">{displayedPeriod}</p>
+                <p className="mt-1 text-xs text-zinc-500">{displayedPeriod}</p>\n                {savings > 0 && <p className="mt-2 text-xs text-emerald-200">Pay {formatNairaKobo(amount)} instead of {formatNairaKobo(expectedTotal)} · save {formatNairaKobo(savings)}</p>}
                 {period !== "monthly" && <p className="mt-2 text-xs font-medium text-emerald-200">Total {formatNairaKobo(amount)} · Save {formatNairaKobo(savings)} compared with monthly payments.</p>}
               </div>
 
@@ -321,7 +321,7 @@ export default function Pricing() {
             Verify through Studid using your university’s sign-in. The discount is available once per Braverton account after Studid confirms your institution and student affiliation. Institution availability depends on Studid’s supported network.
           </p>
           <p className="mt-2 text-xs leading-5 text-zinc-400">
-            No email-domain or manual-document fallback. Business and Team plans are not eligible. Standard is ₦7,500/month after the 40% discount; Pro is ₦14,940/month. The discount duration is [PLACEHOLDER: CONFIRM DURATION].
+            Standard is ₦7,500/month and Pro is ₦14,940/month after the 40% discount. Discount duration: [PLACEHOLDER: confirm duration]. Business and Team plans are not eligible. Standard is ₦7,500/month after the 40% discount; Pro is ₦14,940/month. The discount duration is [PLACEHOLDER: CONFIRM DURATION].
           </p>
           {studentMessage && <p className="mt-3 text-sm text-sky-100" role="status" aria-live="polite">{studentMessage}</p>}
         </div>
