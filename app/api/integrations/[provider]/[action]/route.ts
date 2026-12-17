@@ -40,8 +40,10 @@ async function getConnection(userId: string, provider: CustomerProvider, connect
   let config = openConnectionConfig(data.credential_ciphertext);
   if (provider === 'github' && config.auth_method === 'github_app') {
     const installationId = getBoundGitHubAppInstallationId(config, data.metadata);
-    const accountLogin = config.account_login;
-    const accountType = config.account_type === 'Organization' ? 'Organization' : 'User';
+    const metadata = data.metadata && typeof data.metadata === 'object' ? data.metadata as Record<string, unknown> : {};
+    const accountLogin = typeof config.account_login === 'string' ? config.account_login : typeof metadata.account_login === 'string' ? metadata.account_login : '';
+    const accountType = config.account_type === 'Organization' || metadata.account_type === 'Organization' ? 'Organization' : 'User';
+    if (!/^[A-Za-z0-9_.-]{1,100}$/.test(accountLogin)) throw new Error('The saved GitHub App account identity is incomplete. Reconnect GitHub.');
     // Require callback-created, server-written ownership proof and verify the live installation owner before token minting.
     config = { ...config, token: await getGitHubAppInstallationTokenForId(installationId, { login: accountLogin, type: accountType }) };
   }
