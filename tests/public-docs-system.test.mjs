@@ -10,7 +10,7 @@ test('public documentation has article routes, a search layout, a contents list 
  assert.match(layout,/Search docs/);assert.match(layout,/On this page/);assert.match(layout,/Previous/);assert.match(layout,/Next/);
  assert.match(route,/generateMetadata/);assert.match(route,/generateStaticParams/);
  assert.match(sitemap,/security-and-permissions/);assert.match(sitemap,/integrations-and-mcp/);
- assert.match(config,/source: '\/documentation',);assert.match(config,/source: '\/integration'/);
+ assert.ok(config.includes("source: '/documentation'"));assert.ok(config.includes("source: '/integration'"));
  assert.match(notFound,/Documentation/);assert.match(notFound,/Pricing/);
 });
 test('customer docs explain preview versus deployment and do not claim preview is production',async()=>{
