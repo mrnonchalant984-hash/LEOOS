@@ -18,10 +18,11 @@ test('global and homepage metadata support the production origin, social cards a
 test('sitemap lists public routes and excludes private app surfaces',()=>{
  const sitemap=read('../app/sitemap.ts');
  const paths=[...sitemap.matchAll(/path: '([^']+)'/g)].map(m=>m[1]);
- for(const path of ['/','/pricing','/blog','/projects','/docs','/docs/api','/integrations'])assert.ok(paths.includes(path));
+ for(const path of ['/','/pricing','/blog','/projects','/docs','/integrations'])assert.ok(paths.includes(path));
  assert.ok(!paths.includes('/portfolio'));
  for(const forbidden of ['/admin','/dashboard','/account','/auth','/api-keys','/app','/workflows'])assert.ok(!paths.includes(forbidden));
  for(const route of paths){const page=route==='/'?'../app/page.tsx':'../app'+route+'/page.tsx';assert.ok(fs.existsSync(new URL(page,import.meta.url)),'sitemap route missing: '+route);}
+ assert.ok(sitemap.includes('getting-started'));assert.ok(sitemap.includes('security-and-permissions'));
  assert.ok(sitemap.includes('LEO_TEMPLATES.map'));assert.ok(sitemap.includes('big12Projects.map'));
  assert.ok(read('../app/templates/[id]/page.tsx').includes('generateStaticParams'));
  assert.ok(read('../app/projects/[slug]/page.tsx').includes('generateStaticParams'));
