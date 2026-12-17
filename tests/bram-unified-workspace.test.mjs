@@ -36,6 +36,16 @@ test('voice turns remain linked to their transcript, response, and audio playbac
   assert.match(widget, /updateVoiceMessage\(\{ voicePlaybackState: "ended"/);
 });
 
+test('multi-image prompts persist separate outputs and render every returned asset', () => {
+  const imageService = readFileSync(new URL('../lib/generation/images.ts', import.meta.url), 'utf8');
+  const chatRoute = readFileSync(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
+  assert.match(imageService, /generateMultipleAndPersistImages/);
+  assert.match(imageService, /Math\.min\(4, options\.count\)/);
+  assert.match(imageService, /requestKey: `\$\{requestKey\}:\$\{index \+ 1\}`/);
+  assert.match(chatRoute, /generatedImages = batch\.results\.map/);
+  assert.match(widget, /m\.generatedImages\?\.map/);
+});
+
 test('the former standalone Studio route redirects into Bram Main Chat', () => {
   assert.match(studio, /redirect\('\/app\?intent=media'\)/);
   assert.doesNotMatch(studio, /StudioWorkspace|<Studio/i);
