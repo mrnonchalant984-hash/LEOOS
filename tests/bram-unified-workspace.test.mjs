@@ -63,3 +63,12 @@ test('Bram model picker exposes live provider health without treating configured
   assert.match(widget, /item\.health_status === "unavailable" \? "provider issue"/);
   assert.match(widget, /: "not tested"/);
 });
+
+test('large project source saves publish successive verified workspace revisions', () => {
+  const orchestrator = readFileSync(new URL('../lib/ai/tool-orchestrator.ts', import.meta.url), 'utf8');
+  assert.match(orchestrator, /for \(let offset = 0; offset < fileEntries\.length; offset \+= 8\)/);
+  assert.match(orchestrator, /await mergeWorkspaceFiles\(userId, sourceId, batch\)/);
+  assert.match(orchestrator, /batchSaved\.readback_verified !== true/);
+  assert.match(orchestrator, /preview = await postAsUser/);
+  assert.match(orchestrator, /Persist bounded file batches so the Code workspace can observe successive/);
+});
