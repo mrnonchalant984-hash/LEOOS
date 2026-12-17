@@ -12,6 +12,7 @@ export const HOSTING_RENEWAL_PRICE_KOBO = HOSTING_RENEWAL_PRICE_NGN * 100;
 export type PlanDefinition = {
   key: PlanKey;
   monthlyPriceNgn?: number;
+  studentDiscountPercent?: number;
   name: string;
   description: string;
   features: string[];
@@ -21,12 +22,12 @@ export type PlanDefinition = {
 
 export const planConfig: Record<PaidPlanKey, PlanDefinition> = {
   standard: {
-    key: 'standard', monthlyPriceNgn: 12_500, name: 'STANDARD', description: 'For individuals building websites, web apps and SaaS products.',
+    key: 'standard', monthlyPriceNgn: 12_500, studentDiscountPercent: 40, name: 'STANDARD', description: 'For individuals building websites, web apps and SaaS products.',
     features: ['chat', 'file-review', 'image-generation', 'code-review', 'website-builder', 'web-app-builder', 'saas-builder'],
     projectTypes: ['website', 'web_app', 'saas'], limits: { maxProjects: 3, monthlyBuilds: 10, monthlyImageCredits: 30, monthlyMessages: 500, dailyMessages: 100, seats: 1 },
   },
   pro: {
-    key: 'pro', monthlyPriceNgn: 24_900, name: 'PRO', description: 'Advanced web product development with higher project and build capacity.',
+    key: 'pro', monthlyPriceNgn: 24_900, studentDiscountPercent: 40, name: 'PRO', description: 'Advanced web product development with higher project and build capacity.',
     features: ['chat', 'file-review', 'image-generation', 'code-review', 'agent-access', 'video-generation', 'website-builder', 'web-app-builder', 'saas-builder', 'voice'],
     projectTypes: ['website', 'web_app', 'saas'], limits: { maxProjects: 10, monthlyBuilds: 30, monthlyImageCredits: 100, monthlyMessages: 1_500, dailyMessages: 200, seats: 1 },
   },
