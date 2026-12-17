@@ -1556,8 +1556,16 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       setError(cause instanceof Error ? cause.message : 'The uploaded image could not be removed.');
     }
   }
+  async function uploadChatImages(files: File[]) {
+    const availableSlots = Math.max(0, 7 - pendingImages.length);
+    const imageFiles = files.filter(file => file.type.startsWith('image/'));
+    if (imageFiles.length > availableSlots) setError('A Bram message can include up to seven images. Extra images were not added.');
+    for (const file of imageFiles.slice(0, availableSlots)) {
+      await uploadChatImage(file);
+    }
+  }
   async function uploadChatImage(file: File, replaceAssetId?: string) {
-    if (!replaceAssetId && pendingImages.length >= 3) { setError('Attach up to three images to one message.'); return; }
+    if (!replaceAssetId && pendingImages.length >= 7) { setError('Attach up to seven images to one message.'); return; }
     if (file.size < 1 || file.size > 4 * 1024 * 1024) { setReplacingImageId(null); setError('Choose an image no larger than 4 MB.'); return; }
     if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) { setReplacingImageId(null); setError('Use a PNG, JPEG, or WebP image.'); return; }
     setUploadingDocument(true);
@@ -1572,7 +1580,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       const image = data.image as ChatImage;
       setPendingImages(current => replaceAssetId
         ? current.map(item => item.assetId === replaceAssetId ? image : item)
-        : current.length < 3 ? [...current, image] : current);
+        : current.length < 7 ? [...current, image] : current);
       setReplacingImageId(null);
       setMenu(false);
       if (replaceAssetId) {
@@ -2295,10 +2303,11 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         ref={photoRef}
         type="file"
         accept="image/*"
+        multiple
         className="hidden"
         onChange={(e) => {
-          const f = e.target.files?.[0];
-          if (f) replacingImageId ? void uploadChatImage(f, replacingImageId) : void reviewFile(f);
+          const files = Array.from(e.target.files || []);
+          if (files.length) replacingImageId ? void uploadChatImage(files[0], replacingImageId) : void uploadChatImages(files);
           else setReplacingImageId(null);
           e.currentTarget.value = "";
         }}
@@ -2327,7 +2336,8 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           if (files.length) {
             if (replacingImageId && files[0]) void uploadChatImage(files[0], replacingImageId);
             else if (workspaceMode === "work") void uploadWorkFiles(files.slice(0, 20));
-            else if (files[0]) void reviewFile(files[0]);
+            else if (files.every(file => file.type.startsWith('image/'))) void uploadChatImages(files);
+            else void (async () => { for (const file of files) await reviewFile(file); })();
           } else setReplacingImageId(null);
           e.currentTarget.value = "";
         }}
