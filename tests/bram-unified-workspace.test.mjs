@@ -72,3 +72,13 @@ test('large project source saves publish successive verified workspace revisions
   assert.match(orchestrator, /preview = await postAsUser/);
   assert.match(orchestrator, /Persist bounded file batches so the Code workspace can observe successive/);
 });
+
+test('live Code source polling forwards the signed-in session to the protected workspace API', () => {
+  const pollStart = widget.indexOf("While Bram is building, follow the active project's persisted source revisions");
+  assert.notEqual(pollStart, -1);
+  const pollEnd = widget.indexOf("  useEffect(() => {", pollStart + 30);
+  const poll = widget.slice(pollStart, pollEnd === -1 ? pollStart + 2600 : pollEnd);
+  assert.match(poll, /const accessToken = await token\(\)/);
+  assert.match(poll, /Authorization: `Bearer \${accessToken}`/);
+  assert.match(poll, /cache: "no-store"/);
+});
