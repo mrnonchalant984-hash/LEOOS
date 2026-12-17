@@ -112,7 +112,7 @@ async function getCustomerGitHubAuth(userId: string): Promise<CustomerGitHubAuth
     const accountType = config.account_type === 'Organization' ? 'Organization' : 'User';
     let token: string;
     try {
-      token = await getGitHubAppInstallationTokenForId(installationId);
+      token = await getGitHubAppInstallationTokenForId(installationId, { login: accountLogin, type: accountType });
     } catch (error) {
       if (error instanceof Error && /authentication was rejected|installation or requested repository was not found/i.test(error.message)) {
         await adminSupabase().from('user_integrations').update({
