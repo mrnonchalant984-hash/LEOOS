@@ -634,9 +634,9 @@ export async function generateTextStream(
             if (request.signal?.aborted) throw request.signal.reason ?? new Error('Request aborted');
             const { value, done } = await reader.read();
             buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
-            let newline = buffer.indexOf('\\n');
+            let newline = buffer.indexOf('\n');
             while (newline >= 0) {
-              consumeLine(buffer.slice(0, newline).replace(/\\r$/, ''));
+              consumeLine(buffer.slice(0, newline).replace(/\r$/, ''));
               buffer = buffer.slice(newline + 1);
               newline = buffer.indexOf('\\n');
             }
