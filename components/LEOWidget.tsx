@@ -337,6 +337,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
   }, [initialPrompt]);
   const [open, setOpen] = useState(full),
     [workspaceMode, setWorkspaceMode] = useState<"chat" | "work">(initialProjectId ? "work" : "chat"),
+    [workspacePanelView, setWorkspacePanelView] = useState<"preview" | "code">("preview"),
     [workProject, setWorkProject] = useState<{ id: string; name: string } | null>(initialProjectId ? { id: initialProjectId, name: initialProjectName || "Current project" } : null),
     [workManifest, setWorkManifest] = useState<{ revision: number; files: Array<{ path: string; size: number; kind: string }>; totalBytes: number } | null>(null),
     [workUploading, setWorkUploading] = useState(false),
@@ -1629,7 +1630,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       const manifestData = await manifestResponse.json();
       if (!manifestResponse.ok) throw new Error(manifestData.error || "File saved, but workspace metadata could not refresh.");
       setWorkManifest(manifestData.data);
-      setEditingWorkspaceFile("");
+      // Keep the active file open after saving so the user can continue inspecting it.
     } catch (cause) { setError(cause instanceof Error ? cause.message : "File could not be saved."); }
     finally { setWorkspaceFileBusy(false); }
   }
@@ -2922,7 +2923,31 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
               {composer}
             </div></div>}
             </div>
-            {workProject ? <div className={`min-h-0 min-w-0 flex-1 ${workspaceMode === "work" && !previewCollapsed ? "flex" : "hidden"} lg:w-1/2 lg:min-w-[440px] lg:flex-none`}><BramWorkspacePreview projectId={workProject.id} projectName={workProject.name} onSelectElement={setSelectedPreviewElement} onRequestEdit={(prompt, element) => { setSelectedPreviewElement(element); setInput(prompt); }} /></div> : <aside aria-label="Project preview" className={`min-h-0 min-w-0 flex-1 flex-col border-l border-white/10 bg-[#0E0E12] text-zinc-400 ${workspaceMode === "work" && !previewCollapsed ? "flex" : "hidden"} lg:w-1/2 lg:min-w-[440px] lg:flex-none`}><header className="flex items-center justify-between border-b border-white/10 bg-[#111116] px-3 py-3"><div><p className="text-[10px] font-semibold uppercase tracking-[.14em] text-violet-400">Live workspace</p><h2 className="text-sm font-semibold text-zinc-200">Project preview</h2></div><span className="rounded-full border border-white/10 px-2.5 py-1 text-[10px] text-zinc-500">Waiting for project</span></header><div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-4"><div className="max-w-sm text-center"><div className="mx-auto grid h-11 w-11 place-items-center rounded-2xl bg-white/[.06] text-zinc-400"><Monitor size={21}/></div><h3 className="mt-3 text-sm font-semibold text-zinc-200">Your preview will appear here</h3><p className="mt-2 text-xs leading-5 text-zinc-500">Keep chatting with Bram. Once a project is created or connected, its real preview will load in this panel.</p></div></div><footer className="border-t border-white/10 bg-[#111116] px-3 py-2 text-[10px] text-zinc-500">No project is connected yet · Nothing has been deployed</footer></aside>}
+            {workProject ? <div className={`min-h-0 min-w-0 flex-1 ${workspaceMode === "work" && !previewCollapsed ? "flex" : "hidden"} lg:w-1/2 lg:min-w-[440px] lg:flex-none`}><div className="flex h-full min-h-0 flex-col bg-[#0E0E12]">
+              <header className="flex shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-[#111116] px-3 py-2.5">
+                <div className="min-w-0"><p className="text-[10px] font-semibold uppercase tracking-[.14em] text-violet-400">Bram workspace</p><h2 className="truncate text-sm font-semibold text-zinc-100">{workProject.name}</h2></div>
+                <div className="flex shrink-0 items-center gap-1 rounded-lg border border-white/10 bg-black/20 p-1" role="group" aria-label="Workspace view">
+                  <button type="button" onClick={() => setWorkspacePanelView("preview")} aria-pressed={workspacePanelView === "preview"} className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${workspacePanelView === "preview" ? "bg-white text-black" : "text-zinc-400 hover:text-white"}`}><Monitor size={13} className="mr-1 inline"/>Preview</button>
+                  <button type="button" onClick={() => { setWorkspacePanelView("code"); if (!editingWorkspaceFile) { const firstFile = workManifest?.files.find(file => file.kind === "text"); if (firstFile) void openWorkspaceFile(firstFile.path); } }} aria-pressed={workspacePanelView === "code"} disabled={!workManifest?.files.some(file => file.kind === "text")} className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${workspacePanelView === "code" ? "bg-white text-black" : "text-zinc-400 hover:text-white"} disabled:cursor-not-allowed disabled:opacity-40`}><Code2 size={13} className="mr-1 inline"/>Code</button>
+                </div>
+              </header>
+              {workspacePanelView === "preview" ? <div className="min-h-0 flex-1"><BramWorkspacePreview projectId={workProject.id} projectName={workProject.name} onSelectElement={setSelectedPreviewElement} onRequestEdit={(prompt, element) => { setSelectedPreviewElement(element); setInput(prompt); }} /></div> : <section className="grid min-h-0 flex-1 grid-cols-[minmax(125px,30%)_minmax(0,1fr)] text-zinc-200">
+                <aside className="min-h-0 overflow-y-auto border-r border-white/10 bg-[#101116] p-2" aria-label="Project files">
+                  <p className="px-2 py-2 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">Project files</p>
+                  {!workManifest && <p className="px-2 py-3 text-xs text-zinc-500">Loading saved project files…</p>}
+                  {workManifest?.files.filter(file => file.kind === "text").map(file => <button key={file.path} type="button" onClick={() => void openWorkspaceFile(file.path)} disabled={workspaceFileBusy} aria-current={editingWorkspaceFile === file.path ? "page" : undefined} className={`mb-0.5 block w-full truncate rounded-md px-2 py-2 text-left text-[11px] transition ${editingWorkspaceFile === file.path ? "bg-violet-400/15 text-violet-200" : "text-zinc-400 hover:bg-white/[.06] hover:text-white"} disabled:opacity-50`} title={file.path}>{file.path}</button>)}
+                  {workManifest && !workManifest.files.some(file => file.kind === "text") && <p className="px-2 py-3 text-xs text-zinc-500">No text source files are saved in this project yet.</p>}
+                </aside>
+                <div className="flex min-h-0 min-w-0 flex-col">
+                  <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-3 py-2">
+                    <p className="min-w-0 truncate font-mono text-[11px] text-zinc-400">{editingWorkspaceFile || "Select a source file"}</p>
+                    <button type="button" onClick={() => void saveWorkspaceFile()} disabled={!editingWorkspaceFile || workspaceFileBusy} className="shrink-0 rounded-md bg-[var(--gold)] px-3 py-1.5 text-[11px] font-bold text-black disabled:cursor-not-allowed disabled:opacity-40">{workspaceFileBusy ? "Saving…" : "Save file"}</button>
+                  </div>
+                  {editingWorkspaceFile ? <textarea aria-label={`Source code: ${editingWorkspaceFile}`} value={workspaceFileContent} onChange={event => setWorkspaceFileContent(event.target.value)} spellCheck={false} autoCapitalize="off" autoCorrect="off" className="min-h-0 flex-1 resize-none bg-[#090b10] p-4 font-mono text-[12px] leading-6 text-zinc-200 outline-none selection:bg-violet-500/30" /> : <div className="flex flex-1 items-center justify-center p-6 text-center text-xs text-zinc-500">{workspaceFileBusy ? "Opening source file…" : "Choose a file to inspect and edit the actual saved project source."}</div>}
+                  <div className="shrink-0 border-t border-white/10 px-3 py-2 text-[10px] text-zinc-500">Edits save to this project's workspace source. Preview uses the same project.</div>
+                </div>
+              </section>}
+            </div></div> : <aside aria-label="Project preview" className={`min-h-0 min-w-0 flex-1 flex-col border-l border-white/10 bg-[#0E0E12] text-zinc-400 ${workspaceMode === "work" && !previewCollapsed ? "flex" : "hidden"} lg:w-1/2 lg:min-w-[440px] lg:flex-none`}><header className="flex items-center justify-between border-b border-white/10 bg-[#111116] px-3 py-3"><div><p className="text-[10px] font-semibold uppercase tracking-[.14em] text-violet-400">Live workspace</p><h2 className="text-sm font-semibold text-zinc-200">Project preview</h2></div><span className="rounded-full border border-white/10 px-2.5 py-1 text-[10px] text-zinc-500">Waiting for project</span></header><div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-4"><div className="max-w-sm text-center"><div className="mx-auto grid h-11 w-11 place-items-center rounded-2xl bg-white/[.06] text-zinc-400"><Monitor size={21}/></div><h3 className="mt-3 text-sm font-semibold text-zinc-200">Your preview will appear here</h3><p className="mt-2 text-xs leading-5 text-zinc-500">Keep chatting with Bram. Once a project is created or connected, its real preview will load in this panel.</p></div></div><footer className="border-t border-white/10 bg-[#111116] px-3 py-2 text-[10px] text-zinc-500">No project is connected yet · Nothing has been deployed</footer></aside>}
             </div>
             {voiceOpen && (
               <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xl">
