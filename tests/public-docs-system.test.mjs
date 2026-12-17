@@ -17,5 +17,5 @@ test('customer docs explain preview versus deployment and do not claim preview i
  const content=await read('lib/docs-content.ts');
  assert.match(content,/A working preview does not mean the project is live for production users/);
  assert.match(content,/does not automatically grant access/);
- assert.match(content,/\[PLACEHOLDER:/);
+ assert.doesNotMatch(content,/\\[PLACEHOLDER:|\\[ADD (?:REAL|APPROVED)/i);
 });
