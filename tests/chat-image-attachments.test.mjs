@@ -45,5 +45,7 @@ test('Bram accepts up to seven validated image attachments and the composer can 
   assert.match(widget, /async function uploadChatImages\(files: File\[\]\)/);
   assert.match(widget, /Math\.max\(0, 7 - pendingImages\.length\)/);
   assert.match(widget, /current\.length < 7 \? \[\.\.\.current, image\]/);
-  assert.match(widget, /multiple[\\s\\S]{0,240}uploadChatImages\(files\)/);
+  const photoPicker = widget.slice(widget.indexOf('ref={photoRef}'), widget.indexOf('ref={photoRef}') + 240);
+  assert.ok(photoPicker.includes('multiple'));
+  assert.ok(photoPicker.includes('uploadChatImages(files)'));
 });
