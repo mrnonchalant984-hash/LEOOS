@@ -1254,14 +1254,53 @@ export async function createUserAssistantTools(
           if (binding.error) throw new Error('The new project could not be bound to the active chat session; files were not written.');
         }
 
-        const saved = await mergeWorkspaceFiles(userId, sourceId, files);
-        if (saved.persisted !== true || saved.readback_verified !== true ||
-            !Array.isArray(saved.verified_files) || saved.verified_files.length === 0 ||
-            saved.verified_files.length !== saved.files_saved) {
+        // Persist bounded file batches so the Code workspace can observe successive
+        // verified revisions while a large project is being saved. This is staged
+        // persistence (not provider token streaming); every batch is read back before
+        // the next one begins, and preview creation remains deferred until all files pass.
+        const fileEntries = Object.entries(files);
+        const verifiedFiles: string[] = [];
+        let savedRevision = 0;
+        let legacyMirrorSynced = true;
+        for (let offset = 0; offset < fileEntries.length; offset += 8) {
+          const batch = Object.fromEntries(fileEntries.slice(offset, offset + 8));
+          let batchSaved: Awaited<ReturnType<typeof mergeWorkspaceFiles>>;
+          try {
+            batchSaved = await mergeWorkspaceFiles(userId, sourceId, batch);
+          } catch (error) {
+            return { text: JSON.stringify({
+              success: false, projectId: sourceId, persisted: verifiedFiles.length > 0,
+              readback_verified: verifiedFiles.length > 0, files_saved: verifiedFiles.length,
+              verified_files: verifiedFiles, revision: savedRevision,
+              error: error instanceof Error ? error.message : 'A source batch could not be persisted.',
+              remaining_files: fileEntries.length - offset,
+              build_status: 'incomplete',
+            }), isError: true };
+          }
+          if (batchSaved.persisted !== true || batchSaved.readback_verified !== true ||
+              !Array.isArray(batchSaved.verified_files) || batchSaved.verified_files.length !== Object.keys(batch).length) {
+            return { text: JSON.stringify({
+              success: false, projectId: sourceId, persisted: verifiedFiles.length > 0,
+              readback_verified: verifiedFiles.length > 0, files_saved: verifiedFiles.length,
+              verified_files: verifiedFiles, revision: savedRevision,
+              error: 'The workspace did not confirm every file in a source batch. The build remains incomplete.',
+              remaining_files: fileEntries.length - offset,
+              build_status: 'incomplete',
+            }), isError: true };
+          }
+          verifiedFiles.push(...batchSaved.verified_files);
+          savedRevision = batchSaved.revision;
+          legacyMirrorSynced = legacyMirrorSynced && batchSaved.legacy_mirror_synced;
+        }
+        const saved = {
+          project_id: sourceId, revision: savedRevision, files_saved: verifiedFiles.length,
+          verified_files: verifiedFiles, persisted: verifiedFiles.length === fileEntries.length,
+          readback_verified: verifiedFiles.length === fileEntries.length,
+          legacy_mirror_synced: legacyMirrorSynced,
+        };
+        if (!saved.persisted || !saved.readback_verified || saved.files_saved !== fileEntries.length) {
           return { text: JSON.stringify({
-            success: false, projectId: sourceId, persisted: saved.persisted === true,
-            readback_verified: saved.readback_verified === true,
-            files_saved: saved.files_saved || 0, verified_files: saved.verified_files || [],
+            success: false, projectId: sourceId, ...saved,
             error: 'The workspace did not confirm every saved file. The build remains incomplete.',
           }), isError: true };
         }
