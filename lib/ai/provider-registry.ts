@@ -638,7 +638,7 @@ export async function generateTextStream(
             while (newline >= 0) {
               consumeLine(buffer.slice(0, newline).replace(/\r$/, ''));
               buffer = buffer.slice(newline + 1);
-              newline = buffer.indexOf('\\n');
+              newline = buffer.indexOf('\n');
             }
             if (done) break;
           }
