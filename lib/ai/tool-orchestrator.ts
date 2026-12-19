@@ -30,7 +30,7 @@ type RemoteToolReference = {
   accessLevel: 'read' | 'write';
 };
 
-type LocalToolReference = { kind: 'fetch_public_url' } | { kind: 'report_execution_plan' } | { kind: 'run_agent' } | { kind: 'run_specialist_team' } | { kind: 'gmail_list_messages' } | { kind: 'gmail_get_message' } | { kind: 'gmail_send_message' } | { kind: 'list_projects' } | { kind: 'get_project_status' } | { kind: 'get_project_files' } | { kind: 'get_workspace_source_manifest' } | { kind: 'read_workspace_source_file' } | { kind: 'write_workspace_source_file' } | { kind: 'load_skill' } | { kind: 'read_skill_file' } | { kind: 'get_observability_events' } | { kind: 'get_provider_readiness' } | { kind: 'get_model_router_status' } | { kind: 'get_knowledge_cache_status' } | { kind: 'get_build_status' } | { kind: 'create_project_preview' } | { kind: 'get_project_preview_status' } | { kind: 'run_project_operation' } | { kind: 'get_project_operation_status' } | { kind: 'review_project_source' } | { kind: 'list_engineering_workflows' } | { kind: 'create_engineering_workflow' } | { kind: 'get_engineering_workflow' } | { kind: 'advance_engineering_workflow' } | { kind: 'cancel_engineering_workflow' } | { kind: 'create_project' } | { kind: 'save_website_intake' } | { kind: 'create_website_from_intake' } | { kind: 'save_project_files' } | { kind: 'build_and_deploy_project' } | { kind: 'github_repository_tree' } | { kind: 'github_read_file' } | { kind: 'github_commit_status' } | { kind: 'github_commit_files' } | { kind: 'github_create_repository' } | { kind: 'github_create_branch' } | { kind: 'github_create_file' } | { kind: 'github_compare_refs' } | { kind: 'github_pull_request_details' } | { kind: 'github_pull_request_files' } | { kind: 'github_actions_runs' } | { kind: 'web_research' } | { kind: 'publish_browser_game' } | { kind: 'bram_computer_use' } | { kind: 'bram_computer_use_status' } | { kind: 'bram_computer_use_history' } | { kind: 'bram_computer_use_approve' } | { kind: 'get_my_account_billing' } | { kind: 'list_braverton_prices' } | { kind: 'get_platform_status' } | { kind: 'vercel_deployment_status' } | { kind: 'vercel_deployment_logs' } | { kind: 'vercel_project_settings' } | { kind: 'vercel_update_project_settings' } | { kind: 'vercel_promote_deployment' } | { kind: 'vercel_rollback_deployment' } | { kind: 'vercel_create_project' } | { kind: 'vercel_deploy_git_repo' } | { kind: 'vercel_delete_deployment' } | { kind: 'supabase_inspect_schema' } | { kind: 'supabase_list_migrations' } | { kind: 'supabase_apply_migration' } | { kind: 'bram_calendar_list_events' } | { kind: 'bram_calendar_create_event' } | { kind: 'bram_calendar_update_event' } | { kind: 'bram_calendar_delete_event' } | { kind: 'bram_reminder_list' } | { kind: 'bram_reminder_create' } | { kind: 'bram_reminder_cancel' } | { kind: 'get_project_integrations' };
+type LocalToolReference = { kind: 'fetch_public_url' } | { kind: 'report_execution_plan' } | { kind: 'run_agent' } | { kind: 'run_specialist_team' } | { kind: 'gmail_list_messages' } | { kind: 'gmail_get_message' } | { kind: 'gmail_send_message' } | { kind: 'list_projects' } | { kind: 'get_project_status' } | { kind: 'get_project_files' } | { kind: 'get_workspace_source_manifest' } | { kind: 'read_workspace_source_file' } | { kind: 'write_workspace_source_file' } | { kind: 'load_skill' } | { kind: 'read_skill_file' } | { kind: 'get_observability_events' } | { kind: 'get_provider_readiness' } | { kind: 'get_model_router_status' } | { kind: 'get_knowledge_cache_status' } | { kind: 'get_build_status' } | { kind: 'create_project_preview' } | { kind: 'get_project_preview_status' } | { kind: 'run_project_operation' } | { kind: 'get_project_operation_status' } | { kind: 'review_project_source' } | { kind: 'list_engineering_workflows' } | { kind: 'create_engineering_workflow' } | { kind: 'get_engineering_workflow' } | { kind: 'advance_engineering_workflow' } | { kind: 'cancel_engineering_workflow' } | { kind: 'create_project' } | { kind: 'save_website_intake' } | { kind: 'create_website_from_intake' } | { kind: 'save_project_files' } | { kind: 'build_and_deploy_project' } | { kind: 'github_repository_tree' } | { kind: 'github_read_file' } | { kind: 'github_commit_status' } | { kind: 'github_commit_files' } | { kind: 'github_create_repository' } | { kind: 'github_create_branch' } | { kind: 'github_create_file' } | { kind: 'github_compare_refs' } | { kind: 'github_pull_request_details' } | { kind: 'github_pull_request_files' } | { kind: 'github_actions_runs' } | { kind: 'web_research' } | { kind: 'publish_browser_game' } | { kind: 'bram_website_insights' } | { kind: 'bram_computer_use' } | { kind: 'bram_computer_use_status' } | { kind: 'bram_computer_use_history' } | { kind: 'bram_computer_use_approve' } | { kind: 'get_my_account_billing' } | { kind: 'list_braverton_prices' } | { kind: 'get_platform_status' } | { kind: 'vercel_deployment_status' } | { kind: 'vercel_deployment_logs' } | { kind: 'vercel_project_settings' } | { kind: 'vercel_update_project_settings' } | { kind: 'vercel_promote_deployment' } | { kind: 'vercel_rollback_deployment' } | { kind: 'vercel_create_project' } | { kind: 'vercel_deploy_git_repo' } | { kind: 'vercel_delete_deployment' } | { kind: 'supabase_inspect_schema' } | { kind: 'supabase_list_migrations' } | { kind: 'supabase_apply_migration' } | { kind: 'bram_calendar_list_events' } | { kind: 'bram_calendar_create_event' } | { kind: 'bram_calendar_update_event' } | { kind: 'bram_calendar_delete_event' } | { kind: 'bram_reminder_list' } | { kind: 'bram_reminder_create' } | { kind: 'bram_reminder_cancel' } | { kind: 'get_project_integrations' };
 type ToolReference = RemoteToolReference | LocalToolReference;
 
 function schemaObject(input: unknown, depth = 0): Record<string, unknown> | null {
@@ -96,6 +96,9 @@ async function postAsUser(request: Request, path: string, body: Record<string, u
     response = await POST(internalRequest);
   } else if (url.pathname === '/api/research') {
     const { POST } = await import('@/app/api/research/route');
+    response = await POST(internalRequest);
+  } else if (url.pathname === '/api/agents/website-insights') {
+    const { POST } = await import('@/app/api/agents/website-insights/route');
     response = await POST(internalRequest);
   } else if (url.pathname === '/api/agents/computer-use') {
     const { POST } = await import('@/app/api/agents/computer-use/route');
@@ -333,6 +336,7 @@ type LeoBuildToolOptions = {
   allowEmailRead?: boolean;
   allowEmailSend?: boolean;
   allowComputerUse?: boolean;
+  allowWebsiteInsights?: boolean;
   activeProjectId?: string;
   allowAccountRead?: boolean;
   allowPriceRead?: boolean;
@@ -394,6 +398,29 @@ export async function createUserAssistantTools(
     const tool = { name: 'list_braverton_prices', description: 'Read the canonical Braverton plan prices in NGN for monthly, quarterly and yearly prepaid access. AI mockups, code review and other platform capabilities are included within each plan usage limits, not separate one-time service purchases. Plans are prepaid and do not automatically renew.', inputSchema: { type: 'object', properties: {}, additionalProperties: false } };
     tools.push(tool as AssistantTool);
     references.set('list_braverton_prices', { kind: 'list_braverton_prices' } as LocalToolReference);
+  }
+  if (options?.allowWebsiteInsights) {
+    const insights = {
+      name: 'bram_website_insights',
+      description: 'Run verified website SEO audits, Google Lighthouse/PageSpeed audits on mobile or desktop, or Google Search Console search-performance reports for a website project owned by the signed-in user. Search Console requires the configured Google service account to have access to the exact property. Reports use measured data; average position is not a guaranteed live rank.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          action: { type: 'string', enum: ['seo_audit', 'lighthouse', 'search_console'] },
+          project_id: { type: 'string' },
+          url: { type: 'string' },
+          strategy: { type: 'string', enum: ['mobile', 'desktop'] },
+          site_url: { type: 'string' },
+          start_date: { type: 'string' },
+          end_date: { type: 'string' },
+          dimension: { type: 'string', enum: ['query', 'page', 'country', 'device', 'date'] }
+        },
+        required: ['action', 'project_id'],
+        additionalProperties: false
+      }
+    };
+    tools.push(insights as AssistantTool);
+    references.set('bram_website_insights', { kind: 'bram_website_insights' });
   }
   if (options?.allowComputerUse) {
     const tool = { name: "bram_computer_use", description: "Run a real browser task directly from this chat. Open the supplied public URL or active project preview, inspect the actual page, navigate, scroll, click ordinary controls, and type into non-sensitive fields when useful; capture screenshots and return verified page findings and action history. This runner can perform bounded, reversible interactions, but it cannot log in, enter credentials, submit forms, create accounts, post, purchase, pay, delete, publish, or change account/security settings. The chat waits for the isolated browser job for up to about one minute and returns its completed result and durable authenticated screenshot URL when ready. If still running, report that honestly and continue polling the same job; never start a duplicate. If an additional public host is needed, pause and request explicit owner approval through bram_computer_use_approve; do not navigate until approval is received. Never log in, enter credentials, submit forms, create accounts, post, purchase, pay, delete, publish, or perform other consequential actions.", inputSchema: { type: "object", properties: { task: { type: "string" }, project_id: { type: "string" }, url: { type: "string" }, allowed_domains: { type: "array", items: { type: "string" } }, assertions: { type: "array", description: "Up to 20 deterministic checks: url_contains, title_contains, text_visible, text_not_visible, selector_visible, selector_count_min. Each check uses value; selector_count_min also uses min (0–100).", items: { type: "object", properties: { type: { type: "string" }, value: { type: "string" }, min: { type: "integer" } } } }, viewport: { type: "object", properties: { width: { type: "integer" }, height: { type: "integer" } } } }, required: ["task"], additionalProperties: false } };
@@ -1107,6 +1134,23 @@ export async function createUserAssistantTools(
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(jobId)) return { text: 'Provide a valid browser job UUID.', isError: true };
       try { return { text: JSON.stringify(await waitForBrowserJobInChat(options.request, jobId)) }; }
       catch (error) { return { text: error instanceof Error ? error.message : 'Browser job status could not be loaded.', isError: true }; }
+    }
+    if (reference.kind === 'bram_website_insights') {
+      if (!options?.request || !options.allowWebsiteInsights || (agentPolicy?.agentId && agentPolicy.agentId !== 'bram')) {
+        return { text: 'Website insights are available only to Bram for an authenticated, owned website project.', isError: true };
+      }
+      const action = typeof args.action === 'string' ? args.action : '';
+      if (!['seo_audit', 'lighthouse', 'search_console'].includes(action)) {
+        return { text: 'Choose seo_audit, lighthouse, or search_console.', isError: true };
+      }
+      const projectId = typeof args.project_id === 'string' ? args.project_id : '';
+      if (!projectId) return { text: 'A website project ID is required.', isError: true };
+      try {
+        const result = await postAsUser(options.request, '/api/agents/website-insights', args as Record<string, unknown>);
+        return { text: JSON.stringify(result) };
+      } catch (error) {
+        return { text: error instanceof Error ? error.message : 'Website insights could not be completed.', isError: true };
+      }
     }
     if (reference.kind === 'bram_computer_use') {
       if (!options?.request || !options.allowComputerUse || (agentPolicy?.agentId && agentPolicy.agentId !== 'bram') || args.confirm === true) return { text: 'Gemini browser execution is available to Bram for an explicit browser task requested by the signed-in user.', isError: true };
