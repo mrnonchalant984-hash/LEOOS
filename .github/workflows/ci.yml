@@ -1,7 +1,7 @@
 name: CI
 on:
   push:
-    branches: [main, master, braverton-market-launch-readiness]
+    branches: [main, master, braverton-market-launch-readiness, feat/braverton-complete-platform]
   pull_request:
 permissions:
   contents: read

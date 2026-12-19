@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
+const route = read('app/api/agents/website-insights/route.ts');
+const google = read('lib/google.ts');
+const orchestrator = read('lib/ai/tool-orchestrator.ts');
+const manager = read('lib/agents/manager.ts');
+const registry = read('lib/agents/registry.ts');
+
+test('Bram exposes owned-project SEO, Lighthouse and Search Console insights', () => {
+  assert.match(registry, /'website_insights'/);
+  assert.match(manager, /bram_website_insights/);
+  assert.match(manager, /allowWebsiteInsights/);
+  assert.match(orchestrator, /name: 'bram_website_insights'/);
+  assert.match(orchestrator, /seo_audit/);
+  assert.match(orchestrator, /lighthouse/);
+  assert.match(orchestrator, /search_console/);
+});
+
+test('website insights enforce authentication, ownership, rate limits and safe public targets', () => {
+  assert.match(route, /getProfile\(req\)/);
+  assert.match(route, /enforceUserRateLimit/);
+  assert.match(route, /website_projects/);
+  assert.match(route, /owner_user_id/);
+  assert.match(route, /isPublicHttpUrl/);
+  assert.match(route, /isSearchConsoleProperty/);
+  assert.match(route, /private, no-store/);
+});
+
+test('Lighthouse returns real PageSpeed Insights results for explicit mobile or desktop strategy', () => {
+  assert.match(route, /runPageSpeedAudit\(url, strategy, process\.env\.PAGESPEED_INSIGHTS_API_KEY\)/);
+  assert.match(route, /body\.strategy === 'desktop'/);
+  assert.match(route, /body\.strategy === 'mobile'/);
+});
+
+test('Search Console reports measured clicks, impressions, CTR and average position', () => {
+  assert.match(google, /searchanalytics\.query/);
+  assert.match(google, /average_position/);
+  assert.match(google, /rowLimit: Math\.min\(25000/);
+  assert.match(google, /Average position is an aggregate Search Console metric/);
+  assert.match(route, /getSearchConsolePerformance/);
+  assert.match(route, /configured Braverton Google service account has access/);
+});
+
+test('browser chat capability describes real bounded interactions without claiming sensitive actions', () => {
+  assert.match(orchestrator, /Run a real browser task directly from this chat/);
+  assert.match(orchestrator, /type into non-sensitive fields/);
+  assert.match(orchestrator, /cannot log in, enter credentials, submit forms/);
+});

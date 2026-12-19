@@ -20,7 +20,7 @@ export { getAgent };
 const TOOL_CAPABILITIES = new Set([
   ...MCP_AGENT_CAPABILITIES, 'database_write', 'deployment', 'devops', 'file_read',
   'file_write', 'github_write', 'test_execute', 'image_generation', 'project_read', 'email_send',
-  'website_builder', 'web_search', 'gemini_computer_use', 'account_read', 'price_read', 'platform_status_read', 'calendar_read', 'calendar_write', 'reminder_read', 'reminder_write',
+  'website_builder', 'web_search', 'gemini_computer_use', 'website_insights', 'account_read', 'price_read', 'platform_status_read', 'calendar_read', 'calendar_write', 'reminder_read', 'reminder_write',
 ]);
 
 const EXPLICIT_IMAGE_REQUEST = /\b(generate|create|make|render)\b.{0,48}\b(image|picture|photo|visual|mockup|logo)\b/i;
@@ -51,7 +51,7 @@ function allowedTool(agent: AgentDefinition, toolName: string, task: string) {
   if (toolName === 'create_project_preview' || toolName === 'get_project_preview_status') return permissions.has('website_builder') || permissions.has('devops');
   if (toolName === 'get_project_operation_status') return permissions.has('test_execute') || agent.id === 'bram';
   if (toolName === 'web_research') return permissions.has('web_search');
-  if (toolName === 'bram_computer_use') return agent.id === 'bram' && permissions.has('gemini_computer_use') && /\b(browser|browse|website|webpage|navigate|click|interact|computer use)\b/i.test(task);
+  if (toolName === 'bram_website_insights') return agent.id === 'bram' && permissions.has('website_insights') && /\b(seo|lighthouse|page speed|pagespeed|search console|ranking|rankings|search visibility|website performance)\b/i.test(task);\n  if (toolName === 'bram_computer_use') return agent.id === 'bram' && permissions.has('gemini_computer_use') && /\b(browser|browse|website|webpage|navigate|click|interact|computer use)\b/i.test(task);
   if (toolName === 'bram_computer_use_approve') return agent.id === 'bram' && permissions.has('gemini_computer_use') && /\b(approve|approved|confirm|confirmed|yes,? proceed)\b/i.test(task);
   if (toolName === 'gmail_list_messages' || toolName === 'gmail_get_message') return permissions.has('email_read');
   if (toolName === 'gmail_send_message') return permissions.has('email_send') && EXPLICIT_EMAIL_SEND_REQUEST.test(task);
@@ -348,7 +348,7 @@ export async function runAgent(
         : undefined,
       allowEmailRead: agent.allowedTools.includes('email_read'),
       allowEmailSend: agent.allowedTools.includes('email_send') && EXPLICIT_EMAIL_SEND_REQUEST.test(task),
-      allowComputerUse: agent.id === 'bram' && agent.allowedTools.includes('gemini_computer_use'),
+      allowComputerUse: agent.id === 'bram' && agent.allowedTools.includes('gemini_computer_use'),\n      allowWebsiteInsights: agent.id === 'bram' && agent.allowedTools.includes('website_insights'),
       allowAccountRead: agent.id === 'bram' && agent.allowedTools.includes('account_read'),
       allowPriceRead: agent.allowedTools.includes('price_read'),
       allowPlatformStatusRead: agent.id === 'bram' && owner && agent.allowedTools.includes('platform_status_read'),
