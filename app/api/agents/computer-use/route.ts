@@ -135,7 +135,7 @@ export async function PUT(req: NextRequest) {
     ? data.metadata as Record<string, unknown> : {};
   const pending = metadata.approval_request && typeof metadata.approval_request === 'object' && !Array.isArray(metadata.approval_request)
     ? metadata.approval_request as Record<string, unknown> : null;
-  if (!pending || pending.id !== approvalId || pending.type !== 'navigation' || pending.status !== 'pending') {
+  if (!pending || pending.id !== approvalId || !['navigation', 'action'].includes(String(pending.type)) || pending.status !== 'pending') {
     return NextResponse.json({ error: 'This browser approval is no longer pending.' }, { status: 409 });
   }
   if (typeof pending.expires_at !== 'string' || Date.parse(pending.expires_at) <= Date.now()) {
@@ -155,5 +155,5 @@ export async function PUT(req: NextRequest) {
     .eq('id', jobId).eq('owner_id', ctx.user.id).eq('status', 'running').eq('metadata', metadata)
     .select('id').maybeSingle();
   if (update.error || !update.data) return NextResponse.json({ error: 'The browser approval changed concurrently. Refresh the job and try again.' }, { status: 409 });
-  return NextResponse.json({ ok: true, job_id: jobId, approval_id: approvalId, decision, hostname }, { headers: { 'Cache-Control': 'private, no-store' } });
+  return NextResponse.json({ ok: true, job_id: jobId, approval_id: approvalId, decision, hostname: hostname || null, intent: pending.type === 'action' ? pending.intent : null }, { headers: { 'Cache-Control': 'private, no-store' } });
 }
