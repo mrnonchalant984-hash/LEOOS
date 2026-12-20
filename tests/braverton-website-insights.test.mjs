@@ -32,6 +32,17 @@ test('website insights enforce authentication, ownership, rate limits and safe p
   assert.match(route, /private, no-store/);
 });
 
+test('Bram supports historical Search Console keyword performance by date', () => {
+  const google = read('lib/google.ts');
+  assert.match(route, /'keyword_history'/);
+  assert.match(route, /getSearchConsoleKeywordHistory\(siteUrl, startDate, endDate, query\)/);
+  assert.match(route, /query\.length > 120/);
+  assert.match(google, /dimensions: \['date', 'query'\]/);
+  assert.match(google, /dimension: 'query', operator: 'equals', expression: normalizedQuery/);
+  assert.match(google, /historical Search Console performance by date/);
+  assert.match(orchestrator, /'keyword_history'/);
+});
+
 test('Lighthouse returns real PageSpeed Insights results for explicit mobile or desktop strategy', () => {
   assert.match(route, /runPageSpeedAudit\(url, strategy, process\.env\.PAGESPEED_INSIGHTS_API_KEY\)/);
   assert.match(route, /body\.strategy === 'desktop'/);
