@@ -10,7 +10,7 @@ import { verifyPlatformApprovalToken } from '@/lib/integrations/platform-approva
 export const runtime = 'nodejs';
 type Json = Record<string, unknown>;
 const GRAPH = process.env.META_GRAPH_VERSION || 'v23.0';
-const validDomain = (value: string) => value.length <= 253 && /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i.test(value);
+const validDomain = (value: string) => value.length <= 253 && isIP(value) === 0 && /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i.test(value);
 class ProviderOperationError extends Error {
   constructor(message: string, readonly status = 502, readonly retryAfter: string | null = null) { super(message); }
 }
