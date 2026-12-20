@@ -8,9 +8,14 @@ export const dynamic = 'force-dynamic';
 function verify(secret: string, body: Record<string, unknown>) {
   if (typeof body.job_id !== 'string' || typeof body.user_id !== 'string' ||
       typeof body.approval_id !== 'string' || typeof body.mode !== 'string' ||
-      !['request', 'poll'].includes(body.mode) || typeof body.signature !== 'string') return false;
+      !['request', 'poll'].includes(body.mode) || !['navigation', 'action'].includes(String(body.type)) ||
+      typeof body.signature !== 'string') return false;
+  const type = String(body.type);
+  const hostname = typeof body.hostname === 'string' ? body.hostname : '';
+  const targetUrl = typeof body.url === 'string' ? body.url : '';
+  const intent = typeof body.intent === 'string' ? body.intent : '';
   const expected = createHmac('sha256', secret)
-    .update([body.mode, body.job_id, body.user_id, body.approval_id].join('.')).digest();
+    .update([body.mode, body.job_id, body.user_id, body.approval_id, type, hostname, targetUrl, intent].join('.')).digest();
   let supplied: Buffer;
   try { supplied = Buffer.from(body.signature, 'hex'); } catch { return false; }
   return supplied.length === expected.length && timingSafeEqual(supplied, expected);
