@@ -1,6 +1,7 @@
 import JSZip from 'jszip';
 import { NextRequest, NextResponse } from 'next/server';
 import { adminSupabase, isPlatformOwner } from '@/lib/auth';
+import { getProjectAccess } from '@/lib/project-access';
 import { getBuildActor } from '@/lib/builds/request-auth';
 import { getEffectiveUserPlan, planAllowsCloudProject } from '@/lib/plan-access';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
@@ -46,9 +47,12 @@ export async function POST(req: NextRequest) {
   const service = serviceConfig();
   if (!service) return internalError(503, 'Godot build service is not configured with a valid HTTPS endpoint and server token.');
 
+  const access = await getProjectAccess(ctx.user.id, ctx.profile, projectId, 'write');
+  if (!access) return internalError(404, 'Project not found or write access denied.');
+  const workspaceId = access.id;
   const db = adminSupabase();
   const { data: project, error: projectError } = await db.from('projects')
-    .select('id,project_name,type,files').eq('id', projectId).eq('user_id', ctx.user.id).maybeSingle();
+    .select('id,project_name,type,files').eq('id', workspaceId).maybeSingle();
   if (projectError) return internalError(503, 'Project ownership could not be checked.');
   if (!project) return internalError(404, 'Project not found.');
   if (project.type !== 'game') return internalError(400, 'Only a saved game project can be built by Godot.');
@@ -57,7 +61,7 @@ export async function POST(req: NextRequest) {
   if (Object.keys(files).some(path => /^\.env(?:\.|$)/i.test(path) || /\.(?:pem|key)$/i.test(path))) return internalError(400, 'Remove environment files and private keys from the project before building.');
 
   const { data: assetLinks, error: assetLinksError } = await db.from('godot_project_assets')
-    .select('asset_id,project_path,sha256').eq('project_id', projectId).eq('owner_user_id', ctx.user.id).limit(GODOT_PROJECT_ASSET_MAX_COUNT);
+    .select('asset_id,project_path,sha256').eq('project_id', workspaceId).eq('owner_user_id', ctx.user.id).limit(GODOT_PROJECT_ASSET_MAX_COUNT);
   if (assetLinksError) return internalError(503, 'Game asset metadata is unavailable. Apply the Godot project assets migration before building.');
   if (assetLinks?.length && files[GODOT_ASSET_MANIFEST_PATH]) return internalError(400, 'Remove the reserved Godot asset manifest file before building.');
   const projectAssets: Array<{ path: string; mime_type: string; size_bytes: number; sha256: string; bytes: Buffer }> = [];
@@ -72,7 +76,7 @@ export async function POST(req: NextRequest) {
       const path = validateGodotAssetPath(link.project_path);
       const asset = byId.get(link.asset_id);
       if (!path || !asset || asset.bucket !== 'leo-files' || asset.kind !== 'image' ||
-          !asset.storage_path.startsWith(`godot-projects/${ctx.user.id}/${projectId}/`) ||
+          !asset.storage_path.startsWith(`godot-projects/${ctx.user.id}/${workspaceId}/`) ||
           !Number.isSafeInteger(Number(asset.size_bytes)) || Number(asset.size_bytes) < 1 || Number(asset.size_bytes) > GODOT_PROJECT_ASSET_MAX_BYTES ||
           !/^[a-f0-9]{64}$/.test(link.sha256)) {
         return internalError(422, 'An attached game image has invalid metadata. Remove it and upload it again.');
@@ -104,7 +108,7 @@ export async function POST(req: NextRequest) {
 
   const started = await db.rpc('start_cloud_build_job', {
     p_owner_user_id: ctx.user.id,
-    p_project_id: projectId,
+    p_project_id: workspaceId,
     p_provider: 'godot-build-service',
     p_profile: preset,
     p_idempotency_key: idempotencyKey,
@@ -138,7 +142,7 @@ export async function POST(req: NextRequest) {
     remote = await fetch(`${service.base}/v1/jobs`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${service.token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ownerId: ctx.user.id, projectId, preset, idempotencyKey: jobId, sourceZipBase64 }),
+      body: JSON.stringify({ ownerId: ctx.user.id, projectId: workspaceId, preset, idempotencyKey: jobId, sourceZipBase64 }),
       signal: AbortSignal.timeout(25_000),
       cache: 'no-store',
     });
