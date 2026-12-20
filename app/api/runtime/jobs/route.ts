@@ -8,13 +8,12 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: NextRequest) {
   const auth = await getProfile(req);
   if (!auth) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
-  const projectId = req.nextUrl.searchParams.get('project_id');
+  let projectId = req.nextUrl.searchParams.get('project_id');
   if (projectId) {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId)) return NextResponse.json({ error: 'Invalid project ID.' }, { status: 400 });
     const access = await getProjectAccess(auth.user.id, auth.profile, projectId, 'read');
     if (!access) return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
-    const workspaceId = access.id;
-    req.nextUrl.searchParams.set('project_id', workspaceId);
+    projectId = access.id;
   }
   const requested = Number(req.nextUrl.searchParams.get('limit') || 20);
   const limit = Number.isInteger(requested) ? Math.min(50, Math.max(1, requested)) : 20;
