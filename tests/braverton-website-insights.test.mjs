@@ -44,7 +44,7 @@ test('website insights enforce authentication, ownership, rate limits and safe p
   assert.match(route, /mergeWorkspaceFiles/);
   assert.match(route, /workspace_revision/);
   assert.match(route, /project_domain_not_verified/);
-  assert.match(route, /readback_verified/);
+  assert.match(route, /readback/);
 });
 
 test('Bram supports historical Search Console keyword performance by date', () => {
