@@ -5,6 +5,8 @@ import { enforceUserRateLimit } from '@/lib/rate-limit';
 import { runSeoAudit } from '@/lib/agents/seo-audit';
 import { runPageSpeedAudit, PageSpeedInsightsError } from '@/lib/page-speed-insights';
 import { getSearchConsoleKeywordHistory, getSearchConsolePerformance, type SearchConsoleDimension } from '@/lib/google';
+import { getWorkspaceManifest, getWorkspacePreviewFiles, mergeWorkspaceFiles } from '@/lib/workspace-source';
+import { buildSafeSeoFixPlan, applyApprovedSeoFixes } from '@/lib/agents/seo-fixes';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -50,19 +52,121 @@ export async function POST(req: NextRequest) {
   if (!body || typeof body !== 'object') return NextResponse.json({ error: 'A valid website-insights request is required.' }, { status: 400 });
   const action = typeof body.action === 'string' ? body.action : '';
   const projectId = typeof body.project_id === 'string' ? body.project_id.trim() : '';
-  if (!['seo_audit', 'lighthouse', 'search_console', 'keyword_history', 'competitor_comparison'].includes(action)) {
-    return NextResponse.json({ error: 'Choose seo_audit, lighthouse, search_console, keyword_history, or competitor_comparison.' }, { status: 400 });
+  if (!['seo_audit', 'lighthouse', 'search_console', 'keyword_history', 'competitor_comparison', 'seo_fix_plan', 'seo_apply_fixes'].includes(action)) {
+    return NextResponse.json({ error: 'Choose seo_audit, lighthouse, search_console, keyword_history, competitor_comparison, seo_fix_plan, or seo_apply_fixes.' }, { status: 400 });
   }
   if (!UUID.test(projectId)) return NextResponse.json({ error: 'A valid website project ID is required.' }, { status: 400 });
 
   const db = adminSupabase();
-  let ownedProject = await db.from('website_projects').select('id').eq('id', projectId).eq('owner_user_id', context.user.id).maybeSingle();
+  let ownedProject = await db.from('website_projects').select('*').eq('id', projectId).eq('owner_user_id', context.user.id).maybeSingle();
   if (ownedProject.error) return NextResponse.json({ error: 'Website project ownership could not be verified.' }, { status: 503 });
   if (!ownedProject.data) {
-    ownedProject = await db.from('website_projects').select('id').eq('source_project_id', projectId).eq('owner_user_id', context.user.id).maybeSingle();
+    ownedProject = await db.from('website_projects').select('*').eq('source_project_id', projectId).eq('owner_user_id', context.user.id).maybeSingle();
     if (ownedProject.error) return NextResponse.json({ error: 'Website project ownership could not be verified.' }, { status: 503 });
   }
   if (!ownedProject.data) return NextResponse.json({ error: 'Website project not found.' }, { status: 404 });
+
+  if (action === 'seo_fix_plan' || action === 'seo_apply_fixes') {
+    const url = typeof body.url === 'string' ? body.url.trim() : '';
+    if (!isPublicHttpUrl(url)) return NextResponse.json({ error: 'Provide a public project URL.' }, { status: 400 });
+    const targetOrigin = new URL(url).origin;
+    const projectRow = ownedProject.data as Record<string, unknown>;
+    const domainCandidates = Object.entries(projectRow)
+      .filter(([key, value]) => /url|domain|host|deploy|preview|production/i.test(key) && typeof value === 'string')
+      .map(([, value]) => String(value).trim())
+      .filter(Boolean);
+    const ownsTargetOrigin = domainCandidates.some(value => {
+      try {
+        const candidate = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(value) ? value : 'https://' + value);
+        return candidate.origin === targetOrigin;
+      } catch { return false; }
+    });
+    if (!ownsTargetOrigin) {
+      return NextResponse.json({
+        error: 'The URL host could not be matched to a public URL or domain saved on this project. No source files were changed.',
+        code: 'project_domain_not_verified',
+      }, { status: 409 });
+    }
+
+    const workspaceProjectId = typeof projectRow.source_project_id === 'string' && UUID.test(projectRow.source_project_id)
+      ? projectRow.source_project_id : projectId;
+    try {
+      const [manifest, files] = await Promise.all([
+        getWorkspaceManifest(context.user.id, workspaceProjectId),
+        getWorkspacePreviewFiles(context.user.id, workspaceProjectId),
+      ]);
+      if (!files || !Object.keys(files).length) {
+        return NextResponse.json({ error: 'This project has no readable source files to fix. No changes were made.' }, { status: 404 });
+      }
+      const report = await runSeoAudit('Audit ' + url);
+      if (report.status !== 'completed') {
+        return NextResponse.json({ error: 'A fresh SEO audit must complete before source fixes can be prepared.', audit: report }, { status: 422 });
+      }
+      const projectName = String(projectRow.project_name || projectRow.name || 'Website').slice(0, 120);
+      const plan = buildSafeSeoFixPlan(files, report.page, report.url, projectName);
+      if (action === 'seo_fix_plan') {
+        return NextResponse.json({
+          status: 'plan_ready',
+          project_id: workspaceProjectId,
+          url: report.url,
+          workspace_revision: manifest.revision,
+          fixes: plan.map(({ id, file, summary }) => ({ id, file, summary })),
+          manual_review: report.findings.filter(item => ['image_alt', 'page_noindex', 'robots_unavailable', 'sitemap_unavailable', 'broken_internal_links'].includes(item.code)),
+          note: 'Only deterministic metadata changes to the matching source page are eligible. Image alt text, indexing directives, content, dependencies and performance optimizations are not changed automatically.',
+        }, { headers: { 'Cache-Control': 'private, no-store' } });
+      }
+
+      if (body.confirm !== true) {
+        return NextResponse.json({ error: 'Explicit confirm=true and approved_fix_ids are required. No files were changed.' }, { status: 400 });
+      }
+      const expectedRevision = Number(body.expected_revision);
+      if (!Number.isInteger(expectedRevision) || expectedRevision !== manifest.revision) {
+        return NextResponse.json({ error: 'The workspace changed after the fix plan was prepared. Request a fresh plan before applying changes.' }, { status: 409 });
+      }
+      const approvedIds = Array.isArray(body.approved_fix_ids) ? body.approved_fix_ids : [];
+      if (!approvedIds.length || approvedIds.length > 5 || approvedIds.some(id => typeof id !== 'string')) {
+        return NextResponse.json({ error: 'Approve one or more exact fix IDs from the latest plan. No files were changed.' }, { status: 400 });
+      }
+      const applied = applyApprovedSeoFixes(files, plan, approvedIds);
+      if (!applied.applied.length || applied.skipped.length) {
+        return NextResponse.json({ error: 'The approved plan is stale or contains unsupported fix IDs. No files were changed.', skipped: applied.skipped }, { status: 409 });
+      }
+      const changedFiles = Object.fromEntries(applied.applied.map(id => {
+        const fix = plan.find(item => item.id === id)!;
+        return [fix.file, applied.files[fix.file]];
+      }));
+      const saved = await mergeWorkspaceFiles(context.user.id, workspaceProjectId, changedFiles, manifest.revision);
+      const readback = await Promise.all(Object.entries(changedFiles).map(async ([file, expected]) => {
+        const current = await getWorkspacePreviewFiles(context.user.id, workspaceProjectId);
+        return { file, verified: current?.[file] === expected };
+      }));
+      if (readback.some(item => !item.verified)) {
+        return NextResponse.json({ error: 'The source update was saved but read-back verification did not pass for every file.', saved, readback }, { status: 503 });
+      }
+      const [seoVerification, mobileResult, desktopResult] = await Promise.allSettled([
+        runSeoAudit('Audit ' + url),
+        runPageSpeedAudit(url, 'mobile', process.env.PAGESPEED_INSIGHTS_API_KEY),
+        runPageSpeedAudit(url, 'desktop', process.env.PAGESPEED_INSIGHTS_API_KEY),
+      ]);
+      return NextResponse.json({
+        status: 'applied',
+        project_id: workspaceProjectId,
+        saved,
+        applied_fix_ids: applied.applied,
+        readback,
+        verification: {
+          seo: seoVerification.status === 'fulfilled' ? seoVerification.value : { status: 'unavailable', message: 'SEO re-audit failed.' },
+          lighthouse_mobile: mobileResult.status === 'fulfilled' ? mobileResult.value : { status: 'unavailable', message: mobileResult.reason instanceof Error ? mobileResult.reason.message : 'Mobile Lighthouse verification failed.' },
+          lighthouse_desktop: desktopResult.status === 'fulfilled' ? desktopResult.value : { status: 'unavailable', message: desktopResult.reason instanceof Error ? desktopResult.reason.message : 'Desktop Lighthouse verification failed.' },
+        },
+        note: 'Source persistence and file read-back are verified separately from live SEO and Lighthouse results. A saved fix is not represented as a performance or ranking improvement unless the new measurements show it.',
+      }, { headers: { 'Cache-Control': 'private, no-store' } });
+    } catch (error) {
+      const status = typeof error === 'object' && error && 'status' in error && typeof (error as { status?: unknown }).status === 'number'
+        ? (error as { status: number }).status : 503;
+      return NextResponse.json({ error: error instanceof Error ? error.message : 'SEO source fix workflow failed.' }, { status });
+    }
+  }
 
   if (action === 'seo_audit') {
     const url = typeof body.url === 'string' ? body.url.trim() : '';
