@@ -104,6 +104,9 @@ export async function POST(req: NextRequest) {
       if (report.status !== 'completed') {
         return NextResponse.json({ error: 'A fresh SEO audit must complete before source fixes can be prepared.', audit: report }, { status: 422 });
       }
+      if (new URL(report.url).origin !== targetOrigin) {
+        return NextResponse.json({ error: 'The audited page redirected to a different host. No source files were changed.' }, { status: 409 });
+      }
       const projectName = String(projectRow.project_name || projectRow.name || 'Website').slice(0, 120);
       const plan = buildSafeSeoFixPlan(files, report.page, report.url, projectName);
       if (action === 'seo_fix_plan') {
