@@ -8,9 +8,12 @@ const google = read('lib/google.ts');
 const orchestrator = read('lib/ai/tool-orchestrator.ts');
 const manager = read('lib/agents/manager.ts');
 const registry = read('lib/agents/registry.ts');
+const chat = read('app/api/chat/route.ts');
 
 test('Bram exposes owned-project SEO, Lighthouse and Search Console insights', () => {
   assert.match(registry, /'website_insights'/);
+  assert.match(chat, /websiteInsightsWorkflow/);
+  assert.match(chat, /allowWebsiteInsights: websiteInsightsWorkflow/);
   assert.match(manager, /bram_website_insights/);
   assert.match(manager, /allowWebsiteInsights/);
   assert.match(orchestrator, /name: 'bram_website_insights'/);

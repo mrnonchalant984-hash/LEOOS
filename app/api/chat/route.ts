@@ -542,6 +542,7 @@ export async function POST(req: NextRequest) {
     const productivityWorkflow = Boolean(ctx && !customAgent && (/\b(calendar|meeting|appointment|reminder|remind me|workflows?)\b/i.test(message) || /\b(schedule|book|reschedule|cancel|move)\b.{0,48}\b(meeting|appointment|event|reminder)\b/i.test(message)));
     const pricingWorkflow = Boolean(ctx && !customAgent && /\b(pric(?:e|ing)|plan|subscription|billing|cost|how much|promo|promotion)\b/i.test(message));
     const browserWorkflow = Boolean(ctx && !customAgent && isBrowserTaskIntent(message, typeof project_id === 'string' && PROJECT_ID_RE.test(project_id)));
+    const websiteInsightsWorkflow = Boolean(ctx && !customAgent && /\b(seo|lighthouse|page speed|pagespeed|search console|ranking|rankings|search visibility|website performance)\b/i.test(message));
     const recoveredProjectBrowserWorkflow = Boolean(ctx && !customAgent && hasActiveProject && isBrowserTaskIntent(message, true));
     // Explicit research and the user's Web Search toggle use the authenticated
     // Tavily tool even inside build/repository workflows; they are not rejected
@@ -1091,6 +1092,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           allowPlatformWrites: platformWriteWorkflow,
           approvedPlatformProposal: platformWriteWorkflow ? lastAssistantMessage : undefined,
           allowComputerUse: browserWorkflow || recoveredProjectBrowserWorkflow || buildMode || repairRequest,
+          allowWebsiteInsights: websiteInsightsWorkflow,
           activeProjectId: typeof project_id === 'string' && PROJECT_ID_RE.test(project_id) ? project_id : typeof activeProjectId === 'string' && PROJECT_ID_RE.test(activeProjectId) ? activeProjectId : undefined,
           allowSpecialistExecution: agentOrchestrationWorkflow,
           runSpecialists: agentOrchestrationWorkflow ? (specialistTask, agentIds) => {
