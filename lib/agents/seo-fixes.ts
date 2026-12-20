@@ -6,7 +6,7 @@ export type SeoFix = {
   after: string;
 };
 
-type SeoPage = { title: string; description: string; h1: string[] };
+type SeoPage = { title: string; description: string; h1: string[]; canonical?: string | null; og_title?: string | null; og_description?: string | null; twitter_card?: string | null };
 
 function escapeHtml(value: string) {
   return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -97,7 +97,8 @@ export function buildSafeSeoFixPlan(files: Record<string, string>, report: SeoPa
   if (!fixes.length && safeStaticRoute) {
     const routePath = routeSegments.length ? routeSegments.join('/') + '/page.tsx' : 'page.tsx';
     const pagePath = ['app/' + routePath, 'src/app/' + routePath].find(path => typeof files[path] === 'string');
-    if (pagePath && !/\bexport\s+(?:const|let|var)\s+metadata\b|\bexport\s+(?:async\s+)?function\s+generateMetadata\b/.test(files[pagePath]) &&
+    if (pagePath && (!report.title || !report.description || !report.canonical || !report.og_title || !report.og_description || !report.twitter_card) &&
+        !/\bexport\s+(?:const|let|var)\s+metadata\b|\bexport\s+(?:async\s+)?function\s+generateMetadata\b/.test(files[pagePath]) &&
         !/^\s*["']use client["']/.test(files[pagePath])) {
       const pageSource = files[pagePath];
       const description = report.description || '';
