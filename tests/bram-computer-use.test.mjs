@@ -101,6 +101,9 @@ test('browser approval remains scoped and rejects credential or payment-data act
   const approval = await read('app/api/internal/runtime/approval/route.ts');
   const orchestrator = await read('lib/ai/tool-orchestrator.ts');
   assert.match(route, /!\['navigation', 'action'\]\.includes\(String\(pending\.type\)\)/);
+  assert.match(route, /pending\.type === 'navigation' &&/);
+  assert.match(route, /pending\.type === 'action'/);
   assert.match(approval, /!\['request', 'poll'\]\.includes\(body\.mode\)/);
+  assert.match(approval, /type, hostname, targetUrl, intent/);
   assert.match(orchestrator, /pauses for explicit owner approval/);
 });
