@@ -142,7 +142,7 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ error: 'This browser approval has expired. Start a new browser task if needed.' }, { status: 410 });
   }
   const hostname = typeof pending.hostname === 'string' ? pending.hostname : '';
-  if (pending.type === 'navigation' && (!/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/i.test(hostname) ||
+  if (pending.type === 'navigation' && (!/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/i.test(hostname) ||
       hostname === 'localhost' || hostname.endsWith('.local') || hostname.endsWith('.internal'))) {
     return NextResponse.json({ error: 'The requested host is not an eligible public hostname.' }, { status: 403 });
   }
