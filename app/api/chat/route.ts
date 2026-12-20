@@ -139,7 +139,7 @@ function isRepositoryWriteIntent(message: string) {
 function isPlatformWriteIntent(message: string) {
   const action = /\b(?:deploy|redeploy|promote|rollback|apply|execute|migrate|create|add|update|delete|alter|change|modify|configure|connect|attach|verify|set|link|point|disconnect|enable|disable|restart|restore|drop|insert|upsert|write|publish|release|revert)\b/i.test(message);
   const runMigration = /\brun\b/i.test(message) && /\bmigrations?\b/i.test(message);
-  const namesPlatformTarget = /\b(?:vercel|supabase|database|schema|migration|deployment|production|hosting|project settings|environment variables?|mcp integration|custom domains?|dns|ssl|certificates?)\b/i.test(message);
+  const namesPlatformTarget = /\b(?:vercel|supabase|database|schema|migration|deployment|production|hosting|project settings|environment variables?|mcp integration|domains?|dns|ssl|certificates?)\b/i.test(message);
   const negatesAction = /\b(?:do not|don't|never|not|without)\b.{0,48}\b(?:deploy|redeploy|promote|rollback|apply|execute|migrate|create|add|update|delete|alter|change|modify|configure|connect|attach|verify|set|link|point|disconnect|enable|disable|restart|restore|drop|insert|upsert|write|publish|release|revert)\b/i.test(message);
   const informational = /\b(?:how (?:do|can|to)|what (?:is|does|happens)|should i|can you explain|explain|tell me about|would it be safe to)\b/i.test(message);
   const conditional = /\b(?:if (?:needed|required|necessary)|only if|unless)\b/i.test(message);
