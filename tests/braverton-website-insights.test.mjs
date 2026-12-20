@@ -13,6 +13,8 @@ const chat = read('app/api/chat/route.ts');
 test('Bram exposes owned-project SEO, Lighthouse and Search Console insights', () => {
   assert.match(registry, /'website_insights'/);
   assert.match(chat, /websiteInsightsWorkflow/);
+  assert.match(chat, /seo_fix_plan first/);
+  assert.match(chat, /seo_apply_fixes until the user explicitly approves/);
   assert.match(chat, /allowWebsiteInsights: websiteInsightsWorkflow/);
   assert.match(manager, /bram_website_insights/);
   assert.match(manager, /allowWebsiteInsights/);
@@ -21,6 +23,9 @@ test('Bram exposes owned-project SEO, Lighthouse and Search Console insights', (
   assert.match(orchestrator, /lighthouse/);
   assert.match(orchestrator, /search_console/);
   assert.match(orchestrator, /competitor_comparison/);
+  assert.match(orchestrator, /seo_fix_plan/);
+  assert.match(orchestrator, /seo_apply_fixes/);
+  assert.match(orchestrator, /approved_fix_ids/);
   assert.match(chat, /competitor/);
   assert.match(manager, /competitor/);
 });
@@ -33,6 +38,13 @@ test('website insights enforce authentication, ownership, rate limits and safe p
   assert.match(route, /isPublicHttpUrl/);
   assert.match(route, /isSearchConsoleProperty/);
   assert.match(route, /private, no-store/);
+  assert.match(route, /buildSafeSeoFixPlan/);
+  assert.match(route, /applyApprovedSeoFixes/);
+  assert.match(route, /getWorkspaceManifest/);
+  assert.match(route, /mergeWorkspaceFiles/);
+  assert.match(route, /workspace_revision/);
+  assert.match(route, /project_domain_not_verified/);
+  assert.match(route, /readback_verified/);
 });
 
 test('Bram supports historical Search Console keyword performance by date', () => {
