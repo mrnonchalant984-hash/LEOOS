@@ -83,7 +83,10 @@ export async function GET(req: NextRequest, { params }: RouteContext) {
       const filePath = normalizedSelectors[0];
       headers.set('Content-Type', 'application/octet-stream');
       headers.set('Content-Disposition', `attachment; filename="${workspaceFileDownloadFilename(filePath)}"`);
-      return new NextResponse(new Uint8Array(selected.get(filePath)!), { headers });
+      const fileBytes = selected.get(filePath)!;
+      const fileBody = new ArrayBuffer(fileBytes.byteLength);
+      new Uint8Array(fileBody).set(fileBytes);
+      return new NextResponse(fileBody, { headers });
     }
 
     const zip = new JSZip();
@@ -91,7 +94,9 @@ export async function GET(req: NextRequest, { params }: RouteContext) {
     if (!folder) throw new WorkspaceExportError('The project archive could not be created.', 500);
     for (const [filePath, bytes] of selected) folder.file(filePath, bytes);
     const output = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE', compressionOptions: { level: 6 } });
-    return new NextResponse(output, {
+    const archiveBody = new ArrayBuffer(output.byteLength);
+    new Uint8Array(archiveBody).set(output);
+    return new NextResponse(archiveBody, {
       headers: new Headers({
         ...Object.fromEntries(headers.entries()),
         'Content-Type': 'application/zip',
