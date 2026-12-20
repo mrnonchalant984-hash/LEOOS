@@ -548,7 +548,7 @@ export async function POST(req: NextRequest) {
     // Tavily tool even inside build/repository workflows; they are not rejected
     // merely because the request also asks Bram to perform other work.
     const webSearchRequested = !disableWebSearchTools && !webResearchWorkflow && mode !== 'tools' && (requestedWebSearch === true || shouldUseWebSearch(message));
-    if (mode === "tools" || requestedCustomAgentId || buildMode || repositoryWorkflow || webResearchWorkflow || websiteWriteWorkflow || platformWriteWorkflow || platformOperationsWorkflow || integrationStatusWorkflow || pricingWorkflow || browserWorkflow || recoveredProjectBrowserWorkflow) {
+    if (mode === "tools" || requestedCustomAgentId || buildMode || repositoryWorkflow || webResearchWorkflow || websiteWriteWorkflow || platformWriteWorkflow || platformOperationsWorkflow || integrationStatusWorkflow || websiteInsightsWorkflow || pricingWorkflow || browserWorkflow || recoveredProjectBrowserWorkflow) {
       if (!ctx) return NextResponse.json({ error: "Sign in to use account and approved MCP tools." }, { status: 401 });
       const limited = await enforceUserRateLimit(ctx.user.id, requestedCustomAgentId ? 'leo-custom-agent-run' : buildMode ? 'leo-chat-build' : repositoryWorkflow ? 'leo-chat-repository' : 'leo-chat-tools', 10, 60);
       if (limited) return limited;
@@ -797,7 +797,7 @@ export async function POST(req: NextRequest) {
       knowledgeContext = "";
     }
     let capabilityContext = '';
-    if (mode === 'tools' || buildMode || repositoryWorkflow || webResearchWorkflow || websiteWriteWorkflow || platformWriteWorkflow || platformOperationsWorkflow || requestedWorkMode === true) {
+    if (mode === 'tools' || buildMode || repositoryWorkflow || webResearchWorkflow || websiteWriteWorkflow || platformWriteWorkflow || platformOperationsWorkflow || websiteInsightsWorkflow || requestedWorkMode === true) {
       try {
         const capabilityUrl = new URL('/api/bram/capabilities', req.url);
         capabilityUrl.searchParams.set('timezone', localTimezone);
