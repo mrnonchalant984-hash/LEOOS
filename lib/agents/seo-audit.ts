@@ -49,7 +49,7 @@ export async function runSeoAudit(task: string, fetchers: Fetchers = {
   try {
     const page = await fetchers.fetchHtml(target);
     const html = page.html;
-    const restrictedTopic = /\\b(weapon|firearm|knife|knives|self[- ]defen[sc]e|controlled substance|drug|intoxicant|casino|gambling|sports bet|betting|prediction market|nicotine|alcohol|dangerous challenge|stunt)\\b/i;
+    const restrictedTopic = /\b(weapon|firearm|knife|knives|self[- ]defen[sc]e|controlled substance|drug|intoxicant|casino|gambling|sports bet|betting|prediction market|nicotine|alcohol|dangerous challenge|stunt)\b/i;
     if (restrictedTopic.test(target + ' ' + html.slice(0, 30000))) return { status: 'failed', error_code: 'unsupported_site_topic', message: 'This website audit topic is not supported.' };
     const title = cleanText(html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1] || '');
     const description = meta(html, 'description');
