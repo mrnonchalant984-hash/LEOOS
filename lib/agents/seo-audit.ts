@@ -58,9 +58,37 @@ export async function runSeoAudit(task: string, fetchers: Fetchers = {
     const h2Count = [...html.matchAll(/<h2\b/gi)].length;
     const images = [...html.matchAll(/<img\b[^>]*>/gi)].map(match => match[0]);
     const imagesMissingAlt = images.filter(image => !/\balt\s*=\s*["'][^"']*["']/i.test(image)).length;
-    const internalLinks = [...html.matchAll(/<a\b[^>]*href\s*=\s*["']([^"']+)["']/gi)]
-      .map(match => match[1]).filter(href => href.startsWith('/') || href.startsWith(new URL(page.url).origin));
-    const jsonLdCount = [...html.matchAll(/<script\b[^>]*type\s*=\s*["']application\/ld\+json["'][^>]*>/gi)].length;
+    const origin = new URL(page.url).origin;
+    const internalLinkUrls = [...new Set([...html.matchAll(/<a\b[^>]*href\s*=\s*["']([^"']+)["']/gi)]
+      .map(match => {
+        try {
+          const link = new URL(match[1], page.url);
+          return link.origin === origin && ['http:', 'https:'].includes(link.protocol) ? link.toString() : '';
+        } catch { return ''; }
+      }).filter(Boolean))].slice(0, 12);
+    const internalLinkChecks = await Promise.all(internalLinkUrls.map(async url => {
+      try {
+        const response = await fetchers.fetchText(url);
+        return { url, status: response.status };
+      } catch {
+        return { url, status: 0 };
+      }
+    }));
+    const brokenInternalLinks = internalLinkChecks.filter(item => item.status === 0 || item.status >= 400);
+    const jsonLdBlocks = [...html.matchAll(/<script\b[^>]*type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)]
+      .map(match => match[1].trim());
+    const parsedJsonLd = jsonLdBlocks.map(block => {
+      try { return { valid: true, value: JSON.parse(block) as unknown }; }
+      catch { return { valid: false, value: null }; }
+    });
+    const hasSchemaType = (value: unknown): boolean => {
+      if (!value || typeof value !== 'object') return false;
+      if (Array.isArray(value)) return value.some(hasSchemaType);
+      const item = value as Record<string, unknown>;
+      return Boolean(item['@type']) || (Array.isArray(item['@graph']) && item['@graph'].some(hasSchemaType));
+    };
+    const jsonLdCount = jsonLdBlocks.length;
+    const validJsonLdCount = parsedJsonLd.filter(item => item.valid && hasSchemaType(item.value)).length;
     const ogTitle = meta(html, 'og:title', 'property');
     const ogDescription = meta(html, 'og:description', 'property');
     const twitterCard = meta(html, 'twitter:card');
@@ -113,6 +141,8 @@ export async function runSeoAudit(task: string, fetchers: Fetchers = {
     });
     else if (sitemapCount === 0) findings.push({ severity: 'medium', code: 'sitemap_empty', finding: 'The sitemap response contained no <loc> URLs.', evidence: `HTTP ${sitemapStatus}; 0 URLs parsed.` });
     if (!jsonLdCount) findings.push({ severity: 'low', code: 'structured_data', finding: 'No JSON-LD structured data script was found on this page.', evidence: '0 application/ld+json scripts.' });
+    else if (validJsonLdCount < jsonLdCount) findings.push({ severity: 'medium', code: 'structured_data_invalid', finding: 'Some JSON-LD blocks are invalid or missing a schema type.', evidence: validJsonLdCount + ' of ' + jsonLdCount + ' JSON-LD blocks passed basic syntax and @type checks.' });
+    if (brokenInternalLinks.length) findings.push({ severity: 'medium', code: 'broken_internal_links', finding: 'Some sampled internal links returned an error or could not be reached.', evidence: brokenInternalLinks.length + ' of ' + internalLinkChecks.length + ' sampled internal links failed.' });
 
     return {
       status: 'completed',
@@ -120,7 +150,7 @@ export async function runSeoAudit(task: string, fetchers: Fetchers = {
       audited_at: new Date().toISOString(),
       url: page.url,
       http_status: page.status,
-      page: { title, title_length: title.length, description, description_length: description.length, canonical, robots_meta: robotsMeta || null, x_robots_tag: xRobotsTag || null, h1, h2_count: h2Count, internal_link_count: internalLinks.length, image_count: images.length, images_missing_alt: imagesMissingAlt, json_ld_scripts: jsonLdCount, og_title: ogTitle || null, og_description: ogDescription || null, twitter_card: twitterCard || null },
+      page: { title, title_length: title.length, description, description_length: description.length, canonical, robots_meta: robotsMeta || null, x_robots_tag: xRobotsTag || null, h1, h2_count: h2Count, internal_link_count: internalLinkUrls.length, internal_links_checked: internalLinkChecks.length, broken_internal_links: brokenInternalLinks.slice(0, 10), image_count: images.length, images_missing_alt: imagesMissingAlt, json_ld_scripts: jsonLdCount, valid_json_ld_scripts: validJsonLdCount, og_title: ogTitle || null, og_description: ogDescription || null, twitter_card: twitterCard || null },
       crawl: { robots_url: new URL('/robots.txt', origin).toString(), robots_http_status: robotsStatus, robots_sitemap_directive: sitemapDirective || null, sitemap_url: sitemapUrl, sitemap_http_status: sitemapStatus, sitemap_url_count: sitemapCount },
       adsense: { publisher_meta_present: Boolean(adsenseMeta), ads_script_present: adsenseScript, status: adsenseMeta || adsenseScript ? 'tag_detected' : 'not_detected', note: 'No AdSense approval, account status, or monetization eligibility can be inferred from page tags alone.' },
       performance: { status: 'not_measured', reason: 'This read-only audit did not call Google PageSpeed Insights or a paid performance API.' },
