@@ -142,9 +142,13 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ error: 'This browser approval has expired. Start a new browser task if needed.' }, { status: 410 });
   }
   const hostname = typeof pending.hostname === 'string' ? pending.hostname : '';
-  if (!/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/i.test(hostname) ||
-      hostname === 'localhost' || hostname.endsWith('.local') || hostname.endsWith('.internal')) {
+  if (pending.type === 'navigation' && (!/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/i.test(hostname) ||
+      hostname === 'localhost' || hostname.endsWith('.local') || hostname.endsWith('.internal'))) {
     return NextResponse.json({ error: 'The requested host is not an eligible public hostname.' }, { status: 403 });
+  }
+  if (pending.type === 'action' && (typeof pending.intent !== 'string' || !pending.intent.trim() ||
+      /password|one-time-code|credit card|bank account|payment details/i.test(pending.intent))) {
+    return NextResponse.json({ error: 'This browser action cannot be approved through automation.' }, { status: 403 });
   }
   const updatedMetadata = {
     ...metadata,
