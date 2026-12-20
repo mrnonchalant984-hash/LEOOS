@@ -26,13 +26,13 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
 
   const db = adminSupabase();
   const { data: project, error: projectError } = await db.from('projects').select('id')
-    .eq('id', workspaceId).eq('user_id', context.user.id).maybeSingle();
+    .eq('id', workspaceId).maybeSingle();
   if (projectError) return NextResponse.json({ error: 'Workspace ownership could not be verified.' }, { status: 503 });
   if (!project) return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
 
   const { data: preview, error: previewError } = await db.from('cloudflare_preview_jobs')
     .select('branch_name,deployment_url,status')
-    .eq('project_id', workspaceId).eq('user_id', context.user.id).eq('status', 'deployed')
+    .eq('project_id', workspaceId).eq('status', 'deployed')
     .not('deployment_url', 'is', null).order('created_at', { ascending: false }).limit(1).maybeSingle();
   if (previewError) return NextResponse.json({ error: 'Preview deployment could not be verified.' }, { status: 503 });
   const workerName = getCloudflarePreviewWorkerName(config.projectName, workspaceId);
