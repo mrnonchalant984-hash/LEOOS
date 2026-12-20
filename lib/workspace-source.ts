@@ -1,7 +1,7 @@
 import JSZip from 'jszip';
 import { randomUUID } from 'node:crypto';
 import { adminSupabase, isPlatformOwner } from '@/lib/auth';
-import { isSafeZipEntryPath, normalizeIdePath } from '@/lib/ide-files';
+import { isSafeZipEntryPath, normalizeIdePath, validateIdeFiles } from '@/lib/ide-files';
 import { requireWorkspaceAccess, WorkspaceAccessError } from '@/lib/workspace-access';
 
 export const WORKSPACE_SOURCE_BUCKET = 'leo-files';
@@ -171,6 +171,70 @@ export async function mergeWorkspaceFiles(userId: string, projectId: string, inc
   return { project_id: project.id, revision: saved.revision, files_saved: entries.length,
     verified_files: entries.map(([path]) => safeSourcePath(path)), persisted: true,
     readback_verified: true, legacy_mirror_synced: legacyMirrorSynced };
+}
+
+export async function replaceWorkspaceTextFiles(
+  userId: string,
+  projectId: string,
+  incoming: Record<string, string>,
+  expectedRevision: unknown,
+) {
+  if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) {
+    throw new WorkspaceSourceError('Provide a path-to-text file map.', 400);
+  }
+  const normalized: Record<string, string> = {};
+  let totalBytes = 0;
+  for (const [rawPath, content] of Object.entries(incoming)) {
+    const path = safeSourcePath(rawPath);
+    if (!TEXT_EXT.test(path)) throw new WorkspaceSourceError('Only supported text/code files can be saved through the editor.', 415);
+    if (typeof content !== 'string') throw new WorkspaceSourceError(`File content for ${path} must be text.`, 400);
+    const bytes = Buffer.from(content, 'utf8');
+    if (bytes.length > WORKSPACE_SOURCE_MAX_FILE_BYTES || bytes.includes(0)) {
+      throw new WorkspaceSourceError(`${path} exceeds the 5 MB text limit or contains binary data.`, 413);
+    }
+    totalBytes += bytes.length;
+    if (totalBytes > WORKSPACE_SOURCE_MAX_TOTAL_BYTES) throw new WorkspaceSourceError('The editor update exceeds the 50 MB workspace limit.', 413);
+    normalized[path] = content;
+  }
+  if (Object.keys(normalized).length > WORKSPACE_SOURCE_MAX_FILES || !validateIdeFiles(normalized)) {
+    throw new WorkspaceSourceError('The editor update exceeds workspace file or path limits.', 413);
+  }
+  const project = await loadProject(userId, projectId, true);
+  const current = await ensureRecord(project.user_id, project.id);
+  if (Number(expectedRevision) !== Number(current.revision || 0)) {
+    throw new WorkspaceSourceError('The workspace changed while the editor was open. Reload before saving.', 409);
+  }
+  const zip = await readArchive(current.storage_path);
+  let removedTextFiles = 0;
+  for (const entry of Object.values(zip.files) as any[]) {
+    if (entry.dir) continue;
+    const path = safeSourcePath(entry.name);
+    if (TEXT_EXT.test(path)) {
+      zip.remove(entry.name);
+      removedTextFiles += 1;
+    }
+  }
+  for (const [path, content] of Object.entries(normalized)) zip.file(path, content);
+  const saved = await persistArchive(project.user_id, project.id, current, zip);
+  for (const [path, expectedContent] of Object.entries(normalized)) {
+    const readBack = await readWorkspaceTextFile(userId, project.id, path);
+    if (readBack.content !== expectedContent || readBack.revision !== saved.revision) {
+      throw new WorkspaceSourceError(`Saved file verification failed for ${path}.`, 503);
+    }
+  }
+  const { data: mirror, error: mirrorError } = await adminSupabase().from('projects')
+    .update({ files: normalized }).eq('id', project.id).eq('user_id', project.user_id).select('files').maybeSingle();
+  const legacyMirrorSynced = !mirrorError && Boolean(mirror?.files)
+    && Object.entries(normalized).every(([path, content]) => (mirror.files as Record<string, unknown>)[path] === content);
+  return {
+    project_id: project.id,
+    revision: saved.revision,
+    files_saved: Object.keys(normalized).length,
+    text_files_replaced: removedTextFiles,
+    persisted: true,
+    readback_verified: true,
+    legacy_mirror_synced: legacyMirrorSynced,
+  };
 }
 
 export async function importWorkspaceZip(userId: string, projectId: string, bytes: Buffer, expectedRevision?: unknown) {
