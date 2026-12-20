@@ -43,9 +43,9 @@ export async function POST(req: NextRequest) {
     const hostname = typeof body.hostname === 'string' ? body.hostname.toLowerCase() : '';
     const targetUrl = typeof body.url === 'string' ? body.url : '';
     const intent = typeof body.intent === 'string' ? body.intent.trim().slice(0, 500) : '';
-    const validHost = /^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/.test(hostname);
+    const validHost = /^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/.test(hostname);
     if ((type === 'navigation' && (!validHost || hostname === 'localhost' || hostname.endsWith('.local') || hostname.endsWith('.internal') ||
-        targetUrl.length > 2048 || !/^https:\\/\\//i.test(targetUrl))) ||
+        targetUrl.length > 2048 || !/^https:\/\//i.test(targetUrl))) ||
         (type === 'action' && (!intent || /password|one-time-code|credit card|bank account|payment details/i.test(intent)))) {
       return NextResponse.json({ error: 'Invalid browser approval request.' }, { status: 400 });
     }
