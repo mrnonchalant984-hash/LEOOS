@@ -103,8 +103,14 @@ export async function runSeoAudit(task: string, fetchers: Fetchers = {
     if (!twitterCard) findings.push({ severity: 'low', code: 'twitter_card', finding: 'Twitter card metadata is missing.', evidence: 'No twitter:card meta tag was found.' });
     if (imagesMissingAlt) findings.push({ severity: 'medium', code: 'image_alt', finding: 'Some images lack an explicit alt attribute.', evidence: `${imagesMissingAlt} of ${images.length} img elements lack alt.` });
     if (robotsMeta && /noindex/i.test(robotsMeta) || /noindex/i.test(xRobotsTag)) findings.push({ severity: 'critical', code: 'page_noindex', finding: 'The audited page has a noindex directive.', evidence: `meta robots=${robotsMeta || '(none)'}; X-Robots-Tag=${xRobotsTag || '(none)'}.` });
-    if (robotsStatus === null) findings.push({ severity: 'medium', code: 'robots_unavailable', finding: 'robots.txt could not be read.', evidence: robotsText || 'No response received.' });
-    if (sitemapStatus === null) findings.push({ severity: 'medium', code: 'sitemap_unavailable', finding: 'The sitemap could not be read.', evidence: sitemapError || 'No response received.' });
+    if (robotsStatus === null || robotsStatus < 200 || robotsStatus >= 300) findings.push({
+      severity: 'medium', code: 'robots_unavailable', finding: 'robots.txt did not return a successful HTTP response.',
+      evidence: robotsStatus === null ? (robotsText || 'No response received.') : `HTTP ${robotsStatus}.`,
+    });
+    if (sitemapStatus === null || sitemapStatus < 200 || sitemapStatus >= 300) findings.push({
+      severity: 'medium', code: 'sitemap_unavailable', finding: 'The sitemap did not return a successful HTTP response.',
+      evidence: sitemapStatus === null ? (sitemapError || 'No response received.') : `HTTP ${sitemapStatus}.`,
+    });
     else if (sitemapCount === 0) findings.push({ severity: 'medium', code: 'sitemap_empty', finding: 'The sitemap response contained no <loc> URLs.', evidence: `HTTP ${sitemapStatus}; 0 URLs parsed.` });
     if (!jsonLdCount) findings.push({ severity: 'low', code: 'structured_data', finding: 'No JSON-LD structured data script was found on this page.', evidence: '0 application/ld+json scripts.' });
 

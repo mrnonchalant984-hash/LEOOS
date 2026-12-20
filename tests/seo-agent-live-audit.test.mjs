@@ -54,3 +54,21 @@ test('SEO agent refuses to invent a target URL', async () => {
   const report = await runSeoAudit('Audit the site for SEO', fetchers());
   assert.deepEqual(report, { status: 'failed', error_code: 'seo_target_missing', message: 'Include a public website URL in the task.' });
 });
+
+
+test('SEO agent treats non-success robots and sitemap HTTP responses as unavailable', async () => {
+  const unavailable = {
+    async fetchHtml(url) {
+      return { status: 200, headers: { 'content-type': 'text/html' }, html: goodHtml, url: 'https://example.com/' };
+    },
+    async fetchText(url) {
+      return { status: 404, headers: { 'content-type': 'text/plain' }, html: 'Not found', url };
+    },
+  };
+  const report = await runSeoAudit('Audit https://example.com/', unavailable);
+  const codes = report.findings.map(item => item.code);
+  assert.ok(codes.includes('robots_unavailable'));
+  assert.ok(codes.includes('sitemap_unavailable'));
+  assert.match(report.findings.find(item => item.code === 'robots_unavailable').evidence, /404/);
+  assert.match(report.findings.find(item => item.code === 'sitemap_unavailable').evidence, /404/);
+});
