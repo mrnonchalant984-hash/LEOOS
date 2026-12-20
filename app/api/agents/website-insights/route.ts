@@ -4,7 +4,7 @@ import { getProfile, adminSupabase } from '@/lib/auth';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
 import { runSeoAudit } from '@/lib/agents/seo-audit';
 import { runPageSpeedAudit, PageSpeedInsightsError } from '@/lib/page-speed-insights';
-import { getSearchConsolePerformance, type SearchConsoleDimension } from '@/lib/google';
+import { getSearchConsoleKeywordHistory, getSearchConsolePerformance, type SearchConsoleDimension } from '@/lib/google';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -49,8 +49,8 @@ export async function POST(req: NextRequest) {
   if (!body || typeof body !== 'object') return NextResponse.json({ error: 'A valid website-insights request is required.' }, { status: 400 });
   const action = typeof body.action === 'string' ? body.action : '';
   const projectId = typeof body.project_id === 'string' ? body.project_id.trim() : '';
-  if (!['seo_audit', 'lighthouse', 'search_console'].includes(action)) {
-    return NextResponse.json({ error: 'Choose seo_audit, lighthouse, or search_console.' }, { status: 400 });
+  if (!['seo_audit', 'lighthouse', 'search_console', 'keyword_history'].includes(action)) {
+    return NextResponse.json({ error: 'Choose seo_audit, lighthouse, search_console, or keyword_history.' }, { status: 400 });
   }
   if (!UUID.test(projectId)) return NextResponse.json({ error: 'A valid website project ID is required.' }, { status: 400 });
 
@@ -88,6 +88,19 @@ export async function POST(req: NextRequest) {
   const endDate = typeof body.end_date === 'string' && DATE.test(body.end_date) ? body.end_date : dateOffset(2);
   const startDate = typeof body.start_date === 'string' && DATE.test(body.start_date) ? body.start_date : dateOffset(29);
   if (startDate > endDate) return NextResponse.json({ error: 'The start date must be on or before the end date.' }, { status: 400 });
+  if (action === 'keyword_history') {
+    const query = typeof body.query === 'string' ? body.query.trim() : '';
+    if (!query || query.length > 120) return NextResponse.json({ error: 'Provide a search query of 1–120 characters.' }, { status: 400 });
+    try {
+      const report = await getSearchConsoleKeywordHistory(siteUrl, startDate, endDate, query);
+      return NextResponse.json({ status: 'completed', ...report }, { headers: { 'Cache-Control': 'private, no-store' } });
+    } catch {
+      return NextResponse.json({
+        error: 'Historical keyword performance is unavailable. Confirm that the configured Google service account can access this Search Console property.',
+        code: 'search_console_keyword_history_unavailable',
+      }, { status: 503 });
+    }
+  }
   const dimension = typeof body.dimension === 'string' && DIMENSIONS.has(body.dimension as SearchConsoleDimension)
     ? body.dimension as SearchConsoleDimension : 'query';
   try {
