@@ -7,6 +7,9 @@ export const MAX_WORKSPACE_EXPORT_BYTES = 2_000_000;
 const SENSITIVE_PATH = /(^|\/)(?:\.env(?!\.example(?:\/|$))(?:\.[^/]*)?|\.vercel|\.git|\.npmrc|\.netrc|\.pypirc|\.aws|\.ssh|\.kube|\.docker|node_modules|credentials?(?:\.[^/]*)?|secrets?(?:\.[^/]*)?|private[-_]?key(?:\.[^/]*)?|id_rsa|id_ed25519|[^/]+\.(?:pem|key|p12|pfx))(?:\/|$)/i;
 const SECRET_CONTENT = /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|\b(?:ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|sk-[A-Za-z0-9_-]{24,}|xox[baprs]-[A-Za-z0-9-]{20,}|AKIA[0-9A-Z]{16})\b|(?:api[_-]?key|secret|token|password|client[_-]?secret|private[_-]?key|service[_-]?role)\s*[:=]\s*["']?[A-Za-z0-9_./+=-]{12,}/i;
 
+export function isSensitiveWorkspaceExportPath(path: string) { return SENSITIVE_PATH.test(path); }
+export function isSensitiveWorkspaceExportContent(content: string) { return SECRET_CONTENT.test(content); }
+
 export class WorkspaceExportError extends Error {
   readonly status: number;
 
