@@ -13,6 +13,7 @@ export const maxDuration = 120;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const DIMENSIONS = new Set<SearchConsoleDimension>(['query', 'page', 'country', 'device', 'date']);
+const RESTRICTED_QUERY_TOPIC = /\\b(weapon|firearm|knife|knives|self[- ]defen[sc]e|controlled substance|drug|intoxicant|casino|gambling|sports bet|betting|prediction market|nicotine|alcohol|dangerous challenge|stunt)\\b/i;
 
 function isPublicHttpUrl(value: string) {
   try {
@@ -91,6 +92,7 @@ export async function POST(req: NextRequest) {
   if (action === 'keyword_history') {
     const query = typeof body.query === 'string' ? body.query.trim() : '';
     if (!query || query.length > 120) return NextResponse.json({ error: 'Provide a search query of 1–120 characters.' }, { status: 400 });
+    if (RESTRICTED_QUERY_TOPIC.test(query)) return NextResponse.json({ error: 'This search topic is not supported.' }, { status: 400 });
     try {
       const report = await getSearchConsoleKeywordHistory(siteUrl, startDate, endDate, query);
       return NextResponse.json({ status: 'completed', ...report }, { headers: { 'Cache-Control': 'private, no-store' } });
@@ -105,7 +107,10 @@ export async function POST(req: NextRequest) {
     ? body.dimension as SearchConsoleDimension : 'query';
   try {
     const report = await getSearchConsolePerformance(siteUrl, startDate, endDate, dimension, 100);
-    return NextResponse.json({ status: 'completed', ...report }, { headers: { 'Cache-Control': 'private, no-store' } });
+    const safeReport = dimension === 'query'
+      ? { ...report, rows: report.rows.filter(row => !RESTRICTED_QUERY_TOPIC.test(row.key)) }
+      : report;
+    return NextResponse.json({ status: 'completed', ...safeReport }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch {
     return NextResponse.json({
       error: 'Search Console data is unavailable for this property. Confirm that the configured Braverton Google service account has access to this exact Search Console property.',
