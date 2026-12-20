@@ -641,7 +641,7 @@ export async function createUserAssistantTools(
     if (reference.kind === 'fetch_public_url') {
       const rawUrl = typeof args.url === 'string' ? args.url.trim() : '';
       if (!rawUrl) return { text: 'Provide a public HTTP(S) URL to research.', isError: true };
-      const restrictedPublicTopic = /\\b(weapon|firearm|knife|knives|self[- ]defen[sc]e|controlled substance|drug|intoxicant|casino|gambling|sports bet|betting|prediction market|nicotine|alcohol|dangerous challenge|stunt)\\b/i;
+      const restrictedPublicTopic = /\b(weapon|firearm|knife|knives|self[- ]defen[sc]e|controlled substance|drug|intoxicant|casino|gambling|sports bet|betting|prediction market|nicotine|alcohol|dangerous challenge|stunt)\b/i;
       if (restrictedPublicTopic.test(rawUrl)) return { text: 'This public research topic is not supported.', isError: true };
       try {
         const fetched = await fetchPublicText(rawUrl);
