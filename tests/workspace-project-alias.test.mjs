@@ -52,5 +52,5 @@ test('IDE saves are revision-checked and persist to the source archive', async (
   assert.match(route, /expected_revision/);
   assert.match(editor, /source_revision/);
   assert.match(editor, /expected_revision: sourceRevision/);
-  assert.match(gameStudio, /expected_revision: sourceRevision/);
+  assert.match(gameStudio, /expected_revision\\s*:\\s*sourceRevision/);
 });
