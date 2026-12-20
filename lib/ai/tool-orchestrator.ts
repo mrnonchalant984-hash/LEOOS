@@ -406,11 +406,12 @@ export async function createUserAssistantTools(
       inputSchema: {
         type: 'object',
         properties: {
-          action: { type: 'string', enum: ['seo_audit', 'lighthouse', 'search_console'] },
+          action: { type: 'string', enum: ['seo_audit', 'lighthouse', 'search_console', 'keyword_history'] },
           project_id: { type: 'string' },
           url: { type: 'string' },
           strategy: { type: 'string', enum: ['mobile', 'desktop'] },
           site_url: { type: 'string' },
+          query: { type: 'string', description: 'Exact search query for historical Search Console keyword performance.' },
           start_date: { type: 'string' },
           end_date: { type: 'string' },
           dimension: { type: 'string', enum: ['query', 'page', 'country', 'device', 'date'] }
