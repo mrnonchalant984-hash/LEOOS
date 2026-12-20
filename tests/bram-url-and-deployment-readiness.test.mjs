@@ -67,6 +67,8 @@ test('Bram routes public URL research through the DNS-pinned fetcher before inte
   ]);
   assert.match(tools, /name: 'fetch_public_url'/);
   assert.match(tools, /fetchPublicText\(rawUrl\)/);
+  assert.match(tools, /restrictedPublicTopic\.test\(rawUrl\)/);
+  assert.match(tools, /restrictedPublicTopic\.test\(title \+ ' ' \+ markdown\)/);
   assert.match(tools, /publicResourceToMarkdown\(fetched\.html, contentType\)/);
   assert.match(chat, /tool\.name === 'fetch_public_url'/);
   assert.match(chat, /call fetch_public_url first/);
