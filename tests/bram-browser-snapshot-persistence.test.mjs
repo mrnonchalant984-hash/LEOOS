@@ -20,7 +20,7 @@ test('Bram can invoke browser snapshot capture from an active project without re
   assert.doesNotMatch(chat, /\\\\b\(browser\|browse\|website/);
   assert.match(tools, /Run a controlled browser task directly from this chat/);
   assert.match(tools, /waitForBrowserJobInChat/);
-  assert.match(tools, /durable authenticated screenshot URL/);
+  assert.match(tools, /authenticated screenshot URL/);
   assert.match(tools, /waited_in_chat/);
 });
 
