@@ -66,7 +66,7 @@ export function buildSafeSeoFixPlan(files: Record<string, string>, report: SeoPa
   let url: URL;
   try { url = new URL(target); } catch { return []; }
   if (!['http:', 'https:'].includes(url.protocol)) return [];
-  const canonicalUrl = new URL(canonical);
+  const canonicalUrl = new URL(url.toString());
   canonicalUrl.search = '';
   canonicalUrl.hash = '';
   const canonical = canonicalUrl.toString();
@@ -79,7 +79,7 @@ export function buildSafeSeoFixPlan(files: Record<string, string>, report: SeoPa
     const before = files[file];
     const description = report.description || deriveDescription(before);
     if (description) {
-      const after = addHtmlHeadTags(before, title, description, url.toString());
+      const after = addHtmlHeadTags(before, title, description, canonical);
       if (after && after !== before) fixes.push({
         id: 'html-head:' + file,
         file,
@@ -101,7 +101,7 @@ export function buildSafeSeoFixPlan(files: Record<string, string>, report: SeoPa
         file: pagePath,
         summary: 'Add page-level static Next.js metadata because this server page currently exports neither metadata nor generateMetadata.',
         before: pageSource,
-        after: pageSource.trimEnd() + buildNextMetadata(title, description, url.toString()),
+        after: pageSource.trimEnd() + buildNextMetadata(title, description, canonical),
       });
     }
   }
