@@ -105,6 +105,14 @@ export async function POST(req: NextRequest) {
       const projectName = String(projectRow.project_name || projectRow.name || 'Website').slice(0, 120);
       const plan = buildSafeSeoFixPlan(files, report.page, report.url, projectName);
       if (action === 'seo_fix_plan') {
+        const [mobile, desktop] = await Promise.allSettled([
+          runPageSpeedAudit(url, 'mobile', process.env.PAGESPEED_INSIGHTS_API_KEY),
+          runPageSpeedAudit(url, 'desktop', process.env.PAGESPEED_INSIGHTS_API_KEY),
+        ]);
+        const summarizeLighthouse = (result: PromiseSettledResult<Awaited<ReturnType<typeof runPageSpeedAudit>>>) =>
+          result.status === 'fulfilled'
+            ? { status: 'completed', scores: result.value.scores, metrics: result.value.metrics, recommendations: result.value.recommendations.map(item => ({ ...item, auto_fix_supported: false, reason: 'This opportunity needs source-specific inspection; a generic code change could regress the site.' })) }
+            : { status: 'unavailable', message: result.reason instanceof Error ? result.reason.message : 'Lighthouse could not complete.' };
         return NextResponse.json({
           status: 'plan_ready',
           project_id: workspaceProjectId,
@@ -112,7 +120,8 @@ export async function POST(req: NextRequest) {
           workspace_revision: manifest.revision,
           fixes: plan.map(({ id, file, summary }) => ({ id, file, summary })),
           manual_review: report.findings.filter(item => ['image_alt', 'page_noindex', 'robots_unavailable', 'sitemap_unavailable', 'broken_internal_links'].includes(item.code)),
-          note: 'Only deterministic metadata changes to the matching source page are eligible. Image alt text, indexing directives, content, dependencies and performance optimizations are not changed automatically.',
+          lighthouse_review: { mobile: summarizeLighthouse(mobile), desktop: summarizeLighthouse(desktop) },
+          note: 'Only deterministic metadata changes to the matching source page are eligible for automatic application. Lighthouse opportunities are measured and prioritized but are not rewritten automatically without source-specific evidence. Image alt text, indexing directives, content and dependencies are never guessed or changed by this workflow.',
         }, { headers: { 'Cache-Control': 'private, no-store' } });
       }
 
