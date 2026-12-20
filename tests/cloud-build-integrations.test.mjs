@@ -12,7 +12,8 @@ test('Expo builds use server-only EAS authentication and require a linked static
   assert.match(adapter, /EXPO_TOKEN: token/);
   assert.match(adapter, /easLink\.projectId/);
   assert.match(route, /project:info/);
-  assert.match(route, /\.eq\('id', projectId\)\.eq\('user_id', ctx\.user\.id\)/);
+  assert.match(route, /getProjectAccess\(ctx\.user\.id, ctx\.profile, projectId, 'write'\)/);
+  assert.match(route, /\.eq\('id', workspaceId\)/);
   assert.doesNotMatch(route, /NEXT_PUBLIC_EXPO_TOKEN/);
 });
 
@@ -34,7 +35,8 @@ test('Godot build proxy authenticates LeonardX owners and never returns its serv
   const artifact = await source('app/api/builds/godot/[id]/artifact/route.ts');
   const worker = await source('services/godot-build-service/server.py');
   assert.match(submit, /GODOT_BUILD_SERVICE_TOKEN/);
-  assert.match(submit, /\.eq\('id', projectId\)\.eq\('user_id', ctx\.user\.id\)/);
+  assert.match(submit, /getProjectAccess\(ctx\.user\.id, ctx\.profile, projectId, 'write'\)/);
+  assert.match(submit, /\.eq\('id', workspaceId\)/);
   assert.match(status, /\.eq\('owner_user_id', ctx\.user\.id\)/);
   assert.match(artifact, /\.eq\('owner_user_id', ctx\.user\.id\)/);
   assert.match(worker, /hmac\.compare_digest/);
