@@ -21,11 +21,10 @@ function plainText(value: string) {
     .replace(/\s+/g, ' ').trim();
 }
 
-function deriveDescription(html: string, fallback: string) {
+function deriveDescription(html: string) {
   const paragraph = html.match(/<p\b[^>]*>([\s\S]*?)<\/p>/i)?.[1] || '';
   const text = plainText(paragraph);
   if (text.length >= 70) return text.slice(0, 157).replace(/\s+\S*$/, '') + '…';
-  if (fallback.length >= 70) return fallback.slice(0, 157).replace(/\s+\S*$/, '') + '…';
   return '';
 }
 
@@ -67,6 +66,10 @@ export function buildSafeSeoFixPlan(files: Record<string, string>, report: SeoPa
   let url: URL;
   try { url = new URL(target); } catch { return []; }
   if (!['http:', 'https:'].includes(url.protocol)) return [];
+  const canonicalUrl = new URL(canonical);
+  canonicalUrl.search = '';
+  canonicalUrl.hash = '';
+  const canonical = canonicalUrl.toString();
   const title = (report.title || report.h1?.[0] || projectName).replace(/\s+/g, ' ').trim().slice(0, 60);
   if (!title) return [];
   const fixes: SeoFix[] = [];
@@ -74,7 +77,7 @@ export function buildSafeSeoFixPlan(files: Record<string, string>, report: SeoPa
   if (candidates.length === 1) {
     const file = candidates[0];
     const before = files[file];
-    const description = report.description || deriveDescription(before, projectName + ' — ' + title);
+    const description = report.description || deriveDescription(before);
     if (description) {
       const after = addHtmlHeadTags(before, title, description, url.toString());
       if (after && after !== before) fixes.push({
