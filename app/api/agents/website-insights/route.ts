@@ -50,8 +50,8 @@ export async function POST(req: NextRequest) {
   if (!body || typeof body !== 'object') return NextResponse.json({ error: 'A valid website-insights request is required.' }, { status: 400 });
   const action = typeof body.action === 'string' ? body.action : '';
   const projectId = typeof body.project_id === 'string' ? body.project_id.trim() : '';
-  if (!['seo_audit', 'lighthouse', 'search_console', 'keyword_history'].includes(action)) {
-    return NextResponse.json({ error: 'Choose seo_audit, lighthouse, search_console, or keyword_history.' }, { status: 400 });
+  if (!['seo_audit', 'lighthouse', 'search_console', 'keyword_history', 'competitor_comparison'].includes(action)) {
+    return NextResponse.json({ error: 'Choose seo_audit, lighthouse, search_console, keyword_history, or competitor_comparison.' }, { status: 400 });
   }
   if (!UUID.test(projectId)) return NextResponse.json({ error: 'A valid website project ID is required.' }, { status: 400 });
 
@@ -69,6 +69,52 @@ export async function POST(req: NextRequest) {
     if (!isPublicHttpUrl(url)) return NextResponse.json({ error: 'Provide a public website URL.' }, { status: 400 });
     const report = await runSeoAudit('Audit ' + url);
     return NextResponse.json(report, { headers: { 'Cache-Control': 'private, no-store' } });
+  }
+
+  if (action === 'competitor_comparison') {
+    const url = typeof body.url === 'string' ? body.url.trim() : '';
+    const competitorUrl = typeof body.competitor_url === 'string' ? body.competitor_url.trim() : '';
+    if (!isPublicHttpUrl(url) || !isPublicHttpUrl(competitorUrl) || new URL(url).origin === new URL(competitorUrl).origin) {
+      return NextResponse.json({ error: 'Provide two different public website URLs.' }, { status: 400 });
+    }
+    const [primary, competitor] = await Promise.all([
+      runSeoAudit('Audit ' + url),
+      runSeoAudit('Audit ' + competitorUrl),
+    ]);
+    if (primary.status !== 'completed' || competitor.status !== 'completed') {
+      return NextResponse.json({ error: 'Both public pages must pass the supported technical SEO audit before comparison.' }, { status: 422 });
+    }
+    const signals = (report: typeof primary) => ({
+      url: report.url,
+      http_status: report.http_status,
+      title_length: report.page.title_length,
+      description_length: report.page.description_length,
+      h1_count: report.page.h1.length,
+      internal_links_checked: report.page.internal_links_checked,
+      broken_internal_links: report.page.broken_internal_links.length,
+      images_missing_alt: report.page.images_missing_alt,
+      valid_json_ld_scripts: report.page.valid_json_ld_scripts,
+      critical_findings: report.summary.critical,
+      high_findings: report.summary.high,
+      medium_findings: report.summary.medium,
+      low_findings: report.summary.low,
+    });
+    const a = signals(primary);
+    const b = signals(competitor);
+    return NextResponse.json({
+      status: 'completed',
+      comparison: { primary: a, competitor: b },
+      differences: {
+        title_length: a.title_length - b.title_length,
+        description_length: a.description_length - b.description_length,
+        h1_count: a.h1_count - b.h1_count,
+        broken_internal_links: a.broken_internal_links - b.broken_internal_links,
+        images_missing_alt: a.images_missing_alt - b.images_missing_alt,
+        valid_json_ld_scripts: a.valid_json_ld_scripts - b.valid_json_ld_scripts,
+        high_findings: a.high_findings - b.high_findings,
+      },
+      note: 'This compares sampled public technical SEO signals only. It does not estimate search rankings, traffic, or competitor performance.',
+    }, { headers: { 'Cache-Control': 'private, no-store' } });
   }
 
   if (action === 'lighthouse') {
