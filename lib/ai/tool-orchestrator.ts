@@ -402,11 +402,11 @@ export async function createUserAssistantTools(
   if (options?.allowWebsiteInsights) {
     const insights = {
       name: 'bram_website_insights',
-      description: 'Run verified website SEO audits, Google Lighthouse/PageSpeed audits on mobile or desktop, or Google Search Console search-performance reports for a website project owned by the signed-in user. Search Console requires the configured Google service account to have access to the exact property. Reports use measured data; average position is not a guaranteed live rank.',
+      description: 'Run verified website SEO audits, Google Lighthouse/PageSpeed audits on mobile or desktop, Search Console reports, or prepare and apply conservative source-aware SEO metadata fixes for a website project owned by the signed-in user. For fixes, call seo_fix_plan first, show the exact files and changes to the user, and wait for explicit approval before seo_apply_fixes with the exact fix IDs and workspace revision. The apply step rechecks project-domain ownership, uses revision-checked persistence, reads saved files back, and reruns SEO plus mobile and desktop Lighthouse. It never invents image alt text, changes robots/noindex directives, edits dependencies, or promises ranking gains. Search Console requires the configured Google service account to access the exact property. Average position is not a guaranteed live rank.',
       inputSchema: {
         type: 'object',
         properties: {
-          action: { type: 'string', enum: ['seo_audit', 'lighthouse', 'search_console', 'keyword_history', 'competitor_comparison'] },
+          action: { type: 'string', enum: ['seo_audit', 'lighthouse', 'search_console', 'keyword_history', 'competitor_comparison', 'seo_fix_plan', 'seo_apply_fixes'] },
           project_id: { type: 'string' },
           url: { type: 'string' },
           competitor_url: { type: 'string', description: 'Public competitor page URL for technical SEO signal comparison.' },
@@ -415,7 +415,10 @@ export async function createUserAssistantTools(
           query: { type: 'string', description: 'Exact search query for historical Search Console keyword performance.' },
           start_date: { type: 'string' },
           end_date: { type: 'string' },
-          dimension: { type: 'string', enum: ['query', 'page', 'country', 'device', 'date'] }
+          dimension: { type: 'string', enum: ['query', 'page', 'country', 'device', 'date'] },
+          confirm: { type: 'boolean', description: 'Must be true only after the user approves the exact displayed fix plan.' },
+          expected_revision: { type: 'integer', description: 'Workspace revision returned by seo_fix_plan.' },
+          approved_fix_ids: { type: 'array', items: { type: 'string' }, description: 'Exact fix IDs the user approved from the latest plan.' }
         },
         required: ['action', 'project_id'],
         additionalProperties: false
@@ -1160,7 +1163,7 @@ export async function createUserAssistantTools(
       }
       const action = typeof args.action === 'string' ? args.action : '';
       if (!['seo_audit', 'lighthouse', 'search_console', 'keyword_history', 'competitor_comparison'].includes(action)) {
-        return { text: 'Choose seo_audit, lighthouse, search_console, keyword_history, or competitor_comparison.', isError: true };
+        return { text: 'Choose seo_audit, lighthouse, search_console, keyword_history, competitor_comparison, seo_fix_plan, or seo_apply_fixes.', isError: true };
       }
       const projectId = typeof args.project_id === 'string' ? args.project_id : '';
       if (!projectId) return { text: 'A website project ID is required.', isError: true };
