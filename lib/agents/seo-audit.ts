@@ -94,7 +94,6 @@ export async function runSeoAudit(task: string, fetchers: Fetchers = {
     const twitterCard = meta(html, 'twitter:card');
     const adsenseMeta = meta(html, 'google-adsense-account');
     const adsenseScript = /(?:pagead2\.googlesyndication\.com\/pagead\/js\/adsbygoogle\.js|adsbygoogle\.js)/i.test(html);
-    const origin = new URL(page.url).origin;
 
     let robotsStatus: number | null = null;
     let robotsText = '';
