@@ -32,6 +32,9 @@ test('SEO agent audits real public-site signals without invoking a text provider
   assert.equal(report.page.canonical, 'https://example.com/');
   assert.equal(report.page.h1.length, 1);
   assert.equal(report.page.json_ld_scripts, 1);
+  assert.equal(report.page.valid_json_ld_scripts, 1);
+  assert.equal(report.page.internal_links_checked, 1);
+  assert.equal(report.page.broken_internal_links.length, 0);
   assert.equal(report.crawl.sitemap_url_count, 2);
   assert.equal(report.adsense.status, 'not_detected');
   assert.equal(report.performance.status, 'not_measured');
@@ -48,6 +51,24 @@ test('SEO agent flags missing metadata, headings and image alternatives with evi
   assert.ok(codes.includes('h1_count'));
   assert.ok(codes.includes('image_alt'));
   assert.ok(codes.includes('page_noindex'));
+});
+
+test('SEO agent detects invalid structured data and broken sampled internal links', async () => {
+  const html = goodHtml
+    .replace('{"@context":"https://schema.org","@type":"Organization"}', '{invalid json}')
+    .replace('<a href="/about">About</a>', '<a href="/missing">Missing</a>');
+  const source = fetchers(html);
+  source.fetchText = async url => {
+    if (url.endsWith('/robots.txt')) return { status: 200, headers: {}, html: 'User-agent: *\\nAllow: /', url };
+    if (url.endsWith('/missing')) return { status: 404, headers: {}, html: 'Not found', url };
+    return { status: 200, headers: {}, html: '<urlset><url><loc>https://example.com/</loc></url></urlset>', url };
+  };
+  const report = await runSeoAudit('Audit https://example.com/', source);
+  const codes = report.findings.map(item => item.code);
+  assert.ok(codes.includes('structured_data_invalid'));
+  assert.ok(codes.includes('broken_internal_links'));
+  assert.equal(report.page.valid_json_ld_scripts, 0);
+  assert.equal(report.page.broken_internal_links[0].status, 404);
 });
 
 test('SEO agent refuses to invent a target URL', async () => {
