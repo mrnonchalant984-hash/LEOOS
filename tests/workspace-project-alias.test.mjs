@@ -41,7 +41,25 @@ test('workspace routes use canonical IDs for preview, GitHub, export and browser
   assert.match(livePreview, /workerHeaders\(config, 'POST', workspaceId/);
   assert.match(githubSync, /getWorkspaceManifest\(access\.user_id, workspaceId\)/);
   assert.match(exportRoute, /downloadWorkspaceArchive\(auth\.user\.id, workspaceId\)/);
+  const bramWorkspace = await read('app/api/bram/workspace/route.ts');
+  const browserJobs = await read('app/api/agents/computer-use/route.ts');
+  const dataToken = await read('app/api/workspaces/[id]/preview/data-token/route.ts');
+  const share = await read('app/api/workspaces/[id]/preview/share/route.ts');
+  const comments = await read('app/api/workspaces/[id]/preview/comments/route.ts');
+  const expo = await read('app/api/builds/expo/route.ts');
+  const godot = await read('app/api/builds/godot/route.ts');
+  const godotAssets = await read('app/api/builds/godot/assets/route.ts');
+  const workerEvents = await read('app/api/bram/executions/worker-events/route.ts');
   assert.match(history, /projectId = access\.id/);
+  assert.match(bramWorkspace, /website_projects/);
+  assert.match(browserJobs, /workspaceId = access\.id/);
+  assert.match(dataToken, /workspaceId = access\.id/);
+  assert.match(share, /workspaceId = access\.id/);
+  assert.match(comments, /requestedWorkspaceId!==share\.project_id/);
+  assert.match(expo, /workspaceId = access\.id/);
+  assert.match(godot, /workspaceId = access\.id/);
+  assert.match(godotAssets, /website_projects/);
+  assert.match(workerEvents, /workspaceId=access\.id/);
 });
 
 test('IDE saves are revision-checked and persist to the source archive', async () => {
