@@ -9,11 +9,19 @@ const json = (body: unknown, status = 200) => NextResponse.json(body, {
 });
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-async function ownedProject(projectId: string, userId: string) {
-  if (!uuid.test(projectId)) return false;
-  const { data, error } = await adminSupabase().from('projects').select('id')
+async function ownedProject(projectId: string, userId: string): Promise<string | null> {
+  if (!uuid.test(projectId)) return null;
+  const db = adminSupabase();
+  const { data: direct, error: directError } = await db.from('projects').select('id')
     .eq('id', projectId).eq('user_id', userId).maybeSingle();
-  return !error && !!data;
+  if (directError) return null;
+  if (direct?.id) return direct.id;
+  const { data: websiteProject, error: websiteError } = await db.from('website_projects')
+    .select('source_project_id').eq('id', projectId).maybeSingle();
+  if (websiteError || typeof websiteProject?.source_project_id !== 'string') return null;
+  const { data: sourceProject, error: sourceError } = await db.from('projects').select('id')
+    .eq('id', websiteProject.source_project_id).eq('user_id', userId).maybeSingle();
+  return sourceError ? null : sourceProject?.id || null;
 }
 
 export async function GET(req: NextRequest) {
@@ -21,18 +29,19 @@ export async function GET(req: NextRequest) {
   if (!auth) return json({ error: 'Authentication required.' }, 401);
   const projectId = req.nextUrl.searchParams.get('project_id') || '';
   const kind = req.nextUrl.searchParams.get('kind') || 'all';
-  if (!await ownedProject(projectId, auth.user.id)) return json({ error: 'Project not found or access denied.' }, 404);
+  const workspaceId = await ownedProject(projectId, auth.user.id);
+  if (!workspaceId) return json({ error: 'Project not found or access denied.' }, 404);
   const db = adminSupabase();
   const result: Record<string, unknown> = {};
   if (kind === 'all' || kind === 'checklist') {
     const { data, error } = await db.from('bram_project_checklists').select('id,title,items,created_at,updated_at')
-      .eq('project_id', projectId).eq('user_id', auth.user.id).maybeSingle();
+      .eq('project_id', workspaceId).eq('user_id', auth.user.id).maybeSingle();
     if (error) return json({ error: 'Checklist storage is unavailable. Apply the Bram workspace migration.' }, 503);
     result.checklist = data;
   }
   if (kind === 'all' || kind === 'resources') {
     const { data, error } = await db.from('bram_project_resources').select('id,title,url,publisher,description,source_type,created_at')
-      .eq('project_id', projectId).eq('user_id', auth.user.id).order('created_at', { ascending: false }).limit(100);
+      .eq('project_id', workspaceId).eq('user_id', auth.user.id).order('created_at', { ascending: false }).limit(100);
     if (error) return json({ error: 'Project resource storage is unavailable. Apply the Bram workspace migration.' }, 503);
     result.resources = data || [];
   }
@@ -58,7 +67,7 @@ export async function PUT(req: NextRequest) {
     normalized.push({ id: row.id, text: row.text.trim(), completed: row.completed });
   }
   const { data, error } = await adminSupabase().from('bram_project_checklists')
-    .upsert({ project_id: projectId, user_id: auth.user.id, title, items: normalized, updated_at: new Date().toISOString() }, { onConflict: 'project_id,user_id' })
+    .upsert({ project_id: workspaceId, user_id: auth.user.id, title, items: normalized, updated_at: new Date().toISOString() }, { onConflict: 'project_id,user_id' })
     .select('id,title,items,updated_at').single();
   if (error) return json({ error: 'Checklist could not be saved.' }, 503);
   return json({ checklist: data, persisted: true });
