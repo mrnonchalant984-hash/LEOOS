@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { adminSupabase, isPlatformOwner } from '@/lib/auth';
+import { getProjectAccess } from '@/lib/project-access';
 import { getBuildActor } from '@/lib/builds/request-auth';
 import { getEffectiveUserPlan, planAllowsCloudProject } from '@/lib/plan-access';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
@@ -49,9 +50,12 @@ export async function POST(req: NextRequest) {
   if (!planAllowsCloudProject(plan, 'mobile_app', owner)) {
     return NextResponse.json({ error: 'Mobile app builds are not included in your current plan. The owner must first configure an eligible higher-tier entitlement.', upgrade_url: '/pricing' }, { status: 403 });
   }
+  const access = await getProjectAccess(ctx.user.id, ctx.profile, projectId, 'write');
+  if (!access) return response(404, 'Project not found or write access denied.');
+  const workspaceId = access.id;
   const db = adminSupabase();
   const { data: project, error: projectError } = await db.from('projects')
-    .select('id,project_name,type,files').eq('id', projectId).eq('user_id', ctx.user.id).maybeSingle();
+    .select('id,project_name,type,files,user_id').eq('id', workspaceId).maybeSingle();
   if (projectError) return response(503, 'Project ownership could not be checked.');
   if (!project) return response(404, 'Project not found.');
   if (project.type !== 'mobile_app') return response(400, 'Only a saved mobile app project can be built with Expo.');
@@ -65,7 +69,7 @@ export async function POST(req: NextRequest) {
   const { data: knownMapping, error: mappingError } = await db.from('cloud_build_jobs')
     .select('provider_project_id')
     .eq('owner_user_id', ctx.user.id)
-    .eq('project_id', projectId)
+    .eq('project_id', workspaceId)
     .eq('provider', 'expo-eas')
     .not('provider_project_id', 'is', null)
     .order('created_at', { ascending: false })
@@ -86,7 +90,7 @@ export async function POST(req: NextRequest) {
   }
   if (files['app.json'] !== project.files['app.json'] || files['package-lock.json'] !== project.files['package-lock.json']) {
     const { data: updated, error: updateError } = await db.from('projects').update({ files })
-      .eq('id', projectId).eq('user_id', ctx.user.id).select('id').maybeSingle();
+      .eq('id', workspaceId).eq('user_id', project.user_id).select('id').maybeSingle();
     if (updateError || !updated) return response(503, 'The verified Expo project link and generated Android identifiers could not be saved. No build was submitted.');
   }
   const checked = validateExpoProject(files, platform, profile);
@@ -98,7 +102,7 @@ export async function POST(req: NextRequest) {
 
   const started = await db.rpc('start_cloud_build_job', {
     p_owner_user_id: ctx.user.id,
-    p_project_id: projectId,
+    p_project_id: workspaceId,
     p_provider: 'expo-eas',
     p_profile: `${platform}:${profile}`,
     p_idempotency_key: idempotencyKey,
@@ -157,8 +161,11 @@ export async function GET(req: NextRequest) {
   const projectId = req.nextUrl.searchParams.get('project_id') || '';
   if (!/^[0-9a-f-]{36}$/i.test(projectId)) return response(400, 'A valid project_id is required.');
   if (!process.env.EXPO_TOKEN?.trim()) return response(503, 'EXPO_TOKEN is not configured on the server.');
+  const access = await getProjectAccess(ctx.user.id, ctx.profile, projectId, 'read');
+  if (!access) return response(404, 'Project not found or read access denied.');
+  const workspaceId = access.id;
   const { data: project, error } = await adminSupabase().from('projects').select('files,type')
-    .eq('id', projectId).eq('user_id', ctx.user.id).maybeSingle();
+    .eq('id', workspaceId).maybeSingle();
   if (error) return response(503, 'Project ownership could not be checked.');
   if (!project || project.type !== 'mobile_app') return response(404, 'Mobile app project not found.');
   const files = project.files;
@@ -168,7 +175,7 @@ export async function GET(req: NextRequest) {
   try {
     const db = adminSupabase();
     const { data: mapping, error: mappingError } = await db.from('cloud_build_jobs').select('provider_project_id')
-      .eq('owner_user_id', ctx.user.id).eq('project_id', projectId).eq('provider', 'expo-eas')
+      .eq('owner_user_id', ctx.user.id).eq('project_id', workspaceId).eq('provider', 'expo-eas')
       .not('provider_project_id', 'is', null).order('created_at', { ascending: false }).limit(1).maybeSingle();
     if (mappingError) return response(503, 'Expo project mapping is unavailable. Apply the Expo cloud-build artifact migration before building.');
     if (!mapping?.provider_project_id) {
