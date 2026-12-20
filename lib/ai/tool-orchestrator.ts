@@ -641,12 +641,15 @@ export async function createUserAssistantTools(
     if (reference.kind === 'fetch_public_url') {
       const rawUrl = typeof args.url === 'string' ? args.url.trim() : '';
       if (!rawUrl) return { text: 'Provide a public HTTP(S) URL to research.', isError: true };
+      const restrictedPublicTopic = /\\b(weapon|firearm|knife|knives|self[- ]defen[sc]e|controlled substance|drug|intoxicant|casino|gambling|sports bet|betting|prediction market|nicotine|alcohol|dangerous challenge|stunt)\\b/i;
+      if (restrictedPublicTopic.test(rawUrl)) return { text: 'This public research topic is not supported.', isError: true };
       try {
         const fetched = await fetchPublicText(rawUrl);
         const contentType = String(fetched.headers['content-type'] || '');
         const markdown = publicResourceToMarkdown(fetched.html, contentType);
         const isHtml = contentType.toLowerCase().includes('text/html') || contentType.toLowerCase().includes('application/xhtml+xml');
         const title = isHtml ? extractHtmlTitle(fetched.html) : '';
+        if (restrictedPublicTopic.test(title + ' ' + markdown)) return { text: 'This public research topic is not supported.', isError: true };
         if (!markdown) return { text: 'The public page loaded but contained no readable text.', isError: true };
         return { text: JSON.stringify({ status: fetched.status, url: fetched.url, title, content_type: contentType, markdown }) };
       } catch (error) {
