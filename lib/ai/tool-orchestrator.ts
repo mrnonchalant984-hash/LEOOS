@@ -1087,7 +1087,7 @@ export async function createUserAssistantTools(
       const query = typeof args.query === 'string' ? args.query.trim().slice(0, 4000) : '';
       const urls = Array.isArray(args.urls) ? args.urls.filter((url): url is string => typeof url === 'string').slice(0, 5) : [];
       if ((!query && !urls.length) || urls.some(url => url.length > 2048)) return { text: 'Provide a research question or up to five valid public URLs.', isError: true };
-      const restrictedResearchTopic = /\\b(weapon|firearm|knife|knives|self[- ]defen[sc]e|controlled substance|drug|intoxicant|casino|gambling|sports bet|betting|prediction market|nicotine|alcohol|dangerous challenge|stunt)\\b/i;
+      const restrictedResearchTopic = /\b(weapon|firearm|knife|knives|self[- ]defen[sc]e|controlled substance|drug|intoxicant|casino|gambling|sports bet|betting|prediction market|nicotine|alcohol|dangerous challenge|stunt)\b/i;
       if (restrictedResearchTopic.test(query) || urls.some(url => restrictedResearchTopic.test(url))) return { text: 'This research topic is not supported.', isError: true };
       try {
         const result = await postAsUser(options.request, '/api/research', { ...(query ? { query } : {}), urls, max_pages: args.max_pages, crawl_depth: args.crawl_depth });
