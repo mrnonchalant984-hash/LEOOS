@@ -64,7 +64,7 @@ test('Search Console reports measured clicks, impressions, CTR and average posit
 });
 
 test('browser chat capability describes real bounded interactions without claiming sensitive actions', () => {
-  assert.match(orchestrator, /Run a read-only browser research task directly from this chat, with bounded real interactions when explicitly requested/);
-  assert.match(orchestrator, /type into non-sensitive fields/);
-  assert.match(orchestrator, /cannot log in, enter credentials, submit forms/);
+  assert.match(orchestrator, /Run a controlled browser task directly from this chat/);
+  assert.match(orchestrator, /enter non-sensitive text/);
+  assert.match(orchestrator, /never logs in, enter credentials, access private records/);
 });
