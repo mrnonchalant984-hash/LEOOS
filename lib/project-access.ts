@@ -19,8 +19,19 @@ export async function getProjectAccess(
 ): Promise<ProjectAccess | null> {
   if (!/^[0-9a-f-]{36}$/i.test(projectId)) return null;
   if (isPlatformOwner(profile)) {
-    const { data } = await adminSupabase().from('projects')
+    const db = adminSupabase();
+    let { data, error } = await db.from('projects')
       .select('id,project_name,user_id,organization_id').eq('id', projectId).maybeSingle();
+    if (error) return null;
+    if (!data) {
+      const { data: websiteProject, error: websiteError } = await db.from('website_projects')
+        .select('source_project_id').eq('id', projectId).maybeSingle();
+      if (websiteError || typeof websiteProject?.source_project_id !== 'string') return null;
+      const resolved = await db.from('projects')
+        .select('id,project_name,user_id,organization_id').eq('id', websiteProject.source_project_id).maybeSingle();
+      if (resolved.error) return null;
+      data = resolved.data;
+    }
     return data ? { ...data, role: 'PLATFORM_OWNER' } : null;
   }
   try {
