@@ -51,6 +51,7 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
   if (!UUID.test(id)) return NextResponse.json({ error: 'Workspace ID is invalid.' }, { status: 400 });
   const access = await getProjectAccess(auth.user.id, auth.profile, id, 'write');
   if (!access) return NextResponse.json({ error: 'Workspace edit access is required to start a live preview.' }, { status: 403 });
+  const workspaceId = access.id;
 
   const config = getCloudflareLivePreviewConfig();
   if (!config.enabled) return NextResponse.json({
@@ -59,7 +60,7 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
   }, { status: 503 });
 
   const db = adminSupabase();
-  const { data: project, error: projectError } = await db.from('projects').select('id,type').eq('id', id).maybeSingle();
+  const { data: project, error: projectError } = await db.from('projects').select('id,type').eq('id', workspaceId).maybeSingle();
   if (projectError || !project) return NextResponse.json({ error: 'Workspace could not be loaded.' }, { status: projectError ? 503 : 404 });
   const plan = await getEffectiveUserPlan(auth.user.id, isPlatformOwner(auth.profile));
   const projectType = typeof project.type === 'string' ? project.type : '';
@@ -69,11 +70,11 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
   }
 
   try {
-    const source = await downloadWorkspaceArchive(auth.user.id, id);
+    const source = await downloadWorkspaceArchive(auth.user.id, workspaceId);
     const sanitized = await sanitizeLivePreviewArchive(Buffer.from(source));
     if (!sanitized.ok) return NextResponse.json({ error: sanitized.error }, { status: sanitized.status });
     const { data: sourceRecord, error: sourceError } = await db.from('project_workspace_sources')
-      .select('revision').eq('project_id', id).eq('user_id', auth.user.id).maybeSingle();
+      .select('revision').eq('project_id', workspaceId).eq('user_id', auth.user.id).maybeSingle();
     const sourceRevision = Number(sourceRecord?.revision);
     if (sourceError || !sourceRecord || !Number.isSafeInteger(sourceRevision) || sourceRevision < 1) {
       return NextResponse.json({ error: 'A persisted workspace source revision is required before starting a live preview.' }, { status: 409 });
@@ -81,9 +82,9 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
     const revision = sourceRevision;
     const token = randomBytes(24).toString('base64url');
     const workerOrigin = new URL(config.workerUrl).origin;
-    const expectedPreviewUrl = workerOrigin + '/p/' + id + '/' + token + '/';
+    const expectedPreviewUrl = workerOrigin + '/p/' + workspaceId + '/' + token + '/';
     const { error: saveError } = await db.from('cloudflare_live_previews').upsert({
-      project_id: id, owner_id: auth.user.id, runtime: sanitized.runtime, revision,
+      project_id: workspaceId, owner_id: auth.user.id, runtime: sanitized.runtime, revision,
       preview_url: expectedPreviewUrl, preview_token_hash: createHash('sha256').update(token).digest('hex'),
       status: 'queued', error_code: null, source_file_count: sanitized.fileCount,
       source_total_bytes: sanitized.totalBytes, updated_at: new Date().toISOString(),
@@ -91,8 +92,8 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
     if (saveError) return NextResponse.json({ error: 'Live preview state could not be saved.' }, { status: 503 });
 
     const bodyHash = createHash('sha256').update(sanitized.archive).digest('hex');
-    const headers = workerHeaders(config, 'POST', id, sanitized.runtime, revision, token, bodyHash);
-    const response = await fetch(config.workerUrl + '/control/projects/' + id, {
+    const headers = workerHeaders(config, 'POST', workspaceId, sanitized.runtime, revision, token, bodyHash);
+    const response = await fetch(config.workerUrl + '/control/projects/' + workspaceId, {
       method: 'POST', headers: { ...headers, 'Content-Type': 'application/zip' },
       body: new Uint8Array(sanitized.archive), signal: AbortSignal.timeout(45_000), cache: 'no-store',
     });
@@ -100,7 +101,7 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
     if (!response.ok || result.preview_url !== expectedPreviewUrl) {
       await db.from('cloudflare_live_previews').update({
         status: 'failed', error_code: 'live_preview_start_failed', updated_at: new Date().toISOString(),
-      }).eq('project_id', id).eq('owner_id', auth.user.id);
+      }).eq('project_id', workspaceId).eq('owner_id', auth.user.id);
       return NextResponse.json({
         error: typeof result.error === 'string' ? result.error : 'Cloudflare could not start the isolated application preview.',
       }, { status: response.status >= 400 && response.status < 600 ? response.status : 502 });
@@ -108,9 +109,9 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
     const status = ['preparing', 'installing', 'starting', 'ready'].includes(String(result.status)) ? String(result.status) : 'starting';
     const { data: saved } = await db.from('cloudflare_live_previews').update({
       status, error_code: null, updated_at: new Date().toISOString(),
-    }).eq('project_id', id).eq('owner_id', auth.user.id).select('id,created_at').maybeSingle();
+    }).eq('project_id', workspaceId).eq('owner_id', auth.user.id).select('id,created_at').maybeSingle();
     return NextResponse.json({
-      preview: { id: saved?.id || id, status, deployment_url: expectedPreviewUrl, runtime: sanitized.runtime, revision, created_at: saved?.created_at || new Date().toISOString() },
+      preview: { id: saved?.id || workspaceId, status, deployment_url: expectedPreviewUrl, runtime: sanitized.runtime, revision, created_at: saved?.created_at || new Date().toISOString() },
       message: 'The isolated application container is starting. The preview URL becomes ready after dependency installation and the application health check.',
     }, { status: 202, headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {
@@ -126,20 +127,21 @@ export async function GET(req: NextRequest, { params }: RouteContext) {
   if (!UUID.test(id)) return NextResponse.json({ error: 'Workspace ID is invalid.' }, { status: 400 });
   const access = await getProjectAccess(auth.user.id, auth.profile, id, 'read');
   if (!access) return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
-  const { data, error } = await loadOwnedPreview(auth.user.id, id);
+  const workspaceId = access.id;
+  const { data, error } = await loadOwnedPreview(auth.user.id, workspaceId);
   if (error) return NextResponse.json({ error: 'Live preview status could not be loaded.' }, { status: 503 });
   if (!data) return NextResponse.json({ preview: null }, { headers: { 'Cache-Control': 'no-store' } });
 
   const config = getCloudflareLivePreviewConfig();
-  const token = previewTokenFromUrl(data.preview_url, id);
+  const token = previewTokenFromUrl(data.preview_url, workspaceId);
   let status = data.status;
   let errorCode = data.error_code;
   if (config.enabled && token && LIVE_RUNTIMES.has(String(data.runtime))) {
     const runtimeId = data.runtime as LivePreviewRuntime;
     const bodyHash = createHash('sha256').update('').digest('hex');
-    const headers = workerHeaders(config, 'GET', id, runtimeId, Number(data.revision), token, bodyHash);
+    const headers = workerHeaders(config, 'GET', workspaceId, runtimeId, Number(data.revision), token, bodyHash);
     try {
-      const response = await fetch(config.workerUrl + '/control/projects/' + id, {
+      const response = await fetch(config.workerUrl + '/control/projects/' + workspaceId, {
         method: 'GET', headers, signal: AbortSignal.timeout(12_000), cache: 'no-store',
       });
       const result = await response.json().catch(() => ({})) as Record<string, unknown>;
@@ -148,7 +150,7 @@ export async function GET(req: NextRequest, { params }: RouteContext) {
         errorCode = typeof result.error_code === 'string' ? result.error_code : null;
         await adminSupabase().from('cloudflare_live_previews').update({
           status, error_code: errorCode, updated_at: new Date().toISOString(),
-        }).eq('project_id', id).eq('owner_id', auth.user.id);
+        }).eq('project_id', workspaceId).eq('owner_id', auth.user.id);
       }
     } catch {
       // Preserve the last persisted provider status during a temporary status outage.
@@ -166,22 +168,23 @@ export async function DELETE(req: NextRequest, { params }: RouteContext) {
   if (!UUID.test(id)) return NextResponse.json({ error: 'Workspace ID is invalid.' }, { status: 400 });
   const access = await getProjectAccess(auth.user.id, auth.profile, id, 'write');
   if (!access) return NextResponse.json({ error: 'Workspace edit access is required to stop a live preview.' }, { status: 403 });
-  const { data, error } = await loadOwnedPreview(auth.user.id, id);
+  const workspaceId = access.id;
+  const { data, error } = await loadOwnedPreview(auth.user.id, workspaceId);
   if (error || !data) return NextResponse.json({ error: 'Live preview was not found.' }, { status: 404 });
   const config = getCloudflareLivePreviewConfig();
-  const token = previewTokenFromUrl(data.preview_url, id);
+  const token = previewTokenFromUrl(data.preview_url, workspaceId);
   if (!config.enabled || !token || !LIVE_RUNTIMES.has(String(data.runtime))) {
     return NextResponse.json({ error: 'Live preview control is not configured.' }, { status: 503 });
   }
   const runtimeId = data.runtime as LivePreviewRuntime;
   const bodyHash = createHash('sha256').update('').digest('hex');
-  const headers = workerHeaders(config, 'DELETE', id, runtimeId, Number(data.revision), token, bodyHash);
-  const response = await fetch(config.workerUrl + '/control/projects/' + id, {
+  const headers = workerHeaders(config, 'DELETE', workspaceId, runtimeId, Number(data.revision), token, bodyHash);
+  const response = await fetch(config.workerUrl + '/control/projects/' + workspaceId, {
     method: 'DELETE', headers, signal: AbortSignal.timeout(12_000), cache: 'no-store',
   });
   if (!response.ok) return NextResponse.json({ error: 'Cloudflare could not stop the live preview.' }, { status: 502 });
   await adminSupabase().from('cloudflare_live_previews').update({
     status: 'stopped', updated_at: new Date().toISOString(),
-  }).eq('project_id', id).eq('owner_id', auth.user.id);
+  }).eq('project_id', workspaceId).eq('owner_id', auth.user.id);
   return NextResponse.json({ ok: true, status: 'stopped' }, { headers: { 'Cache-Control': 'private, no-store' } });
 }
