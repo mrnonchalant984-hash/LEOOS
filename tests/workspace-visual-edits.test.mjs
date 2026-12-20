@@ -19,6 +19,15 @@ test('visual edit styles allow bounded design properties and reject CSS injectio
   assert.deepEqual(validateVisualEditStyles({ color: '#2563eb', padding: '16px 24px', 'font-family': 'Inter, sans-serif' }), {
     color: '#2563eb', padding: '16px 24px', 'font-family': 'Inter, sans-serif',
   });
+  assert.deepEqual(validateVisualEditStyles({
+    display: 'flex', 'align-items': 'center', 'justify-content': 'space-between',
+    gap: '12px', 'max-width': '1200px', opacity: '0.9', 'object-fit': 'cover',
+    'text-transform': 'uppercase', 'border-style': 'solid',
+  }), {
+    display: 'flex', 'align-items': 'center', 'justify-content': 'space-between',
+    gap: '12px', 'max-width': '1200px', opacity: '0.9', 'object-fit': 'cover',
+    'text-transform': 'uppercase', 'border-style': 'solid',
+  });
   assert.equal(validateVisualEditStyles({ color: 'red; background:url(https://evil.test)' }), null);
   assert.equal(validateVisualEditStyles({ position: 'fixed' }), null);
   assert.equal(validateVisualEditStyles({ padding: 'expression(alert(1))' }), null);
