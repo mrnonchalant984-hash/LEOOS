@@ -53,13 +53,14 @@ test('signed runtime callback removes the private task archive after persisting 
   assert.ok(callback.includes("storage.from('leo-files').remove"));
 });
 
-test('sensitive browser actions remain blocked while navigation approval is supported', async () => {
+test('consequential browser actions require explicit owner approval', async () => {
   const route = await read('app/api/agents/computer-use/route.ts');
   const approval = await read('app/api/internal/runtime/approval/route.ts');
   const orchestrator = await read('lib/ai/tool-orchestrator.ts');
   assert.match(route, /pending\.type !== 'navigation'/);
-  assert.match(approval, /mode === 'request'/);
-  assert.match(orchestrator, /does not authorize logins, credential entry, form submission, purchases, payments, deletion, publishing/);
+  assert.match(approval, /const type = body\\.type === 'action' \\? 'action' : 'navigation'/);
+  assert.match(approval, /password\\|one-time-code\\|credit card\\|bank account\\|payment details/);
+  assert.match(orchestrator, /requires explicit owner approval/);
 });
 
 test('browser history lists only the signed-in user’s runs and signs private screenshot URLs', async () => {
@@ -95,11 +96,11 @@ test('browser navigation approvals are owner-scoped and can be resumed by the wa
   assert.match(orchestrator, /putAsUser/);
 });
 
-test('browser approval cannot authorize consequential browser actions', async () => {
+test('browser approval remains scoped and rejects credential or payment-data actions', async () => {
   const route = await read('app/api/agents/computer-use/route.ts');
   const approval = await read('app/api/internal/runtime/approval/route.ts');
   const orchestrator = await read('lib/ai/tool-orchestrator.ts');
   assert.match(route, /pending\.type !== 'navigation'/);
   assert.match(approval, /!\['request', 'poll'\]\.includes\(body\.mode\)/);
-  assert.match(orchestrator, /does not authorize logins, credential entry, form submission, purchases, payments, deletion, publishing/);
+  assert.match(orchestrator, /requires explicit owner approval/);
 });
