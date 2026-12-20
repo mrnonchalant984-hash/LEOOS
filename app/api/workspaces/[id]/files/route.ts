@@ -41,8 +41,8 @@ export async function PATCH(req: NextRequest, { params }: RouteContext) {
   const { id } = await params;
   const access = await getProjectAccess(context.user.id, context.profile, id, 'write');
   if (!access) return NextResponse.json({ error: 'Workspace edit access required. Viewer roles are read-only.' }, { status: 403 });
-  const body: unknown = await req.json().catch(() => null);
-  if (!body || typeof body !== 'object' || !('files' in body) || !validateIdeFiles(body.files)) {
+  const body = await req.json().catch(() => null) as Record<string, unknown> | null;
+  if (!body || Array.isArray(body) || !validateIdeFiles(body.files)) {
     return NextResponse.json({ error: 'Files must be a valid, bounded path-to-text map.' }, { status: 400 });
   }
   try {
@@ -52,7 +52,7 @@ export async function PATCH(req: NextRequest, { params }: RouteContext) {
     if (Number(expectedRevision) !== manifest.revision) {
       return NextResponse.json({ error: 'The workspace changed since this editor version was loaded. Reload before saving.' }, { status: 409 });
     }
-    const data = await replaceWorkspaceTextFiles(context.user.id, workspaceId, body.files as Record<string, string>, expectedRevision);
+    const data = await replaceWorkspaceTextFiles(context.user.id, workspaceId, body.files, expectedRevision);
     return NextResponse.json({ data }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (cause) {
     const status = cause instanceof WorkspaceSourceError ? cause.status : 503;
