@@ -224,8 +224,11 @@ export async function replaceWorkspaceTextFiles(
   }
   const { data: mirror, error: mirrorError } = await adminSupabase().from('projects')
     .update({ files: normalized }).eq('id', project.id).eq('user_id', project.user_id).select('files').maybeSingle();
-  const legacyMirrorSynced = !mirrorError && Boolean(mirror?.files)
-    && Object.entries(normalized).every(([path, content]) => (mirror.files as Record<string, unknown>)[path] === content);
+  let legacyMirrorSynced = false;
+  if (!mirrorError && mirror?.files) {
+    const mirrorFiles = mirror.files as Record<string, unknown>;
+    legacyMirrorSynced = Object.entries(normalized).every(([path, content]) => mirrorFiles[path] === content);
+  }
   return {
     project_id: project.id,
     revision: saved.revision,
