@@ -44,6 +44,12 @@ test('website insights enforce authentication, ownership, rate limits and safe p
   assert.match(route, /mergeWorkspaceFiles/);
   assert.match(route, /workspace_revision/);
   assert.match(route, /project_domain_not_verified/);
+  assert.match(route, /latestManifest\.revision !== manifest\.revision/);
+  assert.match(route, /new URL\(report\.url\)\.origin !== targetOrigin/);
+  assert.match(route, /report\.http_status < 200/);
+  assert.match(route, /body\.confirm !== true/);
+  assert.match(route, /body\.expected_revision/);
+  assert.match(route, /approved_fix_ids/);
   assert.match(route, /readback/);
 });
 
