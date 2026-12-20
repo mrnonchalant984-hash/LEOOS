@@ -1,6 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { adminSupabase, getProfile } from '@/lib/auth';
+import { getCloudflarePreviewConfig } from '@/lib/cloudflare-preview/config';
+import { getCloudflarePreviewWorkerName, isVerifiedCloudflareWorkerPreviewUrl } from '@/lib/cloudflare-preview/static-assets';
 import { getProjectAccess } from '@/lib/project-access';
 export const runtime = 'nodejs';
 type Ctx = { params: Promise<{ id: string }> };
@@ -19,7 +21,9 @@ export async function POST(req: NextRequest, { params }: Ctx) {
   if (!project) return NextResponse.json({error:'Project not found.'},{status:404});
   const {data:preview,error:ve} = await db.from('cloudflare_preview_jobs').select('deployment_url,status').eq('project_id',workspaceId).eq('user_id',auth.user.id).eq('status','deployed').order('created_at',{ascending:false}).limit(1).maybeSingle();
   if (ve) return NextResponse.json({error:'Preview status unavailable.'},{status:503});
-  if (!preview?.deployment_url || !/^https:\/\//i.test(preview.deployment_url)) return NextResponse.json({error:'A verified deployed preview is required before sharing.'},{status:409});
+  const config = getCloudflarePreviewConfig();
+  const workerName = config.projectName ? getCloudflarePreviewWorkerName(config.projectName, workspaceId) : '';
+  if (!preview?.deployment_url || !config.enabled || !workerName || !isVerifiedCloudflareWorkerPreviewUrl(preview.deployment_url, workerName)) return NextResponse.json({error:'A verified deployed preview is required before sharing.'},{status:409});
   const body = await req.json().catch(()=>({})) as Record<string,unknown>;
   const title = typeof body.title==='string' ? body.title.trim().slice(0,180) : project.project_name;
   const expiresIn = typeof body.expires_in_hours==='number' ? Math.max(1,Math.min(720,Math.floor(body.expires_in_hours))) : 168;
