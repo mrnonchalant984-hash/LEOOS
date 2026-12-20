@@ -57,12 +57,14 @@ export async function POST(req: NextRequest) {
   }
 
   let url: URL;
+  let workspaceId: string | null = null;
   if (projectId) {
     const access = await getProjectAccess(ctx.user.id, ctx.profile, projectId, 'read');
     if (!access) return NextResponse.json({ error: 'Project not found or read access denied.' }, { status: 404 });
+    workspaceId = access.id;
     const { data: preview, error: previewError } = await adminSupabase().from('cloudflare_preview_jobs')
       .select('deployment_url')
-      .eq('project_id', projectId).eq('status', 'deployed')
+      .eq('project_id', workspaceId).eq('status', 'deployed')
       .not('deployment_url', 'is', null).order('created_at', { ascending: false }).limit(1).maybeSingle();
     if (previewError) return NextResponse.json({ error: 'The saved project preview could not be verified.' }, { status: 503 });
     if (!preview?.deployment_url) return NextResponse.json({ error: 'Create a successful project preview before running browser tests.' }, { status: 409 });
@@ -82,15 +84,15 @@ export async function POST(req: NextRequest) {
 
   try {
     const zip = new JSZip();
-    zip.file('runtime-metadata.json', JSON.stringify({ task, url: url.href, allowedDomains: domains, projectId: projectId || null, assertions, viewport }));
+    zip.file('runtime-metadata.json', JSON.stringify({ task, url: url.href, allowedDomains: domains, projectId: workspaceId, assertions, viewport }));
     const archive = Buffer.from(await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE', compressionOptions: { level: 5 } }));
     const job = await queueGitHubRuntimeJob({
       userId: ctx.user.id,
-      projectId: projectId || null,
+      projectId: workspaceId,
       kind: 'browser',
       operation: 'computer_use',
       archive,
-      metadata: { source: 'bram_computer_use', url_host: url.hostname, project_id: projectId || null, task_summary: task.slice(0, 160) },
+      metadata: { source: 'bram_computer_use', url_host: url.hostname, project_id: workspaceId, task_summary: task.slice(0, 160) },
     });
     try {
       await adminSupabase().from('agent_execution_events').insert({
