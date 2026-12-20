@@ -20,6 +20,9 @@ test('Bram exposes owned-project SEO, Lighthouse and Search Console insights', (
   assert.match(orchestrator, /seo_audit/);
   assert.match(orchestrator, /lighthouse/);
   assert.match(orchestrator, /search_console/);
+  assert.match(orchestrator, /competitor_comparison/);
+  assert.match(chat, /competitor/);
+  assert.match(manager, /competitor/);
 });
 
 test('website insights enforce authentication, ownership, rate limits and safe public targets', () => {
