@@ -92,8 +92,11 @@ export function buildSafeSeoFixPlan(files: Record<string, string>, report: SeoPa
     }
   }
 
-  if (url.pathname === '/') {
-    const pagePath = ['app/page.tsx', 'src/app/page.tsx'].find(path => typeof files[path] === 'string');
+  const routeSegments = url.pathname.split('/').filter(Boolean);
+  const safeStaticRoute = routeSegments.every(segment => /^[a-z0-9_-]+$/i.test(segment));
+  if (safeStaticRoute) {
+    const routePath = routeSegments.length ? routeSegments.join('/') + '/page.tsx' : 'page.tsx';
+    const pagePath = ['app/' + routePath, 'src/app/' + routePath].find(path => typeof files[path] === 'string');
     if (pagePath && !/\bexport\s+(?:const|let|var)\s+metadata\b|\bexport\s+(?:async\s+)?function\s+generateMetadata\b/.test(files[pagePath]) &&
         !/^\s*["']use client["']/.test(files[pagePath])) {
       const pageSource = files[pagePath];
