@@ -10,6 +10,7 @@ test('Vercel domain inspection exposes project domains, DNS guidance and SSL rea
   for (const action of ['project-domains', 'domain-readiness', 'dns-records']) {
     assert.ok(route.includes(`action === '${action}'`), `missing Vercel read action: ${action}`);
   }
+  assert.match(route, /isIP\(value\) === 0/);
   assert.match(route, /recommended_cname/);
   assert.match(route, /recommended_ipv4/);
   assert.match(route, /ready_for_automatic_issuance/);
@@ -31,6 +32,7 @@ test('domain attachment, verification and additive DNS writes require exact appr
   assert.match(tools, /vercel_add_project_domain/);
   assert.match(tools, /vercel_verify_project_domain/);
   assert.match(tools, /vercel_create_dns_record/);
+  assert.match(tools, /const writeKinds = \[[^;]*vercel_add_project_domain/);
   assert.match(tools, /Never changes or deletes existing records/);
 });
 
