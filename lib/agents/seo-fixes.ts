@@ -29,7 +29,9 @@ function deriveDescription(html: string) {
 }
 
 function htmlRouteCandidates(url: URL) {
-  const path = decodeURIComponent(url.pathname).replace(/^\/+|\/+$/g, '');
+  let decodedPath: string;
+  try { decodedPath = decodeURIComponent(url.pathname); } catch { return []; }
+  const path = decodedPath.replace(/^\/+|\/+$/g, '');
   if (!path) return ['index.html'];
   return [path + '.html', path + '/index.html'];
 }
