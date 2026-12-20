@@ -91,10 +91,12 @@ export async function POST(req: NextRequest) {
     const workspaceProjectId = typeof projectRow.source_project_id === 'string' && UUID.test(projectRow.source_project_id)
       ? projectRow.source_project_id : projectId;
     try {
-      const [manifest, files] = await Promise.all([
-        getWorkspaceManifest(context.user.id, workspaceProjectId),
-        getWorkspacePreviewFiles(context.user.id, workspaceProjectId),
-      ]);
+      const manifest = await getWorkspaceManifest(context.user.id, workspaceProjectId);
+      const files = await getWorkspacePreviewFiles(context.user.id, workspaceProjectId);
+      const latestManifest = await getWorkspaceManifest(context.user.id, workspaceProjectId);
+      if (latestManifest.revision !== manifest.revision) {
+        return NextResponse.json({ error: 'The workspace changed while the SEO fix plan was being prepared. Request a fresh plan.' }, { status: 409 });
+      }
       if (!files || !Object.keys(files).length) {
         return NextResponse.json({ error: 'This project has no readable source files to fix. No changes were made.' }, { status: 404 });
       }
