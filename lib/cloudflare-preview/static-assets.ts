@@ -129,7 +129,7 @@ const PREVIEW_BRIDGE_SCRIPT = String.raw`(() => {
     if (event.source !== window.parent || !event.data || event.data.type !== 'braverton:preview-style' || !selected) return;
     const styles = event.data.styles;
     if (!styles || typeof styles !== 'object' || Array.isArray(styles)) return;
-    const allowed = new Set(['color','background-color','font-size','font-family','font-weight','line-height','letter-spacing','margin','padding','width','height','border-radius','text-align']);
+    const allowed = new Set(['color','background-color','font-size','font-family','font-weight','line-height','letter-spacing','margin','padding','width','height','min-width','max-width','min-height','max-height','gap','opacity','display','align-items','justify-content','object-fit','text-decoration','text-transform','border-radius','border-color','border-width','border-style','text-align']);
     for (const [property, value] of Object.entries(styles)) {
       if (!allowed.has(property) || typeof value !== 'string' || value.length > 120 || /[;{}<>\u0000-\u001f\\]/.test(value)) continue;
       selected.style.setProperty(property, value);
@@ -149,7 +149,10 @@ const PREVIEW_BRIDGE_SCRIPT = String.raw`(() => {
       classes: String(typeof element.className === 'string' ? element.className : '').slice(0, 240),
       text: String(element.innerText || element.textContent || '').trim().slice(0, 500),
       color: style.color, backgroundColor: style.backgroundColor, fontSize: style.fontSize,
-      fontFamily: style.fontFamily, margin: style.margin, padding: style.padding
+      fontFamily: style.fontFamily, margin: style.margin, padding: style.padding,
+      width: style.width, height: style.height, textAlign: style.textAlign, borderRadius: style.borderRadius,
+      display: style.display, alignItems: style.alignItems, justifyContent: style.justifyContent,
+      gap: style.gap, opacity: style.opacity, objectFit: style.objectFit
     } }, '*');
   }, true);
 })();`;
