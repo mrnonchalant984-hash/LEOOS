@@ -124,9 +124,9 @@ function isWebsiteResearchIntent(message: string) {
   // requests even when the user does not say "website" or "internet".
   return explicitResearchAction && !negatesResearch && (siteOrOnlineTarget || /\b(search|research|look up)\b/i.test(message));
 }function isWebsiteWriteIntent(message: string) {
-  const action = /\b(create|write|publish|submit|fill|buy|purchase|shop|order|book|post|edit|update|send)\b/i.test(message);
+  const action = /\b(?:deploy|redeploy|promote|rollback|apply|execute|migrate|create|add|update|delete|alter|change|modify|configure|connect|attach|verify|disconnect|enable|disable|restart|restore|drop|insert|upsert|write|publish|release|revert)\b/i.test(message);
   const target = /\b(website|web\s?site|site|webpage|web\s?page|form|content|online|store|shop|product|checkout|page|domain)\b/i.test(message) || /https?:\/\/[^\s<>()]+/i.test(message);
-  const negatesAction = /\b(?:do not|don't|never|not)\b.{0,32}\b(create|write|publish|submit|fill|buy|purchase|shop|order|book|post|edit|update|send)\b/i.test(message);
+  const negatesAction = /\b(?:do not|don't|never|not|without)\b.{0,48}\b(?:deploy|redeploy|promote|rollback|apply|execute|migrate|create|add|update|delete|alter|change|modify|configure|connect|attach|verify|disconnect|enable|disable|restart|restore|drop|insert|upsert|write|publish|release|revert)\b/i.test(message);
   return action && target && !negatesAction;
 }
 
@@ -139,7 +139,7 @@ function isRepositoryWriteIntent(message: string) {
 function isPlatformWriteIntent(message: string) {
   const action = /\b(?:deploy|redeploy|promote|rollback|apply|execute|migrate|create|update|delete|alter|change|modify|configure|connect|disconnect|enable|disable|restart|restore|drop|insert|upsert|write|publish|release|revert)\b/i.test(message);
   const runMigration = /\brun\b/i.test(message) && /\bmigrations?\b/i.test(message);
-  const namesPlatformTarget = /\b(?:vercel|supabase|database|schema|migration|deployment|production|hosting|project settings|environment variables?|mcp integration)\b/i.test(message);
+  const namesPlatformTarget = /\b(?:vercel|supabase|database|schema|migration|deployment|production|hosting|project settings|environment variables?|mcp integration|custom domains?|dns|ssl|certificates?)\b/i.test(message);
   const negatesAction = /\b(?:do not|don't|never|not|without)\b.{0,48}\b(?:deploy|redeploy|promote|rollback|apply|execute|migrate|create|update|delete|alter|change|modify|configure|connect|disconnect|enable|disable|restart|restore|drop|insert|upsert|write|publish|release|revert)\b/i.test(message);
   const informational = /\b(?:how (?:do|can|to)|what (?:is|does|happens)|should i|can you explain|explain|tell me about|would it be safe to)\b/i.test(message);
   const conditional = /\b(?:if (?:needed|required|necessary)|only if|unless)\b/i.test(message);
@@ -461,7 +461,7 @@ export async function POST(req: NextRequest) {
     const lastAssistantMessage = [...history].reverse().find(item => item.role === 'assistant')?.content || '';
     const projectSaveFollowUp = /^\s*(?:please\s+)?save(?:\s+the)?\s+project\s*[.!?]*$/i.test(message.trim()) && /\bSave project\b/i.test(lastAssistantMessage);
     const assistantOfferedWorkspaceChange =
-      /\b(?:would you like me to|shall i|should i|want me to|can i|may i)\b[\s\S]{0,700}\b(?:upgrade|build|modify|edit|repair|fix|implement|create|convert|refactor|update|write|add|remove)\b/i.test(lastAssistantMessage) &&
+        /\b(?:would you like me to|shall i|should i|do you approve|do you want me to|want me to|please approve|reply approve|confirm whether)\b[\s\S]{0,1000}\b(?:deploy|redeploy|promote|rollback|apply|run|execute|migrate|create|add|update|delete|alter|change|modify|configure|attach|verify|restore)\b/i.test(lastAssistantMessage) ||
       /\b(?:workspace|project|code|files|website|application|app|preview|build)\b/i.test(lastAssistantMessage) &&
       !requestsImageGeneration(lastAssistantMessage);
     const shortBuildContinuation = hasRecentBuildRequest && affirmativeFollowUp && assistantOfferedWorkspaceChange;
@@ -529,15 +529,15 @@ export async function POST(req: NextRequest) {
     const assistantOfferedPlatformChange =
       (
         /\b(?:would you like me to|shall i|should i|do you approve|do you want me to|want me to|please approve|reply approve|confirm whether)\b[\s\S]{0,1000}\b(?:deploy|redeploy|promote|rollback|apply|run|execute|migrate|create|update|delete|alter|change|modify|configure|restore)\b/i.test(lastAssistantMessage) ||
-        /\b(?:deploy|redeploy|promote|rollback|apply|run|execute|migrate|create|update|delete|alter|change|modify|configure|restore)\b[\s\S]{0,1000}\b(?:do you approve|please approve|reply approve|confirm)\b/i.test(lastAssistantMessage)
+        /\b(?:deploy|redeploy|promote|rollback|apply|run|execute|migrate|create|add|update|delete|alter|change|modify|configure|attach|verify|restore)\b[\s\S]{0,1000}\b(?:do you approve|please approve|reply approve|confirm)\b/i.test(lastAssistantMessage)
       ) &&
-      /\b(?:vercel|supabase|database|schema|migration|deployment|production)\b/i.test(lastAssistantMessage);
+      /\b(?:vercel|supabase|database|schema|migration|deployment|production|domain|dns|ssl|certificate)\b/i.test(lastAssistantMessage);
     const platformApprovalFollowUp = affirmativeFollowUp && assistantOfferedPlatformChange;
     // Sensitive platform writes are exposed only on a separate affirmative
     // turn after Bram has proposed the exact operation and asked for approval.
     const platformWriteWorkflow = Boolean(ctx && !customAgent && platformApprovalFollowUp);
-    const integrationStatusWorkflow = Boolean(ctx && !customAgent && (explicitDeploymentIntent || /\b(?:check|verify|show|connect|review|inspect|status)\b.{0,100}\b(?:github|vercel|supabase|integrations?|services|deployment)\b|\b(?:github|vercel|supabase)\b.{0,80}\b(?:connect|connection|integration|status|deploy)\b/i.test(message)));
-    const platformOperationsWorkflow = Boolean(ctx && !customAgent && (integrationStatusWorkflow || /\b(?:vercel|supabase|deployment logs?|build logs?|project settings?|database schema|schema inspection|migration history|applied migrations?)\b/i.test(message) || platformWriteIntent || platformApprovalFollowUp));
+    const integrationStatusWorkflow = Boolean(ctx && !customAgent && (explicitDeploymentIntent || /\b(?:check|verify|show|connect|review|inspect|status)\b.{0,100}\b(?:github|vercel|supabase|integrations?|services|deployment|domains?|dns|ssl)\b|\b(?:github|vercel|supabase|domain|dns|ssl)\b.{0,80}\b(?:connect|connection|integration|status|deploy|verify)\b/i.test(message)));
+    const platformOperationsWorkflow = Boolean(ctx && !customAgent && (integrationStatusWorkflow || /\b(?:vercel|supabase|deployment logs?|build logs?|project settings?|database schema|schema inspection|migration history|applied migrations?|custom domains?|dns records?|ssl certificates?|domain verification)\b/i.test(message) || platformWriteIntent || platformApprovalFollowUp));
     const accountReadWorkflow = Boolean(ctx && !customAgent && /\b(my account|my subscription|subscription status|billing history|payment history|my payments|my plan|what plan am i on|transaction history|renewal status)\b/i.test(message));
     const productivityWorkflow = Boolean(ctx && !customAgent && (/\b(calendar|meeting|appointment|reminder|remind me|workflows?)\b/i.test(message) || /\b(schedule|book|reschedule|cancel|move)\b.{0,48}\b(meeting|appointment|event|reminder)\b/i.test(message)));
     const pricingWorkflow = Boolean(ctx && !customAgent && /\b(pric(?:e|ing)|plan|subscription|billing|cost|how much|promo|promotion)\b/i.test(message));
@@ -863,7 +863,7 @@ export async function POST(req: NextRequest) {
       capabilityContext +
       (platformOperationsWorkflow ? (platformWriteWorkflow
         ? '\nPLATFORM WRITE APPROVAL: The user has approved the platform operation proposed in the immediately preceding assistant message. Execute only the exact operation and complete parameters encoded in its BRAVERTON_APPROVAL_JSON fenced block. Do not expand scope or substitute defaults. Set confirm=true. The server will reject a missing, malformed, expired, or parameter-mismatched approval. If the exact approval block is absent, ask again and do not execute.'
-        : '\nPLATFORM WRITE SAFETY: The user has requested or asked about a Vercel/Supabase operation, but has not yet approved a specific proposed change in a separate turn. Use available read-only tools only. Explain the exact target and effect; for migrations show the complete SQL. Ask for explicit approval, then wait. Do not execute a platform write during this turn. For every proposed platform mutation, include exactly one machine-readable approval block in your final proposal using the literal heading BRAVERTON_APPROVAL_JSON followed by one fenced JSON block, for example the heading and a json code fence containing {"operation":"TOOL_NAME","provider":"vercel","parameters":{...}}. Use provider exactly "vercel" or "supabase". The operation must be the exact native tool name, and parameters must be the complete tool arguments excluding confirm. Include every consequential optional parameter (including framework, repository, branch/ref, project ID, deployment ID, settings, migration name and full SQL). Do not invent parameter values; if any are unknown, ask before proposing. Never execute until the user replies affirmatively in the next turn.')
+        : '\nPLATFORM WRITE SAFETY: The user has requested or asked about a Vercel/Supabase operation, but has not yet approved a specific proposed change in a separate turn. Use available read-only tools only. Explain the exact target and effect; for migrations show the complete SQL. Ask for explicit approval, then wait. Do not execute a platform write during this turn. For every proposed platform mutation, include exactly one machine-readable approval block in your final proposal using the literal heading BRAVERTON_APPROVAL_JSON followed by one fenced JSON block, for example the heading and a json code fence containing {"operation":"TOOL_NAME","provider":"vercel","parameters":{...}}. Use provider exactly "vercel" or "supabase". The operation must be the exact native tool name, and parameters must be the complete tool arguments excluding confirm. Include every consequential optional parameter (including framework, repository, branch/ref, project ID, deployment ID, settings, migration name and full SQL, domain name, DNS record type/name/value and TTL). Do not invent parameter values; if any are unknown, ask before proposing. Never execute until the user replies affirmatively in the next turn.')
         : '') +
       (agentOrchestrationWorkflow ? `
 BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. For this substantive task, call run_specialist_team with a concise, bounded task. Omit agent_ids unless you know a valid available specialist ID; when omitted, the server selects specialists allowed by this user's plan. Wait for actual results, review their evidence and failures, and synthesize one response. Specialist work is read-only; after reviewing it, use your own currently available and authorized tools to perform only the actions explicitly requested by the user. Never claim a specialist or follow-up action succeeded without its returned result.` : '') +
