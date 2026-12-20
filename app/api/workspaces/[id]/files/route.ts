@@ -48,7 +48,11 @@ export async function PATCH(req: NextRequest, { params }: RouteContext) {
   try {
     const workspaceId = access.id;
     const manifest = await getWorkspaceManifest(context.user.id, workspaceId);
-    const data = await replaceWorkspaceTextFiles(context.user.id, workspaceId, body.files as Record<string, string>, manifest.revision);
+    const expectedRevision = body.expected_revision ?? body.revision ?? manifest.revision;
+    if (Number(expectedRevision) !== manifest.revision) {
+      return NextResponse.json({ error: 'The workspace changed since this editor version was loaded. Reload before saving.' }, { status: 409 });
+    }
+    const data = await replaceWorkspaceTextFiles(context.user.id, workspaceId, body.files as Record<string, string>, expectedRevision);
     return NextResponse.json({ data }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (cause) {
     const status = cause instanceof WorkspaceSourceError ? cause.status : 503;
