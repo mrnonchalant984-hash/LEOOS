@@ -37,6 +37,8 @@ test('Bram supports historical Search Console keyword performance by date', () =
   assert.match(route, /'keyword_history'/);
   assert.match(route, /getSearchConsoleKeywordHistory\(siteUrl, startDate, endDate, query\)/);
   assert.match(route, /query\.length > 120/);
+  assert.match(route, /RESTRICTED_QUERY_TOPIC\.test\(query\)/);
+  assert.match(route, /report\.rows\.filter\(row => !RESTRICTED_QUERY_TOPIC\.test\(row\.key\)\)/);
   assert.match(google, /dimensions: \['date', 'query'\]/);
   assert.match(google, /dimension: 'query', operator: 'equals', expression: normalizedQuery/);
   assert.match(google, /historical Search Console performance by date/);
