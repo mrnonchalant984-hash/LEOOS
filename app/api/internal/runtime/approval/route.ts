@@ -34,12 +34,15 @@ export async function POST(req: NextRequest) {
   const metadata = data.metadata && typeof data.metadata === 'object' && !Array.isArray(data.metadata)
     ? data.metadata as Record<string, unknown> : {};
   if (body.mode === 'request') {
+    const type = body.type === 'action' ? 'action' : 'navigation';
     const hostname = typeof body.hostname === 'string' ? body.hostname.toLowerCase() : '';
     const targetUrl = typeof body.url === 'string' ? body.url : '';
-    if (!/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/.test(hostname) ||
-        hostname === 'localhost' || hostname.endsWith('.local') || hostname.endsWith('.internal') ||
-        targetUrl.length > 2048 || !/^https:\/\//i.test(targetUrl)) {
-      return NextResponse.json({ error: 'Invalid public navigation approval request.' }, { status: 400 });
+    const intent = typeof body.intent === 'string' ? body.intent.trim().slice(0, 500) : '';
+    const validHost = /^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/.test(hostname);
+    if ((type === 'navigation' && (!validHost || hostname === 'localhost' || hostname.endsWith('.local') || hostname.endsWith('.internal') ||
+        targetUrl.length > 2048 || !/^https:\\/\\//i.test(targetUrl))) ||
+        (type === 'action' && (!intent || /password|one-time-code|credit card|bank account|payment details/i.test(intent)))) {
+      return NextResponse.json({ error: 'Invalid browser approval request.' }, { status: 400 });
     }
     const current = metadata.approval_request && typeof metadata.approval_request === 'object' && !Array.isArray(metadata.approval_request)
       ? metadata.approval_request as Record<string, unknown> : null;
@@ -48,7 +51,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Another browser approval is already pending.' }, { status: 409 });
     }
     const approval = {
-      id: approvalId, type: 'navigation', hostname, url: targetUrl.slice(0, 2048),
+      id: approvalId, type,
+      ...(type === 'navigation' ? { hostname, url: targetUrl.slice(0, 2048) } : { intent }),
       status: 'pending', requested_at: new Date().toISOString(),
       expires_at: new Date(Date.now() + 8 * 60 * 1000).toISOString(),
     };
