@@ -22,9 +22,10 @@ export async function GET(req: NextRequest, { params }: RouteContext) {
   const { id } = await params;
   const access = await getProjectAccess(auth.user.id, auth.profile, id, 'read');
   if (!access) return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
+  const workspaceId = access.id;
   const { data: project, error } = await adminSupabase().from('projects')
     .select('id,project_name,files')
-    .eq('id', id)
+    .eq('id', workspaceId)
     .maybeSingle();
   if (error) return NextResponse.json({ error: 'Workspace could not be loaded for export.' }, { status: 503 });
   if (!project) return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
