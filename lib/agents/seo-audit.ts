@@ -12,6 +12,34 @@ type Fetchers = {
 };
 type Finding = { severity: 'critical' | 'high' | 'medium' | 'low' | 'info'; code: string; finding: string; evidence: string };
 
+export type SeoAuditCompletedReport = {
+  status: 'completed';
+  audit_type: string;
+  audited_at: string;
+  url: string;
+  http_status: number;
+  page: {
+    title: string; title_length: number; description: string; description_length: number;
+    canonical: string | null; robots_meta: string | null; x_robots_tag: string | null;
+    h1: string[]; h2_count: number; internal_link_count: number; internal_links_checked: number;
+    broken_internal_links: Array<{ url: string; status: number }>;
+    image_count: number; images_missing_alt: number; json_ld_scripts: number; valid_json_ld_scripts: number;
+    og_title: string | null; og_description: string | null; twitter_card: string | null;
+  };
+  crawl: {
+    robots_url: string; robots_http_status: number | null; robots_sitemap_directive: string | null;
+    sitemap_url: string | null; sitemap_http_status: number | null; sitemap_url_count: number;
+  };
+  adsense: { publisher_meta_present: boolean; ads_script_present: boolean; status: 'tag_detected' | 'not_detected'; note: string };
+  performance: { status: 'not_measured'; reason: string };
+  search_console: { status: 'not_accessible'; reason: string };
+  repository: { status: 'not_read'; reason: string };
+  findings: Finding[];
+  summary: { finding_count: number; critical: number; high: number; medium: number; low: number };
+};
+export type SeoAuditFailedReport = { status: 'failed'; error_code: string; message: string; url?: string };
+export type SeoAuditReport = SeoAuditCompletedReport | SeoAuditFailedReport;
+
 function cleanText(value: string) {
   return value.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&')
     .replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'").replace(/\s+/g, ' ').trim();
@@ -36,7 +64,7 @@ function urlsFromSitemap(xml: string) {
 export async function runSeoAudit(task: string, fetchers: Fetchers = {
   fetchHtml: fetchPublicHtml as Fetchers['fetchHtml'],
   fetchText: fetchPublicText as Fetchers['fetchText'],
-}) {
+}): Promise<SeoAuditReport> {
   const candidates = [...task.matchAll(/https?:\/\/[^\s<>"')]+/gi)].map(match => match[0].replace(/[.,;]+$/, ''));
   const target = candidates.find(candidate => {
     try { return !/github\.com$/i.test(new URL(candidate).hostname) && !/github\.com\//i.test(candidate); }
