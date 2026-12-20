@@ -1500,7 +1500,7 @@ export async function createUserAssistantTools(
     }
     if (['vercel_deployment_status','vercel_deployment_logs','vercel_project_settings','vercel_project_domains','vercel_domain_readiness','vercel_dns_records','vercel_update_project_settings','vercel_promote_deployment','vercel_rollback_deployment','vercel_create_project','vercel_deploy_git_repo','vercel_delete_deployment','vercel_add_project_domain','vercel_verify_project_domain','vercel_create_dns_record','supabase_inspect_schema','supabase_list_migrations','supabase_apply_migration'].includes(reference.kind)) {
       if (!options?.request || !options.allowPlatformOperations) return { text: 'Vercel and Supabase operations are not enabled for this request.', isError: true };
-      const writeKinds = ['vercel_update_project_settings','vercel_promote_deployment','vercel_rollback_deployment','vercel_create_project','vercel_deploy_git_repo','vercel_delete_deployment','supabase_apply_migration'];
+      const writeKinds = ['vercel_update_project_settings','vercel_promote_deployment','vercel_rollback_deployment','vercel_create_project','vercel_deploy_git_repo','vercel_delete_deployment','vercel_add_project_domain','vercel_verify_project_domain','vercel_create_dns_record','supabase_apply_migration'];
       if (writeKinds.includes(reference.kind) && (!options?.allowPlatformWrites || args.confirm !== true)) {
         return { text: 'This platform write requires a separate approval of the proposed action and confirm=true. No external change was made.', isError: true };
       }
