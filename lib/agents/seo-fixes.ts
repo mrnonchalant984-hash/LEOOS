@@ -87,17 +87,20 @@ export function buildSafeSeoFixPlan(files: Record<string, string>, report: SeoPa
     }
   }
 
-  const layoutPath = ['app/layout.tsx', 'src/app/layout.tsx'].find(path => typeof files[path] === 'string');
-  if (layoutPath && !/\bexport\s+(?:const|let|var)\s+metadata\b|\bexport\s+(?:async\s+)?function\s+generateMetadata\b/.test(files[layoutPath])) {
-    const layout = files[layoutPath];
-    const description = report.description || deriveDescription(layout, projectName + ' — ' + title);
-    if (description && description.length >= 50) fixes.push({
-      id: 'next-metadata:' + layoutPath,
-      file: layoutPath,
-      summary: 'Add static Next.js metadata because the layout currently exports neither metadata nor generateMetadata.',
-      before: layout,
-      after: layout.trimEnd() + buildNextMetadata(title, description, url.toString()),
-    });
+  if (url.pathname === '/') {
+    const pagePath = ['app/page.tsx', 'src/app/page.tsx'].find(path => typeof files[path] === 'string');
+    if (pagePath && !/\bexport\s+(?:const|let|var)\s+metadata\b|\bexport\s+(?:async\s+)?function\s+generateMetadata\b/.test(files[pagePath]) &&
+        !/^\s*["']use client["']/.test(files[pagePath])) {
+      const pageSource = files[pagePath];
+      const description = report.description || '';
+      if (description.length >= 50) fixes.push({
+        id: 'next-metadata:' + pagePath,
+        file: pagePath,
+        summary: 'Add page-level static Next.js metadata because this server page currently exports neither metadata nor generateMetadata.',
+        before: pageSource,
+        after: pageSource.trimEnd() + buildNextMetadata(title, description, url.toString()),
+      });
+    }
   }
   return fixes;
 }
