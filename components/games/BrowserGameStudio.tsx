@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Download, ExternalLink, Gamepad2, Play, Plus, RefreshCw, Save, Terminal, WandSparkles, Upload, Wrench, Trash2 } from 'lucide-react';
 
-type Project = { id: string; project_name: string; type: string | null; status: string | null; progress: number | null; created_at?: string; files?: Record<string,string> };
+type Project = { id: string; project_name: string; type: string | null; status: string | null; progress: number | null; created_at?: string; files?: Record<string,string>; source_revision?: number };
 type Diagnostic = { level: 'error' | 'warning' | 'info'; message: string; at: string };
 type GameAsset = { id: string; name: string; kind: string; mime_type: string; size_bytes: number; url: string | null; path?: string; created_at: string };
 type Publication = { state?: string; live_url?: string | null; repo_url?: string; commit_url?: string; deployment_state?: string; updated_at?: string; last_error?: string | null };
@@ -13,6 +13,7 @@ export default function BrowserGameStudio({ initialProjects, initialSelectedId }
   const [selectedId, setSelectedId] = useState(initialSelectedId && initialProjects.some(item => item.id === initialSelectedId) ? initialSelectedId : initialProjects[0]?.id || '');
   const [project, setProject] = useState<Project | null>(null);
   const [files, setFiles] = useState<Record<string,string>>({});
+  const [sourceRevision, setSourceRevision] = useState(0);
   const [brief, setBrief] = useState('Create a 2D endless runner with jump controls, obstacles, score, collision detection, and mobile touch controls.');
   const [name, setName] = useState('My Browser Game');
   const [busy, setBusy] = useState(false);
@@ -29,13 +30,20 @@ export default function BrowserGameStudio({ initialProjects, initialSelectedId }
   const filePaths = useMemo(() => Object.keys(files).filter(path => path !== 'leonardx.publication.json').sort(), [files]);
 
   const loadProject = useCallback(async (id: string) => {
-    if (!id) { setProject(null); setFiles({}); setAssets([]); return; }
+    if (!id) { setProject(null); setFiles({}); setSourceRevision(0); setAssets([]); return; }
     setLoading(true); setError(''); setDiagnostics([]);
     try {
       const response = await fetch(`/api/setup/projects?project_id=${encodeURIComponent(id)}`, { cache: 'no-store' });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Project could not be loaded.');
-      setProject(result.project); setFiles(result.project.files || {});
+      const workspaceResponse = await fetch(`/api/workspaces/${encodeURIComponent(id)}/files`, { cache: 'no-store' });
+      const workspaceResult = await workspaceResponse.json().catch(() => ({}));
+      if (!workspaceResponse.ok) throw new Error(workspaceResult.error || 'Project source could not be loaded.');
+      const loadedFiles = workspaceResult.data?.files && typeof workspaceResult.data.files === 'object' ? workspaceResult.data.files as Record<string,string> : {};
+      const revision = Number(workspaceResult.data?.source_revision || 0);
+      setProject({ ...result.project, files: loadedFiles, source_revision: revision });
+      setFiles(loadedFiles);
+      setSourceRevision(revision);
       setName(result.project.project_name || 'My Browser Game');
       try { const manifest = JSON.parse(String(result.project.files?.['leonardx.game.json'] || '{}')); const description = manifest?.brief?.description; if (typeof description === 'string' && description.trim()) setBrief(description.slice(0,12000)); } catch { /* Keep the current brief if the optional manifest is absent. */ }
       const assetResponse = await fetch(`/api/games/${encodeURIComponent(id)}/assets`, { cache: 'no-store' });
@@ -80,9 +88,11 @@ export default function BrowserGameStudio({ initialProjects, initialSelectedId }
     if (!project) return;
     setBusy(true); setError('');
     try {
-      const response = await fetch(`/api/workspaces/${encodeURIComponent(project.id)}/files`, { method:'PATCH', headers:{'content-type':'application/json'}, body:JSON.stringify({files}) });
+      const response = await fetch(`/api/workspaces/${encodeURIComponent(project.id)}/files`, { method:'PATCH', headers:{'content-type':'application/json'}, body:JSON.stringify({files,expected_revision:sourceRevision}) });
       const result = await response.json(); if (!response.ok) throw new Error(result.error || 'Files could not be saved.');
-      setProject(current => current ? {...current, files} : current); setDiagnostics(current => [...current.slice(-39), {level:'info',message:'Project source saved to the owned workspace.',at:new Date().toLocaleTimeString()}]);
+      const nextRevision = Number(result.data?.revision ?? sourceRevision);
+      setSourceRevision(nextRevision);
+      setProject(current => current ? {...current, files, source_revision: nextRevision} : current); setDiagnostics(current => [...current.slice(-39), {level:'info',message:'Project source saved to the owned workspace.',at:new Date().toLocaleTimeString()}]);
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Save failed.'); }
     finally { setBusy(false); }
   };
