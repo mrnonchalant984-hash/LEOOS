@@ -13,7 +13,7 @@ export const maxDuration = 120;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const DIMENSIONS = new Set<SearchConsoleDimension>(['query', 'page', 'country', 'device', 'date']);
-const RESTRICTED_QUERY_TOPIC = /\\b(weapon|firearm|knife|knives|self[- ]defen[sc]e|controlled substance|drug|intoxicant|casino|gambling|sports bet|betting|prediction market|nicotine|alcohol|dangerous challenge|stunt)\\b/i;
+const RESTRICTED_QUERY_TOPIC = /\b(weapon|firearm|knife|knives|self[- ]defen[sc]e|controlled substance|drug|intoxicant|casino|gambling|sports bet|betting|prediction market|nicotine|alcohol|dangerous challenge|stunt)\b/i;
 
 function isPublicHttpUrl(value: string) {
   try {
