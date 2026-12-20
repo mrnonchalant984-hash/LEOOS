@@ -192,7 +192,7 @@ export async function importWorkspaceZip(userId: string, projectId: string, byte
     if (entry.unixPermissions && ((Number(entry.unixPermissions) & 0o170000) === 0o120000)) throw new WorkspaceSourceError('Symbolic links are not permitted in uploaded projects.', 422);
     clean.file(path, await entry.async('nodebuffer'));
   }
-  const result = await persistArchive(project.user_id, projectId, current, clean);
+  const result = await persistArchive(project.user_id, project.id, current, clean);
   return result;
 }
 
