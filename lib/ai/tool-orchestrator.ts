@@ -1145,8 +1145,8 @@ export async function createUserAssistantTools(
         return { text: 'Website insights are available only to Bram for an authenticated, owned website project.', isError: true };
       }
       const action = typeof args.action === 'string' ? args.action : '';
-      if (!['seo_audit', 'lighthouse', 'search_console'].includes(action)) {
-        return { text: 'Choose seo_audit, lighthouse, or search_console.', isError: true };
+      if (!['seo_audit', 'lighthouse', 'search_console', 'keyword_history', 'competitor_comparison'].includes(action)) {
+        return { text: 'Choose seo_audit, lighthouse, search_console, keyword_history, or competitor_comparison.', isError: true };
       }
       const projectId = typeof args.project_id === 'string' ? args.project_id : '';
       if (!projectId) return { text: 'A website project ID is required.', isError: true };
