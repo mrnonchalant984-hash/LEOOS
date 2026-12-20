@@ -84,7 +84,8 @@ export async function POST(req: NextRequest) {
     if (primary.status !== 'completed' || competitor.status !== 'completed') {
       return NextResponse.json({ error: 'Both public pages must pass the supported technical SEO audit before comparison.' }, { status: 422 });
     }
-    const signals = (report: typeof primary) => ({
+    type CompletedSeoAudit = Extract<Awaited<ReturnType<typeof runSeoAudit>>, { status: 'completed' }>;
+    const signals = (report: CompletedSeoAudit) => ({
       url: report.url,
       http_status: report.http_status,
       title_length: report.page.title_length,
