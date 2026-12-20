@@ -50,5 +50,11 @@ test('visual edit endpoint uses project write access and optimistic revisioned s
   assert.match(route, /mergeWorkspaceFiles\(access\.user_id, id, updates, body\.expected_revision\)/);
   assert.match(source, /expectedRevision !== undefined/);
   assert.match(bridge, /braverton:preview-style/);
+  assert.match(bridge, /'max-width','min-height','gap','opacity','display','align-items','justify-content','object-fit'/);
+  const preview = await readFile(new URL('../components/BramWorkspacePreview.tsx', import.meta.url), 'utf8');
+  assert.match(preview, /Font size/);
+  assert.match(preview, /Text alignment/);
+  assert.match(preview, /Layout display/);
+  assert.match(preview, /Border radius/);
   assert.match(route, /braverton-visual-edits\.css/);
 });
