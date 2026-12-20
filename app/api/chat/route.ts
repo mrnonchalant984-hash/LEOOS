@@ -528,8 +528,8 @@ export async function POST(req: NextRequest) {
     const platformWriteIntent = Boolean(ctx && !customAgent && isPlatformWriteIntent(message));
     const assistantOfferedPlatformChange =
       (
-        /\b(?:would you like me to|shall i|should i|do you approve|do you want me to|want me to|please approve|reply approve|confirm whether)\b[\s\S]{0,1000}\b(?:deploy|redeploy|promote|rollback|apply|run|execute|migrate|create|add|update|delete|alter|change|modify|configure|attach|verify|set|link|point|restore)\b/i.test(lastAssistantMessage) ||
-        /\b(?:deploy|redeploy|promote|rollback|apply|run|execute|migrate|create|add|update|delete|alter|change|modify|configure|attach|verify|set|link|point|restore)\b[\s\S]{0,1000}\b(?:do you approve|please approve|reply approve|confirm)\b/i.test(lastAssistantMessage)
+        /\b(?:would you like me to|shall i|should i|do you approve|do you want me to|want me to|please approve|reply approve|confirm whether)\b[\s\S]{0,1000}\b(?:deploy|redeploy|promote|rollback|apply|run|execute|migrate|create|add|update|delete|alter|change|modify|configure|connect|attach|verify|set|link|point|restore)\b/i.test(lastAssistantMessage) ||
+        /\b(?:deploy|redeploy|promote|rollback|apply|run|execute|migrate|create|add|update|delete|alter|change|modify|configure|connect|attach|verify|set|link|point|restore)\b[\s\S]{0,1000}\b(?:do you approve|please approve|reply approve|confirm)\b/i.test(lastAssistantMessage)
       ) &&
       /\b(?:vercel|supabase|database|schema|migration|deployment|production|domain|dns|ssl|certificate)\b/i.test(lastAssistantMessage);
     const platformApprovalFollowUp = affirmativeFollowUp && assistantOfferedPlatformChange;
