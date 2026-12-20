@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { adminSupabase, getProfile } from '@/lib/auth';
 import { getProjectAccess } from '@/lib/project-access';
 import { validateIdeFiles } from '@/lib/ide-files';
+import { getWorkspaceManifest, readWorkspaceTextFile, replaceWorkspaceTextFiles, WorkspaceSourceError } from '@/lib/workspace-source';
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -11,13 +12,25 @@ export async function GET(req: NextRequest, { params }: RouteContext) {
   const { id } = await params;
   const access = await getProjectAccess(context.user.id, context.profile, id, 'read');
   if (!access) return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
+  const workspaceId = access.id;
   const { data, error } = await adminSupabase().from('projects')
     .select('id,project_name,type,status,files,organization_id,user_id')
-    .eq('id', id).maybeSingle();
+    .eq('id', workspaceId).maybeSingle();
   if (error) return NextResponse.json({ error: 'Workspace could not be loaded.' }, { status: 500 });
   if (!data) return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
-  const files = data.files && typeof data.files === 'object' && !Array.isArray(data.files) ? data.files : {};
-  return NextResponse.json({ data: { ...data, files, access_role: access.role } }, { headers: { 'Cache-Control': 'no-store' } });
+  try {
+    const manifest = await getWorkspaceManifest(context.user.id, workspaceId);
+    const legacyFiles = data.files && typeof data.files === 'object' && !Array.isArray(data.files) ? data.files as Record<string, string> : {};
+    const files: Record<string, string> = manifest.revision === 0 ? { ...legacyFiles } : {};
+    for (const entry of manifest.files.filter(item => item.kind === 'text')) {
+      const saved = await readWorkspaceTextFile(context.user.id, workspaceId, entry.path);
+      files[entry.path] = saved.content;
+    }
+    return NextResponse.json({ data: { ...data, files, source_revision: manifest.revision, access_role: access.role } }, { headers: { 'Cache-Control': 'no-store' } });
+  } catch (cause) {
+    const status = cause instanceof WorkspaceSourceError ? cause.status : 503;
+    return NextResponse.json({ error: cause instanceof Error ? cause.message : 'Workspace source could not be loaded.' }, { status });
+  }
 }
 
 export async function PATCH(req: NextRequest, { params }: RouteContext) {
@@ -32,9 +45,13 @@ export async function PATCH(req: NextRequest, { params }: RouteContext) {
   if (!body || typeof body !== 'object' || !('files' in body) || !validateIdeFiles(body.files)) {
     return NextResponse.json({ error: 'Files must be a valid, bounded path-to-text map.' }, { status: 400 });
   }
-  const { data, error } = await adminSupabase().from('projects').update({ files: body.files })
-    .eq('id', id).select('id').maybeSingle();
-  if (error) return NextResponse.json({ error: 'Workspace files could not be saved.' }, { status: 500 });
-  if (!data) return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
-  return NextResponse.json({ data }, { headers: { 'Cache-Control': 'no-store' } });
+  try {
+    const workspaceId = access.id;
+    const manifest = await getWorkspaceManifest(context.user.id, workspaceId);
+    const data = await replaceWorkspaceTextFiles(context.user.id, workspaceId, body.files as Record<string, string>, manifest.revision);
+    return NextResponse.json({ data }, { headers: { 'Cache-Control': 'no-store' } });
+  } catch (cause) {
+    const status = cause instanceof WorkspaceSourceError ? cause.status : 503;
+    return NextResponse.json({ error: cause instanceof Error ? cause.message : 'Workspace files could not be saved.' }, { status });
+  }
 }
