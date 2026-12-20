@@ -103,7 +103,8 @@ export async function DELETE(req: NextRequest) {
   if (!auth) return json({ error: 'Authentication required.' }, 401);
   const projectId = req.nextUrl.searchParams.get('project_id') || '';
   const resourceId = req.nextUrl.searchParams.get('resource_id') || '';
-  if (!uuid.test(resourceId) || !await ownedProject(projectId, auth.user.id)) return json({ error: 'Project or resource not found.' }, 404);
+  const workspaceId = await ownedProject(projectId, auth.user.id);
+  if (!uuid.test(resourceId) || !workspaceId) return json({ error: 'Project or resource not found.' }, 404);
   const { error, count } = await adminSupabase().from('bram_project_resources').delete({ count: 'exact' })
     .eq('id', resourceId).eq('project_id', workspaceId).eq('user_id', auth.user.id);
   if (error) return json({ error: 'Resource could not be deleted.' }, 503);
