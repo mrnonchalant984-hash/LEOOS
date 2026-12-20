@@ -220,7 +220,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
       const value = typeof body.value === 'string' ? body.value.trim() : '';
       const ttl = body.ttl === undefined ? 60 : Number(body.ttl);
       const allowedTypes = new Set(['A', 'CNAME', 'TXT']);
-      if (!validDomain(domain) || !allowedTypes.has(type) || !value || value.length > 1024 ||
+      if (!validDomain(domain) || !allowedTypes.has(type) || !value || value.length > 1024 || /[\\u0000-\\u001f\\u007f]/.test(value) ||
           (name && !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\.(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?))*$/i.test(name)) ||
           !Number.isInteger(ttl) || ttl < 60 || ttl > 2147483647) {
         throw new Error('Provide a valid domain, supported DNS record type, record name, value and TTL.');
@@ -241,7 +241,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
       if (conflicting) throw new Error('A conflicting DNS record already exists at this name. Inspect existing records before changing DNS.');
       result = await providerFetch(`https://api.vercel.com/v2/domains/${encodeURIComponent(domain)}/records`, c.token, {
         method: 'POST',
-        body: JSON.stringify({ type, name, value, ttl, ...(typeof body.comment === 'string' && body.comment.trim() ? { comment: body.comment.trim().slice(0, 200) } : {}) }),
+        body: JSON.stringify({ type, name, value, ttl, ...(typeof body.comment === 'string' && body.comment.trim() ? { comment: body.comment.replace(/[\\u0000-\\u001f\\u007f]/g, ' ').trim().slice(0, 200) } : {}) }),
       });
     } else if (provider === 'vercel' && action === 'deployment-logs') {
       const deploymentId = typeof body.deploymentId === 'string' ? body.deploymentId.trim() : '';
