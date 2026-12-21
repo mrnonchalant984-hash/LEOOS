@@ -59,7 +59,12 @@ test('does not add duplicate Next metadata or export metadata from a client comp
 
 test('applies only exact approved fix IDs and skips stale source files', () => {
   const files = { 'index.html': '<html><head></head><body>Original</body></html>' };
-  const plan = buildSafeSeoFixPlan(files, report, 'https://example.com/', 'Fresh Bakery');
+  const eligibleReport = {
+    ...report,
+    description: 'Fresh bread, cakes and pastries baked daily for customers in the local community.',
+  };
+  const plan = buildSafeSeoFixPlan(files, eligibleReport, 'https://example.com/', 'Fresh Bakery');
+  assert.equal(plan.length, 1, 'the fixture must contain enough verified content to produce a safe metadata fix');
   const result = applyApprovedSeoFixes(files, plan, [plan[0].id, 'unknown']);
   assert.deepEqual(result.applied, [plan[0].id]);
   assert.deepEqual(result.skipped, ['unknown']);
