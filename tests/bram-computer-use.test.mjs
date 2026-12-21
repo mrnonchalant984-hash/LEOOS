@@ -105,5 +105,8 @@ test('browser approval remains scoped and rejects credential or payment-data act
   assert.match(route, /pending\.type === 'action'/);
   assert.match(approval, /!\['request', 'poll'\]\.includes\(body\.mode\)/);
   assert.match(approval, /type, hostname, targetUrl, intent/);
+  assert.match(approval, /parsedTarget\.hostname\.toLowerCase\(\) === hostname/);
+  assert.match(approval, /Number\.isFinite\(expiresAt\)/);
+  assert.match(route, /Number\.isFinite\(expiresAt\)/);
   assert.match(orchestrator, /pauses for explicit owner approval/);
 });
