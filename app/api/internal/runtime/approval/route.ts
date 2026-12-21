@@ -58,8 +58,9 @@ export async function POST(req: NextRequest) {
     }
     const current = metadata.approval_request && typeof metadata.approval_request === 'object' && !Array.isArray(metadata.approval_request)
       ? metadata.approval_request as Record<string, unknown> : null;
+    const currentExpiry = typeof current?.expires_at === 'string' ? Date.parse(current.expires_at) : Number.NaN;
     if (current && current.status === 'pending' && current.id !== approvalId &&
-        typeof current.expires_at === 'string' && Date.parse(current.expires_at) > Date.now()) {
+        (!Number.isFinite(currentExpiry) || currentExpiry > Date.now())) {
       return NextResponse.json({ error: 'Another browser approval is already pending.' }, { status: 409 });
     }
     const approval = {
