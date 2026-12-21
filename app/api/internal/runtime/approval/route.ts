@@ -44,8 +44,15 @@ export async function POST(req: NextRequest) {
     const targetUrl = typeof body.url === 'string' ? body.url : '';
     const intent = typeof body.intent === 'string' ? body.intent.trim().slice(0, 500) : '';
     const validHost = /^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/.test(hostname);
+    let parsedTarget: URL | null = null;
+    try { parsedTarget = new URL(targetUrl); } catch { parsedTarget = null; }
+    const validTarget = Boolean(parsedTarget && parsedTarget.protocol === 'https:' &&
+      !parsedTarget.username && !parsedTarget.password &&
+      parsedTarget.hostname.toLowerCase() === hostname &&
+      !parsedTarget.hostname.includes(':') &&
+      !/^\d{1,3}(?:\.\d{1,3}){3}$/.test(parsedTarget.hostname));
     if ((type === 'navigation' && (!validHost || hostname === 'localhost' || hostname.endsWith('.local') || hostname.endsWith('.internal') ||
-        targetUrl.length > 2048 || !/^https:\/\//i.test(targetUrl))) ||
+        targetUrl.length > 2048 || !validTarget)) ||
         (type === 'action' && (!intent || /password|one-time-code|credit card|bank account|payment details/i.test(intent)))) {
       return NextResponse.json({ error: 'Invalid browser approval request.' }, { status: 400 });
     }
@@ -70,7 +77,8 @@ export async function POST(req: NextRequest) {
   const approval = metadata.approval_request && typeof metadata.approval_request === 'object' && !Array.isArray(metadata.approval_request)
     ? metadata.approval_request as Record<string, unknown> : null;
   if (!approval || approval.id !== approvalId) return NextResponse.json({ status: 'missing' });
-  if (typeof approval.expires_at === 'string' && Date.parse(approval.expires_at) <= Date.now() && approval.status === 'pending') {
+  const expiresAt = typeof approval.expires_at === 'string' ? Date.parse(approval.expires_at) : Number.NaN;
+  if (approval.status === 'pending' && (!Number.isFinite(expiresAt) || expiresAt <= Date.now())) {
     return NextResponse.json({ status: 'expired', hostname: approval.hostname || null });
   }
   return NextResponse.json({ status: approval.status, hostname: approval.hostname || null });
