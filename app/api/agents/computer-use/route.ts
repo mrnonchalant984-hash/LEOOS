@@ -140,7 +140,8 @@ export async function PUT(req: NextRequest) {
   if (!pending || pending.id !== approvalId || !['navigation', 'action'].includes(String(pending.type)) || pending.status !== 'pending') {
     return NextResponse.json({ error: 'This browser approval is no longer pending.' }, { status: 409 });
   }
-  if (typeof pending.expires_at !== 'string' || Date.parse(pending.expires_at) <= Date.now()) {
+  const expiresAt = typeof pending.expires_at === 'string' ? Date.parse(pending.expires_at) : Number.NaN;
+  if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
     return NextResponse.json({ error: 'This browser approval has expired. Start a new browser task if needed.' }, { status: 410 });
   }
   const hostname = typeof pending.hostname === 'string' ? pending.hostname : '';
