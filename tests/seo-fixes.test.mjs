@@ -12,7 +12,7 @@ test('plans missing metadata for the exact static HTML route without changing ex
   const files = {
     'index.html': '<!doctype html><html><head></head><body><h1>Fresh Bakery</h1><p>Fresh bread, cakes and pastries baked daily for our local community and nearby customers.</p></body></html>',
   };
-  const plan = buildSafeSeoFixPlan(files, report, 'https://example.com/', 'Fresh Bakery');
+  const plan = buildSafeSeoFixPlan(files, { ...report, description: 'Fresh bread and pastries baked daily for customers in the local community.' }, 'https://example.com/', 'Fresh Bakery');
   assert.equal(plan.length, 1);
   assert.equal(plan[0].id, 'html-head:index.html');
   assert.match(plan[0].after, /<title>Fresh Bakery<\/title>/);
