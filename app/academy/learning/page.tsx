@@ -39,7 +39,9 @@ export default function AcademyLearningPage() {
       if (!response.ok) throw new Error(body.error || 'Learning profile could not be loaded.');
       if (active) {
         setData(body);
-        setSelected(current => current || body.courses?.[0]?.slug || '');
+        const requestedCourse = new URLSearchParams(window.location.search).get('course');
+        const validRequestedCourse = body.courses?.some((item: Course) => item.slug === requestedCourse) ? requestedCourse : '';
+        setSelected(current => current || validRequestedCourse || body.courses?.[0]?.slug || '');
       }
     }).catch(reason => {
       if (active) setError(reason instanceof Error ? reason.message : 'Learning profile could not be loaded.');
