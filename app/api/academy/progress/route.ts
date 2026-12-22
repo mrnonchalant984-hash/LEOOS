@@ -13,6 +13,12 @@ export async function GET(req: NextRequest) {
   const context = await getProfile(req);
   if (!context) return json({ error: 'Sign in to access your learning profile.' }, 401);
   const course = req.nextUrl.searchParams.get('course');
+  const assessmentSlug = req.nextUrl.searchParams.get('assessment');
+  if (assessmentSlug) {
+    const questions = getAcademyAssessment(assessmentSlug);
+    if (!questions) return json({ error: 'Assessment not found.' }, 404);
+    return json({ assessment: questions.map(({ id, prompt, options }) => ({ id, prompt, options })) });
+  }
   const db = adminSupabase();
   const [enrollments, progress, certificates] = await Promise.all([
     db.from('academy_enrollments').select('course_slug,enrolled_at,last_activity_at').eq('user_id', context.user.id).order('last_activity_at', { ascending: false }),
