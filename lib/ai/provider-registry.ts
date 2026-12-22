@@ -54,6 +54,7 @@ async function withProviderError<T>(provider: ModelProvider, model: string, requ
       : typeof candidate.status === 'number' ? candidate.status
         : typeof candidate.statusCode === 'number' ? candidate.statusCode : null;
     const message = error instanceof Error ? error.message.toLowerCase() : '';
+    const modelUnavailable = status === 400 && /model(?:s)?[^\\n]{0,120}(?:not found|not supported|unsupported|not available|does not exist|invalid)|(?:not found|not supported|unsupported|not available)[^\\n]{0,120}model/i.test(message);
     const safeStatus = status && status >= 400 && status <= 599 ? status : /timeout|timed out|aborterror|aborted/.test(message) ? 504 : 502;
     recordModelHealth(model, false, safeStatus);
     if (error instanceof ModelProviderError) throw error;
@@ -62,7 +63,7 @@ async function withProviderError<T>(provider: ModelProvider, model: string, requ
         : safeStatus === 429 ? 'reached a rate or quota limit'
           : safeStatus >= 500 ? 'is temporarily unavailable'
             : 'rejected the generation request';
-    throw new ModelProviderError(`Gemini model ${model} ${safeStatus === 504 ? 'timed out before completing the request' : cause} (HTTP ${safeStatus}). ${safeStatus === 504 ? 'Retry once; if it repeats, reduce the request size.' : 'Check the model ID, provider key, and quota.'}`, safeStatus);
+    throw new ModelProviderError(`Gemini model ${model} ${safeStatus === 504 ? 'timed out before completing the request' : cause} (HTTP ${safeStatus}). ${safeStatus === 504 ? 'Retry once; if it repeats, reduce the request size.' : 'Check the model ID, provider key, and quota.'}`, safeStatus, modelUnavailable);
   }
 }
 
