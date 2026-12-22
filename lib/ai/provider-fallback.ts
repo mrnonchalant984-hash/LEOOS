@@ -44,9 +44,9 @@ export function getSafeFallbackModels(
   const canonical = ['gemini-3.8-flash', 'gemini-4-hydrogen', 'gemini-3.5-flash-lite'];
   const groqFallbacks = ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b'];
   const candidates: string[] = [];
+  if (configuredFallback) candidates.push(configuredFallback);
   candidates.push(...canonical.map(model => `google/${model}`));
   if (configured('groq')) candidates.push(...groqFallbacks);
-  if (configuredFallback) candidates.push(configuredFallback);
   const seen = new Set([primary.model, `${primary.provider}/${primary.model}`]);
   return candidates.flatMap(candidate => {
     try {
