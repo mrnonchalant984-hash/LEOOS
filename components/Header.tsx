@@ -8,6 +8,7 @@ import { ThemeToggle } from '@/components/ThemeToggle';
 const navGroups = [
   { label: 'Products', items: [['Braverton AI', '/app'], ['Bram workspace', '/app'], ['Braverton Store', '/store'], ['Templates', '/templates'], ['Integrations', '/integrations']] },
   { label: 'Learn', items: [['Braverton Academy', '/academy'], ['Tutorials', '/tutorials'], ['Resource centre', '/resources'], ['Documentation', '/docs']] },
+  { label: 'Research & Community', items: [['Braverton Research', '/research'], ['Braverton Community', '/community']] },
   { label: 'Developers', items: [['Developer platform', '/developers'], ['API keys', '/api-keys'], ['Webhooks', '/webhooks'], ['Command-line tools', '/cli']] },
   { label: 'Company', items: [['About Braverton', '/about'], ['Contact', '/contact'], ['News and insights', '/blog']] },
   { label: 'Pricing', items: [['Plans and pricing', '/pricing'], ['Student discount', '/pricing#student-discount']] },

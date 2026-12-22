@@ -1,10 +1,12 @@
 import Link from 'next/link';
-import { ArrowUpRight, BrainCircuit, Code2, GraduationCap } from 'lucide-react';
+import { ArrowUpRight, BrainCircuit, Code2, GraduationCap, FlaskConical, Users } from 'lucide-react';
 
 const divisions = [
   { name: 'Braverton AI', eyebrow: 'Intelligent products', description: 'Build, plan and improve digital products with Bram and the Braverton software workspace.', href: '/app', action: 'Explore Braverton AI', icon: BrainCircuit },
   { name: 'Braverton Academy', eyebrow: 'Education and learning', description: 'Develop practical skills in artificial intelligence, software engineering and modern product development.', href: '/academy', action: 'Explore learning paths', icon: GraduationCap },
   { name: 'Braverton Developers', eyebrow: 'Developer infrastructure', description: 'Integrate with Braverton through scoped APIs, webhooks, SDKs and developer resources.', href: '/developers', action: 'Explore developer tools', icon: Code2 },
+  { name: 'Braverton Research', eyebrow: 'Technology research', description: 'Explore applied AI, software systems, reproducible methods and research collaborations.', href: '/research', action: 'Explore research', icon: FlaskConical },
+  { name: 'Braverton Community', eyebrow: 'Builders and contributors', description: 'Share projects, contribute practical work and collaborate with developers and learners.', href: '/community', action: 'Join the community', icon: Users },
 ];
 
 export default function BravertonEcosystemOverview() {
