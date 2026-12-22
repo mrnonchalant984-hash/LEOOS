@@ -63,9 +63,10 @@ export async function GET(req: NextRequest, { params }: Context) {
   const { id } = await params;
   const access = await getProjectAccess(auth.user.id, auth.profile, id, 'read');
   if (!access) return fail('Workspace not found.', 404);
+  const workspaceId = access.id;
   const { data, error } = await adminSupabase().from('project_github_connections')
     .select('repository_full_name,repository_url,default_branch,sync_branch,last_commit_sha,last_synced_revision,last_synced_at,updated_at')
-    .eq('project_id', id).eq('user_id', access.user_id).maybeSingle();
+    .eq('project_id', workspaceId).eq('user_id', access.user_id).maybeSingle();
   if (error) return fail('GitHub sync metadata is unavailable. Apply the team workspace migration.', 503);
   return NextResponse.json({ connection: data || null }, { headers: { 'Cache-Control': 'private, no-store' } });
 }
@@ -76,6 +77,7 @@ export async function POST(req: NextRequest, { params }: Context) {
   const { id } = await params;
   const access = await getProjectAccess(auth.user.id, auth.profile, id, 'write');
   if (!access) return fail('Workspace edit access required. Viewer roles cannot sync repositories.', 403);
+  const workspaceId = access.id;
   const body = await req.json().catch(() => null) as Json | null;
   if (!body || !['connect','push','pull'].includes(body.action)) return fail('Choose connect, push, or pull.');
   if (body.confirm !== true) return fail('Confirm the exact GitHub repository operation before continuing.', 403);
@@ -83,7 +85,7 @@ export async function POST(req: NextRequest, { params }: Context) {
     const token = await connectionToken(auth.user.id);
     const db = adminSupabase();
     const existing = await db.from('project_github_connections').select('*')
-      .eq('project_id', id).eq('user_id', access.user_id).maybeSingle();
+      .eq('project_id', workspaceId).eq('user_id', access.user_id).maybeSingle();
 
     if (body.action === 'connect') {
       const repo = repoName(body.repository);
@@ -91,7 +93,7 @@ export async function POST(req: NextRequest, { params }: Context) {
       if (info.archived === true || (info.permissions as Json | undefined)?.push !== true) throw new Error('Your connected GitHub account must have push permission to this non-archived repository.');
       const defaultBranch = String(info.default_branch || '');
       if (!isSafeGithubRef(defaultBranch)) throw new Error('GitHub did not return a valid default branch.');
-      const branch = body.branch ? branchName(body.branch) : `braverton/project-${id.slice(0,8)}`;
+      const branch = body.branch ? branchName(body.branch) : `braverton/project-${workspaceId.slice(0,8)}`;
       if (branch.toLowerCase() === defaultBranch.toLowerCase()) throw new Error('The sync branch must be different from the repository default branch.');
       let branchHead: string | null = null;
       try {
@@ -105,7 +107,7 @@ export async function POST(req: NextRequest, { params }: Context) {
       }
       if (!branchHead || !/^[0-9a-f]{40}$/i.test(branchHead)) throw new Error('GitHub did not return a valid feature branch head.');
       const payload = {
-        project_id: id, user_id: access.user_id, repository_full_name: repo,
+        project_id: workspaceId, user_id: access.user_id, repository_full_name: repo,
         repository_url: `https://github.com/${repo}`, default_branch: defaultBranch, sync_branch: branch,
         last_commit_sha: branchHead, last_synced_revision: 0, last_synced_at: null,
         updated_at: new Date().toISOString(),
@@ -121,7 +123,7 @@ export async function POST(req: NextRequest, { params }: Context) {
     const branch = branchName(existing.data.sync_branch);
 
     if (body.action === 'pull') {
-      const localManifest = await getWorkspaceManifest(access.user_id, id);
+      const localManifest = await getWorkspaceManifest(access.user_id, workspaceId);
       const lastSyncedRevision = Number(existing.data.last_synced_revision || 0);
       if (localManifest.revision !== lastSyncedRevision) {
         throw Object.assign(new Error('Your local workspace has edits that have not been pushed to GitHub. Push or export those changes before pulling; Braverton will not overwrite them.'), { status: 409 });
@@ -158,16 +160,16 @@ export async function POST(req: NextRequest, { params }: Context) {
       const finalHead = await gh(token, `https://api.github.com/repos/${repo}/git/ref/heads/${branch.split('/').map(encodeURIComponent).join('/')}`);
       const finalSha = String(finalHead.object?.sha || '');
       if (finalSha !== startingSha) throw Object.assign(new Error('The GitHub branch changed while its archive was downloading. Nothing was imported; retry the pull.'), { status: 409 });
-      const imported = await importWorkspaceZip(access.user_id, id, zip, localManifest.revision);
+      const imported = await importWorkspaceZip(access.user_id, workspaceId, zip, localManifest.revision);
       const { error: syncError } = await db.from('project_github_connections').update({
         last_commit_sha: finalSha, last_synced_revision: imported.revision,
         last_synced_at: new Date().toISOString(), updated_at: new Date().toISOString(),
-      }).eq('project_id', id).eq('user_id', access.user_id);
+      }).eq('project_id', workspaceId).eq('user_id', access.user_id);
       if (syncError) throw new WorkspaceSourceError('The source was imported, but GitHub sync metadata could not be saved. Refresh the connection status before another sync.', 503);
       return NextResponse.json({ pulled: true, imported, repository: repo, branch, commit_sha: finalSha }, { headers: { 'Cache-Control': 'no-store' } });
     }
 
-    const manifest = await getWorkspaceManifest(access.user_id, id);
+    const manifest = await getWorkspaceManifest(access.user_id, workspaceId);
     const head = await gh(token, `https://api.github.com/repos/${repo}/git/ref/heads/${branch.split('/').map(encodeURIComponent).join('/')}`);
     const parentSha = String(head.object?.sha || '');
     if (!/^[0-9a-f]{40}$/i.test(parentSha)) throw new Error('GitHub branch head could not be resolved.');
@@ -179,7 +181,7 @@ export async function POST(req: NextRequest, { params }: Context) {
     const remote = await gh(token, `https://api.github.com/repos/${repo}/git/trees/${baseTree}?recursive=1`);
     if (remote.truncated) throw new Error('The remote repository is too large for a safe one-pass sync. Use a smaller feature branch.');
     const remoteFiles = new Map<string,string>((remote.tree || []).filter((x: Json) => x.type === 'blob').map((x: Json) => [String(x.path), String(x.sha)]));
-    const archive = await downloadWorkspaceArchive(access.user_id, id);
+    const archive = await downloadWorkspaceArchive(access.user_id, workspaceId);
     const zip = await JSZip.loadAsync(archive, { checkCRC32: true, createFolders: false });
     const entries: Json[] = [];
     const changed: string[] = [];
@@ -213,7 +215,7 @@ export async function POST(req: NextRequest, { params }: Context) {
     await db.from('project_github_connections').update({
       last_commit_sha: String(commit.sha), last_synced_revision: manifest.revision,
       last_synced_at: new Date().toISOString(), updated_at: new Date().toISOString(),
-    }).eq('project_id', id).eq('user_id', access.user_id);
+    }).eq('project_id', workspaceId).eq('user_id', access.user_id);
     return NextResponse.json({ pushed: true, verified: true, branch, parent_sha: parentSha, commit_sha: commit.sha, changed_files: changed, commit_url: `https://github.com/${repo}/commit/${commit.sha}` }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     const status = Number((error as any)?.status) || (error instanceof WorkspaceSourceError ? error.status : 400);

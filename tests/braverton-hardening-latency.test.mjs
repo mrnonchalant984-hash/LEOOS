@@ -104,7 +104,8 @@ test('Preview data capability is short-lived, project-bound and read-only', asyn
   const token = await read('app/api/workspaces/[id]/preview/data-token/route.ts');
   const data = await read('app/api/workspaces/[id]/preview/data/route.ts');
   assert.match(token, /exp: now \+ 300/);
-  assert.match(token, /eq\('user_id', context\.user\.id\)/);
+  assert.match(token, /getProjectAccess\(context\.user\.id, context\.profile, id, 'read'\)/);
+  assert.match(token, /workspaceId = access\.id/);
   assert.match(token, /previewOrigin/);
   assert.match(data, /timingSafeEqual/);
   assert.match(data, /project_summary:read/);

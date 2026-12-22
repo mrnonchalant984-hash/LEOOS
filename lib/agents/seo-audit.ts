@@ -12,6 +12,34 @@ type Fetchers = {
 };
 type Finding = { severity: 'critical' | 'high' | 'medium' | 'low' | 'info'; code: string; finding: string; evidence: string };
 
+export type SeoAuditCompletedReport = {
+  status: 'completed';
+  audit_type: string;
+  audited_at: string;
+  url: string;
+  http_status: number;
+  page: {
+    title: string; title_length: number; description: string; description_length: number;
+    canonical: string | null; robots_meta: string | null; x_robots_tag: string | null;
+    h1: string[]; h2_count: number; internal_link_count: number; internal_links_checked: number;
+    broken_internal_links: Array<{ url: string; status: number }>;
+    image_count: number; images_missing_alt: number; json_ld_scripts: number; valid_json_ld_scripts: number;
+    og_title: string | null; og_description: string | null; twitter_card: string | null;
+  };
+  crawl: {
+    robots_url: string; robots_http_status: number | null; robots_sitemap_directive: string | null;
+    sitemap_url: string | null; sitemap_http_status: number | null; sitemap_url_count: number;
+  };
+  adsense: { publisher_meta_present: boolean; ads_script_present: boolean; status: 'tag_detected' | 'not_detected'; note: string };
+  performance: { status: 'not_measured'; reason: string };
+  search_console: { status: 'not_accessible'; reason: string };
+  repository: { status: 'not_read'; reason: string };
+  findings: Finding[];
+  summary: { finding_count: number; critical: number; high: number; medium: number; low: number };
+};
+export type SeoAuditFailedReport = { status: 'failed'; error_code: string; message: string; url?: string };
+export type SeoAuditReport = SeoAuditCompletedReport | SeoAuditFailedReport;
+
 function cleanText(value: string) {
   return value.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&')
     .replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'").replace(/\s+/g, ' ').trim();
@@ -36,7 +64,7 @@ function urlsFromSitemap(xml: string) {
 export async function runSeoAudit(task: string, fetchers: Fetchers = {
   fetchHtml: fetchPublicHtml as Fetchers['fetchHtml'],
   fetchText: fetchPublicText as Fetchers['fetchText'],
-}) {
+}): Promise<SeoAuditReport> {
   const candidates = [...task.matchAll(/https?:\/\/[^\s<>"')]+/gi)].map(match => match[0].replace(/[.,;]+$/, ''));
   const target = candidates.find(candidate => {
     try { return !/github\.com$/i.test(new URL(candidate).hostname) && !/github\.com\//i.test(candidate); }
@@ -49,6 +77,8 @@ export async function runSeoAudit(task: string, fetchers: Fetchers = {
   try {
     const page = await fetchers.fetchHtml(target);
     const html = page.html;
+    const restrictedTopic = /\b(weapon|firearm|knife|knives|self[- ]defen[sc]e|controlled substance|drug|intoxicant|casino|gambling|sports bet|betting|prediction market|nicotine|alcohol|dangerous challenge|stunt)\b/i;
+    if (restrictedTopic.test(target + ' ' + html.slice(0, 30000))) return { status: 'failed', error_code: 'unsupported_site_topic', message: 'This website audit topic is not supported.' };
     const title = cleanText(html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1] || '');
     const description = meta(html, 'description');
     const canonical = html.match(/<link\b(?=[^>]*\brel\s*=\s*["'][^"']*canonical[^"']*["'])[^>]*\bhref\s*=\s*["']([^"']+)["'][^>]*>/i)?.[1] || '';
@@ -58,15 +88,42 @@ export async function runSeoAudit(task: string, fetchers: Fetchers = {
     const h2Count = [...html.matchAll(/<h2\b/gi)].length;
     const images = [...html.matchAll(/<img\b[^>]*>/gi)].map(match => match[0]);
     const imagesMissingAlt = images.filter(image => !/\balt\s*=\s*["'][^"']*["']/i.test(image)).length;
-    const internalLinks = [...html.matchAll(/<a\b[^>]*href\s*=\s*["']([^"']+)["']/gi)]
-      .map(match => match[1]).filter(href => href.startsWith('/') || href.startsWith(new URL(page.url).origin));
-    const jsonLdCount = [...html.matchAll(/<script\b[^>]*type\s*=\s*["']application\/ld\+json["'][^>]*>/gi)].length;
+    const origin = new URL(page.url).origin;
+    const internalLinkUrls = [...new Set([...html.matchAll(/<a\b[^>]*href\s*=\s*["']([^"']+)["']/gi)]
+      .map(match => {
+        try {
+          const link = new URL(match[1], page.url);
+          return link.origin === origin && ['http:', 'https:'].includes(link.protocol) ? link.toString() : '';
+        } catch { return ''; }
+      }).filter(Boolean))].slice(0, 12);
+    const internalLinkChecks = await Promise.all(internalLinkUrls.map(async url => {
+      try {
+        const response = await fetchers.fetchText(url);
+        return { url, status: response.status };
+      } catch {
+        return { url, status: 0 };
+      }
+    }));
+    const brokenInternalLinks = internalLinkChecks.filter(item => item.status === 0 || item.status >= 400);
+    const jsonLdBlocks = [...html.matchAll(/<script\b[^>]*type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)]
+      .map(match => match[1].trim());
+    const parsedJsonLd = jsonLdBlocks.map(block => {
+      try { return { valid: true, value: JSON.parse(block) as unknown }; }
+      catch { return { valid: false, value: null }; }
+    });
+    const hasSchemaType = (value: unknown): boolean => {
+      if (!value || typeof value !== 'object') return false;
+      if (Array.isArray(value)) return value.some(hasSchemaType);
+      const item = value as Record<string, unknown>;
+      return Boolean(item['@type']) || (Array.isArray(item['@graph']) && item['@graph'].some(hasSchemaType));
+    };
+    const jsonLdCount = jsonLdBlocks.length;
+    const validJsonLdCount = parsedJsonLd.filter(item => item.valid && hasSchemaType(item.value)).length;
     const ogTitle = meta(html, 'og:title', 'property');
     const ogDescription = meta(html, 'og:description', 'property');
     const twitterCard = meta(html, 'twitter:card');
     const adsenseMeta = meta(html, 'google-adsense-account');
     const adsenseScript = /(?:pagead2\.googlesyndication\.com\/pagead\/js\/adsbygoogle\.js|adsbygoogle\.js)/i.test(html);
-    const origin = new URL(page.url).origin;
 
     let robotsStatus: number | null = null;
     let robotsText = '';
@@ -103,10 +160,18 @@ export async function runSeoAudit(task: string, fetchers: Fetchers = {
     if (!twitterCard) findings.push({ severity: 'low', code: 'twitter_card', finding: 'Twitter card metadata is missing.', evidence: 'No twitter:card meta tag was found.' });
     if (imagesMissingAlt) findings.push({ severity: 'medium', code: 'image_alt', finding: 'Some images lack an explicit alt attribute.', evidence: `${imagesMissingAlt} of ${images.length} img elements lack alt.` });
     if (robotsMeta && /noindex/i.test(robotsMeta) || /noindex/i.test(xRobotsTag)) findings.push({ severity: 'critical', code: 'page_noindex', finding: 'The audited page has a noindex directive.', evidence: `meta robots=${robotsMeta || '(none)'}; X-Robots-Tag=${xRobotsTag || '(none)'}.` });
-    if (robotsStatus === null) findings.push({ severity: 'medium', code: 'robots_unavailable', finding: 'robots.txt could not be read.', evidence: robotsText || 'No response received.' });
-    if (sitemapStatus === null) findings.push({ severity: 'medium', code: 'sitemap_unavailable', finding: 'The sitemap could not be read.', evidence: sitemapError || 'No response received.' });
+    if (robotsStatus === null || robotsStatus < 200 || robotsStatus >= 300) findings.push({
+      severity: 'medium', code: 'robots_unavailable', finding: 'robots.txt did not return a successful HTTP response.',
+      evidence: robotsStatus === null ? (robotsText || 'No response received.') : `HTTP ${robotsStatus}.`,
+    });
+    if (sitemapStatus === null || sitemapStatus < 200 || sitemapStatus >= 300) findings.push({
+      severity: 'medium', code: 'sitemap_unavailable', finding: 'The sitemap did not return a successful HTTP response.',
+      evidence: sitemapStatus === null ? (sitemapError || 'No response received.') : `HTTP ${sitemapStatus}.`,
+    });
     else if (sitemapCount === 0) findings.push({ severity: 'medium', code: 'sitemap_empty', finding: 'The sitemap response contained no <loc> URLs.', evidence: `HTTP ${sitemapStatus}; 0 URLs parsed.` });
     if (!jsonLdCount) findings.push({ severity: 'low', code: 'structured_data', finding: 'No JSON-LD structured data script was found on this page.', evidence: '0 application/ld+json scripts.' });
+    else if (validJsonLdCount < jsonLdCount) findings.push({ severity: 'medium', code: 'structured_data_invalid', finding: 'Some JSON-LD blocks are invalid or missing a schema type.', evidence: validJsonLdCount + ' of ' + jsonLdCount + ' JSON-LD blocks passed basic syntax and @type checks.' });
+    if (brokenInternalLinks.length) findings.push({ severity: 'medium', code: 'broken_internal_links', finding: 'Some sampled internal links returned an error or could not be reached.', evidence: brokenInternalLinks.length + ' of ' + internalLinkChecks.length + ' sampled internal links failed.' });
 
     return {
       status: 'completed',
@@ -114,7 +179,7 @@ export async function runSeoAudit(task: string, fetchers: Fetchers = {
       audited_at: new Date().toISOString(),
       url: page.url,
       http_status: page.status,
-      page: { title, title_length: title.length, description, description_length: description.length, canonical, robots_meta: robotsMeta || null, x_robots_tag: xRobotsTag || null, h1, h2_count: h2Count, internal_link_count: internalLinks.length, image_count: images.length, images_missing_alt: imagesMissingAlt, json_ld_scripts: jsonLdCount, og_title: ogTitle || null, og_description: ogDescription || null, twitter_card: twitterCard || null },
+      page: { title, title_length: title.length, description, description_length: description.length, canonical, robots_meta: robotsMeta || null, x_robots_tag: xRobotsTag || null, h1, h2_count: h2Count, internal_link_count: internalLinkUrls.length, internal_links_checked: internalLinkChecks.length, broken_internal_links: brokenInternalLinks.slice(0, 10), image_count: images.length, images_missing_alt: imagesMissingAlt, json_ld_scripts: jsonLdCount, valid_json_ld_scripts: validJsonLdCount, og_title: ogTitle || null, og_description: ogDescription || null, twitter_card: twitterCard || null },
       crawl: { robots_url: new URL('/robots.txt', origin).toString(), robots_http_status: robotsStatus, robots_sitemap_directive: sitemapDirective || null, sitemap_url: sitemapUrl, sitemap_http_status: sitemapStatus, sitemap_url_count: sitemapCount },
       adsense: { publisher_meta_present: Boolean(adsenseMeta), ads_script_present: adsenseScript, status: adsenseMeta || adsenseScript ? 'tag_detected' : 'not_detected', note: 'No AdSense approval, account status, or monetization eligibility can be inferred from page tags alone.' },
       performance: { status: 'not_measured', reason: 'This read-only audit did not call Google PageSpeed Insights or a paid performance API.' },

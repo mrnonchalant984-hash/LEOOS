@@ -13,7 +13,7 @@ import { PaystackIntegrationGenerator } from '@/components/ide/PaystackIntegrati
 import { GitHubRepositoryImporter } from '@/components/ide/GitHubRepositoryImporter';
 import { LEOWidget } from '@/components/LEOWidget';
 
-type Workspace = { id: string; project_name: string; type: string | null; status: string | null; files: Record<string, string> };
+type Workspace = { id: string; project_name: string; type: string | null; status: string | null; files: Record<string, string>; source_revision?: number };
 type TerminalLine = { kind: 'input' | 'output' | 'error'; text: string };
 type PreviewJob = {
   id: string;
@@ -33,6 +33,7 @@ export default function WebIde({ workspaceId, initialSessionId = '' }: { workspa
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [files, setFiles] = useState<Record<string, string>>({});
   const [savedFiles, setSavedFiles] = useState<Record<string, string>>({});
+  const [sourceRevision, setSourceRevision] = useState(0);
   const [selected, setSelected] = useState('');
   const [fileSearch, setFileSearch] = useState('');
   const [terminalInput, setTerminalInput] = useState('help');
@@ -135,6 +136,7 @@ export default function WebIde({ workspaceId, initialSessionId = '' }: { workspa
       setWorkspace(record);
       setFiles(loadedFiles);
       setSavedFiles(loadedFiles);
+      setSourceRevision(Number(record.source_revision || 0));
       setSelected(previous => previous && previous in loadedFiles ? previous : Object.keys(loadedFiles).sort()[0] || '');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Workspace could not be loaded.');
@@ -155,6 +157,7 @@ export default function WebIde({ workspaceId, initialSessionId = '' }: { workspa
         setWorkspace(record);
         setFiles(loadedFiles);
         setSavedFiles(loadedFiles);
+        setSourceRevision(Number(record.source_revision || 0));
         setSelected(previous => previous && previous in loadedFiles ? previous : Object.keys(loadedFiles).sort()[0] || '');
       })
       .catch(cause => { if (active) setError(cause instanceof Error ? cause.message : 'Workspace could not be loaded.'); })
@@ -191,18 +194,19 @@ export default function WebIde({ workspaceId, initialSessionId = '' }: { workspa
     setError('');
     try {
       const response = await fetch(`/api/workspaces/${encodeURIComponent(workspaceId)}/files`, {
-        method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ files }),
+        method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ files, expected_revision: sourceRevision }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Files could not be saved.');
       setSavedFiles(files);
-      setTerminal(lines => [...lines, { kind: 'output', text: 'Workspace files saved.' }]);
+      setSourceRevision(Number(result.data?.revision ?? sourceRevision));
+      setTerminal(lines => [...lines, { kind: 'output', text: 'Workspace files saved and read-back verified.' }]);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Files could not be saved.');
     } finally {
       setSaving(false);
     }
-  }, [files, workspaceId]);
+  }, [files, sourceRevision, workspaceId]);
 
   async function createCloudflarePreview() {
     if (isDirty) {

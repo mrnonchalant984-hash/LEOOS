@@ -88,15 +88,16 @@ export async function GET(req: NextRequest, { params }: RouteContext) {
   if (!UUID_PATTERN.test(id)) return NextResponse.json({ error: 'Workspace ID is invalid.' }, { status: 400 });
   const access = await getProjectAccess(context.user.id, context.profile, id, 'read');
   if (!access) return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
+  const workspaceId = access.id;
   const { data: livePreview } = await adminSupabase().from('cloudflare_live_previews')
-    .select('id').eq('project_id', id).eq('owner_id', context.user.id).maybeSingle();
+    .select('id').eq('project_id', workspaceId).eq('owner_id', context.user.id).maybeSingle();
   if (livePreview) {
     const { GET: getLivePreview } = await import('../live-preview/route');
     return getLivePreview(req, { params });
   }
   const { data: preview, error } = await adminSupabase().from('cloudflare_preview_jobs')
     .select('id,status,branch_name,deployment_url,error_code,created_at,completed_at')
-    .eq('project_id', id)
+    .eq('project_id', workspaceId)
     .eq('user_id', context.user.id)
     .order('created_at', { ascending: false })
     .limit(1)
@@ -115,10 +116,11 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
   if (!UUID_PATTERN.test(id)) return NextResponse.json({ error: 'Workspace ID is invalid.' }, { status: 400 });
   const access = await getProjectAccess(context.user.id, context.profile, id, 'write');
   if (!access) return NextResponse.json({ error: 'Workspace edit access required to create a preview.' }, { status: 403 });
+  const workspaceId = access.id;
   const db = adminSupabase();
   const { data: project, error: projectError } = await db.from('projects')
     .select('id,type,files')
-    .eq('id', id)
+    .eq('id', workspaceId)
     .maybeSingle();
   if (projectError) return NextResponse.json({ error: 'Workspace could not be loaded.' }, { status: 503 });
   if (!project) return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
@@ -132,7 +134,7 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
   }
 
   let previewSource: unknown;
-  try { previewSource = await resolvePreviewSource(context.user.id, id, project.files); }
+  try { previewSource = await resolvePreviewSource(context.user.id, workspaceId, project.files); }
   catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : 'Workspace source could not be loaded for preview.' }, { status: error instanceof WorkspaceSourceError ? error.status : 503 }); }
   const liveRuntime = previewSource && typeof previewSource === 'object'
     ? detectLivePreviewRuntime(Object.keys(previewSource as Record<string, unknown>))
@@ -149,7 +151,7 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
     ? { files: instantReactFiles, addedFiles: {} }
     : ensureNextJsPreviewScaffold(previewSource);
   if (!instantReactFiles && Object.keys(scaffold.addedFiles).length) {
-    try { await mergeWorkspaceFiles(context.user.id, id, scaffold.addedFiles); }
+    try { await mergeWorkspaceFiles(context.user.id, workspaceId, scaffold.addedFiles); }
     catch (error) {
       return NextResponse.json({ error: error instanceof Error ? error.message : 'Required Next.js preview files could not be saved.' }, { status: error instanceof WorkspaceSourceError ? error.status : 503 });
     }
@@ -177,7 +179,7 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
 
   const { data, error } = await db.rpc('create_cloudflare_preview_job', {
     p_user_id: context.user.id,
-    p_project_id: id,
+    p_project_id: workspaceId,
     p_static_files: validation.files,
     p_monthly_limit: plan.limits.monthlyBuilds,
   });

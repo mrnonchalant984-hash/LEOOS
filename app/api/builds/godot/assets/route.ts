@@ -18,7 +18,12 @@ function json(status: number, body: Record<string, unknown>) {
 }
 
 async function ownedGameProject(projectId: string, userId: string) {
-  return adminSupabase().from('projects').select('id,type').eq('id', projectId).eq('user_id', userId).maybeSingle();
+  const db = adminSupabase();
+  const direct = await db.from('projects').select('id,type').eq('id', projectId).eq('user_id', userId).maybeSingle();
+  if (direct.error || direct.data) return direct;
+  const website = await db.from('website_projects').select('source_project_id').eq('id', projectId).maybeSingle();
+  if (website.error || typeof website.data?.source_project_id !== 'string') return { data: null, error: website.error };
+  return db.from('projects').select('id,type').eq('id', website.data.source_project_id).eq('user_id', userId).maybeSingle();
 }
 
 async function cleanupUnlinkedAsset(db: ReturnType<typeof adminSupabase>, userId: string, assetId: string) {
@@ -44,7 +49,7 @@ export async function GET(req: NextRequest) {
 
   const db = adminSupabase();
   const { data: links, error } = await db.from('godot_project_assets').select('asset_id,project_path,sha256,created_at')
-    .eq('project_id', projectId).eq('owner_user_id', ctx.user.id).order('created_at', { ascending: true }).limit(20);
+    .eq('project_id', project.id).eq('owner_user_id', ctx.user.id).order('created_at', { ascending: true }).limit(20);
   if (error) return json(503, { error: 'Game assets are not available. Apply the Godot project assets migration first.' });
   const ids = (links || []).map(link => link.asset_id);
   if (!ids.length) return json(200, { assets: [] });
@@ -96,9 +101,9 @@ export async function POST(req: NextRequest) {
   if (!verified) return json(400, { error: 'The image content does not match its PNG, JPEG, or WebP file type or size.' });
 
   const assetId = randomUUID();
-  const storagePath = `godot-projects/${ctx.user.id}/${projectId}/${assetId}${verified.extension}`;
+  const storagePath = `godot-projects/${ctx.user.id}/${project.id}/${assetId}${verified.extension}`;
   const { data: previousLink, error: previousLinkError } = await db.from('godot_project_assets').select('asset_id')
-    .eq('project_id', projectId).eq('owner_user_id', ctx.user.id).eq('project_path', projectPath).maybeSingle();
+    .eq('project_id', project.id).eq('owner_user_id', ctx.user.id).eq('project_path', projectPath).maybeSingle();
   if (previousLinkError) return json(503, { error: 'Game asset metadata is unavailable. Apply the Godot project assets migration first.' });
   const { error: uploadError } = await db.storage.from(BUCKET).upload(storagePath, bytes, {
     contentType: verified.mimeType,
@@ -115,7 +120,7 @@ export async function POST(req: NextRequest) {
     storage_path: storagePath,
     mime_type: verified.mimeType,
     size_bytes: verified.sizeBytes,
-    metadata: { origin: 'godot_project_asset', project_id: projectId, project_path: projectPath, sha256: verified.sha256 },
+    metadata: { origin: 'godot_project_asset', project_id: project.id, project_path: projectPath, sha256: verified.sha256 },
   });
   if (recordError) {
     await db.storage.from(BUCKET).remove([storagePath]);
@@ -124,7 +129,7 @@ export async function POST(req: NextRequest) {
 
   const { error: attachError } = await db.rpc('attach_godot_project_asset', {
     p_owner_user_id: ctx.user.id,
-    p_project_id: projectId,
+    p_project_id: project.id,
     p_asset_id: assetId,
     p_project_path: projectPath,
     p_sha256: verified.sha256,
@@ -152,7 +157,7 @@ export async function DELETE(req: NextRequest) {
   if (projectError) return json(503, { error: 'Game project ownership could not be checked.' });
   if (!project || project.type !== 'game') return json(404, { error: 'Game project not found.' });
   const { data, error } = await adminSupabase().from('godot_project_assets').delete()
-    .eq('project_id', projectId).eq('owner_user_id', ctx.user.id).eq('project_path', projectPath.path).select('asset_id').maybeSingle();
+    .eq('project_id', project.id).eq('owner_user_id', ctx.user.id).eq('project_path', projectPath.path).select('asset_id').maybeSingle();
   if (error) return json(503, { error: 'Game asset could not be detached.' });
   if (!data) return json(404, { error: 'Game asset was not found.' });
   await cleanupUnlinkedAsset(adminSupabase(), ctx.user.id, data.asset_id);

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { isIP } from 'node:net';
 import { adminSupabase, getProfile } from '@/lib/auth';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
 import { getBoundGitHubAppInstallationId, openConnectionConfig, sealConnectionConfig, type CustomerProvider } from '@/lib/integrations/customer-connections';
@@ -9,6 +10,7 @@ import { verifyPlatformApprovalToken } from '@/lib/integrations/platform-approva
 export const runtime = 'nodejs';
 type Json = Record<string, unknown>;
 const GRAPH = process.env.META_GRAPH_VERSION || 'v23.0';
+const validDomain = (value: string) => value.length <= 253 && isIP(value) === 0 && /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i.test(value);
 class ProviderOperationError extends Error {
   constructor(message: string, readonly status = 502, readonly retryAfter: string | null = null) { super(message); }
 }
@@ -71,7 +73,8 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
         const c = connection.config;
     const platformWriteActions = new Set([
       'vercel:update-project-settings', 'vercel:promote-deployment', 'vercel:rollback-deployment',
-      'vercel:create-project', 'vercel:deploy-git-repo', 'vercel:delete-deployment', 'supabase:apply-migration',
+      'vercel:create-project', 'vercel:deploy-git-repo', 'vercel:delete-deployment',
+      'vercel:add-project-domain', 'vercel:verify-project-domain', 'vercel:create-dns-record', 'supabase:apply-migration',
     ]);
     if (platformWriteActions.has(`${provider}:${action}`)) {
       const secret = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
@@ -161,6 +164,85 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
       if (!phoneId || !/^\d{5,30}$/.test(phoneId) || !/^\d{8,15}$/.test(to) || !message || message.length > 4000) throw new Error('Provide a valid WhatsApp phone number ID, recipient number, and message (max 4,000 characters).');
       if (body.confirm !== true) throw new Error('Set confirm=true after reviewing the recipient and message.');
       result = await providerFetch(`https://graph.facebook.com/${GRAPH}/${phoneId}/messages`, c.access_token, { method: 'POST', body: JSON.stringify({ messaging_product: 'whatsapp', recipient_type: 'individual', to, type: 'text', text: { preview_url: false, body: message } }) });
+    } else if (provider === 'vercel' && action === 'project-domains') {
+      const projectIdOrName = typeof body.projectIdOrName === 'string' ? body.projectIdOrName.trim() : '';
+      if (!/^[A-Za-z0-9_.-]{1,200}$/.test(projectIdOrName)) throw new Error('Provide a valid Vercel project ID or name.');
+      const domains = await providerFetch(`https://api.vercel.com/v9/projects/${encodeURIComponent(projectIdOrName)}/domains?limit=100`, c.token);
+      result = { project_id_or_name: projectIdOrName, domains: Array.isArray(domains.domains) ? domains.domains : [], pagination: domains.pagination ?? null };
+    } else if (provider === 'vercel' && action === 'domain-readiness') {
+      const projectIdOrName = typeof body.projectIdOrName === 'string' ? body.projectIdOrName.trim() : '';
+      const domain = typeof body.domain === 'string' ? body.domain.trim().toLowerCase() : '';
+      if (!/^[A-Za-z0-9_.-]{1,200}$/.test(projectIdOrName) || !validDomain(domain)) throw new Error('Provide a valid Vercel project and fully qualified domain name.');
+      const [projectDomain, config] = await Promise.all([
+        providerFetch(`https://api.vercel.com/v9/projects/${encodeURIComponent(projectIdOrName)}/domains/${encodeURIComponent(domain)}`, c.token),
+        providerFetch(`https://api.vercel.com/v6/domains/${encodeURIComponent(domain)}/config?projectIdOrName=${encodeURIComponent(projectIdOrName)}`, c.token),
+      ]);
+      result = {
+        project_id_or_name: projectIdOrName,
+        domain,
+        verified: projectDomain.verified === true,
+        verification: Array.isArray(projectDomain.verification) ? projectDomain.verification : [],
+        dns: {
+          configured_by: config.configuredBy ?? null,
+          misconfigured: config.misconfigured === true,
+          recommended_cname: Array.isArray(config.recommendedCNAME) ? config.recommendedCNAME : [],
+          recommended_ipv4: Array.isArray(config.recommendedIPv4) ? config.recommendedIPv4 : [],
+          accepted_certificate_challenges: Array.isArray(config.acceptedChallenges) ? config.acceptedChallenges : [],
+        },
+        ssl: {
+          provider_managed: true,
+          ready_for_automatic_issuance: config.misconfigured === false && projectDomain.verified === true,
+          status: config.misconfigured === false && projectDomain.verified === true ? 'ready_for_automatic_issuance' : 'waiting_for_dns_or_verification',
+        },
+      };
+    } else if (provider === 'vercel' && action === 'dns-records') {
+      const domain = typeof body.domain === 'string' ? body.domain.trim().toLowerCase() : '';
+      if (!validDomain(domain)) throw new Error('Provide a valid fully qualified domain name.');
+      const records = await providerFetch(`https://api.vercel.com/v5/domains/${encodeURIComponent(domain)}/records?limit=100`, c.token);
+      result = { domain, records: Array.isArray(records.records) ? records.records : Array.isArray(records) ? records : [], pagination: records.pagination ?? null };
+    } else if (provider === 'vercel' && action === 'add-project-domain') {
+      const projectIdOrName = typeof body.projectIdOrName === 'string' ? body.projectIdOrName.trim() : '';
+      const domain = typeof body.domain === 'string' ? body.domain.trim().toLowerCase() : '';
+      if (!/^[A-Za-z0-9_.-]{1,200}$/.test(projectIdOrName) || !validDomain(domain)) throw new Error('Provide a valid Vercel project and fully qualified domain name.');
+      if (body.confirm !== true) throw new Error('Explicit confirmation is required before attaching an existing domain to a project.');
+      result = await providerFetch(`https://api.vercel.com/v9/projects/${encodeURIComponent(projectIdOrName)}/domains`, c.token, { method: 'POST', body: JSON.stringify({ name: domain }) });
+    } else if (provider === 'vercel' && action === 'verify-project-domain') {
+      const projectIdOrName = typeof body.projectIdOrName === 'string' ? body.projectIdOrName.trim() : '';
+      const domain = typeof body.domain === 'string' ? body.domain.trim().toLowerCase() : '';
+      if (!/^[A-Za-z0-9_.-]{1,200}$/.test(projectIdOrName) || !validDomain(domain)) throw new Error('Provide a valid Vercel project and fully qualified domain name.');
+      if (body.confirm !== true) throw new Error('Explicit confirmation is required before verifying the project domain.');
+      result = await providerFetch(`https://api.vercel.com/v9/projects/${encodeURIComponent(projectIdOrName)}/domains/${encodeURIComponent(domain)}/verify`, c.token, { method: 'POST', body: JSON.stringify({}) });
+    } else if (provider === 'vercel' && action === 'create-dns-record') {
+      const domain = typeof body.domain === 'string' ? body.domain.trim().toLowerCase() : '';
+      const type = typeof body.type === 'string' ? body.type.trim().toUpperCase() : '';
+      const rawName = typeof body.name === 'string' ? body.name.trim() : '';
+      const name = rawName === '@' ? '' : rawName;
+      const value = typeof body.value === 'string' ? body.value.trim() : '';
+      const ttl = body.ttl === undefined ? 60 : Number(body.ttl);
+      const allowedTypes = new Set(['A', 'CNAME', 'TXT']);
+      if (!validDomain(domain) || !allowedTypes.has(type) || !value || value.length > 1024 || /[\u0000-\u001f\u007f]/.test(value) ||
+          (name && !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\.(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?))*$/i.test(name)) ||
+          !Number.isInteger(ttl) || ttl < 60 || ttl > 2147483647) {
+        throw new Error('Provide a valid domain, supported DNS record type, record name, value and TTL.');
+      }
+      if (type === 'A' && isIP(value) !== 4) throw new Error('A records require a valid IPv4 address.');
+      if (type === 'CNAME' && !validDomain(value)) throw new Error('CNAME records require a valid target hostname.');
+      if (body.confirm !== true) throw new Error('Explicit confirmation is required before adding a DNS record.');
+      const existing = await providerFetch(`https://api.vercel.com/v5/domains/${encodeURIComponent(domain)}/records?limit=100`, c.token);
+      const rows = Array.isArray(existing.records) ? existing.records as Json[] : Array.isArray(existing) ? existing as Json[] : [];
+      const conflicting = rows.some(record => {
+        const existingName = String(record.name ?? '');
+        const existingType = String(record.type ?? '').toUpperCase();
+        if (existingName !== name) return false;
+        if (type === 'CNAME' || existingType === 'CNAME') return true;
+        if (type === 'A' && existingType === 'A') return true;
+        return type === 'TXT' && existingType === 'TXT' && String(value).toLowerCase().startsWith('v=spf1') && String(record.value ?? '').toLowerCase().startsWith('v=spf1');
+      });
+      if (conflicting) throw new Error('A conflicting DNS record already exists at this name. Inspect existing records before changing DNS.');
+      result = await providerFetch(`https://api.vercel.com/v2/domains/${encodeURIComponent(domain)}/records`, c.token, {
+        method: 'POST',
+        body: JSON.stringify({ type, name, value, ttl, ...(typeof body.comment === 'string' && body.comment.trim() ? { comment: body.comment.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 200) } : {}) }),
+      });
     } else if (provider === 'vercel' && action === 'deployment-logs') {
       const deploymentId = typeof body.deploymentId === 'string' ? body.deploymentId.trim() : '';
       const limit = Number.isInteger(body.limit) ? Math.max(1, Math.min(100, Number(body.limit))) : 50;
@@ -575,6 +657,6 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
   }
 }
 function supportedActions(provider: CustomerProvider) {
-  const actions: Partial<Record<CustomerProvider, string[]>> = { github: ['create-repo','create-branch','read-file','repository-tree','commit-file','commit-files','commit-status','repositories','commit-history','branch-list','pull-requests','pull-request-diff','commit-diff','compare-refs','pull-request-details','pull-request-files','actions-runs','create-pull-request','update-pull-request','apply-changes'], vercel: ['create-project','deploy-git-repo','deployment-status','delete-deployment'], supabase: ['apply-migration'], firebase: ['project','firestore-document'], youtube: ['channel','analytics'], meta: ['pages','page-insights','send-message'], whatsapp_business: ['send'] };
+  const actions: Partial<Record<CustomerProvider, string[]>> = { github: ['create-repo','create-branch','read-file','repository-tree','commit-file','commit-files','commit-status','repositories','commit-history','branch-list','pull-requests','pull-request-diff','commit-diff','compare-refs','pull-request-details','pull-request-files','actions-runs','create-pull-request','update-pull-request','apply-changes'], vercel: ['create-project','deploy-git-repo','deployment-status','delete-deployment','project-domains','domain-readiness','dns-records','add-project-domain','verify-project-domain','create-dns-record'], supabase: ['apply-migration'], firebase: ['project','firestore-document'], youtube: ['channel','analytics'], meta: ['pages','page-insights','send-message'], whatsapp_business: ['send'] };
   return actions[provider] || [];
 }

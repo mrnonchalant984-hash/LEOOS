@@ -57,12 +57,14 @@ export async function POST(req: NextRequest) {
   }
 
   let url: URL;
+  let workspaceId: string | null = null;
   if (projectId) {
     const access = await getProjectAccess(ctx.user.id, ctx.profile, projectId, 'read');
     if (!access) return NextResponse.json({ error: 'Project not found or read access denied.' }, { status: 404 });
+    workspaceId = access.id;
     const { data: preview, error: previewError } = await adminSupabase().from('cloudflare_preview_jobs')
       .select('deployment_url')
-      .eq('project_id', projectId).eq('status', 'deployed')
+      .eq('project_id', workspaceId).eq('status', 'deployed')
       .not('deployment_url', 'is', null).order('created_at', { ascending: false }).limit(1).maybeSingle();
     if (previewError) return NextResponse.json({ error: 'The saved project preview could not be verified.' }, { status: 503 });
     if (!preview?.deployment_url) return NextResponse.json({ error: 'Create a successful project preview before running browser tests.' }, { status: 409 });
@@ -82,15 +84,15 @@ export async function POST(req: NextRequest) {
 
   try {
     const zip = new JSZip();
-    zip.file('runtime-metadata.json', JSON.stringify({ task, url: url.href, allowedDomains: domains, projectId: projectId || null, assertions, viewport }));
+    zip.file('runtime-metadata.json', JSON.stringify({ task, url: url.href, allowedDomains: domains, projectId: workspaceId, assertions, viewport }));
     const archive = Buffer.from(await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE', compressionOptions: { level: 5 } }));
     const job = await queueGitHubRuntimeJob({
       userId: ctx.user.id,
-      projectId: projectId || null,
+      projectId: workspaceId,
       kind: 'browser',
       operation: 'computer_use',
       archive,
-      metadata: { source: 'bram_computer_use', url_host: url.hostname, project_id: projectId || null, task_summary: task.slice(0, 160) },
+      metadata: { source: 'bram_computer_use', url_host: url.hostname, project_id: workspaceId, task_summary: task.slice(0, 160) },
     });
     try {
       await adminSupabase().from('agent_execution_events').insert({
@@ -135,16 +137,21 @@ export async function PUT(req: NextRequest) {
     ? data.metadata as Record<string, unknown> : {};
   const pending = metadata.approval_request && typeof metadata.approval_request === 'object' && !Array.isArray(metadata.approval_request)
     ? metadata.approval_request as Record<string, unknown> : null;
-  if (!pending || pending.id !== approvalId || pending.type !== 'navigation' || pending.status !== 'pending') {
+  if (!pending || pending.id !== approvalId || !['navigation', 'action'].includes(String(pending.type)) || pending.status !== 'pending') {
     return NextResponse.json({ error: 'This browser approval is no longer pending.' }, { status: 409 });
   }
-  if (typeof pending.expires_at !== 'string' || Date.parse(pending.expires_at) <= Date.now()) {
+  const expiresAt = typeof pending.expires_at === 'string' ? Date.parse(pending.expires_at) : Number.NaN;
+  if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
     return NextResponse.json({ error: 'This browser approval has expired. Start a new browser task if needed.' }, { status: 410 });
   }
   const hostname = typeof pending.hostname === 'string' ? pending.hostname : '';
-  if (!/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/i.test(hostname) ||
-      hostname === 'localhost' || hostname.endsWith('.local') || hostname.endsWith('.internal')) {
+  if (pending.type === 'navigation' && (!/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/i.test(hostname) ||
+      hostname === 'localhost' || hostname.endsWith('.local') || hostname.endsWith('.internal'))) {
     return NextResponse.json({ error: 'The requested host is not an eligible public hostname.' }, { status: 403 });
+  }
+  if (pending.type === 'action' && (typeof pending.intent !== 'string' || !pending.intent.trim() ||
+      /password|one-time-code|credit card|bank account|payment details/i.test(pending.intent))) {
+    return NextResponse.json({ error: 'This browser action cannot be approved through automation.' }, { status: 403 });
   }
   const updatedMetadata = {
     ...metadata,
@@ -155,5 +162,5 @@ export async function PUT(req: NextRequest) {
     .eq('id', jobId).eq('owner_id', ctx.user.id).eq('status', 'running').eq('metadata', metadata)
     .select('id').maybeSingle();
   if (update.error || !update.data) return NextResponse.json({ error: 'The browser approval changed concurrently. Refresh the job and try again.' }, { status: 409 });
-  return NextResponse.json({ ok: true, job_id: jobId, approval_id: approvalId, decision, hostname }, { headers: { 'Cache-Control': 'private, no-store' } });
+  return NextResponse.json({ ok: true, job_id: jobId, approval_id: approvalId, decision, hostname: hostname || null, intent: pending.type === 'action' ? pending.intent : null }, { headers: { 'Cache-Control': 'private, no-store' } });
 }

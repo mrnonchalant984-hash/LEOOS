@@ -55,5 +55,6 @@ test('unpublishing requires confirmation and delegates deployment deletion to th
   assert.match(route, /body\.confirm !== true/);
   assert.match(route, /callIntegration\(request, 'vercel', 'delete-deployment'/);
   assert.match(integrations, /action === 'delete-deployment'/);
-  assert.match(integrations, /vercel: \['create-project','deploy-git-repo','deployment-status','delete-deployment'\]/);
+  assert.match(integrations, /vercel: \['create-project','deploy-git-repo','deployment-status','delete-deployment','project-domains'/);
+  assert.match(integrations, /'create-dns-record'/);
 });

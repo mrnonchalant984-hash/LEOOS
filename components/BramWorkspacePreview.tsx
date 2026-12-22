@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createBrowserClient } from '@supabase/ssr';
 import { ExternalLink, FlaskConical, History, Monitor, RefreshCw, Smartphone } from 'lucide-react';
 
-type SelectedElement = { selector: string; tag: string; id: string; classes: string; text: string; color: string; backgroundColor: string; fontSize: string; fontFamily: string; margin: string; padding: string };
+type SelectedElement = { selector: string; tag: string; id: string; classes: string; text: string; color: string; backgroundColor: string; fontSize: string; fontFamily: string; margin: string; padding: string; width: string; height: string; textAlign: string; borderRadius: string; display: string; alignItems: string; justifyContent: string; gap: string; opacity: string; objectFit: string };
 type BrowserHistoryRow = { id: string; status: string; task_summary: string; created_at: string; result: { summary?: string; assertions?: { total: number; passed: number; failed: number }; diagnostics?: { console_errors?: unknown[]; page_errors?: unknown[]; http_errors?: unknown[] } } | null; screenshot: { url: string; created_at: string } | null; steps: Array<{ step: number; action: string; status: string; url: string; title?: string }>; project_id: string | null };
 type PreviewJob = {
   id: string;
@@ -33,6 +33,14 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
   const [editColor, setEditColor] = useState('#111827');
   const [editPadding, setEditPadding] = useState('');
   const [editFont, setEditFont] = useState('');
+  const [editFontSize, setEditFontSize] = useState('');
+  const [editWidth, setEditWidth] = useState('');
+  const [editHeight, setEditHeight] = useState('');
+  const [editTextAlign, setEditTextAlign] = useState('');
+  const [editBorderRadius, setEditBorderRadius] = useState('');
+  const [editDisplay, setEditDisplay] = useState('');
+  const [editGap, setEditGap] = useState('');
+  const [editOpacity, setEditOpacity] = useState('1');
   const [editImageUrl, setEditImageUrl] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -64,6 +72,10 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
         classes: text(raw.classes, 240), text: text(raw.text, 500), color: text(raw.color, 80),
         backgroundColor: text(raw.backgroundColor, 80), fontSize: text(raw.fontSize, 40),
         fontFamily: text(raw.fontFamily, 120), margin: text(raw.margin, 80), padding: text(raw.padding, 80),
+        width: text(raw.width, 40), height: text(raw.height, 40), textAlign: text(raw.textAlign, 24),
+        borderRadius: text(raw.borderRadius, 40), display: text(raw.display, 24),
+        alignItems: text(raw.alignItems, 24), justifyContent: text(raw.justifyContent, 24),
+        gap: text(raw.gap, 40), opacity: text(raw.opacity, 12), objectFit: text(raw.objectFit, 24),
       };
       if (!selected.selector || /[\u0000-\u001f]/.test(selected.selector)) return;
       setSelectedElement(selected);
@@ -73,6 +85,14 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
       if (rgb) setEditColor('#' + rgb.slice(1).map(v => Number(v).toString(16).padStart(2, '0')).join(''));
       setEditPadding(selected.padding);
       setEditFont(selected.fontFamily);
+      setEditFontSize(selected.fontSize);
+      setEditWidth(selected.width);
+      setEditHeight(selected.height);
+      setEditTextAlign(selected.textAlign);
+      setEditBorderRadius(selected.borderRadius);
+      setEditDisplay(selected.display);
+      setEditGap(selected.gap);
+      setEditOpacity(selected.opacity || '1');
     };
     window.addEventListener('message', handleSelection);
     return () => window.removeEventListener('message', handleSelection);
@@ -459,6 +479,42 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
           <label className="text-[10px] font-semibold text-zinc-400">Font family
             <input value={editFont} onChange={e => { setEditFont(e.target.value); previewStyle('font-family', e.target.value); }} placeholder="e.g. Inter, sans-serif" className="mt-1 w-full rounded-md border border-white/10 bg-[#151B2B] px-2 py-2 text-xs font-normal"/>
             <button type="button" onClick={() => void saveVisualStyle('font-family', editFont)} disabled={visualEditBusy} className="mt-1 rounded-md bg-violet-700 px-2 py-1.5 text-[10px] font-semibold text-white disabled:opacity-50">{visualEditBusy ? 'Saving…' : 'Save font to source'}</button>
+          </label>
+          <label className="text-[10px] font-semibold text-zinc-400">Font size
+            <input value={editFontSize} onChange={e => { setEditFontSize(e.target.value); previewStyle('font-size', e.target.value); }} placeholder="e.g. 24px" className="mt-1 w-full rounded-md border border-white/10 bg-[#151B2B] px-2 py-2 text-xs font-normal"/>
+            <button type="button" onClick={() => void saveVisualStyle('font-size', editFontSize)} disabled={visualEditBusy} className="mt-1 rounded-md bg-violet-700 px-2 py-1.5 text-[10px] font-semibold text-white disabled:opacity-50">Save font size</button>
+          </label>
+          <label className="text-[10px] font-semibold text-zinc-400">Width
+            <input value={editWidth} onChange={e => { setEditWidth(e.target.value); previewStyle('width', e.target.value); }} placeholder="e.g. 100%" className="mt-1 w-full rounded-md border border-white/10 bg-[#151B2B] px-2 py-2 text-xs font-normal"/>
+            <button type="button" onClick={() => void saveVisualStyle('width', editWidth)} disabled={visualEditBusy} className="mt-1 rounded-md bg-violet-700 px-2 py-1.5 text-[10px] font-semibold text-white disabled:opacity-50">Save width</button>
+          </label>
+          <label className="text-[10px] font-semibold text-zinc-400">Height
+            <input value={editHeight} onChange={e => { setEditHeight(e.target.value); previewStyle('height', e.target.value); }} placeholder="e.g. auto or 240px" className="mt-1 w-full rounded-md border border-white/10 bg-[#151B2B] px-2 py-2 text-xs font-normal"/>
+            <button type="button" onClick={() => void saveVisualStyle('height', editHeight)} disabled={visualEditBusy} className="mt-1 rounded-md bg-violet-700 px-2 py-1.5 text-[10px] font-semibold text-white disabled:opacity-50">Save height</button>
+          </label>
+          <label className="text-[10px] font-semibold text-zinc-400">Text alignment
+            <select value={editTextAlign} onChange={e => { setEditTextAlign(e.target.value); previewStyle('text-align', e.target.value); }} className="mt-1 w-full rounded-md border border-white/10 bg-[#151B2B] px-2 py-2 text-xs font-normal">
+              <option value="">Choose alignment</option><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option><option value="justify">Justify</option>
+            </select>
+            <button type="button" onClick={() => void saveVisualStyle('text-align', editTextAlign)} disabled={visualEditBusy || !editTextAlign} className="mt-1 rounded-md bg-violet-700 px-2 py-1.5 text-[10px] font-semibold text-white disabled:opacity-50">Save alignment</button>
+          </label>
+          <label className="text-[10px] font-semibold text-zinc-400">Border radius
+            <input value={editBorderRadius} onChange={e => { setEditBorderRadius(e.target.value); previewStyle('border-radius', e.target.value); }} placeholder="e.g. 12px" className="mt-1 w-full rounded-md border border-white/10 bg-[#151B2B] px-2 py-2 text-xs font-normal"/>
+            <button type="button" onClick={() => void saveVisualStyle('border-radius', editBorderRadius)} disabled={visualEditBusy} className="mt-1 rounded-md bg-violet-700 px-2 py-1.5 text-[10px] font-semibold text-white disabled:opacity-50">Save radius</button>
+          </label>
+          <label className="text-[10px] font-semibold text-zinc-400">Layout display
+            <select value={editDisplay} onChange={e => { setEditDisplay(e.target.value); previewStyle('display', e.target.value); }} className="mt-1 w-full rounded-md border border-white/10 bg-[#151B2B] px-2 py-2 text-xs font-normal">
+              <option value="">Choose layout</option><option value="block">Block</option><option value="flex">Flex</option><option value="grid">Grid</option><option value="inline-block">Inline block</option>
+            </select>
+            <button type="button" onClick={() => void saveVisualStyle('display', editDisplay)} disabled={visualEditBusy || !editDisplay} className="mt-1 rounded-md bg-violet-700 px-2 py-1.5 text-[10px] font-semibold text-white disabled:opacity-50">Save layout</button>
+          </label>
+          <label className="text-[10px] font-semibold text-zinc-400">Gap
+            <input value={editGap} onChange={e => { setEditGap(e.target.value); previewStyle('gap', e.target.value); }} placeholder="e.g. 12px" className="mt-1 w-full rounded-md border border-white/10 bg-[#151B2B] px-2 py-2 text-xs font-normal"/>
+            <button type="button" onClick={() => void saveVisualStyle('gap', editGap)} disabled={visualEditBusy} className="mt-1 rounded-md bg-violet-700 px-2 py-1.5 text-[10px] font-semibold text-white disabled:opacity-50">Save gap</button>
+          </label>
+          <label className="text-[10px] font-semibold text-zinc-400">Opacity
+            <input value={editOpacity} onChange={e => { setEditOpacity(e.target.value); previewStyle('opacity', e.target.value); }} placeholder="0 to 1" className="mt-1 w-full rounded-md border border-white/10 bg-[#151B2B] px-2 py-2 text-xs font-normal"/>
+            <button type="button" onClick={() => void saveVisualStyle('opacity', editOpacity)} disabled={visualEditBusy} className="mt-1 rounded-md bg-violet-700 px-2 py-1.5 text-[10px] font-semibold text-white disabled:opacity-50">Save opacity</button>
           </label>
           <label className="col-span-2 text-[10px] font-semibold text-zinc-400">Image replacement URL or description
             <input value={editImageUrl} onChange={e => setEditImageUrl(e.target.value)} placeholder="Paste an image URL or describe the image" className="mt-1 w-full rounded-md border border-white/10 bg-[#151B2B] px-2 py-2 text-xs font-normal"/>

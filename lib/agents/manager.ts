@@ -20,7 +20,7 @@ export { getAgent };
 const TOOL_CAPABILITIES = new Set([
   ...MCP_AGENT_CAPABILITIES, 'database_write', 'deployment', 'devops', 'file_read',
   'file_write', 'github_write', 'test_execute', 'image_generation', 'project_read', 'email_send',
-  'website_builder', 'web_search', 'gemini_computer_use', 'account_read', 'price_read', 'platform_status_read', 'calendar_read', 'calendar_write', 'reminder_read', 'reminder_write',
+  'website_builder', 'web_search', 'gemini_computer_use', 'website_insights', 'account_read', 'price_read', 'platform_status_read', 'calendar_read', 'calendar_write', 'reminder_read', 'reminder_write',
 ]);
 
 const EXPLICIT_IMAGE_REQUEST = /\b(generate|create|make|render)\b.{0,48}\b(image|picture|photo|visual|mockup|logo)\b/i;
@@ -51,6 +51,7 @@ function allowedTool(agent: AgentDefinition, toolName: string, task: string) {
   if (toolName === 'create_project_preview' || toolName === 'get_project_preview_status') return permissions.has('website_builder') || permissions.has('devops');
   if (toolName === 'get_project_operation_status') return permissions.has('test_execute') || agent.id === 'bram';
   if (toolName === 'web_research') return permissions.has('web_search');
+  if (toolName === 'bram_website_insights') return agent.id === 'bram' && permissions.has('website_insights') && /\b(seo|lighthouse|page speed|pagespeed|search console|ranking|rankings|search visibility|website performance|competitor)\b/i.test(task);
   if (toolName === 'bram_computer_use') return agent.id === 'bram' && permissions.has('gemini_computer_use') && /\b(browser|browse|website|webpage|navigate|click|interact|computer use)\b/i.test(task);
   if (toolName === 'bram_computer_use_approve') return agent.id === 'bram' && permissions.has('gemini_computer_use') && /\b(approve|approved|confirm|confirmed|yes,? proceed)\b/i.test(task);
   if (toolName === 'gmail_list_messages' || toolName === 'gmail_get_message') return permissions.has('email_read');
@@ -349,6 +350,7 @@ export async function runAgent(
       allowEmailRead: agent.allowedTools.includes('email_read'),
       allowEmailSend: agent.allowedTools.includes('email_send') && EXPLICIT_EMAIL_SEND_REQUEST.test(task),
       allowComputerUse: agent.id === 'bram' && agent.allowedTools.includes('gemini_computer_use'),
+      allowWebsiteInsights: agent.id === 'bram' && agent.allowedTools.includes('website_insights'),
       allowAccountRead: agent.id === 'bram' && agent.allowedTools.includes('account_read'),
       allowPriceRead: agent.allowedTools.includes('price_read'),
       allowPlatformStatusRead: agent.id === 'bram' && owner && agent.allowedTools.includes('platform_status_read'),
@@ -371,7 +373,7 @@ export async function runAgent(
       'When asked about company/platform status, connectivity, network, AI providers, model health, integrations, queues, builds, or recent errors, inspect the available live status tools such as get_provider_readiness, get_model_router_status, get_knowledge_cache_status, get_observability_events, and get_build_status. Separate reachable/healthy checks from configured-but-unverified services. Do not infer that a whole network is healthy from a single successful request.',
       'Bram is the primary orchestrator. Use run_specialist_team for substantive multi-discipline tasks: wait for each read-only specialist result, inspect its evidence, and synthesize the findings. Do not merely queue a specialist and claim completion.',
       'Use Tavily-backed web_research for public research whenever current information or external sources are needed. The configured Tavily server secret is not exposed to you; invoke the tool rather than claiming that research is unavailable.',
-      'Use bram_computer_use when the user asks you to inspect a public website or the active project preview. It runs the read-only browser workflow from this chat: navigate, scroll, open menus, click ordinary non-submitting controls, read page content, and capture screenshots. The tool waits for the isolated run and returns evidence when complete; if it is still running, report that honestly and poll the same job rather than creating a duplicate. Only the starting host is allowed unless the user explicitly supplies additional public hosts. Never log in, enter credentials, submit forms, create accounts, post, purchase, pay, delete, publish, or perform other consequential actions.',
+      'Use bram_computer_use when the user asks you to inspect or perform a safe task on a public website or the active project preview. It can navigate, scroll, open menus, click ordinary controls, enter non-sensitive text, and capture screenshots. It pauses for explicit owner approval before consequential changes or visiting an additional public hostname, then resumes the same job after approval. Never log in, enter credentials, access private records, upload or download files, solve CAPTCHAs, accept legal terms, perform financial transactions, or interact with age-restricted services. If it is still running, report that honestly and poll the same job rather than creating a duplicate.',
       'Never write to the repository default branch; require an explicit feature branch for every file write. A run approval does not authorize merging. Deployment is available only when explicitly requested and separately authorized by its existing execution controls.',
       'Do not claim local command execution because this runtime has no shell. Do not claim a specialist integration is connected unless its tool is actually present in this run.',
       'For project validation, use run_project_operation for bounded install/test/typecheck/lint/build jobs, then poll get_project_operation_status. A queued job is not a completed test. Report a pass only when the persisted job is completed with exit_code 0. On failure, inspect stderr/error, make a targeted fix, and retry no more than two automatic repair attempts for one build/check cycle. After two failed repairs, stop and expose the real diagnostics with a user-triggered Fix with Bram action; never loop indefinitely or claim a command ran locally.',

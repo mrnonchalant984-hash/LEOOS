@@ -91,7 +91,8 @@ test('isolated preview data capabilities are project-bound, short-lived and read
   ]);
   assert.match(token, /exp: now \+ 300/);
   assert.match(token, /isVerifiedCloudflareWorkerPreviewUrl/);
-  assert.match(token, /eq\('user_id', context\.user\.id\)/);
+  assert.match(token, /getProjectAccess\(context\.user\.id, context\.profile, id, 'read'\)/);
+  assert.match(token, /workspaceId = access\.id/);
   assert.match(data, /timingSafeEqual/);
   assert.match(data, /claims\.projectId !== id/);
   assert.match(data, /searchParams\.get\('resource'\) !== 'project_summary'/);

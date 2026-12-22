@@ -5,7 +5,9 @@ const SELECTOR_PATTERN = new RegExp('^' + SELECTOR_PART + '(?:\\s*>\\s*' + SELEC
 const STYLE_PROPERTIES = new Set([
   'color', 'background-color', 'font-size', 'font-family', 'font-weight',
   'line-height', 'letter-spacing', 'margin', 'padding', 'width', 'height',
-  'border-radius', 'text-align',
+  'min-width', 'max-width', 'min-height', 'max-height', 'gap', 'opacity',
+  'display', 'align-items', 'justify-content', 'object-fit', 'text-decoration', 'text-transform',
+  'border-radius', 'border-color', 'border-width', 'border-style', 'text-align',
 ]);
 
 export function validateVisualEditSelector(value: unknown): value is string {
@@ -14,16 +16,24 @@ export function validateVisualEditSelector(value: unknown): value is string {
 
 function validCssValue(property: string, value: string) {
   if (!value || value.length > 120 || /[;{}<>\u0000-\u001f\\]/.test(value)) return false;
-  if (property === 'color' || property === 'background-color') {
+  if (property === 'color' || property === 'background-color' || property === 'border-color') {
     return /^#[0-9a-f]{3,8}$/i.test(value)
       || /^(?:rgb|rgba|hsl|hsla)\([0-9.,%/\s+-]+\)$/i.test(value)
       || /^(?:transparent|currentcolor|[a-z]{1,24})$/i.test(value);
   }
   if (property === 'font-family') return /^[a-zA-Z0-9 ,'"_-]{1,120}$/.test(value);
   if (property === 'text-align') return ['left', 'right', 'center', 'justify', 'start', 'end'].includes(value.toLowerCase());
+  if (property === 'text-decoration') return ['none', 'underline', 'overline', 'line-through'].includes(value.toLowerCase());
+  if (property === 'text-transform') return ['none', 'uppercase', 'lowercase', 'capitalize'].includes(value.toLowerCase());
+  if (property === 'display') return ['block', 'inline', 'inline-block', 'flex', 'inline-flex', 'grid', 'inline-grid', 'none', 'contents'].includes(value.toLowerCase());
+  if (property === 'align-items') return ['normal', 'stretch', 'center', 'start', 'end', 'flex-start', 'flex-end', 'baseline'].includes(value.toLowerCase());
+  if (property === 'justify-content') return ['normal', 'center', 'start', 'end', 'flex-start', 'flex-end', 'space-between', 'space-around', 'space-evenly'].includes(value.toLowerCase());
+  if (property === 'object-fit') return ['fill', 'contain', 'cover', 'none', 'scale-down'].includes(value.toLowerCase());
+  if (property === 'border-style') return ['none', 'solid', 'dashed', 'dotted', 'double'].includes(value.toLowerCase());
+  if (property === 'opacity') return /^(?:0(?:\.\d+)?|1(?:\.0+)?)$/.test(value);
   if (property === 'font-weight') return ['normal', 'bold', 'lighter', 'bolder', '100', '200', '300', '400', '500', '600', '700', '800', '900'].includes(value.toLowerCase());
   if (property === 'line-height') return /^(?:normal|[0-9]+(?:\.[0-9]+)?|[0-9]+(?:\.[0-9]+)?(?:px|rem|em|%))$/.test(value);
-  if (['font-size', 'letter-spacing', 'margin', 'padding', 'width', 'height', 'border-radius'].includes(property)) {
+  if (['font-size', 'letter-spacing', 'margin', 'padding', 'width', 'height', 'min-width', 'max-width', 'min-height', 'max-height', 'gap', 'border-radius', 'border-width'].includes(property)) {
     return /^(?:auto|0|fit-content|min-content|max-content|[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:px|rem|em|%|vh|vw|ch|pt)?)(?:\s+(?:auto|0|[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:px|rem|em|%|vh|vw|ch|pt))){0,3}$/.test(value);
   }
   return false;

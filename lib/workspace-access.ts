@@ -7,10 +7,22 @@ export class WorkspaceAccessError extends Error {
 
 export async function requireWorkspaceAccess(userId: string, projectId: string, write = false) {
   const db = adminSupabase();
-  const { data: project, error } = await db.from('projects')
+  let { data: project, error } = await db.from('projects')
     .select('id,project_name,type,user_id,organization_id')
     .eq('id', projectId).maybeSingle();
   if (error) throw new WorkspaceAccessError('Project access could not be verified.', 503);
+  if (!project) {
+    const { data: websiteProject, error: websiteError } = await db.from('website_projects')
+      .select('source_project_id').eq('id', projectId).maybeSingle();
+    if (websiteError) throw new WorkspaceAccessError('Linked website workspace could not be verified.', 503);
+    const sourceProjectId = typeof websiteProject?.source_project_id === 'string' ? websiteProject.source_project_id : '';
+    if (!sourceProjectId) throw new WorkspaceAccessError('Project not found.', 404);
+    const resolved = await db.from('projects')
+      .select('id,project_name,type,user_id,organization_id')
+      .eq('id', sourceProjectId).maybeSingle();
+    if (resolved.error) throw new WorkspaceAccessError('Linked source project could not be verified.', 503);
+    project = resolved.data;
+  }
   if (!project) throw new WorkspaceAccessError('Project not found.', 404);
   if (!project.organization_id) {
     if (project.user_id === userId) return { ...project, role: 'OWNER' as const };

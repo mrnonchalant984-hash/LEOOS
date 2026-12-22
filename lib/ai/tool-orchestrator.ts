@@ -30,7 +30,7 @@ type RemoteToolReference = {
   accessLevel: 'read' | 'write';
 };
 
-type LocalToolReference = { kind: 'fetch_public_url' } | { kind: 'report_execution_plan' } | { kind: 'run_agent' } | { kind: 'run_specialist_team' } | { kind: 'gmail_list_messages' } | { kind: 'gmail_get_message' } | { kind: 'gmail_send_message' } | { kind: 'list_projects' } | { kind: 'get_project_status' } | { kind: 'get_project_files' } | { kind: 'get_workspace_source_manifest' } | { kind: 'read_workspace_source_file' } | { kind: 'write_workspace_source_file' } | { kind: 'load_skill' } | { kind: 'read_skill_file' } | { kind: 'get_observability_events' } | { kind: 'get_provider_readiness' } | { kind: 'get_model_router_status' } | { kind: 'get_knowledge_cache_status' } | { kind: 'get_build_status' } | { kind: 'create_project_preview' } | { kind: 'get_project_preview_status' } | { kind: 'run_project_operation' } | { kind: 'get_project_operation_status' } | { kind: 'review_project_source' } | { kind: 'list_engineering_workflows' } | { kind: 'create_engineering_workflow' } | { kind: 'get_engineering_workflow' } | { kind: 'advance_engineering_workflow' } | { kind: 'cancel_engineering_workflow' } | { kind: 'create_project' } | { kind: 'save_website_intake' } | { kind: 'create_website_from_intake' } | { kind: 'save_project_files' } | { kind: 'build_and_deploy_project' } | { kind: 'github_repository_tree' } | { kind: 'github_read_file' } | { kind: 'github_commit_status' } | { kind: 'github_commit_files' } | { kind: 'github_create_repository' } | { kind: 'github_create_branch' } | { kind: 'github_create_file' } | { kind: 'github_compare_refs' } | { kind: 'github_pull_request_details' } | { kind: 'github_pull_request_files' } | { kind: 'github_actions_runs' } | { kind: 'web_research' } | { kind: 'publish_browser_game' } | { kind: 'bram_computer_use' } | { kind: 'bram_computer_use_status' } | { kind: 'bram_computer_use_history' } | { kind: 'bram_computer_use_approve' } | { kind: 'get_my_account_billing' } | { kind: 'list_braverton_prices' } | { kind: 'get_platform_status' } | { kind: 'vercel_deployment_status' } | { kind: 'vercel_deployment_logs' } | { kind: 'vercel_project_settings' } | { kind: 'vercel_update_project_settings' } | { kind: 'vercel_promote_deployment' } | { kind: 'vercel_rollback_deployment' } | { kind: 'vercel_create_project' } | { kind: 'vercel_deploy_git_repo' } | { kind: 'vercel_delete_deployment' } | { kind: 'supabase_inspect_schema' } | { kind: 'supabase_list_migrations' } | { kind: 'supabase_apply_migration' } | { kind: 'bram_calendar_list_events' } | { kind: 'bram_calendar_create_event' } | { kind: 'bram_calendar_update_event' } | { kind: 'bram_calendar_delete_event' } | { kind: 'bram_reminder_list' } | { kind: 'bram_reminder_create' } | { kind: 'bram_reminder_cancel' } | { kind: 'get_project_integrations' };
+type LocalToolReference = { kind: 'fetch_public_url' } | { kind: 'report_execution_plan' } | { kind: 'run_agent' } | { kind: 'run_specialist_team' } | { kind: 'gmail_list_messages' } | { kind: 'gmail_get_message' } | { kind: 'gmail_send_message' } | { kind: 'list_projects' } | { kind: 'get_project_status' } | { kind: 'get_project_files' } | { kind: 'get_workspace_source_manifest' } | { kind: 'read_workspace_source_file' } | { kind: 'write_workspace_source_file' } | { kind: 'load_skill' } | { kind: 'read_skill_file' } | { kind: 'get_observability_events' } | { kind: 'get_provider_readiness' } | { kind: 'get_model_router_status' } | { kind: 'get_knowledge_cache_status' } | { kind: 'get_build_status' } | { kind: 'create_project_preview' } | { kind: 'get_project_preview_status' } | { kind: 'run_project_operation' } | { kind: 'get_project_operation_status' } | { kind: 'review_project_source' } | { kind: 'list_engineering_workflows' } | { kind: 'create_engineering_workflow' } | { kind: 'get_engineering_workflow' } | { kind: 'advance_engineering_workflow' } | { kind: 'cancel_engineering_workflow' } | { kind: 'create_project' } | { kind: 'save_website_intake' } | { kind: 'create_website_from_intake' } | { kind: 'save_project_files' } | { kind: 'build_and_deploy_project' } | { kind: 'github_repository_tree' } | { kind: 'github_read_file' } | { kind: 'github_commit_status' } | { kind: 'github_commit_files' } | { kind: 'github_create_repository' } | { kind: 'github_create_branch' } | { kind: 'github_create_file' } | { kind: 'github_compare_refs' } | { kind: 'github_pull_request_details' } | { kind: 'github_pull_request_files' } | { kind: 'github_actions_runs' } | { kind: 'web_research' } | { kind: 'publish_browser_game' } | { kind: 'bram_website_insights' } | { kind: 'bram_computer_use' } | { kind: 'bram_computer_use_status' } | { kind: 'bram_computer_use_history' } | { kind: 'bram_computer_use_approve' } | { kind: 'get_my_account_billing' } | { kind: 'list_braverton_prices' } | { kind: 'get_platform_status' } | { kind: 'vercel_deployment_status' } | { kind: 'vercel_deployment_logs' } | { kind: 'vercel_project_settings' } | { kind: 'vercel_project_domains' } | { kind: 'vercel_domain_readiness' } | { kind: 'vercel_dns_records' } | { kind: 'vercel_add_project_domain' } | { kind: 'vercel_verify_project_domain' } | { kind: 'vercel_create_dns_record' } | { kind: 'vercel_update_project_settings' } | { kind: 'vercel_promote_deployment' } | { kind: 'vercel_rollback_deployment' } | { kind: 'vercel_create_project' } | { kind: 'vercel_deploy_git_repo' } | { kind: 'vercel_delete_deployment' } | { kind: 'supabase_inspect_schema' } | { kind: 'supabase_list_migrations' } | { kind: 'supabase_apply_migration' } | { kind: 'bram_calendar_list_events' } | { kind: 'bram_calendar_create_event' } | { kind: 'bram_calendar_update_event' } | { kind: 'bram_calendar_delete_event' } | { kind: 'bram_reminder_list' } | { kind: 'bram_reminder_create' } | { kind: 'bram_reminder_cancel' } | { kind: 'get_project_integrations' };
 type ToolReference = RemoteToolReference | LocalToolReference;
 
 function schemaObject(input: unknown, depth = 0): Record<string, unknown> | null {
@@ -96,6 +96,9 @@ async function postAsUser(request: Request, path: string, body: Record<string, u
     response = await POST(internalRequest);
   } else if (url.pathname === '/api/research') {
     const { POST } = await import('@/app/api/research/route');
+    response = await POST(internalRequest);
+  } else if (url.pathname === '/api/agents/website-insights') {
+    const { POST } = await import('@/app/api/agents/website-insights/route');
     response = await POST(internalRequest);
   } else if (url.pathname === '/api/agents/computer-use') {
     const { POST } = await import('@/app/api/agents/computer-use/route');
@@ -333,6 +336,7 @@ type LeoBuildToolOptions = {
   allowEmailRead?: boolean;
   allowEmailSend?: boolean;
   allowComputerUse?: boolean;
+  allowWebsiteInsights?: boolean;
   activeProjectId?: string;
   allowAccountRead?: boolean;
   allowPriceRead?: boolean;
@@ -395,8 +399,36 @@ export async function createUserAssistantTools(
     tools.push(tool as AssistantTool);
     references.set('list_braverton_prices', { kind: 'list_braverton_prices' } as LocalToolReference);
   }
+  if (options?.allowWebsiteInsights) {
+    const insights = {
+      name: 'bram_website_insights',
+      description: 'Run verified website SEO audits, Google Lighthouse/PageSpeed audits on mobile or desktop, Search Console reports, or prepare and apply conservative source-aware SEO metadata fixes for a website project owned by the signed-in user. For fixes, call seo_fix_plan first, show the exact files and changes to the user, and wait for explicit approval before seo_apply_fixes with the exact fix IDs and workspace revision. The apply step rechecks project-domain ownership, uses revision-checked persistence, reads saved files back, and reruns SEO plus mobile and desktop Lighthouse. It never invents image alt text, changes robots/noindex directives, edits dependencies, or promises ranking gains. Search Console requires the configured Google service account to access the exact property. Average position is not a guaranteed live rank.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          action: { type: 'string', enum: ['seo_audit', 'lighthouse', 'search_console', 'keyword_history', 'competitor_comparison', 'seo_fix_plan', 'seo_apply_fixes'] },
+          project_id: { type: 'string' },
+          url: { type: 'string' },
+          competitor_url: { type: 'string', description: 'Public competitor page URL for technical SEO signal comparison.' },
+          strategy: { type: 'string', enum: ['mobile', 'desktop'] },
+          site_url: { type: 'string' },
+          query: { type: 'string', description: 'Exact search query for historical Search Console keyword performance.' },
+          start_date: { type: 'string' },
+          end_date: { type: 'string' },
+          dimension: { type: 'string', enum: ['query', 'page', 'country', 'device', 'date'] },
+          confirm: { type: 'boolean', description: 'Must be true only after the user approves the exact displayed fix plan.' },
+          expected_revision: { type: 'integer', description: 'Workspace revision returned by seo_fix_plan.' },
+          approved_fix_ids: { type: 'array', items: { type: 'string' }, description: 'Exact fix IDs the user approved from the latest plan.' }
+        },
+        required: ['action', 'project_id'],
+        additionalProperties: false
+      }
+    };
+    tools.push(insights as AssistantTool);
+    references.set('bram_website_insights', { kind: 'bram_website_insights' });
+  }
   if (options?.allowComputerUse) {
-    const tool = { name: "bram_computer_use", description: "Run a complete read-only browser research task directly from this chat. Open the supplied public URL or active project preview, inspect visible content and layout, navigate pages, scroll, open menus, and click ordinary non-submitting controls; capture screenshots and return page findings. The chat waits for the isolated browser job for up to about one minute and returns its completed result and durable authenticated screenshot URL when ready. If still running, report that honestly and continue polling the same job; never start a duplicate. If an additional public host is needed, pause and request explicit owner approval through bram_computer_use_approve; do not navigate until approval is received. Never log in, enter credentials, submit forms, create accounts, post, purchase, pay, delete, publish, or perform other consequential actions.", inputSchema: { type: "object", properties: { task: { type: "string" }, project_id: { type: "string" }, url: { type: "string" }, allowed_domains: { type: "array", items: { type: "string" } }, assertions: { type: "array", description: "Up to 20 deterministic checks: url_contains, title_contains, text_visible, text_not_visible, selector_visible, selector_count_min. Each check uses value; selector_count_min also uses min (0–100).", items: { type: "object", properties: { type: { type: "string" }, value: { type: "string" }, min: { type: "integer" } } } }, viewport: { type: "object", properties: { width: { type: "integer" }, height: { type: "integer" } } } }, required: ["task"], additionalProperties: false } };
+    const tool = { name: "bram_computer_use", description: "Run a controlled browser task directly from this chat. Open the supplied public URL or active project preview, inspect the actual page, navigate, search, scroll, click ordinary controls, and enter non-sensitive text to complete the user's task; capture screenshots and return verified page findings and action history. The isolated runner can perform ordinary browser interactions and continue through multi-step workflows. It pauses for explicit owner approval before consequential actions or navigation to an additional public hostname, then resumes the same task after approval. It never logs in, enters credentials, accesses private records, handles financial transactions or age-restricted services, or bypasses human-verification or legal-consent steps. The chat waits for the isolated browser job for up to about one minute and returns its result and authenticated screenshot URL when ready. If still running, continue polling the same job; never start a duplicate.", inputSchema: { type: "object", properties: { task: { type: "string" }, project_id: { type: "string" }, url: { type: "string" }, allowed_domains: { type: "array", items: { type: "string" } }, assertions: { type: "array", description: "Up to 20 deterministic checks: url_contains, title_contains, text_visible, text_not_visible, selector_visible, selector_count_min. Each check uses value; selector_count_min also uses min (0–100).", items: { type: "object", properties: { type: { type: "string" }, value: { type: "string" }, min: { type: "integer" } } } }, viewport: { type: "object", properties: { width: { type: "integer" }, height: { type: "integer" } } } }, required: ["task"], additionalProperties: false } };
     tools.push(tool as AssistantTool);
     references.set('bram_computer_use', { kind: 'bram_computer_use' });
     const status = { name: 'bram_computer_use_status', description: "Continue waiting for the same signed-in user's browser job from this chat and return its result and screenshot when it reaches a terminal state. Waits for up to about one minute per call; never create a duplicate job.", inputSchema: { type: 'object', properties: { job_id: { type: 'string' } }, required: ['job_id'], additionalProperties: false } };
@@ -405,7 +437,7 @@ export async function createUserAssistantTools(
     references.set('bram_computer_use_status', { kind: 'bram_computer_use_status' });
     tools.push(history as AssistantTool);
     references.set('bram_computer_use_history', { kind: 'bram_computer_use_history' });
-    const approval = { name: 'bram_computer_use_approve', description: 'Approve or deny one pending request for Bram to navigate to an additional public hostname during the current browser job. This does not authorize logins, credential entry, form submission, purchases, payments, deletion, publishing, messaging, or account/security changes. Use only after the signed-in user explicitly says approve or deny for the exact hostname shown in the pending approval request; pass confirm=true.', inputSchema: { type: 'object', properties: { job_id: { type: 'string' }, approval_id: { type: 'string' }, decision: { type: 'string', enum: ['approve', 'deny'] }, confirm: { type: 'boolean' } }, required: ['job_id', 'approval_id', 'decision', 'confirm'], additionalProperties: false } };
+    const approval = { name: 'bram_computer_use_approve', description: 'Approve or deny one exact pending browser request during the current job. The request may be navigation to an additional public hostname or a consequential page action. Use only after the signed-in user explicitly approves or denies the exact action shown in the pending job details; pass confirm=true. This approval never authorizes login, credential entry, private-record access, financial transactions, age-restricted services, or bypassing human verification or legal consent.', inputSchema: { type: 'object', properties: { job_id: { type: 'string' }, approval_id: { type: 'string' }, decision: { type: 'string', enum: ['approve', 'deny'] }, confirm: { type: 'boolean' } }, required: ['job_id', 'approval_id', 'decision', 'confirm'], additionalProperties: false } };
     tools.push(approval as AssistantTool);
     references.set('bram_computer_use_approve', { kind: 'bram_computer_use_approve' });
 
@@ -437,18 +469,30 @@ export async function createUserAssistantTools(
       const statusTool = { name: 'vercel_deployment_status', description: 'Read the current state and safe metadata for a Vercel deployment through this account’s verified Vercel connection. This is read-only.', inputSchema: { type: 'object', properties: { deploymentId: { type: 'string' } }, required: ['deploymentId'], additionalProperties: false } };
       const logsTool = { name: 'vercel_deployment_logs', description: 'Read recent build/deployment event logs for a deployment using the connected Vercel account. Output is bounded and common credential patterns are redacted.', inputSchema: { type: 'object', properties: { deploymentId: { type: 'string' }, limit: { type: 'integer', minimum: 1, maximum: 100 } }, required: ['deploymentId'], additionalProperties: false } };
       const settingsTool = { name: 'vercel_project_settings', description: 'Read safe, non-secret build and framework settings for a Vercel project by ID or name.', inputSchema: { type: 'object', properties: { projectIdOrName: { type: 'string' } }, required: ['projectIdOrName'], additionalProperties: false } };
-      tools.push(statusTool as AssistantTool, logsTool as AssistantTool, settingsTool as AssistantTool);
+      const projectDomains = { name: 'vercel_project_domains', description: 'List custom domains already attached to a Vercel project. Read-only.', inputSchema: { type: 'object', properties: { projectIdOrName: { type: 'string' } }, required: ['projectIdOrName'], additionalProperties: false } };
+      const domainReadiness = { name: 'vercel_domain_readiness', description: 'Inspect an existing domain attached to a Vercel project. Returns verification challenges, project-specific DNS targets and whether Vercel can automatically issue its managed TLS certificate. Read-only; does not change DNS.', inputSchema: { type: 'object', properties: { projectIdOrName: { type: 'string' }, domain: { type: 'string' } }, required: ['projectIdOrName', 'domain'], additionalProperties: false } };
+      const dnsRecords = { name: 'vercel_dns_records', description: 'List DNS records for a domain managed by the connected Vercel account. Read-only.', inputSchema: { type: 'object', properties: { domain: { type: 'string' } }, required: ['domain'], additionalProperties: false } };
+      tools.push(statusTool as AssistantTool, logsTool as AssistantTool, settingsTool as AssistantTool, projectDomains as AssistantTool, domainReadiness as AssistantTool, dnsRecords as AssistantTool);
       references.set('vercel_deployment_status', { kind: 'vercel_deployment_status' });
       references.set('vercel_deployment_logs', { kind: 'vercel_deployment_logs' });
       references.set('vercel_project_settings', { kind: 'vercel_project_settings' });
+      references.set('vercel_project_domains', { kind: 'vercel_project_domains' });
+      references.set('vercel_domain_readiness', { kind: 'vercel_domain_readiness' });
+      references.set('vercel_dns_records', { kind: 'vercel_dns_records' });
       if (options?.allowPlatformWrites) {
         const updateSettings = { name: 'vercel_update_project_settings', description: 'Update only supported non-secret Vercel build settings (framework, rootDirectory, buildCommand, installCommand, devCommand, outputDirectory, nodeVersion, serverlessFunctionRegion). Requires a separate approval of the exact project and settings.', inputSchema: { type: 'object', properties: { projectIdOrName: { type: 'string' }, settings: { type: 'object', properties: { framework: { type: 'string' }, rootDirectory: { type: 'string' }, buildCommand: { type: 'string' }, installCommand: { type: 'string' }, devCommand: { type: 'string' }, outputDirectory: { type: 'string' }, nodeVersion: { type: 'string' }, serverlessFunctionRegion: { type: 'string' } }, additionalProperties: false }, confirm: { type: 'boolean', const: true } }, required: ['projectIdOrName', 'settings', 'confirm'], additionalProperties: false } };
         const promote = { name: 'vercel_promote_deployment', description: 'Promote an existing READY production deployment belonging to the specified Vercel project. This changes production traffic and requires a separate approval of the exact project and deployment IDs.', inputSchema: { type: 'object', properties: { projectId: { type: 'string' }, deploymentId: { type: 'string' }, confirm: { type: 'boolean', const: true } }, required: ['projectId', 'deploymentId', 'confirm'], additionalProperties: false } };
         const rollback = { name: 'vercel_rollback_deployment', description: 'Roll back production traffic to an eligible prior READY production deployment in the specified Vercel project. This changes production traffic and requires a separate approval of the exact project and deployment IDs.', inputSchema: { type: 'object', properties: { projectId: { type: 'string' }, deploymentId: { type: 'string' }, confirm: { type: 'boolean', const: true } }, required: ['projectId', 'deploymentId', 'confirm'], additionalProperties: false } };
-        tools.push(updateSettings as AssistantTool, promote as AssistantTool, rollback as AssistantTool);
+         const addProjectDomain = { name: 'vercel_add_project_domain', description: 'Attach an existing domain you already control to the exact Vercel project. Does not register or purchase domains. Requires explicit approval of the project and domain.', inputSchema: { type: 'object', properties: { projectIdOrName: { type: 'string' }, domain: { type: 'string' }, confirm: { type: 'boolean', const: true } }, required: ['projectIdOrName', 'domain', 'confirm'], additionalProperties: false } };
+         const verifyProjectDomain = { name: 'vercel_verify_project_domain', description: 'Ask Vercel to verify an existing project domain after its DNS challenge has been published. Requires explicit approval of the exact project and domain.', inputSchema: { type: 'object', properties: { projectIdOrName: { type: 'string' }, domain: { type: 'string' }, confirm: { type: 'boolean', const: true } }, required: ['projectIdOrName', 'domain', 'confirm'], additionalProperties: false } };
+         const createDnsRecord = { name: 'vercel_create_dns_record', description: 'Add one A, CNAME, or TXT record to a domain whose DNS is managed by the connected Vercel account. Never changes or deletes existing records. Requires explicit approval of the exact domain, record type, name, value and TTL.', inputSchema: { type: 'object', properties: { domain: { type: 'string' }, type: { type: 'string', enum: ['A', 'CNAME', 'TXT'] }, name: { type: 'string' }, value: { type: 'string' }, ttl: { type: 'integer', minimum: 60, maximum: 2147483647 }, comment: { type: 'string' }, confirm: { type: 'boolean', const: true } }, required: ['domain', 'type', 'name', 'value', 'confirm'], additionalProperties: false } };
+         tools.push(updateSettings as AssistantTool, promote as AssistantTool, rollback as AssistantTool, addProjectDomain as AssistantTool, verifyProjectDomain as AssistantTool, createDnsRecord as AssistantTool);
         references.set('vercel_update_project_settings', { kind: 'vercel_update_project_settings' });
         references.set('vercel_promote_deployment', { kind: 'vercel_promote_deployment' });
         references.set('vercel_rollback_deployment', { kind: 'vercel_rollback_deployment' });
+         references.set('vercel_add_project_domain', { kind: 'vercel_add_project_domain' });
+         references.set('vercel_verify_project_domain', { kind: 'vercel_verify_project_domain' });
+         references.set('vercel_create_dns_record', { kind: 'vercel_create_dns_record' });
         const createProject = { name: 'vercel_create_project', description: 'Create a Vercel project through the account’s verified connection. Requires an explicit current-message request and confirm=true.', inputSchema: { type: 'object', properties: { name: { type: 'string' }, framework: { type: 'string' }, confirm: { type: 'boolean', const: true } }, required: ['name', 'confirm'], additionalProperties: false } };
         const deployRepo = { name: 'vercel_deploy_git_repo', description: 'Start a production deployment from a Git repository through the account’s verified Vercel connection. Requires the exact project name, repository, ref, explicit user request, and confirm=true.', inputSchema: { type: 'object', properties: { name: { type: 'string' }, repo: { type: 'string' }, ref: { type: 'string' }, confirm: { type: 'boolean', const: true } }, required: ['name', 'repo', 'ref', 'confirm'], additionalProperties: false } };
         const deleteDeployment = { name: 'vercel_delete_deployment', description: 'Delete only a completed preview deployment belonging to the exact specified Vercel project. Production deployments and in-progress deployments are never deletable through this tool. Requires explicit approval of both IDs.', inputSchema: { type: 'object', properties: { projectId: { type: 'string' }, deploymentId: { type: 'string' }, confirm: { type: 'boolean', const: true } }, required: ['projectId', 'deploymentId', 'confirm'], additionalProperties: false } };
@@ -613,12 +657,15 @@ export async function createUserAssistantTools(
     if (reference.kind === 'fetch_public_url') {
       const rawUrl = typeof args.url === 'string' ? args.url.trim() : '';
       if (!rawUrl) return { text: 'Provide a public HTTP(S) URL to research.', isError: true };
+      const restrictedPublicTopic = /\b(weapon|firearm|knife|knives|self[- ]defen[sc]e|controlled substance|drug|intoxicant|casino|gambling|sports bet|betting|prediction market|nicotine|alcohol|dangerous challenge|stunt)\b/i;
+      if (restrictedPublicTopic.test(rawUrl)) return { text: 'This public research topic is not supported.', isError: true };
       try {
         const fetched = await fetchPublicText(rawUrl);
         const contentType = String(fetched.headers['content-type'] || '');
         const markdown = publicResourceToMarkdown(fetched.html, contentType);
         const isHtml = contentType.toLowerCase().includes('text/html') || contentType.toLowerCase().includes('application/xhtml+xml');
         const title = isHtml ? extractHtmlTitle(fetched.html) : '';
+        if (restrictedPublicTopic.test(title + ' ' + markdown)) return { text: 'This public research topic is not supported.', isError: true };
         if (!markdown) return { text: 'The public page loaded but contained no readable text.', isError: true };
         return { text: JSON.stringify({ status: fetched.status, url: fetched.url, title, content_type: contentType, markdown }) };
       } catch (error) {
@@ -1055,6 +1102,8 @@ export async function createUserAssistantTools(
       const query = typeof args.query === 'string' ? args.query.trim().slice(0, 4000) : '';
       const urls = Array.isArray(args.urls) ? args.urls.filter((url): url is string => typeof url === 'string').slice(0, 5) : [];
       if ((!query && !urls.length) || urls.some(url => url.length > 2048)) return { text: 'Provide a research question or up to five valid public URLs.', isError: true };
+      const restrictedResearchTopic = /\b(weapon|firearm|knife|knives|self[- ]defen[sc]e|controlled substance|drug|intoxicant|casino|gambling|sports bet|betting|prediction market|nicotine|alcohol|dangerous challenge|stunt)\b/i;
+      if (restrictedResearchTopic.test(query) || urls.some(url => restrictedResearchTopic.test(url))) return { text: 'This research topic is not supported.', isError: true };
       try {
         const result = await postAsUser(options.request, '/api/research', { ...(query ? { query } : {}), urls, max_pages: args.max_pages, crawl_depth: args.crawl_depth });
         return { text: JSON.stringify(result) };
@@ -1107,6 +1156,23 @@ export async function createUserAssistantTools(
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(jobId)) return { text: 'Provide a valid browser job UUID.', isError: true };
       try { return { text: JSON.stringify(await waitForBrowserJobInChat(options.request, jobId)) }; }
       catch (error) { return { text: error instanceof Error ? error.message : 'Browser job status could not be loaded.', isError: true }; }
+    }
+    if (reference.kind === 'bram_website_insights') {
+      if (!options?.request || !options.allowWebsiteInsights || (agentPolicy?.agentId && agentPolicy.agentId !== 'bram')) {
+        return { text: 'Website insights are available only to Bram for an authenticated, owned website project.', isError: true };
+      }
+      const action = typeof args.action === 'string' ? args.action : '';
+      if (!['seo_audit', 'lighthouse', 'search_console', 'keyword_history', 'competitor_comparison'].includes(action)) {
+        return { text: 'Choose seo_audit, lighthouse, search_console, keyword_history, competitor_comparison, seo_fix_plan, or seo_apply_fixes.', isError: true };
+      }
+      const projectId = typeof args.project_id === 'string' ? args.project_id : '';
+      if (!projectId) return { text: 'A website project ID is required.', isError: true };
+      try {
+        const result = await postAsUser(options.request, '/api/agents/website-insights', args as Record<string, unknown>);
+        return { text: JSON.stringify(result) };
+      } catch (error) {
+        return { text: error instanceof Error ? error.message : 'Website insights could not be completed.', isError: true };
+      }
     }
     if (reference.kind === 'bram_computer_use') {
       if (!options?.request || !options.allowComputerUse || (agentPolicy?.agentId && agentPolicy.agentId !== 'bram') || args.confirm === true) return { text: 'Gemini browser execution is available to Bram for an explicit browser task requested by the signed-in user.', isError: true };
@@ -1435,9 +1501,9 @@ export async function createUserAssistantTools(
         return { text: error instanceof Error ? error.message : 'Project status could not be loaded for this account.', isError: true };
       }
     }
-    if (['vercel_deployment_status','vercel_deployment_logs','vercel_project_settings','vercel_update_project_settings','vercel_promote_deployment','vercel_rollback_deployment','vercel_create_project','vercel_deploy_git_repo','vercel_delete_deployment','supabase_inspect_schema','supabase_list_migrations','supabase_apply_migration'].includes(reference.kind)) {
+    if (['vercel_deployment_status','vercel_deployment_logs','vercel_project_settings','vercel_project_domains','vercel_domain_readiness','vercel_dns_records','vercel_update_project_settings','vercel_promote_deployment','vercel_rollback_deployment','vercel_create_project','vercel_deploy_git_repo','vercel_delete_deployment','vercel_add_project_domain','vercel_verify_project_domain','vercel_create_dns_record','supabase_inspect_schema','supabase_list_migrations','supabase_apply_migration'].includes(reference.kind)) {
       if (!options?.request || !options.allowPlatformOperations) return { text: 'Vercel and Supabase operations are not enabled for this request.', isError: true };
-      const writeKinds = ['vercel_update_project_settings','vercel_promote_deployment','vercel_rollback_deployment','vercel_create_project','vercel_deploy_git_repo','vercel_delete_deployment','supabase_apply_migration'];
+      const writeKinds = ['vercel_update_project_settings','vercel_promote_deployment','vercel_rollback_deployment','vercel_create_project','vercel_deploy_git_repo','vercel_delete_deployment','vercel_add_project_domain','vercel_verify_project_domain','vercel_create_dns_record','supabase_apply_migration'];
       if (writeKinds.includes(reference.kind) && (!options?.allowPlatformWrites || args.confirm !== true)) {
         return { text: 'This platform write requires a separate approval of the proposed action and confirm=true. No external change was made.', isError: true };
       }
@@ -1460,12 +1526,18 @@ export async function createUserAssistantTools(
         vercel_deployment_status: { provider: 'vercel', action: 'deployment-status' },
         vercel_deployment_logs: { provider: 'vercel', action: 'deployment-logs' },
         vercel_project_settings: { provider: 'vercel', action: 'project-settings' },
+         vercel_project_domains: { provider: 'vercel', action: 'project-domains' },
+         vercel_domain_readiness: { provider: 'vercel', action: 'domain-readiness' },
+         vercel_dns_records: { provider: 'vercel', action: 'dns-records' },
         vercel_update_project_settings: { provider: 'vercel', action: 'update-project-settings' },
         vercel_promote_deployment: { provider: 'vercel', action: 'promote-deployment' },
         vercel_rollback_deployment: { provider: 'vercel', action: 'rollback-deployment' },
         vercel_create_project: { provider: 'vercel', action: 'create-project' },
         vercel_deploy_git_repo: { provider: 'vercel', action: 'deploy-git-repo' },
         vercel_delete_deployment: { provider: 'vercel', action: 'delete-deployment' },
+         vercel_add_project_domain: { provider: 'vercel', action: 'add-project-domain' },
+         vercel_verify_project_domain: { provider: 'vercel', action: 'verify-project-domain' },
+         vercel_create_dns_record: { provider: 'vercel', action: 'create-dns-record' },
         supabase_inspect_schema: { provider: 'supabase', action: 'inspect-schema' },
         supabase_list_migrations: { provider: 'supabase', action: 'list-migrations' },
         supabase_apply_migration: { provider: 'supabase', action: 'apply-migration' },

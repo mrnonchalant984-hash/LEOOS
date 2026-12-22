@@ -19,6 +19,15 @@ test('visual edit styles allow bounded design properties and reject CSS injectio
   assert.deepEqual(validateVisualEditStyles({ color: '#2563eb', padding: '16px 24px', 'font-family': 'Inter, sans-serif' }), {
     color: '#2563eb', padding: '16px 24px', 'font-family': 'Inter, sans-serif',
   });
+  assert.deepEqual(validateVisualEditStyles({
+    display: 'flex', 'align-items': 'center', 'justify-content': 'space-between',
+    gap: '12px', 'max-width': '1200px', opacity: '0.9', 'object-fit': 'cover',
+    'text-transform': 'uppercase', 'border-style': 'solid',
+  }), {
+    display: 'flex', 'align-items': 'center', 'justify-content': 'space-between',
+    gap: '12px', 'max-width': '1200px', opacity: '0.9', 'object-fit': 'cover',
+    'text-transform': 'uppercase', 'border-style': 'solid',
+  });
   assert.equal(validateVisualEditStyles({ color: 'red; background:url(https://evil.test)' }), null);
   assert.equal(validateVisualEditStyles({ position: 'fixed' }), null);
   assert.equal(validateVisualEditStyles({ padding: 'expression(alert(1))' }), null);
@@ -41,5 +50,11 @@ test('visual edit endpoint uses project write access and optimistic revisioned s
   assert.match(route, /mergeWorkspaceFiles\(access\.user_id, id, updates, body\.expected_revision\)/);
   assert.match(source, /expectedRevision !== undefined/);
   assert.match(bridge, /braverton:preview-style/);
+  for (const property of ['max-width', 'min-height', 'gap', 'opacity', 'display', 'align-items', 'justify-content', 'object-fit']) assert.ok(bridge.includes("'" + property + "'"));
+  const preview = await readFile(new URL('../components/BramWorkspacePreview.tsx', import.meta.url), 'utf8');
+  assert.match(preview, /Font size/);
+  assert.match(preview, /Text alignment/);
+  assert.match(preview, /Layout display/);
+  assert.match(preview, /Border radius/);
   assert.match(route, /braverton-visual-edits\.css/);
 });

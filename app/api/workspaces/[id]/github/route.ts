@@ -48,10 +48,10 @@ export async function GET(req: NextRequest, { params }: Context) {
   if (!auth) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
   try {
     const { id } = await params;
-    await assertWorkspaceAccess(auth.user.id, id);
+    const workspace = await assertWorkspaceAccess(auth.user.id, id);
     const { data, error } = await adminSupabase().from('project_github_connections')
       .select('repository_full_name,repository_url,default_branch,sync_branch,last_commit_sha,last_synced_revision,last_synced_at')
-      .eq('project_id', id).maybeSingle();
+       .eq('project_id', workspace.id).maybeSingle();
     if (error) throw error;
     return NextResponse.json({ connection: data || null }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) { return fail(error); }
@@ -64,13 +64,14 @@ export async function POST(req: NextRequest, { params }: Context) {
   try {
     const { id } = await params;
     const project = await assertWorkspaceAccess(auth.user.id, id, true);
+    const workspaceId = project.id;
     const body = await req.json().catch(() => ({}));
     if (body.confirm !== true) throw new WorkspaceSourceError('Confirm the GitHub sync after reviewing the repository and proposed branch.', 400);
-    const manifest = await getWorkspaceManifest(auth.user.id, id);
+    const manifest = await getWorkspaceManifest(auth.user.id, workspaceId);
     if (!manifest.files.length) return NextResponse.json({ error: 'Add or import project source files before syncing to GitHub.' }, { status: 409 });
     const githubAuth = await getGithubAuth(auth.user.id);
     const db = adminSupabase();
-    const { data: existing, error: existingError } = await db.from('project_github_connections').select('*').eq('project_id', id).maybeSingle();
+    const { data: existing, error: existingError } = await db.from('project_github_connections').select('*').eq('project_id', workspaceId).maybeSingle();
     if (existingError) throw existingError;
     let fullName = typeof body.repository_full_name === 'string' ? body.repository_full_name.trim() : existing?.repository_full_name || '';
     let branch = typeof body.branch === 'string' ? body.branch.trim() : '';
@@ -87,14 +88,14 @@ export async function POST(req: NextRequest, { params }: Context) {
     if (String(repository.owner?.login || '').toLowerCase() !== githubAuth.accountLogin.toLowerCase()) throw new Error('Choose a repository owned by the connected GitHub App account.');
     const defaultBranch = String(repository.default_branch || '');
     if (!defaultBranch) throw new Error('GitHub did not return the repository default branch.');
-    const archive = await downloadWorkspaceArchive(auth.user.id, id);
+    const archive = await downloadWorkspaceArchive(auth.user.id, workspaceId);
     const zip = await JSZip.loadAsync(archive, { checkCRC32: true, createFolders: false });
     const entries = Object.values(zip.files).filter((entry: any) => !entry.dir) as any[];
     if (entries.length > 150) throw new WorkspaceSourceError('GitHub sync is limited to 150 files per commit. Use the full ZIP export for larger projects.', 413);
     const baseRef = await github(githubAuth.token, `/repos/${owner}/${repositoryName}/git/ref/heads/${defaultBranch.split('/').map(encodeURIComponent).join('/')}`);
     const parentSha = String(baseRef.object?.sha || '');
     if (!/^[0-9a-f]{40}$/i.test(parentSha)) throw new Error('GitHub default branch head could not be resolved.');
-    branch = branch || `braverton-sync/${id.slice(0, 8)}-${Date.now()}`;
+    branch = branch || `braverton-sync/${workspaceId.slice(0, 8)}-${Date.now()}`;
     if (!branch || branch.length > 200 || branch === defaultBranch || branch.split('/').some((part: string) => !/^[A-Za-z0-9_.-]+$/.test(part) || part === '.' || part === '..')) {
       throw new WorkspaceSourceError('Choose a valid non-default GitHub feature branch.', 400);
     }
@@ -124,7 +125,7 @@ export async function POST(req: NextRequest, { params }: Context) {
     const verifiedRef = await github(githubAuth.token, `/repos/${owner}/${repositoryName}/git/ref/heads/${branch.split('/').map(encodeURIComponent).join('/')}`);
     if (String(verifiedRef.object?.sha || '') !== String(commit.sha)) throw new Error('GitHub accepted the commit but branch read-back verification did not match.');
     const { error: saveError } = await db.from('project_github_connections').upsert({
-      project_id: id, user_id: project.user_id, repository_full_name: fullName,
+      project_id: workspaceId, user_id: project.user_id, repository_full_name: fullName,
       repository_url: String(repository.html_url || `https://github.com/${fullName}`), default_branch: defaultBranch, sync_branch: branch,
       last_commit_sha: String(commit.sha), last_synced_revision: manifest.revision, last_synced_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),

@@ -6,6 +6,8 @@ import { Readable } from 'node:stream';
 import {
   createWorkspaceZip,
   createWorkspaceZipStream,
+  isSensitiveWorkspaceExportContent,
+  isSensitiveWorkspaceExportPath,
   selectWorkspaceExportFiles,
   WorkspaceExportError,
   workspaceDownloadFilename,
@@ -40,6 +42,13 @@ test('workspace export refuses traversal, missing selections, and oversized proj
   assert.throws(() => selectWorkspaceExportFiles({ 'large.txt': 'x'.repeat(2_000_001) }), error => error instanceof WorkspaceExportError && error.status === 413);
 });
 
+test('archive export safety helpers inspect paths and readable file contents', () => {
+  assert.equal(isSensitiveWorkspaceExportPath('src/app.ts'), false);
+  assert.equal(isSensitiveWorkspaceExportPath('private/release.pem'), true);
+  assert.equal(isSensitiveWorkspaceExportContent('export const ready = true;'), false);
+  assert.equal(isSensitiveWorkspaceExportContent('api_key = "this-is-a-long-secret-value"'), true);
+});
+
 test('workspace ZIP opens with a safe project root and original directory paths', async () => {
   const bytes = await createWorkspaceZip('../Unsafe Project', { 'src/index.ts': 'export const answer = 42;' });
   const zip = await JSZip.loadAsync(bytes);
@@ -59,10 +68,14 @@ test('workspace export route and IDE keep downloads authenticated, owner-scoped,
   const editor = await readFile(new URL('../components/ide/WebIde.tsx', import.meta.url), 'utf8');
   assert.match(route, /getProfile/);
   assert.match(route, /getProjectAccess\(auth\.user\.id, auth\.profile, id, 'read'\)/);
-  assert.match(route, /\.eq\('id', id\)/);
-  assert.match(route, /validateIdeFiles/);
-  assert.match(route, /createWorkspaceZipStream/);
-  assert.match(route, /Readable\.toWeb/);
+  assert.match(route, /const workspaceId = access\.id/);
+  assert.match(route, /downloadWorkspaceArchive\(auth\.user\.id, workspaceId\)/);
+  assert.match(route, /isSensitiveWorkspaceExportPath/);
+  assert.match(route, /isSensitiveWorkspaceExportContent/);
+  assert.match(route, /new JSZip\(\)/);
+  assert.doesNotMatch(route, /\.eq\('id', id\)/);
+  assert.match(editor, /source_revision/);
+  assert.match(editor, /expected_revision: sourceRevision/);
   assert.match(route, /private, no-store/);
   assert.match(editor, /Download project ZIP/);
   assert.match(editor, /blockUnsavedExport/);
