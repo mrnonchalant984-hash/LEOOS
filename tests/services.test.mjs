@@ -17,24 +17,28 @@ test('public services page explains customer benefits and routes actions to real
   assert.doesNotMatch(page, /FRAMEWORK_SUPPORT|Coming soon|Not available yet|API orchestration|runtime infrastructure/i);
 });
 
-test('public navigation and legacy portfolio URL direct visitors to services', async () => {
+test('public navigation exposes the Braverton company ecosystem and keeps legacy portfolio routing', async () => {
   const header = await read('components/Header.tsx');
   const footer = await read('components/Footer.tsx');
   const sidebar = await read('components/LEOAppShell.tsx');
   const config = await read('next.config.js');
   const sitemap = await read('app/sitemap.ts');
-  assert.match(header, /\['Services',\s*'\/services'\]/);
-  assert.match(footer, /href="\/services">Hands-on services/);
+  assert.match(header, /Braverton Research.*\/research/);
+  assert.match(header, /Braverton Community.*\/community/);
+  assert.match(footer, /href="\/research">Braverton Research/);
+  assert.match(footer, /href="\/community">Braverton Community/);
   assert.match(sidebar, /\['Services','\/services',Sparkles\]/);
   assert.match(config, /source: '\/portfolio', destination: '\/services', permanent: true/);
   assert.match(sitemap, /path: '\/services'/);
+  assert.match(sitemap, /path: '\/research'/);
+  assert.match(sitemap, /path: '\/community'/);
   assert.doesNotMatch(sitemap, /path: '\/portfolio'/);
 });
 
-test('about page describes the service business rather than a personal portfolio', async () => {
+test('about page positions Braverton as a global AI and technology company', async () => {
   const about = await read('app/about/page.tsx');
-  assert.match(about, /Braverton is an AI-assisted software workspace/);
-  assert.match(about, /The platform is the main product/);
+  assert.match(about, /Braverton is a global AI and technology company/);
+  assert.match(about, /education, developer infrastructure, research and responsible innovation/);
   assert.match(about, /Start building with Bram/);
   assert.doesNotMatch(about, /My portfolio|View portfolio|developer portfolio/i);
 });
