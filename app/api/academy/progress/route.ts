@@ -47,6 +47,8 @@ export async function POST(req: NextRequest) {
   const enrollment = await db.from('academy_enrollments').upsert({ user_id: context.user.id, course_slug: courseSlug, last_activity_at: new Date().toISOString() }, { onConflict: 'user_id,course_slug' });
   if (enrollment.error) return json({ error: 'Could not save your course enrolment.', code: 'ACADEMY_SAVE_FAILED' }, 503);
 
+  if (body.action === 'enroll') return json({ ok: true, enrolled: true, course_slug: courseSlug });
+
   if (body.action === 'lesson_complete') {
     const title = typeof body.lesson_title === 'string' ? body.lesson_title : '';
     const lesson = course.lessons.find(item => item.title === title);
