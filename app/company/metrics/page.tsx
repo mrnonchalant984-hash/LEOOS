@@ -33,7 +33,17 @@ export default function CompanyMetricsPage() {
       setError(reason instanceof Error ? reason.message : 'Metrics could not be loaded.');
     } finally { setLoading(false); }
   }
-  useEffect(() => { void load(); }, []);
+  useEffect(() => {
+    let active = true;
+    fetch('/api/company/metrics', { cache: 'no-store' }).then(async response => {
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Metrics could not be loaded.');
+      if (active) setData(result);
+    }).catch(reason => {
+      if (active) setError(reason instanceof Error ? reason.message : 'Metrics could not be loaded.');
+    }).finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
   return <main className="min-h-screen bg-[#080b18] px-5 py-12 text-white sm:px-8 lg:px-12">
     <div className="mx-auto max-w-7xl">
       <Link href="/" className="inline-flex items-center gap-2 text-xs text-slate-400 hover:text-white"><ArrowLeft size={14}/> Braverton home</Link>
