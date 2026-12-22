@@ -6,10 +6,11 @@ import { Menu, X, ArrowRight, Search, ChevronDown } from 'lucide-react';
 import { ThemeToggle } from '@/components/ThemeToggle';
 
 const navGroups = [
-  { label: 'Product', items: [['Overview', '/'], ['Bram workspace', '/app'], ['Braverton Store', '/store'], ['Templates', '/templates'], ['Integrations', '/integrations'], ['Services', '/services']] },
+  { label: 'Products', items: [['Braverton AI', '/app'], ['Bram workspace', '/app'], ['Braverton Store', '/store'], ['Templates', '/templates'], ['Integrations', '/integrations']] },
+  { label: 'Learn', items: [['Braverton Academy', '/academy'], ['Tutorials', '/tutorials'], ['Resource centre', '/resources'], ['Documentation', '/docs']] },
+  { label: 'Developers', items: [['Developer platform', '/developers'], ['API keys', '/api-keys'], ['Webhooks', '/webhooks'], ['Command-line tools', '/cli']] },
+  { label: 'Company', items: [['About Braverton', '/about'], ['Contact', '/contact'], ['News and insights', '/blog']] },
   { label: 'Pricing', items: [['Plans and pricing', '/pricing'], ['Student discount', '/pricing#student-discount']] },
-  { label: 'Resources', items: [['Documentation', '/docs'], ['Resource centre', '/resources'], ['Tutorials', '/tutorials'], ['Blog', '/blog']] },
-  { label: 'AI', items: [['Bram AI', '/app'], ['AI capabilities', '/leo-ai'], ['Developer tools', '/developers']] },
 ] as const;
 
 const appPrefixes = ['/dashboard','/app','/projects','/agents','/deployments','/analytics','/api-keys','/audit','/auth','/account','/admin','/developers','/docs','/integrations','/notifications','/observability','/organizations','/engineering','/leocode-early-access','/resources','/settings','/status','/support','/templates','/tutorials','/setup/keys','/team','/webhooks','/workflows','/workforce','/studio','/ide','/cli','/plugins','/meeting-room','/offline','/mcp','/payment'];

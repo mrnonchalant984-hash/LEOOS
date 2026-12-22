@@ -88,7 +88,7 @@ export default function BravertonLandingExperience() {
   const [promptHandoffError, setPromptHandoffError] = useState("");
   const [projectMode, setProjectMode] = useState("Web App");
   const [activeFrameworkCategory, setActiveFrameworkCategory] = useState("Web");
-  const socialProofLabel = "An AI software workspace for founders, creators, students and small businesses";
+  const socialProofLabel = "A global AI and technology company building products, tools and opportunities";
   const router = useRouter();
   const reduced = useReducedMotion() ?? false;
 
