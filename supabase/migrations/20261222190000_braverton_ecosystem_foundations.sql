@@ -167,3 +167,65 @@ grant select on public.academy_enrollments, public.academy_lesson_progress, publ
 revoke all on public.community_projects, public.community_contributions, public.research_publications, public.research_collaborations, public.venture_relationships, public.business_kpi_events from anon, authenticated;
 grant select on public.community_projects, public.community_contributions, public.research_publications, public.research_collaborations to anon, authenticated;
 grant all on public.academy_enrollments, public.academy_lesson_progress, public.academy_assessment_attempts, public.academy_certificates, public.community_projects, public.community_contributions, public.research_publications, public.research_collaborations, public.venture_relationships, public.business_kpi_events to service_role;
+
+
+-- Private intake records for Research, Ventures and Business.
+create table if not exists public.research_submissions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  title text not null check (char_length(title) between 5 and 200),
+  abstract text not null check (char_length(abstract) between 30 and 5000),
+  research_area text not null check (char_length(research_area) between 2 and 120),
+  artifact_url text,
+  methodology_url text,
+  status text not null default 'submitted' check (status in ('submitted','in_review','accepted','rejected')),
+  submitted_at timestamptz not null default now(),
+  reviewed_at timestamptz,
+  reviewed_by uuid references auth.users(id) on delete set null,
+  review_notes text,
+  check ((status in ('accepted','rejected')) = (reviewed_at is not null))
+);
+create index if not exists research_submissions_owner_date_idx on public.research_submissions(user_id, submitted_at desc);
+
+create table if not exists public.venture_applications (
+  id uuid primary key default gen_random_uuid(),
+  applicant_id uuid not null references auth.users(id) on delete cascade,
+  organization_name text not null check (char_length(organization_name) between 2 and 180),
+  relationship_type text not null check (relationship_type in ('startup_support','partnership','investment','incubation')),
+  stage text not null check (char_length(stage) between 2 and 80),
+  summary text not null check (char_length(summary) between 30 and 3000),
+  website_url text,
+  status text not null default 'submitted' check (status in ('submitted','in_review','approved','declined')),
+  submitted_at timestamptz not null default now(),
+  reviewed_at timestamptz,
+  reviewed_by uuid references auth.users(id) on delete set null,
+  review_notes text,
+  check ((status in ('approved','declined')) = (reviewed_at is not null))
+);
+create index if not exists venture_applications_owner_date_idx on public.venture_applications(applicant_id, submitted_at desc);
+
+create table if not exists public.business_support_requests (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  category text not null check (category in ('product_support','billing','enterprise','sales','partnership','other')),
+  subject text not null check (char_length(subject) between 5 and 160),
+  message text not null check (char_length(message) between 20 and 5000),
+  status text not null default 'open' check (status in ('open','in_progress','resolved','closed')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  resolved_at timestamptz
+);
+create index if not exists business_support_requests_owner_date_idx on public.business_support_requests(user_id, created_at desc);
+
+alter table public.research_submissions enable row level security;
+alter table public.venture_applications enable row level security;
+alter table public.business_support_requests enable row level security;
+drop policy if exists "Researchers read own submissions" on public.research_submissions;
+create policy "Researchers read own submissions" on public.research_submissions for select to authenticated using ((select auth.uid()) = user_id);
+drop policy if exists "Applicants read own venture applications" on public.venture_applications;
+create policy "Applicants read own venture applications" on public.venture_applications for select to authenticated using ((select auth.uid()) = applicant_id);
+drop policy if exists "Customers read own support requests" on public.business_support_requests;
+create policy "Customers read own support requests" on public.business_support_requests for select to authenticated using ((select auth.uid()) = user_id);
+revoke all on public.research_submissions, public.venture_applications, public.business_support_requests from anon, authenticated;
+grant select on public.research_submissions, public.venture_applications, public.business_support_requests to authenticated;
+grant all on public.research_submissions, public.venture_applications, public.business_support_requests to service_role;
