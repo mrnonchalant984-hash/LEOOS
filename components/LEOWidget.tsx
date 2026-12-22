@@ -62,6 +62,7 @@ import { BramWorkspacePreview } from "@/components/BramWorkspacePreview";
 import { StylePresetSelector } from "@/components/preview/StylePresetSelector";
 import { ChatGeneratedImage } from "@/components/bram/ChatGeneratedImage";
 import type { DesignPresetId } from "@/lib/design-presets";
+import { readJsonResponse } from "@/lib/ai/read-json-response";
 import { ProjectImportCard } from "@/components/bram/ProjectImportCard";
 import { IntegrationDeploymentCard, type IntegrationCardData } from "@/components/bram/IntegrationDeploymentCard";
 import { AgentFaceAvatar } from "@/components/bram/AgentFaceAvatar";
@@ -1358,7 +1359,9 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           headers: { "Content-Type": "application/json", "Idempotency-Key": chatRequestBody.request_id, ...(t ? { Authorization: `Bearer ${t}` } : {}) },
           body: JSON.stringify(chatRequestBody),
         });
-        const d = await r.json();
+        const parsedResponse = await readJsonResponse(r, "Check the Braverton deployment and API logs, then retry.");
+        const d = parsedResponse.data;
+        if (parsedResponse.error) throw new Error(parsedResponse.error);
         if (!r.ok) {
           if (/github app|github integration|connect github|install.*github/i.test(String(d.error || ''))) {
             try {
