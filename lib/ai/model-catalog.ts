@@ -3,10 +3,12 @@ export type ModelMessage = { role: 'system' | 'developer' | 'user' | 'assistant'
 
 export class ModelProviderError extends Error {
   readonly statusCode: number;
-  constructor(message: string, statusCode = 503) {
+  readonly fallbackEligible: boolean;
+  constructor(message: string, statusCode = 503, fallbackEligible = false) {
     super(message);
     this.name = 'ModelProviderError';
     this.statusCode = statusCode;
+    this.fallbackEligible = fallbackEligible;
   }
 }
 
