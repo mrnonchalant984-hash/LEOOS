@@ -102,7 +102,7 @@ export default function AcademyLearningPage() {
           </div>
         </section>}
       </div>}
-      {!data && !loading && <Link href="/auth" className="mt-8 inline-flex rounded-xl bg-white px-5 py-3 text-sm font-bold text-slate-950">Sign in to start learning</Link>}
+      {!data && !busy && <Link href="/auth" className="mt-8 inline-flex rounded-xl bg-white px-5 py-3 text-sm font-bold text-slate-950">Sign in to start learning</Link>}
     </div>
   </main>;
 }
