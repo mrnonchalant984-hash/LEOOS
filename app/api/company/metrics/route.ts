@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
   try {
     const [apiLogs, keys, integrations, publications, collaborations, contributions, projects, ventures, events, payments, subscriptions] = await Promise.all([
       db.from('api_request_logs').select('user_id,created_at', { count: 'exact' }).gte('created_at', since).limit(10000),
-      db.from('api_keys').select('id,last_used_at,revoked').eq('revoked', false),
+      db.from('api_keys').select('id,last_used_at,expires_at,revoked').eq('revoked', false),
       db.from('user_integrations').select('id,status'),
       db.from('research_publications').select('id,artifact_url,methodology_url', { count: 'exact' }).eq('status', 'published'),
       db.from('research_collaborations').select('id,status', { count: 'exact' }).in('status', ['active', 'completed']),
@@ -21,22 +21,22 @@ export async function GET(req: NextRequest) {
       db.from('community_projects').select('id', { count: 'exact' }).eq('status', 'published'),
       db.from('venture_relationships').select('id,status,relationship_type').in('status', ['active', 'completed']),
       db.from('business_kpi_events').select('metric,value,occurred_at').gte('occurred_at', since).limit(20000),
-      db.from('payments').select('amount_kobo,currency,status,paid_at').eq('status', 'success').gte('paid_at', since).limit(20000),
-      db.from('subscriptions').select('id,status,created_at,canceled_at').limit(20000),
+      db.from('payments').select('amount,currency,status,paid_at').eq('status', 'success').gte('paid_at', since).limit(20000),
+      db.from('subscriptions').select('id,status,created_at,current_period_end,canceled_at').limit(20000),
     ]);
     const failed = [apiLogs, keys, integrations, publications, collaborations, contributions, projects, ventures, events, payments, subscriptions].find(result => result.error);
     if (failed?.error) return json({ error: 'Ecosystem metrics are unavailable until all required data migrations are applied.', code: 'METRICS_SCHEMA_UNAVAILABLE' }, 503);
 
     const activeDevelopers = new Set((apiLogs.data ?? []).map(row => row.user_id)).size;
-    const activeKeys = (keys.data ?? []).filter(row => row.last_used_at && new Date(row.last_used_at) >= new Date(since)).length;
+    const activeKeys = (keys.data ?? []).filter(row => row.last_used_at && new Date(row.last_used_at) >= new Date(since) && (!row.expires_at || new Date(row.expires_at) > new Date())).length;
     const verifiedIntegrations = (integrations.data ?? []).filter(row => row.status === 'verified').length;
     const revenueByCurrency: Record<string, number> = {};
     for (const payment of payments.data ?? []) {
       const currency = String(payment.currency || 'UNKNOWN').toUpperCase();
-      revenueByCurrency[currency] = (revenueByCurrency[currency] ?? 0) + Number(payment.amount_kobo || 0) / 100;
+      revenueByCurrency[currency] = (revenueByCurrency[currency] ?? 0) + Number(payment.amount || 0);
     }
     const subscriptionRows = subscriptions.data ?? [];
-    const retainedSubscriptions = subscriptionRows.filter(row => row.status === 'active' && new Date(row.created_at) < new Date(since)).length;
+    const retainedSubscriptions = subscriptionRows.filter(row => row.status === 'active' && new Date(row.created_at) < new Date(since) && (!row.current_period_end || new Date(row.current_period_end) > new Date())).length;
     const cancellations30d = subscriptionRows.filter(row => row.canceled_at && new Date(row.canceled_at) >= new Date(since)).length;
     let satisfactionTotal = 0;
     let satisfactionCount = 0;

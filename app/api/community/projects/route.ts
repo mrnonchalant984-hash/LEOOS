@@ -10,7 +10,7 @@ function publicUrl(value: unknown) {
 }
 export async function GET() {
   try {
-    const { data, error } = await adminSupabase().from('community_projects').select('id,title,summary,project_url,repository_url,created_at,owner_id').eq('status','published').order('created_at',{ascending:false}).limit(60);
+    const { data, error } = await adminSupabase().from('community_projects').select('id,title,summary,project_url,repository_url,created_at').eq('status','published').order('created_at',{ascending:false}).limit(60);
     if (error) throw error;
     return json({ projects: data ?? [] });
   } catch { return json({ error: 'Community project listings are unavailable until the ecosystem migration is applied.', code: 'COMMUNITY_SCHEMA_UNAVAILABLE' }, 503); }
