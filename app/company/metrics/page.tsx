@@ -44,10 +44,10 @@ export default function CompanyMetricsPage() {
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, []);
-  return <main className="min-h-screen bg-[#080b18] px-5 py-12 text-white sm:px-8 lg:px-12">
+  return <main className="min-h-screen bg-[var(--bg)] px-5 py-12 text-white sm:px-8 lg:px-12">
     <div className="mx-auto max-w-7xl">
       <Link href="/" className="inline-flex items-center gap-2 text-xs text-slate-400 hover:text-white"><ArrowLeft size={14}/> Braverton home</Link>
-      <div className="mt-8 flex flex-wrap items-end justify-between gap-4"><div><p className="text-[10px] font-bold uppercase tracking-[.2em] text-cyan-200">Company operations</p><h1 className="mt-3 text-4xl font-semibold tracking-tight">Ecosystem performance</h1><p className="mt-3 text-sm text-slate-400">Recorded platform activity over the last 30 days, alongside published research and venture records.</p></div><button onClick={() => void load()} disabled={loading} className="inline-flex items-center gap-2 rounded-xl border border-white/15 px-4 py-2.5 text-sm font-semibold disabled:opacity-50"><RefreshCw size={14} className={loading ? 'animate-spin' : ''}/> Refresh data</button></div>
+      <div className="mt-8 flex flex-wrap items-end justify-between gap-4"><div><p className="text-[10px] font-bold uppercase tracking-[.2em] text-cyan-200">Company operations</p><h1 className="mt-3 text-4xl font-semibold tracking-tight">Ecosystem performance</h1><p className="mt-3 text-sm text-slate-400">Recorded platform activity over the last 30 days, alongside published research and venture records.</p></div><Link href="/company/reviews" className="inline-flex items-center gap-2 rounded-xl border border-white/15 px-4 py-2.5 text-sm font-semibold">Review division submissions</Link><button onClick={() => void load()} disabled={loading} className="inline-flex items-center gap-2 rounded-xl border border-white/15 px-4 py-2.5 text-sm font-semibold disabled:opacity-50"><RefreshCw size={14} className={loading ? 'animate-spin' : ''}/> Refresh data</button></div>
       {loading && <p className="mt-10 text-sm text-slate-400">Loading verified platform metrics…</p>}
       {error && <div role="alert" className="mt-8 rounded-xl border border-amber-300/20 bg-amber-300/[.06] p-4 text-sm text-amber-100">{error}</div>}
       {data && <div className="mt-10 space-y-10">

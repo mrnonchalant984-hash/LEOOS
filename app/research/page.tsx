@@ -16,7 +16,7 @@ const principles = [
 ];
 
 export default function ResearchPage() {
-  return <main className="min-h-screen bg-[#080b18] text-white">
+  return <main className="min-h-screen bg-[var(--bg)] text-white">
     <section className="border-b border-white/10 bg-[radial-gradient(ellipse_at_15%_0%,rgba(139,92,246,.16),transparent_48%)] px-5 py-20 sm:px-8 lg:px-12">
       <div className="mx-auto max-w-6xl">
         <p className="inline-flex items-center gap-2 rounded-full border border-violet-200/20 bg-violet-200/[.06] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[.18em] text-violet-100"><FlaskConical size={14}/> Braverton Research</p>
@@ -24,7 +24,7 @@ export default function ResearchPage() {
         <p className="mt-6 max-w-3xl text-base leading-8 text-slate-300">A dedicated research and insights division focused on applied AI, software systems, developer infrastructure and the responsible use of emerging technology.</p>
         <div className="mt-9 flex flex-wrap gap-3">
           <Link href="/research/insights" className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-slate-950 hover:bg-violet-100">Explore research insights <ArrowRight size={15}/></Link>
-          <Link href="/contact" className="inline-flex items-center gap-2 rounded-xl border border-white/15 px-5 py-3 text-sm font-semibold hover:bg-white/[.06]">Discuss a collaboration</Link>
+          <Link href="/research/submit" className="inline-flex items-center gap-2 rounded-xl border border-white/15 px-5 py-3 text-sm font-semibold hover:bg-white/[.06]">Submit research</Link>
         </div>
       </div>
     </section>

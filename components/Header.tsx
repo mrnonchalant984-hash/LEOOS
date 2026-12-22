@@ -8,13 +8,13 @@ import { ThemeToggle } from '@/components/ThemeToggle';
 const navGroups = [
   { label: 'Products', items: [['Braverton AI', '/app'], ['Bram workspace', '/app'], ['Braverton Store', '/store'], ['Templates', '/templates'], ['Integrations', '/integrations']] },
   { label: 'Learn', items: [['Braverton Academy', '/academy'], ['Tutorials', '/tutorials'], ['Resource centre', '/resources'], ['Documentation', '/docs']] },
-  { label: 'Research & Community', items: [['Braverton Research', '/research'], ['Braverton Community', '/community']] },
+  { label: 'Research & Community', items: [['Braverton Research', '/research'], ['Submit research', '/research/submit'], ['Braverton Community', '/community']] },
   { label: 'Developers', items: [['Developer platform', '/developers'], ['API keys', '/api-keys'], ['Webhooks', '/webhooks'], ['Command-line tools', '/cli']] },
-  { label: 'Company', items: [['About Braverton', '/about'], ['Contact', '/contact'], ['News and insights', '/blog']] },
+  { label: 'Company', items: [['About Braverton', '/about'], ['Braverton Ventures', '/ventures'], ['Braverton Business', '/business'], ['Contact', '/contact'], ['News and insights', '/blog']] },
   { label: 'Pricing', items: [['Plans and pricing', '/pricing'], ['Student discount', '/pricing#student-discount']] },
 ] as const;
 
-const appPrefixes = ['/dashboard','/app','/projects','/agents','/deployments','/analytics','/api-keys','/audit','/auth','/account','/admin','/developers','/docs','/integrations','/notifications','/observability','/organizations','/engineering','/leocode-early-access','/resources','/settings','/status','/support','/templates','/tutorials','/setup/keys','/team','/webhooks','/workflows','/workforce','/studio','/ide','/cli','/plugins','/meeting-room','/offline','/mcp','/payment'];
+const appPrefixes = ['/dashboard','/app','/projects','/agents','/deployments','/analytics','/api-keys','/audit','/auth','/account','/admin','/developers','/docs','/integrations','/notifications','/observability','/organizations','/engineering','/leocode-early-access','/resources','/settings','/status','/support','/templates','/tutorials','/setup/keys','/team','/webhooks','/workflows','/workforce','/studio','/ide','/cli','/plugins','/meeting-room','/offline','/mcp','/payment','/company'];
 export function Header() {
   const [open, setOpen] = useState(false);
   const [authenticated, setAuthenticated] = useState<boolean | null>(null);
