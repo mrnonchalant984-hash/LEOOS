@@ -75,7 +75,7 @@ export default function AcademyPage() {
         <div className="mx-auto max-w-7xl">
           <p className="inline-flex items-center gap-2 rounded-full border border-cyan-200/20 bg-cyan-200/[.06] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[.2em] text-cyan-100"><GraduationCap size={14}/> Braverton Academy</p>
           <h1 className="mt-7 max-w-4xl text-balance text-4xl font-semibold leading-[1.05] tracking-[-.055em] sm:text-6xl lg:text-7xl">Learn the technology. <span className="bg-gradient-to-r from-cyan-200 via-blue-300 to-violet-300 bg-clip-text text-transparent">Build what comes next.</span></h1>
-          <p className="mt-6 max-w-2xl text-base leading-8 text-slate-300">Practical learning paths for artificial intelligence, software engineering and modern product development. Learn the concepts, follow real workflows and use Braverton's developer resources to put your knowledge into practice.</p>
+          <p className="mt-6 max-w-2xl text-base leading-8 text-slate-300">Practical learning paths for artificial intelligence, software engineering and modern product development. Learn the concepts, follow real workflows and use Braverton&apos;s developer resources to put your knowledge into practice.</p>
           <div className="mt-9 flex flex-wrap gap-3">
             <a href="#learning-paths" className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-slate-950 transition hover:bg-cyan-100">Explore learning paths <ArrowRight size={16}/></a>
             <Link href="/tutorials" className="inline-flex items-center gap-2 rounded-xl border border-white/15 px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/[.06]">Open interactive tutorials</Link>
@@ -108,7 +108,7 @@ export default function AcademyPage() {
       </section>
       <section className="border-y border-white/10 bg-[#0c1222] px-5 py-16 sm:px-8 lg:px-12">
         <div className="mx-auto grid max-w-7xl gap-8 lg:grid-cols-[1fr_auto] lg:items-center">
-          <div><p className="text-[10px] font-bold uppercase tracking-[.2em] text-violet-200">Keep building</p><h2 className="mt-3 text-3xl font-semibold tracking-tight">Learning should lead to real work.</h2><p className="mt-3 max-w-2xl text-sm leading-7 text-slate-400">When you're ready to apply what you've learned, explore the Braverton developer platform or open a project workspace with Bram. The learning paths link to existing product capabilities and documentation.</p></div>
+          <div><p className="text-[10px] font-bold uppercase tracking-[.2em] text-violet-200">Keep building</p><h2 className="mt-3 text-3xl font-semibold tracking-tight">Learning should lead to real work.</h2><p className="mt-3 max-w-2xl text-sm leading-7 text-slate-400">When you&apos;re ready to apply what you've learned, explore the Braverton developer platform or open a project workspace with Bram. The learning paths link to existing product capabilities and documentation.</p></div>
           <div className="flex flex-wrap gap-3"><Link href="/developers" className="inline-flex items-center gap-2 rounded-xl border border-white/15 px-4 py-3 text-sm font-semibold hover:bg-white/[.06]">Developer platform <ArrowRight size={15}/></Link><Link href="/app" className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-bold text-slate-950 hover:bg-cyan-100">Open Bram <ArrowRight size={15}/></Link></div>
         </div>
       </section>
