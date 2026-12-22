@@ -32,7 +32,17 @@ export default function CompanyReviewsPage() {
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'The decision could not be saved.'); }
     finally { setBusy(''); }
   }
-  useEffect(() => { void load(); }, []);
+  useEffect(() => {
+    let active = true;
+    fetch('/api/company/reviews', { cache: 'no-store' }).then(async response => {
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error || 'Review queues could not be loaded.');
+      if (active) setQueue(body);
+    }).catch(reason => {
+      if (active) setError(reason instanceof Error ? reason.message : 'Review queues could not be loaded.');
+    }).finally(() => { if (active) setBusy(''); });
+    return () => { active = false; };
+  }, []);
   function actions(kind: keyof Queue) {
     if (kind === 'research') return [['in_review','Move to review'],['accepted','Accept'],['rejected','Reject']];
     if (kind === 'ventures') return [['in_review','Move to review'],['approved','Approve'],['declined','Decline']];
