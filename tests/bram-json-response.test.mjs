@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { readJsonResponse } from '../lib/ai/read-json-response.ts';
+
+test('Bram response parser safely handles a Vercel HTML error page', async () => {
+  const response = new Response('<!DOCTYPE html><html><body>Not Found</body></html>', {
+    status: 404,
+    headers: { 'content-type': 'text/html; charset=utf-8' },
+  });
+  const result = await readJsonResponse(response, 'Check the deployment.');
+  assert.deepEqual(result.data, {});
+  assert.match(result.error ?? '', /HTTP 404/);
+  assert.match(result.error ?? '', /HTML page instead of JSON/);
+  assert.match(result.error ?? '', /Check the deployment/);
+  assert.doesNotMatch(result.error ?? '', /Not Found/);
+});
+
+test('Bram response parser preserves structured JSON API errors', async () => {
+  const response = Response.json({ error: 'Provider temporarily unavailable', code: 'provider_unavailable' }, { status: 503 });
+  const result = await readJsonResponse(response);
+  assert.deepEqual(result.data, { error: 'Provider temporarily unavailable', code: 'provider_unavailable' });
+  assert.equal(result.error, undefined);
+});
+
+test('Bram response parser rejects malformed and empty response bodies safely', async () => {
+  for (const body of ['{not-json', '']) {
+    const response = new Response(body, { status: 502, headers: { 'content-type': 'application/json' } });
+    const result = await readJsonResponse(response);
+    assert.deepEqual(result.data, {});
+    assert.match(result.error ?? '', /HTTP 502/);
+    assert.match(result.error ?? '', /invalid or empty JSON/);
+  }
+});
+
+test('Bram chat route retains JSON error responses for provider and unexpected failures', async () => {
+  const route = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
+  assert.match(route, /return NextResponse\.json\(\{\s*error: getBramProviderErrorMessage/);
+  assert.match(route, /return NextResponse\.json\(\{ error: e\.message \}, \{ status: e\.statusCode \}\)/);
+  assert.match(route, /\{ error: "Bram could not complete this request\. Please try again\." \}/);
+});
