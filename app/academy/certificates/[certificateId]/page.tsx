@@ -15,7 +15,7 @@ export default async function CertificatePage({ params }: { params: Promise<{ ce
     if (response.ok) result = body;
     else error = body.error || 'Certificate is not valid.';
   } catch { /* The page remains explicit when verification cannot be reached. */ }
-  return <main className="min-h-screen bg-[#080b18] px-5 py-16 text-white sm:px-8">
+  return <main className="min-h-screen bg-[var(--bg)] px-5 py-16 text-white sm:px-8">
     <div className="mx-auto max-w-2xl"><Link href="/academy" className="inline-flex items-center gap-2 text-xs text-slate-400 hover:text-white"><ArrowLeft size={14}/> Braverton Academy</Link>
       <section className="mt-8 rounded-3xl border border-white/10 bg-white/[.035] p-8">
         <Award size={30} className="text-cyan-200"/><p className="mt-5 text-[10px] font-bold uppercase tracking-[.2em] text-cyan-200">Certificate verification</p><h1 className="mt-3 text-3xl font-semibold">Braverton Academy</h1>

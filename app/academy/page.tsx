@@ -65,7 +65,7 @@ const learningPaths = [
 
 export default function AcademyPage() {
   return (
-    <main className="min-h-screen bg-[#080b18] text-white">
+    <main className="min-h-screen bg-[var(--bg)] text-white">
       <JsonLd data={{
         '@context': 'https://schema.org',
         '@type': 'EducationalOrganization',
@@ -113,7 +113,7 @@ export default function AcademyPage() {
           })}
         </div>
       </section>
-      <section className="border-y border-white/10 bg-[#0c1222] px-5 py-16 sm:px-8 lg:px-12">
+      <section className="border-y border-white/10 bg-[var(--braverton-surface)] px-5 py-16 sm:px-8 lg:px-12">
         <div className="mx-auto grid max-w-7xl gap-8 lg:grid-cols-[1fr_auto] lg:items-center">
           <div><p className="text-[10px] font-bold uppercase tracking-[.2em] text-violet-200">Keep building</p><h2 className="mt-3 text-3xl font-semibold tracking-tight">Learning should lead to real work.</h2><p className="mt-3 max-w-2xl text-sm leading-7 text-slate-400">When you&apos;re ready to apply what you&apos;ve learned, explore the Braverton developer platform or open a project workspace with Bram. The learning paths link to existing product capabilities and documentation.</p></div>
           <div className="flex flex-wrap gap-3"><Link href="/developers" className="inline-flex items-center gap-2 rounded-xl border border-white/15 px-4 py-3 text-sm font-semibold hover:bg-white/[.06]">Developer platform <ArrowRight size={15}/></Link><Link href="/app" className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-bold text-slate-950 hover:bg-cyan-100">Open Bram <ArrowRight size={15}/></Link></div>

@@ -75,7 +75,7 @@ export default function AcademyLearningPage() {
     const body = await post({ action: 'assessment_submit', course_slug: selected, answers });
     if (body) { setResult(body); setQuestions([]); await load(); }
   }
-  return <main className="min-h-screen bg-[#080b18] px-5 py-12 text-white sm:px-8 lg:px-12">
+  return <main className="min-h-screen bg-[var(--bg)] px-5 py-12 text-white sm:px-8 lg:px-12">
     <div className="mx-auto max-w-6xl">
       <Link href="/academy" className="inline-flex items-center gap-2 text-xs text-slate-400 hover:text-white"><ArrowLeft size={14}/> Braverton Academy</Link>
       <div className="mt-8"><p className="text-[10px] font-bold uppercase tracking-[.2em] text-cyan-200">Learner workspace</p><h1 className="mt-3 text-4xl font-semibold tracking-tight">Your learning progress</h1><p className="mt-3 max-w-2xl text-sm leading-7 text-slate-400">Sign in to enrol, save completed lessons, take graded assessments and verify certificates earned through passing results.</p></div>
