@@ -11,8 +11,8 @@ export async function GET(req: NextRequest) {
   const db = adminSupabase();
   const since = new Date(Date.now() - 30 * 864e5).toISOString();
   try {
-    const [apiLogs, keys, integrations, publications, collaborations, contributions, projects, ventures, events, payments, subscriptions] = await Promise.all([
-      db.from('api_request_logs').select('user_id,created_at', { count: 'exact' }).gte('created_at', since).limit(10000),
+    const [apiLogs, keys, integrations, publications, collaborations, contributions, projects, ventures, events, payments, subscriptions, academyEnrollments, lessonProgress, assessmentAttempts, certificates, aiUsage, errorEvents] = await Promise.all([
+      db.from('api_request_logs').select('user_id,created_at,latency_ms,status_code', { count: 'exact' }).gte('created_at', since).limit(10000),
       db.from('api_keys').select('id,last_used_at,expires_at,revoked').eq('revoked', false),
       db.from('user_integrations').select('id,status'),
       db.from('research_publications').select('id,artifact_url,methodology_url', { count: 'exact' }).eq('status', 'published'),
@@ -23,11 +23,22 @@ export async function GET(req: NextRequest) {
       db.from('business_kpi_events').select('metric,value,occurred_at').gte('occurred_at', since).limit(20000),
       db.from('payments').select('amount,currency,status,paid_at').eq('status', 'success').gte('paid_at', since).limit(20000),
       db.from('subscriptions').select('id,status,created_at,current_period_end,canceled_at').limit(20000),
+      db.from('academy_enrollments').select('user_id,course_slug,enrolled_at').gte('enrolled_at', since).limit(20000),
+      db.from('academy_lesson_progress').select('user_id,status,completed_at').eq('status', 'completed').gte('completed_at', since).limit(20000),
+      db.from('academy_assessment_attempts').select('score,passed,submitted_at').gte('submitted_at', since).limit(20000),
+      db.from('academy_certificates').select('id,issued_at').is('revoked_at', null).gte('issued_at', since).limit(20000),
+      db.from('ai_usage').select('user_id,total_tokens,credits_used,feature,model,created_at').gte('created_at', since).limit(20000),
+      db.from('error_events').select('severity,created_at').gte('created_at', since).limit(20000),
     ]);
-    const failed = [apiLogs, keys, integrations, publications, collaborations, contributions, projects, ventures, events, payments, subscriptions].find(result => result.error);
+    const failed = [apiLogs, keys, integrations, publications, collaborations, contributions, projects, ventures, events, payments, subscriptions, academyEnrollments, lessonProgress, assessmentAttempts, certificates, aiUsage, errorEvents].find(result => result.error);
     if (failed?.error) return json({ error: 'Ecosystem metrics are unavailable until all required data migrations are applied.', code: 'METRICS_SCHEMA_UNAVAILABLE' }, 503);
 
-    const activeDevelopers = new Set((apiLogs.data ?? []).map(row => row.user_id)).size;
+    const apiLogRows = apiLogs.data ?? [];
+    const activeDevelopers = new Set(apiLogRows.map(row => row.user_id).filter(Boolean)).size;
+    const apiErrorCount = apiLogRows.filter(row => Number(row.status_code) >= 400).length;
+    const averageApiLatency = apiLogRows.length ? Math.round(apiLogRows.reduce((sum, row) => sum + Number(row.latency_ms || 0), 0) / apiLogRows.length) : null;
+    const academyAttempts = assessmentAttempts.data ?? [];
+    const aiRows = aiUsage.data ?? [];
     const activeKeys = (keys.data ?? []).filter(row => row.last_used_at && new Date(row.last_used_at) >= new Date(since) && (!row.expires_at || new Date(row.expires_at) > new Date())).length;
     const verifiedIntegrations = (integrations.data ?? []).filter(row => row.status === 'verified').length;
     const revenueByCurrency: Record<string, number> = {};
@@ -51,6 +62,25 @@ export async function GET(req: NextRequest) {
 
     return json({
       period: { days: 30, since },
+      academy: {
+        activeLearners30d: new Set((academyEnrollments.data ?? []).map(row => row.user_id)).size,
+        enrollments30d: academyEnrollments.data?.length ?? 0,
+        completedLessons30d: lessonProgress.data?.length ?? 0,
+        assessmentAttempts30d: academyAttempts.length,
+        assessmentPassRate30d: academyAttempts.length ? Number((academyAttempts.filter(row => row.passed).length / academyAttempts.length * 100).toFixed(1)) : null,
+        certificatesIssued30d: certificates.data?.length ?? 0,
+      },
+      ai: {
+        requests30d: aiRows.length,
+        activeUsers30d: new Set(aiRows.map(row => row.user_id).filter(Boolean)).size,
+        tokens30d: aiRows.reduce((sum, row) => sum + Number(row.total_tokens || 0), 0),
+        creditsConsumed30d: aiRows.reduce((sum, row) => sum + Number(row.credits_used || 0), 0),
+      },
+      reliability: {
+        apiErrorRate30d: apiLogRows.length ? Number((apiErrorCount / apiLogRows.length * 100).toFixed(2)) : null,
+        averageApiLatencyMs30d: averageApiLatency,
+        applicationErrors30d: errorEvents.data?.length ?? 0,
+      },
       developers: {
         activeDevelopers30d: activeDevelopers,
         activeApiKeys30d: activeKeys,
