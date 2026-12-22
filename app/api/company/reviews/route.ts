@@ -33,6 +33,23 @@ export async function PATCH(req: NextRequest) {
   if (kind === 'research' && ['in_review','accepted','rejected'].includes(status)) {
     result = await db.from('research_submissions').update({ status, reviewed_at: ['accepted','rejected'].includes(status) ? new Date().toISOString() : null, review_notes: notes }).eq('id', id).select('id,status').maybeSingle();
   } else if (kind === 'ventures' && ['in_review','approved','declined'].includes(status)) {
+    const { data: application, error: applicationError } = await db.from('venture_applications').select('id,organization_name,relationship_type,summary,website_url').eq('id', id).maybeSingle();
+    if (applicationError) return json({ error: 'The venture application could not be loaded.' }, 503);
+    if (!application) return json({ error: 'Venture application not found.' }, 404);
+    if (status === 'approved') {
+      const { error: relationshipError } = await db.from('venture_relationships').upsert({
+        venture_application_id: application.id,
+        organization_name: application.organization_name,
+        relationship_type: application.relationship_type,
+        summary: application.summary,
+        public_url: application.website_url,
+        status: 'active',
+        started_at: new Date().toISOString(),
+      }, { onConflict: 'venture_application_id' });
+      if (relationshipError) return json({ error: 'The application was not approved because its venture record could not be created.' }, 503);
+    } else if (status === 'declined') {
+      await db.from('venture_relationships').update({ status: 'paused' }).eq('venture_application_id', id);
+    }
     result = await db.from('venture_applications').update({ status, reviewed_at: ['approved','declined'].includes(status) ? new Date().toISOString() : null, review_notes: notes }).eq('id', id).select('id,status').maybeSingle();
   } else if (kind === 'community' && ['accepted','declined'].includes(status)) {
     result = await db.from('community_contributions').update({ status }).eq('id', id).select('id,status').maybeSingle();
