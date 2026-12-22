@@ -54,7 +54,7 @@ async function withProviderError<T>(provider: ModelProvider, model: string, requ
       : typeof candidate.status === 'number' ? candidate.status
         : typeof candidate.statusCode === 'number' ? candidate.statusCode : null;
     const message = error instanceof Error ? error.message.toLowerCase() : '';
-    const modelUnavailable = status === 400 && /model(?:s)?[^\\n]{0,120}(?:not found|not supported|unsupported|not available|does not exist|invalid)|(?:not found|not supported|unsupported|not available)[^\\n]{0,120}model/i.test(message);
+    const modelUnavailable = status === 400 && /model(?:s)?[^\n]{0,120}(?:not found|not supported|unsupported|not available|does not exist|invalid)|(?:not found|not supported|unsupported|not available)[^\n]{0,120}model/i.test(message);
     const safeStatus = status && status >= 400 && status <= 599 ? status : /timeout|timed out|aborterror|aborted/.test(message) ? 504 : 502;
     recordModelHealth(model, false, safeStatus);
     if (error instanceof ModelProviderError) throw error;
