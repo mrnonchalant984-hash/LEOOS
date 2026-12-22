@@ -31,7 +31,8 @@ test('voice turns remain linked to their transcript, response, and audio playbac
   assert.match(widget, /voicePlaybackState\?: "preparing" \| "playing" \| "ended" \| "failed"/);
   assert.match(widget, /Transcribing voice message…/);
   assert.match(widget, /Bram is preparing a response…/);
-  assert.match(widget, /playback\.ontimeupdate/);
+  assert.match(widget, /voicePlaybackTimer\.current = window\.setInterval/);
+  assert.match(widget, /context\.currentTime - voicePlaybackStartedAt\.current/);
   assert.match(widget, /updateVoiceMessage\(\{ voicePlaybackState: "playing" \}\)/);
   assert.match(widget, /updateVoiceMessage\(\{ voicePlaybackState: "ended"/);
 });
