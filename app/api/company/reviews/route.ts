@@ -48,7 +48,8 @@ export async function PATCH(req: NextRequest) {
       }, { onConflict: 'venture_application_id' });
       if (relationshipError) return json({ error: 'The application was not approved because its venture record could not be created.' }, 503);
     } else if (status === 'declined') {
-      await db.from('venture_relationships').update({ status: 'paused' }).eq('venture_application_id', id);
+      const { error: pauseError } = await db.from('venture_relationships').update({ status: 'paused' }).eq('venture_application_id', id);
+      if (pauseError) return json({ error: 'The related venture record could not be paused.' }, 503);
     }
     result = await db.from('venture_applications').update({ status, reviewed_at: ['approved','declined'].includes(status) ? new Date().toISOString() : null, review_notes: notes }).eq('id', id).select('id,status').maybeSingle();
   } else if (kind === 'community' && ['accepted','declined'].includes(status)) {
