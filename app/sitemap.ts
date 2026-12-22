@@ -18,6 +18,8 @@ const publicPages: SitemapPage[] = [
   { path: '/pricing', priority: 0.9, changeFrequency: 'monthly' },
   { path: '/developers', priority: 0.85, changeFrequency: 'monthly' },
   { path: '/academy', priority: 0.85, changeFrequency: 'monthly' },
+  { path: '/research', priority: 0.8, changeFrequency: 'monthly' },
+  { path: '/community', priority: 0.8, changeFrequency: 'weekly' },
   { path: '/developers/docs', priority: 0.8, changeFrequency: 'monthly' },
   { path: '/developers/pricing', priority: 0.75, changeFrequency: 'monthly' },
   { path: '/docs', priority: 0.8, changeFrequency: 'monthly' },

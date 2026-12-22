@@ -1,0 +1,169 @@
+-- Braverton ecosystem foundations: learner records, assessments, community, research,
+-- venture relationships, and auditable business measurement.
+-- All user-owned writes are performed by trusted server routes using service_role.
+
+create table if not exists public.academy_enrollments (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  course_slug text not null check (course_slug ~ '^[a-z0-9-]{2,100}$'),
+  enrolled_at timestamptz not null default now(),
+  last_activity_at timestamptz not null default now(),
+  unique (user_id, course_slug)
+);
+create index if not exists academy_enrollments_user_activity_idx
+  on public.academy_enrollments(user_id, last_activity_at desc);
+
+create table if not exists public.academy_lesson_progress (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  course_slug text not null,
+  lesson_slug text not null check (lesson_slug ~ '^[a-z0-9-]{2,120}$'),
+  status text not null default 'in_progress' check (status in ('in_progress','completed')),
+  started_at timestamptz not null default now(),
+  completed_at timestamptz,
+  updated_at timestamptz not null default now(),
+  unique (user_id, course_slug, lesson_slug),
+  check ((status = 'completed') = (completed_at is not null))
+);
+create index if not exists academy_lesson_progress_user_course_idx
+  on public.academy_lesson_progress(user_id, course_slug);
+
+create table if not exists public.academy_assessment_attempts (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  course_slug text not null,
+  assessment_version text not null default '1',
+  answers jsonb not null check (jsonb_typeof(answers) = 'object'),
+  score integer not null check (score between 0 and 100),
+  passed boolean not null,
+  submitted_at timestamptz not null default now()
+);
+create index if not exists academy_assessment_attempts_user_course_idx
+  on public.academy_assessment_attempts(user_id, course_slug, submitted_at desc);
+
+create table if not exists public.academy_certificates (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  course_slug text not null,
+  assessment_attempt_id uuid not null references public.academy_assessment_attempts(id),
+  public_id text not null unique default ('BRV-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 16))),
+  issued_at timestamptz not null default now(),
+  revoked_at timestamptz,
+  unique (user_id, course_slug)
+);
+create index if not exists academy_certificates_public_id_idx on public.academy_certificates(public_id);
+
+create table if not exists public.community_projects (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references auth.users(id) on delete cascade,
+  title text not null check (char_length(title) between 3 and 120),
+  summary text not null check (char_length(summary) between 20 and 2000),
+  project_url text,
+  repository_url text,
+  status text not null default 'draft' check (status in ('draft','published','archived')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists community_projects_status_created_idx
+  on public.community_projects(status, created_at desc);
+
+create table if not exists public.community_contributions (
+  id uuid primary key default gen_random_uuid(),
+  project_id uuid not null references public.community_projects(id) on delete cascade,
+  contributor_id uuid not null references auth.users(id) on delete cascade,
+  contribution_type text not null check (contribution_type in ('code','design','research','documentation','testing','mentoring','other')),
+  description text not null check (char_length(description) between 10 and 2000),
+  evidence_url text,
+  status text not null default 'submitted' check (status in ('submitted','accepted','declined')),
+  created_at timestamptz not null default now()
+);
+create index if not exists community_contributions_project_idx
+  on public.community_contributions(project_id, created_at desc);
+
+create table if not exists public.research_publications (
+  id uuid primary key default gen_random_uuid(),
+  slug text not null unique,
+  title text not null check (char_length(title) between 5 and 200),
+  abstract text not null check (char_length(abstract) between 30 and 5000),
+  authors jsonb not null default '[]'::jsonb check (jsonb_typeof(authors) = 'array'),
+  publication_url text,
+  artifact_url text,
+  methodology_url text,
+  status text not null default 'draft' check (status in ('draft','in_review','published','retracted')),
+  published_at timestamptz,
+  created_at timestamptz not null default now(),
+  check ((status = 'published') = (published_at is not null))
+);
+create index if not exists research_publications_status_date_idx
+  on public.research_publications(status, published_at desc);
+
+create table if not exists public.research_collaborations (
+  id uuid primary key default gen_random_uuid(),
+  publication_id uuid references public.research_publications(id) on delete set null,
+  partner_name text not null check (char_length(partner_name) between 2 and 160),
+  partner_url text,
+  scope text not null check (char_length(scope) between 10 and 2000),
+  status text not null default 'proposed' check (status in ('proposed','active','completed','cancelled')),
+  started_at timestamptz,
+  completed_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.venture_relationships (
+  id uuid primary key default gen_random_uuid(),
+  organization_name text not null check (char_length(organization_name) between 2 and 180),
+  relationship_type text not null check (relationship_type in ('startup_support','partnership','investment','incubation','other')),
+  summary text not null check (char_length(summary) between 20 and 3000),
+  public_url text,
+  status text not null default 'prospective' check (status in ('prospective','active','completed','paused')),
+  outcome text,
+  started_at timestamptz,
+  completed_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.business_kpi_events (
+  id uuid primary key default gen_random_uuid(),
+  metric text not null check (metric in ('revenue','subscription_started','subscription_retained','subscription_cancelled','customer_satisfaction','support_resolution','api_adoption','integration_connected','research_published','community_contribution','venture_supported','partnership_completed')),
+  subject_id text,
+  value numeric(18,4) not null default 1,
+  currency text,
+  metadata jsonb not null default '{}'::jsonb check (jsonb_typeof(metadata) = 'object'),
+  occurred_at timestamptz not null default now()
+);
+create index if not exists business_kpi_events_metric_date_idx
+  on public.business_kpi_events(metric, occurred_at desc);
+
+alter table public.academy_enrollments enable row level security;
+alter table public.academy_lesson_progress enable row level security;
+alter table public.academy_assessment_attempts enable row level security;
+alter table public.academy_certificates enable row level security;
+alter table public.community_projects enable row level security;
+alter table public.community_contributions enable row level security;
+alter table public.research_publications enable row level security;
+alter table public.research_collaborations enable row level security;
+alter table public.venture_relationships enable row level security;
+alter table public.business_kpi_events enable row level security;
+
+drop policy if exists "Learners read own enrollments" on public.academy_enrollments;
+create policy "Learners read own enrollments" on public.academy_enrollments for select to authenticated using (auth.uid() = user_id);
+drop policy if exists "Learners read own lesson progress" on public.academy_lesson_progress;
+create policy "Learners read own lesson progress" on public.academy_lesson_progress for select to authenticated using (auth.uid() = user_id);
+drop policy if exists "Learners read own assessment attempts" on public.academy_assessment_attempts;
+create policy "Learners read own assessment attempts" on public.academy_assessment_attempts for select to authenticated using (auth.uid() = user_id);
+drop policy if exists "Learners read own certificates" on public.academy_certificates;
+create policy "Learners read own certificates" on public.academy_certificates for select to authenticated using (auth.uid() = user_id);
+drop policy if exists "Public can read published community projects" on public.community_projects;
+create policy "Public can read published community projects" on public.community_projects for select to anon, authenticated using (status = 'published' or auth.uid() = owner_id);
+drop policy if exists "Project owners read contributions" on public.community_contributions;
+create policy "Project owners read contributions" on public.community_contributions for select to authenticated using (auth.uid() = contributor_id or exists (select 1 from public.community_projects p where p.id = project_id and p.owner_id = auth.uid()));
+drop policy if exists "Public can read published research" on public.research_publications;
+create policy "Public can read published research" on public.research_publications for select to anon, authenticated using (status = 'published');
+drop policy if exists "Public can read collaborations for published research" on public.research_collaborations;
+create policy "Public can read collaborations for published research" on public.research_collaborations for select to anon, authenticated using (status = 'active' and exists (select 1 from public.research_publications p where p.id = publication_id and p.status = 'published'));
+
+revoke all on public.academy_enrollments, public.academy_lesson_progress, public.academy_assessment_attempts, public.academy_certificates from anon, authenticated;
+grant select on public.academy_enrollments, public.academy_lesson_progress, public.academy_assessment_attempts, public.academy_certificates to authenticated;
+revoke all on public.community_projects, public.community_contributions, public.research_publications, public.research_collaborations, public.venture_relationships, public.business_kpi_events from anon, authenticated;
+grant select on public.community_projects, public.community_contributions, public.research_publications, public.research_collaborations to anon, authenticated;
+grant all on public.academy_enrollments, public.academy_lesson_progress, public.academy_assessment_attempts, public.academy_certificates, public.community_projects, public.community_contributions, public.research_publications, public.research_collaborations, public.venture_relationships, public.business_kpi_events to service_role;
