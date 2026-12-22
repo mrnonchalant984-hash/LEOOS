@@ -12,6 +12,11 @@ export default function CommunityProjectBoard() {
   const [showForm, setShowForm] = useState(false);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const [contributingTo, setContributingTo] = useState('');
+  const [contributionType, setContributionType] = useState('code');
+  const [contributionDescription, setContributionDescription] = useState('');
+  const [evidenceUrl, setEvidenceUrl] = useState('');
+  const [contributionBusy, setContributionBusy] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -44,6 +49,26 @@ export default function CommunityProjectBoard() {
     } finally { setBusy(false); }
   }
 
+  async function submitContribution(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!contributingTo) return;
+    setContributionBusy(true);
+    setMessage('');
+    try {
+      const response = await fetch('/api/community/contributions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ project_id: contributingTo, contribution_type: contributionType, description: contributionDescription, evidence_url: evidenceUrl || null }),
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error || 'Contribution could not be submitted.');
+      setContributionDescription(''); setEvidenceUrl(''); setContributingTo('');
+      setMessage('Contribution submitted for project-owner review.');
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Contribution could not be submitted.');
+    } finally { setContributionBusy(false); }
+  }
+
   return <section className="mt-14">
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div><p className="text-[10px] font-bold uppercase tracking-[.2em] text-cyan-200">Community projects</p><h2 className="mt-3 text-2xl font-semibold">What the community is building</h2><p className="mt-2 text-sm text-slate-400">Real projects shared by signed-in members.</p></div>
@@ -60,7 +85,7 @@ export default function CommunityProjectBoard() {
       <button disabled={busy} className="w-fit rounded-lg bg-cyan-200 px-4 py-2 text-xs font-bold text-slate-950 disabled:opacity-50">{busy ? 'Publishing…' : 'Publish project'}</button>
     </form>}
     <div className="mt-6 grid gap-3 md:grid-cols-2">
-      {projects.map(project => <article key={project.id} className="rounded-2xl border border-white/10 bg-white/[.035] p-5"><h3 className="text-lg font-semibold">{project.title}</h3><p className="mt-3 text-sm leading-6 text-slate-400">{project.summary}</p><div className="mt-5 flex flex-wrap gap-4">{project.project_url && <a href={project.project_url} target="_blank" rel="noreferrer" className="text-xs font-semibold text-cyan-200">Open project ↗</a>}{project.repository_url && <a href={project.repository_url} target="_blank" rel="noreferrer" className="text-xs font-semibold text-cyan-200">Repository ↗</a>}</div></article>)}
+      {projects.map(project => <article key={project.id} className="rounded-2xl border border-white/10 bg-white/[.035] p-5"><h3 className="text-lg font-semibold">{project.title}</h3><p className="mt-3 text-sm leading-6 text-slate-400">{project.summary}</p><div className="mt-5 flex flex-wrap items-center gap-4">{project.project_url && <a href={project.project_url} target="_blank" rel="noreferrer" className="text-xs font-semibold text-cyan-200">Open project ↗</a>}{project.repository_url && <a href={project.repository_url} target="_blank" rel="noreferrer" className="text-xs font-semibold text-cyan-200">Repository ↗</a>}<button type="button" onClick={() => setContributingTo(current => current === project.id ? '' : project.id)} className="text-xs font-semibold text-white underline underline-offset-4">Contribute</button></div>{contributingTo === project.id && <form onSubmit={submitContribution} className="mt-5 grid gap-3 border-t border-white/10 pt-4"><label className="text-xs text-slate-300">Contribution type<select value={contributionType} onChange={event => setContributionType(event.target.value)} className="mt-2 w-full rounded-lg border border-white/10 bg-slate-950 px-3 py-2 text-sm text-white"><option value="code">Code</option><option value="design">Design</option><option value="research">Research</option><option value="documentation">Documentation</option><option value="testing">Testing</option><option value="mentoring">Mentoring</option><option value="other">Other</option></select></label><label className="text-xs text-slate-300">Describe your contribution<textarea required minLength={10} maxLength={2000} value={contributionDescription} onChange={event => setContributionDescription(event.target.value)} className="mt-2 min-h-20 w-full rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-sm text-white"/></label><label className="text-xs text-slate-300">Evidence URL (optional)<input type="url" value={evidenceUrl} onChange={event => setEvidenceUrl(event.target.value)} className="mt-2 w-full rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-sm text-white"/></label><button disabled={contributionBusy} className="w-fit rounded-lg bg-cyan-200 px-4 py-2 text-xs font-bold text-slate-950 disabled:opacity-50">{contributionBusy ? 'Submitting…' : 'Submit contribution'}</button></form>}</article>)}
     </div>
     {projects.length === 0 && <p className="mt-6 rounded-xl border border-dashed border-white/10 p-6 text-sm text-slate-500">No community projects have been published yet.</p>}
   </section>;
