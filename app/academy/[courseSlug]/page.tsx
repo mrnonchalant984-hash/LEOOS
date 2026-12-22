@@ -33,7 +33,7 @@ export default async function AcademyCoursePage({ params }: { params: Promise<{ 
           <p className="mt-9 inline-flex items-center gap-2 rounded-full border border-cyan-200/20 bg-cyan-200/[.06] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[.18em] text-cyan-100"><GraduationCap size={14}/> Braverton Academy · {course.level}</p>
           <h1 className="mt-6 max-w-4xl text-4xl font-semibold leading-[1.08] tracking-[-.05em] sm:text-6xl">{course.title}</h1>
           <p className="mt-5 max-w-3xl text-base leading-8 text-slate-300">{course.summary}</p>
-          <div className="mt-8 flex items-center gap-2 text-xs text-slate-400"><BookOpen size={15}/>{course.lessons.length} lessons · Self-paced learning</div>
+          <div className="mt-8 flex flex-wrap items-center gap-4 text-xs text-slate-400"><span className="inline-flex items-center gap-2"><BookOpen size={15}/>{course.lessons.length} lessons · Self-paced learning</span><Link href={`/academy/learning?course=${course.slug}`} className="rounded-lg bg-white px-4 py-2 text-xs font-bold text-slate-950">Track progress and assessment</Link></div>
         </div>
       </section>
       <section className="mx-auto grid max-w-5xl gap-12 px-5 py-14 sm:px-8 lg:grid-cols-[.8fr_1.2fr] lg:px-12">

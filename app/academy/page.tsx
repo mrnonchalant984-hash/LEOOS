@@ -84,6 +84,7 @@ export default function AcademyPage() {
           <div className="mt-9 flex flex-wrap gap-3">
             <a href="#learning-paths" className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-slate-950 transition hover:bg-cyan-100">Explore learning paths <ArrowRight size={16}/></a>
             <Link href="/tutorials" className="inline-flex items-center gap-2 rounded-xl border border-white/15 px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/[.06]">Open interactive tutorials</Link>
+            <Link href="/academy/learning" className="inline-flex items-center gap-2 rounded-xl border border-cyan-200/25 px-5 py-3 text-sm font-semibold text-cyan-100 transition hover:bg-cyan-200/[.06]">My learning profile</Link>
           </div>
           <div className="mt-12 grid max-w-3xl gap-3 sm:grid-cols-3">
             <div className="rounded-2xl border border-white/10 bg-white/[.035] p-4"><BookOpen size={18} className="text-cyan-200"/><strong className="mt-3 block text-sm">Structured paths</strong><span className="mt-1 block text-xs leading-5 text-slate-400">Follow topics in a useful learning sequence.</span></div>
