@@ -16,7 +16,7 @@ const waysToParticipate = [
 ];
 
 export default function CommunityPage() {
-  return <main className="min-h-screen bg-[#080b18] text-white">
+  return <main className="min-h-screen bg-[var(--bg)] text-white">
     <section className="border-b border-white/10 bg-[radial-gradient(ellipse_at_15%_0%,rgba(34,211,238,.14),transparent_48%)] px-5 py-20 sm:px-8 lg:px-12">
       <div className="mx-auto max-w-6xl">
         <p className="inline-flex items-center gap-2 rounded-full border border-cyan-200/20 bg-cyan-200/[.06] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[.18em] text-cyan-100"><Users size={14}/> Braverton Community</p>
