@@ -26,7 +26,7 @@ export default async function AcademyCoursePage({ params }: { params: Promise<{ 
   if (!course) notFound();
 
   return (
-    <main className="min-h-screen bg-[#080b18] text-white">
+    <main className="min-h-screen bg-[var(--bg)] text-white">
       <section className="border-b border-white/10 bg-[radial-gradient(ellipse_at_15%_0%,rgba(34,211,238,.13),transparent_48%)] px-5 py-16 sm:px-8 lg:px-12 lg:py-20">
         <div className="mx-auto max-w-5xl">
           <Link href="/academy" className="inline-flex items-center gap-2 text-xs font-semibold text-slate-400 transition hover:text-white"><ArrowLeft size={14}/> All Academy learning paths</Link>

@@ -2,7 +2,6 @@ import Link from 'next/link';
 import { ArrowRight, BookOpenCheck, FlaskConical, GitBranch, Microscope } from 'lucide-react';
 import { createPublicMetadata } from '@/lib/seo';
 import ResearchPublicationList from '@/components/ResearchPublicationList';
-import ResearchPublicationList from '@/components/ResearchPublicationList';
 
 export const metadata = createPublicMetadata({
   title: 'Braverton Research',
