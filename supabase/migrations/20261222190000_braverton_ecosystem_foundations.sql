@@ -235,5 +235,4 @@ grant all on public.research_submissions, public.venture_applications, public.bu
 alter table public.venture_relationships
   add column if not exists venture_application_id uuid references public.venture_applications(id) on delete set null;
 create unique index if not exists venture_relationships_application_unique_idx
-  on public.venture_relationships(venture_application_id)
-  where venture_application_id is not null;
+  on public.venture_relationships(venture_application_id);
