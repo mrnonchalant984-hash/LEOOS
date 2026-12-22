@@ -1,0 +1,58 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { adminSupabase, requireOwner } from '@/lib/auth';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+const json = (data: unknown, status = 200) => NextResponse.json(data, { status, headers: { 'Cache-Control': 'private, no-store' } });
+
+export async function GET(req: NextRequest) {
+  const owner = await requireOwner(req);
+  if (!owner) return json({ error: 'Owner access and trusted-device verification are required.' }, 403);
+  const db = adminSupabase();
+  const since = new Date(Date.now() - 30 * 864e5).toISOString();
+  try {
+    const [apiLogs, keys, integrations, publications, contributors, ventures, events] = await Promise.all([
+      db.from('api_request_logs').select('user_id,created_at', { count: 'exact' }).gte('created_at', since).limit(10000),
+      db.from('api_keys').select('id,last_used_at,revoked', { count: 'exact' }).eq('revoked', false),
+      db.from('user_integrations').select('id,status', { count: 'exact' }),
+      db.from('research_publications').select('id', { count: 'exact' }).eq('status', 'published'),
+      db.from('community_contributions').select('id,contributor_id,status', { count: 'exact' }).eq('status', 'accepted'),
+      db.from('venture_relationships').select('id,status,relationship_type', { count: 'exact' }).in('status', ['active', 'completed']),
+      db.from('business_kpi_events').select('metric,value,currency,occurred_at').gte('occurred_at', since).limit(20000),
+    ]);
+    const failed = [apiLogs, keys, integrations, publications, contributors, ventures, events].find(result => result.error);
+    if (failed?.error) return json({ error: 'Ecosystem metrics are unavailable until all required data migrations are applied.', code: 'METRICS_SCHEMA_UNAVAILABLE' }, 503);
+    const activeDevelopers = new Set((apiLogs.data ?? []).map(row => row.user_id)).size;
+    const activeKeys = (keys.data ?? []).filter(row => row.last_used_at && new Date(row.last_used_at) >= new Date(since)).length;
+    const connectedIntegrations = (integrations.data ?? []).filter(row => row.status === 'verified').length;
+    const revenueByCurrency: Record<string, number> = {};
+    let satisfactionTotal = 0, satisfactionCount = 0;
+    const businessEvents: Record<string, number> = {};
+    for (const event of events.data ?? []) {
+      businessEvents[event.metric] = (businessEvents[event.metric] ?? 0) + 1;
+      if (event.metric === 'revenue' && event.currency) revenueByCurrency[event.currency] = (revenueByCurrency[event.currency] ?? 0) + Number(event.value || 0);
+      if (event.metric === 'customer_satisfaction') { satisfactionTotal += Number(event.value || 0); satisfactionCount++; }
+    }
+    const acceptedContributions = contributors.data ?? [];
+    const activeVentureRecords = ventures.data ?? [];
+    return json({
+      period: { days: 30, since },
+      developers: { activeDevelopers30d: activeDevelopers, activeApiKeys30d: activeKeys, verifiedIntegrations: connectedIntegrations, apiRequests30d: apiLogs.count ?? apiLogs.data?.length ?? 0 },
+      research: { publishedWorks: publications.count ?? 0, collaborationsActiveOrCompleted: businessEvents.research_published ?? 0 },
+      community: { acceptedContributions30d: acceptedContributions.length, activeContributors30d: new Set(acceptedContributions.map(row => row.contributor_id)).size },
+      ventures: { supportedOrPartnered: activeVentureRecords.length, active: activeVentureRecords.filter(row => row.status === 'active').length, completed: activeVentureRecords.filter(row => row.status === 'completed').length },
+      business: {
+        revenueByCurrency30d: revenueByCurrency,
+        retentionEvents30d: businessEvents.subscription_retained ?? 0,
+        cancellationEvents30d: businessEvents.subscription_cancelled ?? 0,
+        customerSatisfactionAverage30d: satisfactionCount ? Number((satisfactionTotal / satisfactionCount).toFixed(2)) : null,
+        customerSatisfactionResponses30d: satisfactionCount,
+        supportResolutionEvents30d: businessEvents.support_resolution ?? 0,
+      },
+      eventCounts30d: businessEvents,
+      dataNote: 'Values are computed from recorded platform data. Missing event instrumentation is not treated as zero customer activity; it appears as zero recorded events.',
+    });
+  } catch {
+    return json({ error: 'Ecosystem metrics could not be loaded.', code: 'METRICS_LOAD_FAILED' }, 503);
+  }
+}
