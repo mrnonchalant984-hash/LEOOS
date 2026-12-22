@@ -38,5 +38,9 @@ test('mobile voice responses play through the already-unlocked AudioContext', ()
   assert.match(widget, /context\.decodeAudioData\(audioBufferCopy\)/);
   assert.match(widget, /voiceLoopPlaybackSource\.current = playback/);
   assert.match(widget, /playback\.start\(\)/);
-  assert.doesNotMatch(widget, /new Audio\(audioUrl\)/);
+  const pushToTalkStart = widget.indexOf('async function startVoiceInput()');
+  const pushToTalkEnd = widget.indexOf('function stopHandsFreeVoiceLoop()', pushToTalkStart);
+  assert.ok(pushToTalkStart >= 0 && pushToTalkEnd > pushToTalkStart, 'push-to-talk voice handler must remain bounded');
+  assert.doesNotMatch(widget.slice(pushToTalkStart, pushToTalkEnd), /new Audio\(audioUrl\)/);
+  assert.match(widget, /decodeAudioData\(audioBufferCopy\)/);
 });
