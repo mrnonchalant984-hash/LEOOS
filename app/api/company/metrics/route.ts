@@ -11,7 +11,7 @@ export async function GET(req: NextRequest) {
   const db = adminSupabase();
   const since = new Date(Date.now() - 30 * 864e5).toISOString();
   try {
-    const [apiLogs, keys, integrations, publications, collaborations, contributions, projects, ventures, events, payments, subscriptions, academyEnrollments, lessonProgress, assessmentAttempts, certificates, aiUsage, errorEvents] = await Promise.all([
+    const [apiLogs, keys, integrations, publications, collaborations, contributions, projects, ventures, events, payments, apiPlanPayments, subscriptions, academyEnrollments, lessonProgress, assessmentAttempts, certificates, aiUsage, errorEvents] = await Promise.all([
       db.from('api_request_logs').select('user_id,created_at,latency_ms,status_code', { count: 'exact' }).gte('created_at', since).limit(10000),
       db.from('api_keys').select('id,last_used_at,expires_at,revoked').eq('revoked', false),
       db.from('user_integrations').select('id,status'),
@@ -22,6 +22,7 @@ export async function GET(req: NextRequest) {
       db.from('venture_relationships').select('id,status,relationship_type').in('status', ['active', 'completed']),
       db.from('business_kpi_events').select('metric,value,occurred_at').gte('occurred_at', since).limit(20000),
       db.from('payments').select('amount,amount_kobo,currency,status,paid_at').eq('status', 'success').gte('paid_at', since).limit(20000),
+      db.from('api_plan_payments').select('amount_minor,currency,status,verified_at').eq('status', 'succeeded').gte('verified_at', since).limit(20000),
       db.from('subscriptions').select('id,status,created_at,current_period_end,canceled_at').limit(20000),
       db.from('academy_enrollments').select('user_id,course_slug,enrolled_at').gte('enrolled_at', since).limit(20000),
       db.from('academy_lesson_progress').select('user_id,status,completed_at').eq('status', 'completed').gte('completed_at', since).limit(20000),
@@ -30,7 +31,7 @@ export async function GET(req: NextRequest) {
       db.from('ai_usage').select('user_id,total_tokens,credits_used,feature,model,created_at').gte('created_at', since).limit(20000),
       db.from('error_events').select('severity,created_at').gte('created_at', since).limit(20000),
     ]);
-    const failed = [apiLogs, keys, integrations, publications, collaborations, contributions, projects, ventures, events, payments, subscriptions, academyEnrollments, lessonProgress, assessmentAttempts, certificates, aiUsage, errorEvents].find(result => result.error);
+    const failed = [apiLogs, keys, integrations, publications, collaborations, contributions, projects, ventures, events, payments, apiPlanPayments, subscriptions, academyEnrollments, lessonProgress, assessmentAttempts, certificates, aiUsage, errorEvents].find(result => result.error);
     if (failed?.error) return json({ error: 'Ecosystem metrics are unavailable until all required data migrations are applied.', code: 'METRICS_SCHEMA_UNAVAILABLE' }, 503);
 
     const apiLogRows = apiLogs.data ?? [];
@@ -45,6 +46,11 @@ export async function GET(req: NextRequest) {
     for (const payment of payments.data ?? []) {
       const currency = String(payment.currency || 'UNKNOWN').toUpperCase();
       const amount = currency === 'NGN' ? Number(payment.amount_kobo || 0) / 100 : Number(payment.amount || 0);
+      revenueByCurrency[currency] = (revenueByCurrency[currency] ?? 0) + amount;
+    }
+    for (const payment of apiPlanPayments.data ?? []) {
+      const currency = String(payment.currency || 'NGN').toUpperCase();
+      const amount = Number(payment.amount_minor || 0) / 100;
       revenueByCurrency[currency] = (revenueByCurrency[currency] ?? 0) + amount;
     }
     const subscriptionRows = subscriptions.data ?? [];
