@@ -24,7 +24,7 @@ test('research, venture and business intake endpoints require identity, validate
     assert.match(route, /getProfile\(req\)/);
     assert.match(route, /enforceUserRateLimit/);
     assert.match(route, /methodology|relationship_type|category/);
-    assert.match(route, /status: 201/);
+    assert.match(route, /}, 201\);/);
   }
 });
 
