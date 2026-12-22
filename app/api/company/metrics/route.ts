@@ -19,6 +19,8 @@ export async function GET(req: NextRequest) {
       db.from('community_contributions').select('id,contributor_id,status', { count: 'exact' }).eq('status', 'accepted'),
       db.from('venture_relationships').select('id,status,relationship_type', { count: 'exact' }).in('status', ['active', 'completed']),
       db.from('business_kpi_events').select('metric,value,currency,occurred_at').gte('occurred_at', since).limit(20000),
+      db.from('payments').select('amount_kobo,currency,status,paid_at,created_at').eq('status','success').gte('paid_at', since).limit(20000),
+      db.from('subscriptions').select('id,status,created_at,canceled_at').limit(20000),
     ]);
     const failed = [apiLogs, keys, integrations, publications, contributors, ventures, events].find(result => result.error);
     if (failed?.error) return json({ error: 'Ecosystem metrics are unavailable until all required data migrations are applied.', code: 'METRICS_SCHEMA_UNAVAILABLE' }, 503);
@@ -26,6 +28,12 @@ export async function GET(req: NextRequest) {
     const activeKeys = (keys.data ?? []).filter(row => row.last_used_at && new Date(row.last_used_at) >= new Date(since)).length;
     const connectedIntegrations = (integrations.data ?? []).filter(row => row.status === 'verified').length;
     const revenueByCurrency: Record<string, number> = {};
+    for (const payment of payments.data ?? []) {
+      const currency = String(payment.currency || 'UNKNOWN').toUpperCase();
+      revenueByCurrency[currency] = (revenueByCurrency[currency] ?? 0) + Number(payment.amount_kobo || 0) / 100;
+    }
+    const retainedSubscriptions = (subscriptions.data ?? []).filter(row => row.status === 'active' && new Date(row.created_at) < new Date(since)).length;
+    const cancellations30d = (subscriptions.data ?? []).filter(row => row.canceled_at && new Date(row.canceled_at) >= new Date(since)).length;
     let satisfactionTotal = 0, satisfactionCount = 0;
     const businessEvents: Record<string, number> = {};
     for (const event of events.data ?? []) {
@@ -43,8 +51,8 @@ export async function GET(req: NextRequest) {
       ventures: { supportedOrPartnered: activeVentureRecords.length, active: activeVentureRecords.filter(row => row.status === 'active').length, completed: activeVentureRecords.filter(row => row.status === 'completed').length },
       business: {
         revenueByCurrency30d: revenueByCurrency,
-        retentionEvents30d: businessEvents.subscription_retained ?? 0,
-        cancellationEvents30d: businessEvents.subscription_cancelled ?? 0,
+        retainedSubscriptions30d: retainedSubscriptions,
+        cancellations30d,
         customerSatisfactionAverage30d: satisfactionCount ? Number((satisfactionTotal / satisfactionCount).toFixed(2)) : null,
         customerSatisfactionResponses30d: satisfactionCount,
         supportResolutionEvents30d: businessEvents.support_resolution ?? 0,
