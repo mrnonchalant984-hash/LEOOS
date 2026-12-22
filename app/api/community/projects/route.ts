@@ -19,7 +19,7 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   const context = await getProfile(req);
   if (!context) return json({ error: 'Sign in to share a community project.' }, 401);
-  const limited = await enforceUserRateLimit(auth.user.id, 'community-projects', 5, 60);
+  const limited = await enforceUserRateLimit(context.user.id, 'community-projects', 5, 60);
   if (limited) return limited;
   const body = await req.json().catch(() => null);
   if (!body || typeof body !== 'object' || Array.isArray(body)) return json({ error: 'A valid project is required.' }, 400);
@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
   if (title.length < 3 || title.length > 120 || summary.length < 20 || summary.length > 2000) return json({ error: 'Provide a project title and a summary within the documented limits.' }, 400);
   if (projectUrl === false || repositoryUrl === false) return json({ error: 'Project links must be valid public HTTP or HTTPS URLs.' }, 400);
   try {
-    const { data, error } = await adminSupabase().from('community_projects').insert({ owner_id: context.user.id, title, summary, project_url: projectUrl, repository_url: repositoryUrl, status: 'published' }).select('id,title,summary,project_url,repository_url,created_at,owner_id').single();
+    const { data, error } = await adminSupabase().from('community_projects').insert({ owner_id: context.user.id, title, summary, project_url: projectUrl, repository_url: repositoryUrl, status: 'published' }).select('id,title,summary,project_url,repository_url,created_at').single();
     if (error) throw error;
     return json({ ok: true, project: data }, 201);
   } catch { return json({ error: 'Your project could not be published.', code: 'COMMUNITY_PUBLISH_FAILED' }, 503); }
