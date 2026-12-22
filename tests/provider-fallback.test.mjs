@@ -37,7 +37,7 @@ test('walks the full three-model chain after each model exhausts its overload re
   const calls = [];
   const result = await generateWithExplicitFallback(
     'google/gemini-3.5-flash-lite',
-    ['google/gemini-3.8-flash', 'google/gemini-4-hydrogen', 'groq/openai/gpt-oss-120b', 'groq/qwen/qwen3.8-27b', 'groq/openai/gpt-oss-20b'],
+    ['google/gemini-3.8-flash', 'google/gemini-4-hydrogen', 'google/gemini-3.5-flash-lite', 'groq/openai/gpt-oss-120b', 'groq/qwen/qwen3.8-27b', 'groq/openai/gpt-oss-20b'],
     async model => {
       calls.push(model);
       if (!model.endsWith('gemini-4-hydrogen')) throw new ModelProviderError('temporary provider failure', 503);
@@ -97,6 +97,25 @@ test('retries network failures only and treats client errors as non-retryable', 
   assert.equal(isRetryableProviderFailure(new ModelProviderError('bad request', 400)), false);
 });
 
+test('falls back after an explicit Gemini model-not-available HTTP 400, but not generic bad requests', async () => {
+  const calls = [];
+  const result = await generateWithExplicitFallback(
+    'google/gemini-3.5-flash-lite',
+    ['google/gemini-3.8-flash', 'google/gemini-4-hydrogen'],
+    async model => {
+      calls.push(model);
+      if (model.endsWith('3.5-flash-lite')) throw new ModelProviderError('Gemini model gemini-3.5-flash-lite not found', 400, true);
+      return { text: 'recovered on supported model' };
+    },
+    () => true,
+  );
+  assert.deepEqual(calls, ['google/gemini-3.5-flash-lite', 'google/gemini-3.8-flash']);
+  assert.equal(result.model, 'google/gemini-3.8-flash');
+  assert.equal(result.result.text, 'recovered on supported model');
+  assert.equal(isRetryableProviderFailure(new ModelProviderError('invalid request payload', 400)), false);
+  assert.equal(isRetryableProviderFailure(new ModelProviderError('model not found', 400, true)), true);
+});
+
 test('logs fallback metadata without exposing the primary provider error text', async () => {
   const logs = [];
   const originalInfo = console.info;
@@ -139,6 +158,7 @@ test('appends the three configured Groq model IDs after the Gemini chain', () =>
       [
         'google/gemini-3.8-flash',
         'google/gemini-4-hydrogen',
+        'google/gemini-3.5-flash-lite',
         'groq/openai/gpt-oss-120b',
         'groq/qwen/qwen3.8-27b',
         'groq/openai/gpt-oss-20b',
