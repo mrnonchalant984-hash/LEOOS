@@ -639,6 +639,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
   const voiceLoopAnalyser = useRef<AnalyserNode | null>(null);
   const voiceMonitorTimer = useRef<number | null>(null);
   const voicePlayback = useRef<HTMLAudioElement | null>(null);
+  const voiceLoopPlaybackSource = useRef<AudioBufferSourceNode | null>(null);
   const voiceTurnAbort = useRef<AbortController | null>(null);
   const chunks = useRef<Blob[]>([]);
   const pc = useRef<RTCPeerConnection | null>(null);
@@ -1963,6 +1964,11 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       voicePlayback.current.src = "";
       voicePlayback.current = null;
     }
+    if (voiceLoopPlaybackSource.current) {
+      try { voiceLoopPlaybackSource.current.stop(); } catch {}
+      voiceLoopPlaybackSource.current.disconnect();
+      voiceLoopPlaybackSource.current = null;
+    }
     voiceLoopAnalyser.current = null;
     void voiceLoopAudioContext.current?.close().catch(() => {});
     voiceLoopAudioContext.current = null;
@@ -2051,30 +2057,30 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             const binary = atob(result.audio.data);
             const bytes = new Uint8Array(binary.length);
             for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
-            const audioUrl = URL.createObjectURL(new Blob([bytes], { type: result.audio.contentType || "audio/wav" }));
-            const playback = new Audio(audioUrl);
-            voicePlayback.current = playback;
+            const context = voiceLoopAudioContext.current;
+            if (!context) throw new Error("Voice audio output is not ready. End the call and reconnect.");
+            if (context.state !== "running") await context.resume();
+            const audioBufferCopy = new ArrayBuffer(bytes.byteLength);
+            new Uint8Array(audioBufferCopy).set(bytes);
+            const decoded = await context.decodeAudioData(audioBufferCopy);
+            const playback = context.createBufferSource();
+            playback.buffer = decoded;
+            playback.connect(context.destination);
+            voiceLoopPlaybackSource.current = playback;
             const updateVoiceMessage = (patch: Partial<Msg>) => setMessages(current => current.map(item => item.voiceTurnId === voiceTurnId && item.role === "assistant" ? { ...item, ...patch } : item));
-            playback.onloadedmetadata = () => updateVoiceMessage({ voiceDuration: Number.isFinite(playback.duration) ? playback.duration : 0 });
-            playback.onplay = () => updateVoiceMessage({ voicePlaybackState: "playing" });
-            playback.ontimeupdate = () => updateVoiceMessage({ voiceCurrentTime: playback.currentTime, voiceDuration: Number.isFinite(playback.duration) ? playback.duration : 0 });
+            updateVoiceMessage({ voiceDuration: decoded.duration });
             playback.onended = () => {
-              updateVoiceMessage({ voicePlaybackState: "ended", voiceCurrentTime: playback.duration });
-              URL.revokeObjectURL(audioUrl);
-              if (voicePlayback.current === playback) voicePlayback.current = null;
+              updateVoiceMessage({ voicePlaybackState: "ended", voiceCurrentTime: decoded.duration });
+              playback.disconnect();
+              if (voiceLoopPlaybackSource.current === playback) voiceLoopPlaybackSource.current = null;
               if (voiceLoopActive.current) {
                 setVoiceStatus("Listening");
                 window.setTimeout(() => { void captureHandsFreeVoiceTurn(); }, 250);
               }
             };
-            playback.onerror = () => {
-              updateVoiceMessage({ voicePlaybackState: "failed" });
-              URL.revokeObjectURL(audioUrl);
-              if (voicePlayback.current === playback) voicePlayback.current = null;
-              if (voiceLoopActive.current) window.setTimeout(() => { void captureHandsFreeVoiceTurn(); }, 400);
-            };
             setVoiceStatus("Speaking");
-            await playback.play();
+            updateVoiceMessage({ voicePlaybackState: "playing" });
+            playback.start();
           } else {
             setVoiceStatus("Listening");
             window.setTimeout(() => { void captureHandsFreeVoiceTurn(); }, 250);
@@ -2141,14 +2147,17 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
   }
 
   async function connectGeminiLive(session: { token: string; model: string; voice?: string }) {
-    const local = await navigator.mediaDevices.getUserMedia({
-      audio: {
-        ...(selectedAudioDevice ? { deviceId: { exact: selectedAudioDevice } } : {}),
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true,
-      },
-    });
+    const existing = stream.current;
+    const local = existing && existing.getAudioTracks().some(track => track.readyState === "live")
+      ? existing
+      : await navigator.mediaDevices.getUserMedia({
+          audio: {
+            ...(selectedAudioDevice ? { deviceId: { exact: selectedAudioDevice } } : {}),
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          },
+        });
     stream.current = local;
     const context = new AudioContext();
     liveAudioContext.current = context;
@@ -2248,6 +2257,21 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
     setVoiceStatus("Connecting");
     setError("");
     try {
+      // Request microphone access and resume audio output directly from the tap.
+      // Mobile Safari/Chrome may reject these APIs when first invoked after a network await.
+      const context = new AudioContext();
+      voiceLoopAudioContext.current = context;
+      const audioReady = context.resume();
+      const microphoneReady = navigator.mediaDevices.getUserMedia({
+        audio: {
+          ...(selectedAudioDevice ? { deviceId: { exact: selectedAudioDevice } } : {}),
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+      });
+      const [, local] = await Promise.all([audioReady, microphoneReady]);
+      stream.current = local;
       const t = await token();
       const r = await fetch("/api/realtime/session", {
         method: "POST",
