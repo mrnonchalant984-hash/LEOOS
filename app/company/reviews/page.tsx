@@ -11,7 +11,7 @@ const labels = { research: 'Research submissions', ventures: 'Venture applicatio
 export default function CompanyReviewsPage() {
   const [queue, setQueue] = useState<Queue | null>(null);
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState('');
+  const [busy, setBusy] = useState('load');
   async function load() {
     setBusy('load'); setError('');
     try {
