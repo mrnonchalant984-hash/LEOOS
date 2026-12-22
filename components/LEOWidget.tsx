@@ -640,6 +640,8 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
   const voiceMonitorTimer = useRef<number | null>(null);
   const voicePlayback = useRef<HTMLAudioElement | null>(null);
   const voiceLoopPlaybackSource = useRef<AudioBufferSourceNode | null>(null);
+  const voicePlaybackTimer = useRef<number | null>(null);
+  const voicePlaybackStartedAt = useRef(0);
   const voiceTurnAbort = useRef<AbortController | null>(null);
   const chunks = useRef<Blob[]>([]);
   const pc = useRef<RTCPeerConnection | null>(null);
@@ -2070,6 +2072,8 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             const updateVoiceMessage = (patch: Partial<Msg>) => setMessages(current => current.map(item => item.voiceTurnId === voiceTurnId && item.role === "assistant" ? { ...item, ...patch } : item));
             updateVoiceMessage({ voiceDuration: decoded.duration });
             playback.onended = () => {
+              if (voicePlaybackTimer.current !== null) window.clearInterval(voicePlaybackTimer.current);
+              voicePlaybackTimer.current = null;
               updateVoiceMessage({ voicePlaybackState: "ended", voiceCurrentTime: decoded.duration });
               playback.disconnect();
               if (voiceLoopPlaybackSource.current === playback) voiceLoopPlaybackSource.current = null;
@@ -2080,6 +2084,12 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             };
             setVoiceStatus("Speaking");
             updateVoiceMessage({ voicePlaybackState: "playing" });
+            voicePlaybackStartedAt.current = context.currentTime;
+            if (voicePlaybackTimer.current !== null) window.clearInterval(voicePlaybackTimer.current);
+            voicePlaybackTimer.current = window.setInterval(() => {
+              const elapsed = Math.min(decoded.duration, Math.max(0, context.currentTime - voicePlaybackStartedAt.current));
+              updateVoiceMessage({ voiceCurrentTime: elapsed, voiceDuration: decoded.duration });
+            }, 200);
             playback.start();
           } else {
             setVoiceStatus("Listening");
@@ -2303,6 +2313,15 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
   }
   function endVoiceChat() {
     stopHandsFreeVoiceLoop();
+    if (voicePlaybackTimer.current !== null) window.clearInterval(voicePlaybackTimer.current);
+    voicePlaybackTimer.current = null;
+    if (voiceLoopPlaybackSource.current) {
+      try { voiceLoopPlaybackSource.current.stop(); } catch {}
+      voiceLoopPlaybackSource.current.disconnect();
+      voiceLoopPlaybackSource.current = null;
+    }
+    void voiceLoopAudioContext.current?.close().catch(() => {});
+    voiceLoopAudioContext.current = null;
     if (recording) stopRecording();
     liveSessionActive.current = false;
     if (liveSessionTimer.current !== null) window.clearTimeout(liveSessionTimer.current);
