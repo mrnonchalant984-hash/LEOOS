@@ -53,5 +53,5 @@ test('interactive public URL inspection prioritizes Bram computer use over read-
   const researchToolPriority = chat.indexOf("webResearchWorkflow ? 'web_research'");
   assert.ok(browserToolPriority >= 0, 'interactive browser workflow must require the computer-use tool');
   assert.ok(researchToolPriority > browserToolPriority, 'browser execution must take precedence over static web research');
-  assert.match(tools, /name: 'bram_computer_use'/);
+  assert.match(tools, /name: ["']bram_computer_use["']/);
 });
