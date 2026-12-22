@@ -37,7 +37,7 @@ test('walks the full three-model chain after each model exhausts its overload re
   const calls = [];
   const result = await generateWithExplicitFallback(
     'google/gemini-3.5-flash-lite',
-    ['google/gemini-3.8-flash', 'google/gemini-4-hydrogen', 'google/gemini-3.5-flash-lite', 'groq/openai/gpt-oss-120b', 'groq/qwen/qwen3.8-27b', 'groq/openai/gpt-oss-20b'],
+    ['google/gemini-3.8-flash', 'google/gemini-4-hydrogen', 'groq/openai/gpt-oss-120b', 'groq/qwen/qwen3.8-27b', 'groq/openai/gpt-oss-20b'],
     async model => {
       calls.push(model);
       if (!model.endsWith('gemini-4-hydrogen')) throw new ModelProviderError('temporary provider failure', 503);
@@ -137,7 +137,7 @@ test('logs fallback metadata without exposing the primary provider error text', 
 test('selects the canonical ordered Gemini and Groq fallback chain', () => {
   assert.deepEqual(
     getSafeFallbackModels('google/gemini-3.5-flash-lite', undefined, false, () => true),
-    ['google/gemini-3.8-flash', 'google/gemini-4-hydrogen', 'google/gemini-3.5-flash-lite', 'groq/openai/gpt-oss-120b', 'groq/qwen/qwen3.8-27b', 'groq/openai/gpt-oss-20b'],
+    ['google/gemini-3.8-flash', 'google/gemini-4-hydrogen', 'groq/openai/gpt-oss-120b', 'groq/qwen/qwen3.8-27b', 'groq/openai/gpt-oss-20b'],
   );
   assert.equal(
     getSafeFallbackModel('google/gemini-3.5-flash-lite', undefined, false, () => true),
@@ -158,7 +158,6 @@ test('appends the three configured Groq model IDs after the Gemini chain', () =>
       [
         'google/gemini-3.8-flash',
         'google/gemini-4-hydrogen',
-        'google/gemini-3.5-flash-lite',
         'groq/openai/gpt-oss-120b',
         'groq/qwen/qwen3.8-27b',
         'groq/openai/gpt-oss-20b',
@@ -209,7 +208,7 @@ test('Groq fallback candidates require GROQ_API_KEY and preserve the Gemini-firs
   try {
     assert.deepEqual(
       getSafeFallbackModels('google/gemini-3.5-flash-lite', undefined),
-      ['google/gemini-3.8-flash', 'google/gemini-4-hydrogen', 'google/gemini-3.5-flash-lite'],
+      ['google/gemini-3.8-flash', 'google/gemini-4-hydrogen'],
     );
     process.env.GROQ_API_KEY = 'test-groq-key';
     assert.deepEqual(
@@ -217,7 +216,6 @@ test('Groq fallback candidates require GROQ_API_KEY and preserve the Gemini-firs
       [
         'google/gemini-3.8-flash',
         'google/gemini-4-hydrogen',
-        'google/gemini-3.5-flash-lite',
         'groq/openai/gpt-oss-120b',
         'groq/qwen/qwen3.8-27b',
         'groq/openai/gpt-oss-20b',
