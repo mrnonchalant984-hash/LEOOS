@@ -52,9 +52,9 @@ test('division intake UI shows account-owned submission status and is linked fro
 
 test('company metrics use major-unit payment amounts and exclude expired keys from active usage', async () => {
   const route = await read('app/api/company/metrics/route.ts');
-  assert.match(route, /select\('amount,currency,status,paid_at'\)/);
-  assert.match(route, /Number\(payment\.amount \|\| 0\)/);
+  assert.match(route, /select\('amount,amount_kobo,currency,status,paid_at'\)/);
+  assert.match(route, /currency === 'NGN' \? Number\(payment\.amount_kobo \|\| 0\) \/ 100 : Number\(payment\.amount \|\| 0\)/);
   assert.match(route, /expires_at/);
   assert.match(route, /current_period_end/);
-  assert.doesNotMatch(route, /amount_kobo/);
+  assert.match(route, /amount_kobo/);
 });

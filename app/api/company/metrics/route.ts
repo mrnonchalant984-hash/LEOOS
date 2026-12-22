@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
       db.from('community_projects').select('id', { count: 'exact' }).eq('status', 'published'),
       db.from('venture_relationships').select('id,status,relationship_type').in('status', ['active', 'completed']),
       db.from('business_kpi_events').select('metric,value,occurred_at').gte('occurred_at', since).limit(20000),
-      db.from('payments').select('amount,currency,status,paid_at').eq('status', 'success').gte('paid_at', since).limit(20000),
+      db.from('payments').select('amount,amount_kobo,currency,status,paid_at').eq('status', 'success').gte('paid_at', since).limit(20000),
       db.from('subscriptions').select('id,status,created_at,current_period_end,canceled_at').limit(20000),
       db.from('academy_enrollments').select('user_id,course_slug,enrolled_at').gte('enrolled_at', since).limit(20000),
       db.from('academy_lesson_progress').select('user_id,status,completed_at').eq('status', 'completed').gte('completed_at', since).limit(20000),
@@ -44,7 +44,8 @@ export async function GET(req: NextRequest) {
     const revenueByCurrency: Record<string, number> = {};
     for (const payment of payments.data ?? []) {
       const currency = String(payment.currency || 'UNKNOWN').toUpperCase();
-      revenueByCurrency[currency] = (revenueByCurrency[currency] ?? 0) + Number(payment.amount || 0);
+      const amount = currency === 'NGN' ? Number(payment.amount_kobo || 0) / 100 : Number(payment.amount || 0);
+      revenueByCurrency[currency] = (revenueByCurrency[currency] ?? 0) + amount;
     }
     const subscriptionRows = subscriptions.data ?? [];
     const retainedSubscriptions = subscriptionRows.filter(row => row.status === 'active' && new Date(row.created_at) < new Date(since) && (!row.current_period_end || new Date(row.current_period_end) > new Date())).length;
