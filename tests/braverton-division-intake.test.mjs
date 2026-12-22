@@ -57,6 +57,6 @@ test('company metrics use major-unit payment amounts and exclude expired keys fr
   assert.match(route, /expires_at/);
   assert.match(route, /current_period_end/);
   assert.match(route, /api_plan_payments/);
-  assert.match(route, /amount_minor \\|\\| 0\\) \\/ 100/);
+  assert.match(route, /Number\(payment\.amount_minor \|\| 0\) \/ 100/);
   assert.match(route, /amount_kobo/);
 });
