@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ArrowRight, Code2, Handshake, MessageSquare, Users } from 'lucide-react';
 import { createPublicMetadata } from '@/lib/seo';
+import CommunityProjectBoard from '@/components/CommunityProjectBoard';
 
 export const metadata = createPublicMetadata({
   title: 'Braverton Community',
@@ -28,5 +29,6 @@ export default function CommunityPage() {
       <div className="grid gap-4 md:grid-cols-3">{waysToParticipate.map(({title,description,icon:Icon}) => <article key={title} className="rounded-2xl border border-white/10 bg-white/[.035] p-6"><Icon size={21} className="text-cyan-200"/><h2 className="mt-5 text-lg font-semibold">{title}</h2><p className="mt-3 text-sm leading-7 text-slate-400">{description}</p></article>)}</div>
       <div className="mt-12 rounded-3xl border border-white/10 bg-white/[.035] p-7"><div className="flex items-center gap-3"><MessageSquare size={20} className="text-cyan-200"/><h2 className="text-xl font-semibold">Community standards</h2></div><ul className="mt-5 grid gap-3 text-sm leading-6 text-slate-300 md:grid-cols-2"><li>• Share real work and label unfinished projects clearly.</li><li>• Credit collaborators and respect intellectual property.</li><li>• Give specific, constructive feedback.</li><li>• Keep discussions safe, respectful and relevant.</li><li>• Do not publish secrets, private data or unsafe instructions.</li><li>• Report abuse and misleading claims through support.</li></ul></div>
     </section>
+    <div className="mx-auto max-w-6xl px-5 pb-16 sm:px-8 lg:px-12"><CommunityProjectBoard /></div>
   </main>;
 }
