@@ -1905,7 +1905,13 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       return;
     }
     try {
+      // Unlock the output context synchronously from the microphone button gesture.
+      // Mobile browsers may reject HTMLMediaElement.play() after the async upload completes.
+      const outputContext = voiceLoopAudioContext.current || new AudioContext();
+      voiceLoopAudioContext.current = outputContext;
+      const outputReady = outputContext.resume();
       const s = await navigator.mediaDevices.getUserMedia({ audio: selectedAudioDevice ? { deviceId: { exact: selectedAudioDevice } } : true });
+      await outputReady;
       const rec = new MediaRecorder(s);
       chunks.current = [];
       rec.ondataavailable = (e) => chunks.current.push(e.data);
@@ -1940,11 +1946,26 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           const audioData = typeof voiceResult.audio?.data === "string" ? atob(voiceResult.audio.data) : "";
           const audioBytes = new Uint8Array(audioData.length);
           for (let index = 0; index < audioData.length; index += 1) audioBytes[index] = audioData.charCodeAt(index);
-          const audioBlob = new Blob([audioBytes], { type: voiceResult.audio?.contentType || "audio/wav" });
-          const audioUrl = URL.createObjectURL(audioBlob);
-          const playback = new Audio(audioUrl);
-          playback.onended = () => { URL.revokeObjectURL(audioUrl); if (voiceFallbackMode) setVoiceStatus("Listening"); };
-          await playback.play().catch(() => { URL.revokeObjectURL(audioUrl); });
+          if (audioBytes.byteLength) {
+            const context = voiceLoopAudioContext.current;
+            if (!context) throw new Error("Voice audio output is not ready. Tap the microphone and try again.");
+            if (context.state !== "running") await context.resume();
+            const audioBufferCopy = new ArrayBuffer(audioBytes.byteLength);
+            new Uint8Array(audioBufferCopy).set(audioBytes);
+            const decoded = await context.decodeAudioData(audioBufferCopy);
+            voiceLoopPlaybackSource.current?.stop();
+            const playback = context.createBufferSource();
+            playback.buffer = decoded;
+            playback.connect(context.destination);
+            playback.onended = () => {
+              if (voiceLoopPlaybackSource.current === playback) voiceLoopPlaybackSource.current = null;
+              if (voiceFallbackMode) setVoiceStatus("Listening");
+            };
+            voiceLoopPlaybackSource.current = playback;
+            playback.start();
+          } else if (voiceFallbackMode) {
+            setVoiceStatus("Listening");
+          }
         } catch (e) {
           setError(e instanceof Error ? e.message : "Transcription failed");
         } finally {
