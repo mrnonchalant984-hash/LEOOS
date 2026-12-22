@@ -47,3 +47,11 @@ test('Connected MCP write tools require per-tool write approval and an explicit 
   assert.match(tools, /args\.confirm !== true/);
   assert.match(tools, /delete remoteArgs\.confirm/);
 });
+
+test('interactive public URL inspection prioritizes Bram computer use over read-only web research', () => {
+  const browserToolPriority = chat.indexOf("browserWorkflow ? 'bram_computer_use'");
+  const researchToolPriority = chat.indexOf("webResearchWorkflow ? 'web_research'");
+  assert.ok(browserToolPriority >= 0, 'interactive browser workflow must require the computer-use tool');
+  assert.ok(researchToolPriority > browserToolPriority, 'browser execution must take precedence over static web research');
+  assert.match(tools, /name: 'bram_computer_use'/);
+});
