@@ -1365,7 +1365,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
             return toolResult;
           },
           maxToolCalls: selectedTool ? 1 : buildMode ? 10 : 8,
-          ...((selectedTool?.name || explicitDeploymentIntent && (project_id || activeProjectId) || buildMode || webResearchWorkflow || previewCreateWorkflow || previewStatusWorkflow || integrationStatusWorkflow) ? { requiredToolName: selectedTool?.name || (explicitDeploymentIntent && (project_id || activeProjectId) ? 'deploy_project' : buildMode && requestedProjectType === 'game' && !project_id ? 'create_project' : buildMode ? 'save_project_files' : webResearchWorkflow ? 'web_research' : previewCreateWorkflow ? 'create_project_preview' : previewStatusWorkflow ? 'get_project_preview_status' : 'get_project_integrations') } : {}),
+          ...((selectedTool?.name || explicitDeploymentIntent && (project_id || activeProjectId) || buildMode || webResearchWorkflow || previewCreateWorkflow || previewStatusWorkflow || integrationStatusWorkflow) ? { requiredToolName: selectedTool?.name || (explicitDeploymentIntent && (project_id || activeProjectId) ? 'deploy_project' : buildMode && requestedProjectType === 'game' && !project_id ? 'create_project' : buildMode ? 'save_project_files' : browserWorkflow ? 'bram_computer_use' : webResearchWorkflow ? 'web_research' : previewCreateWorkflow ? 'create_project_preview' : previewStatusWorkflow ? 'get_project_preview_status' : 'get_project_integrations') } : {}),
         }), undefined, { shouldFallbackOnError: () => !request.signal?.aborted && toolExecutionState.toolCallCount === 0 });
         const response = outcome.result;
         citations = (response.sources || []).flatMap(source => {
