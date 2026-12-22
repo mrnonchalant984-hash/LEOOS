@@ -11,45 +11,69 @@ export async function GET(req: NextRequest) {
   const db = adminSupabase();
   const since = new Date(Date.now() - 30 * 864e5).toISOString();
   try {
-    const [apiLogs, keys, integrations, publications, contributors, ventures, events] = await Promise.all([
+    const [apiLogs, keys, integrations, publications, collaborations, contributions, projects, ventures, events, payments, subscriptions] = await Promise.all([
       db.from('api_request_logs').select('user_id,created_at', { count: 'exact' }).gte('created_at', since).limit(10000),
-      db.from('api_keys').select('id,last_used_at,revoked', { count: 'exact' }).eq('revoked', false),
-      db.from('user_integrations').select('id,status', { count: 'exact' }),
+      db.from('api_keys').select('id,last_used_at,revoked').eq('revoked', false),
+      db.from('user_integrations').select('id,status'),
       db.from('research_publications').select('id,artifact_url,methodology_url', { count: 'exact' }).eq('status', 'published'),
-      db.from('community_contributions').select('id,contributor_id,status,created_at', { count: 'exact' }).eq('status', 'accepted').gte('created_at', since),
+      db.from('research_collaborations').select('id,status', { count: 'exact' }).in('status', ['active', 'completed']),
+      db.from('community_contributions').select('id,contributor_id,status,created_at').eq('status', 'accepted').gte('created_at', since),
       db.from('community_projects').select('id', { count: 'exact' }).eq('status', 'published'),
-      db.from('venture_relationships').select('id,status,relationship_type', { count: 'exact' }).in('status', ['active', 'completed']),
-      db.from('business_kpi_events').select('metric,value,currency,occurred_at').gte('occurred_at', since).limit(20000),
-      db.from('payments').select('amount_kobo,currency,status,paid_at,created_at').eq('status','success').gte('paid_at', since).limit(20000),
+      db.from('venture_relationships').select('id,status,relationship_type').in('status', ['active', 'completed']),
+      db.from('business_kpi_events').select('metric,value,occurred_at').gte('occurred_at', since).limit(20000),
+      db.from('payments').select('amount_kobo,currency,status,paid_at').eq('status', 'success').gte('paid_at', since).limit(20000),
       db.from('subscriptions').select('id,status,created_at,canceled_at').limit(20000),
     ]);
-    const failed = [apiLogs, keys, integrations, publications, contributors, ventures, events].find(result => result.error);
+    const failed = [apiLogs, keys, integrations, publications, collaborations, contributions, projects, ventures, events, payments, subscriptions].find(result => result.error);
     if (failed?.error) return json({ error: 'Ecosystem metrics are unavailable until all required data migrations are applied.', code: 'METRICS_SCHEMA_UNAVAILABLE' }, 503);
+
     const activeDevelopers = new Set((apiLogs.data ?? []).map(row => row.user_id)).size;
     const activeKeys = (keys.data ?? []).filter(row => row.last_used_at && new Date(row.last_used_at) >= new Date(since)).length;
-    const connectedIntegrations = (integrations.data ?? []).filter(row => row.status === 'verified').length;
+    const verifiedIntegrations = (integrations.data ?? []).filter(row => row.status === 'verified').length;
     const revenueByCurrency: Record<string, number> = {};
     for (const payment of payments.data ?? []) {
       const currency = String(payment.currency || 'UNKNOWN').toUpperCase();
       revenueByCurrency[currency] = (revenueByCurrency[currency] ?? 0) + Number(payment.amount_kobo || 0) / 100;
     }
-    const retainedSubscriptions = (subscriptions.data ?? []).filter(row => row.status === 'active' && new Date(row.created_at) < new Date(since)).length;
-    const cancellations30d = (subscriptions.data ?? []).filter(row => row.canceled_at && new Date(row.canceled_at) >= new Date(since)).length;
-    let satisfactionTotal = 0, satisfactionCount = 0;
+    const subscriptionRows = subscriptions.data ?? [];
+    const retainedSubscriptions = subscriptionRows.filter(row => row.status === 'active' && new Date(row.created_at) < new Date(since)).length;
+    const cancellations30d = subscriptionRows.filter(row => row.canceled_at && new Date(row.canceled_at) >= new Date(since)).length;
+    let satisfactionTotal = 0;
+    let satisfactionCount = 0;
     const businessEvents: Record<string, number> = {};
     for (const event of events.data ?? []) {
       businessEvents[event.metric] = (businessEvents[event.metric] ?? 0) + 1;
-      if (event.metric === 'revenue' && event.currency) revenueByCurrency[event.currency] = (revenueByCurrency[event.currency] ?? 0) + Number(event.value || 0);
       if (event.metric === 'customer_satisfaction') { satisfactionTotal += Number(event.value || 0); satisfactionCount++; }
     }
-    const acceptedContributions = contributors.data ?? [];
-    const activeVentureRecords = ventures.data ?? [];
+    const accepted = contributions.data ?? [];
+    const ventureRows = ventures.data ?? [];
+    const publicationRows = publications.data ?? [];
+
     return json({
       period: { days: 30, since },
-      developers: { activeDevelopers30d: activeDevelopers, activeApiKeys30d: activeKeys, verifiedIntegrations: connectedIntegrations, apiRequests30d: apiLogs.count ?? apiLogs.data?.length ?? 0 },
-      research: { publishedWorks: publications.count ?? 0, collaborationsActiveOrCompleted: businessEvents.research_published ?? 0 },
-      community: { acceptedContributions30d: acceptedContributions.length, activeContributors30d: new Set(acceptedContributions.map(row => row.contributor_id)).size },
-      ventures: { supportedOrPartnered: activeVentureRecords.length, active: activeVentureRecords.filter(row => row.status === 'active').length, completed: activeVentureRecords.filter(row => row.status === 'completed').length },
+      developers: {
+        activeDevelopers30d: activeDevelopers,
+        activeApiKeys30d: activeKeys,
+        verifiedIntegrations,
+        apiRequests30d: apiLogs.count ?? apiLogs.data?.length ?? 0,
+      },
+      research: {
+        publishedWorks: publications.count ?? publicationRows.length,
+        reproducibleWorks: publicationRows.filter(row => Boolean(row.artifact_url && row.methodology_url)).length,
+        collaborationsActiveOrCompleted: collaborations.count ?? 0,
+      },
+      community: {
+        publishedProjects: projects.count ?? 0,
+        acceptedContributions30d: accepted.length,
+        activeContributors30d: new Set(accepted.map(row => row.contributor_id)).size,
+      },
+      ventures: {
+        supportedOrPartnered: ventureRows.length,
+        supportedStartups: ventureRows.filter(row => row.relationship_type === 'startup_support').length,
+        successfulPartnerships: ventureRows.filter(row => row.relationship_type === 'partnership' && row.status === 'completed').length,
+        active: ventureRows.filter(row => row.status === 'active').length,
+        completed: ventureRows.filter(row => row.status === 'completed').length,
+      },
       business: {
         revenueByCurrency30d: revenueByCurrency,
         retainedSubscriptions30d: retainedSubscriptions,
@@ -59,7 +83,7 @@ export async function GET(req: NextRequest) {
         supportResolutionEvents30d: businessEvents.support_resolution ?? 0,
       },
       eventCounts30d: businessEvents,
-      dataNote: 'Values are computed from recorded platform data. Missing event instrumentation is not treated as zero customer activity; it appears as zero recorded events.',
+      dataNote: 'Values are computed from recorded platform data. Missing event instrumentation is not treated as zero customer activity; it appears as no recorded responses.',
     });
   } catch {
     return json({ error: 'Ecosystem metrics could not be loaded.', code: 'METRICS_LOAD_FAILED' }, 503);
