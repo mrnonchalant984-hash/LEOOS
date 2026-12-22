@@ -17,7 +17,7 @@ export default function AcademyLearningPage() {
   const [questions, setQuestions] = useState<Question[]>([]);
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [result, setResult] = useState<any>(null);
-  const [busy, setBusy] = useState('');
+  const [busy, setBusy] = useState('load');
   const [error, setError] = useState('');
   async function load() {
     setBusy('load'); setError('');
@@ -30,7 +30,20 @@ export default function AcademyLearningPage() {
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Learning profile could not be loaded.'); }
     finally { setBusy(''); }
   }
-  useEffect(() => { void load(); }, []);
+  useEffect(() => {
+    let active = true;
+    fetch('/api/academy/progress', { cache: 'no-store' }).then(async response => {
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error || 'Learning profile could not be loaded.');
+      if (active) {
+        setData(body);
+        setSelected(current => current || body.courses?.[0]?.slug || '');
+      }
+    }).catch(reason => {
+      if (active) setError(reason instanceof Error ? reason.message : 'Learning profile could not be loaded.');
+    }).finally(() => { if (active) setBusy(''); });
+    return () => { active = false; };
+  }, []);
   const course = useMemo(() => data?.courses.find(item => item.slug === selected), [data, selected]);
   const completed = new Set((data?.progress ?? []).filter(item => item.course_slug === selected && item.status === 'completed').map(item => item.lesson_slug));
   const certificate = data?.certificates.find(item => item.course_slug === selected);
