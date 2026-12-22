@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { adminSupabase, getProfile } from '@/lib/auth';
+import { enforceUserRateLimit } from '@/lib/rate-limit';
 export const runtime = 'nodejs';
 const json = (data: unknown, status = 200) => NextResponse.json(data, { status, headers: { 'Cache-Control': 'private, no-store' } });
 export async function POST(req: NextRequest) {
   const context = await getProfile(req);
   if (!context) return json({ error: 'Sign in to contribute to a project.' }, 401);
+  const limited = await enforceUserRateLimit(auth.user.id, 'community-contributions', 5, 60);
+  if (limited) return limited;
   const body = await req.json().catch(() => null);
   const projectId = typeof body?.project_id === 'string' ? body.project_id : '';
   const description = typeof body?.description === 'string' ? body.description.trim() : '';

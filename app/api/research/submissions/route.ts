@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { adminSupabase, getProfile } from '@/lib/auth';
+import { enforceUserRateLimit } from '@/lib/rate-limit';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 const json = (data: unknown, status = 200) => NextResponse.json(data, { status, headers: { 'Cache-Control': 'private, no-store' } });
@@ -18,6 +19,8 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const auth = await getProfile(req);
   if (!auth) return json({ error: 'Sign in to submit research.' }, 401);
+  const limited = await enforceUserRateLimit(auth.user.id, 'research-submissions', 5, 60);
+  if (limited) return limited;
   const body = await req.json().catch(() => null);
   if (!body || typeof body !== 'object' || Array.isArray(body)) return json({ error: 'A valid research submission is required.' }, 400);
   const title = typeof body.title === 'string' ? body.title.trim() : '';
