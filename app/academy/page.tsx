@@ -13,6 +13,7 @@ export const metadata: Metadata = createPublicMetadata({
 const learningPaths = [
   {
     title: 'AI Foundations and Responsible Use',
+    slug: 'ai-foundations',
     level: 'Foundations',
     duration: 'Self-paced',
     description: 'Understand what modern AI systems can and cannot do, how to work effectively with AI assistants, and how to evaluate outputs responsibly.',
@@ -22,6 +23,7 @@ const learningPaths = [
   },
   {
     title: 'Build Software with Bram',
+    slug: 'build-with-bram',
     level: 'Practical workflow',
     duration: 'Guided learning path',
     description: 'Move from a product idea to a structured project, understand the build workflow, review generated work and verify what is ready to publish.',
@@ -31,6 +33,7 @@ const learningPaths = [
   },
   {
     title: 'Software Engineering Essentials',
+    slug: 'software-engineering',
     level: 'Engineering',
     duration: 'Self-paced',
     description: 'Develop a practical understanding of web application architecture, source control, APIs, data, authentication and maintainable software.',
@@ -40,6 +43,7 @@ const learningPaths = [
   },
   {
     title: 'Developer APIs and Integrations',
+    slug: 'developer-apis',
     level: 'Developer',
     duration: 'Hands-on',
     description: 'Learn how to integrate with Braverton using scoped credentials, API requests, webhooks and the supported developer tools.',
@@ -49,6 +53,7 @@ const learningPaths = [
   },
   {
     title: 'Deployment, Security and Operations',
+    slug: 'deployment-operations',
     level: 'Advanced practice',
     duration: 'Self-paced',
     description: 'Learn to prepare software for release, distinguish previews from production, understand deployment evidence and apply security-minded operating practices.',
@@ -100,6 +105,7 @@ export default function AcademyPage() {
               <div className="mt-6 flex flex-wrap items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-slate-500"><span>{path.level}</span><span aria-hidden="true">·</span><span>{path.duration}</span></div>
               <h3 className="mt-2 text-xl font-semibold tracking-tight">{path.title}</h3>
               <p className="mt-3 text-sm leading-7 text-slate-400">{path.description}</p>
+              <Link href={`/academy/${path.slug}`} className="mt-4 inline-flex items-center gap-2 text-xs font-bold text-cyan-100 transition hover:text-white">Open course curriculum <ArrowRight size={13}/></Link>
               <ul className="mt-5 grid gap-2 sm:grid-cols-2">{path.topics.map(topic => <li key={topic} className="flex items-start gap-2 text-xs leading-5 text-slate-300"><span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-cyan-200"/>{topic}</li>)}</ul>
               <div className="mt-6 flex flex-wrap gap-2 border-t border-white/10 pt-5">{path.resources.map(resource => <Link key={resource.href} href={resource.href} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-[11px] font-semibold text-slate-200 transition hover:border-cyan-200/30 hover:bg-cyan-200/[.06]">{resource.label}<ArrowRight size={12}/></Link>)}</div>
             </article>;
