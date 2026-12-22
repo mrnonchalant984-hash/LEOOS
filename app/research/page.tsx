@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ArrowRight, BookOpenCheck, FlaskConical, GitBranch, Microscope } from 'lucide-react';
 import { createPublicMetadata } from '@/lib/seo';
+import ResearchPublicationList from '@/components/ResearchPublicationList';
 
 export const metadata = createPublicMetadata({
   title: 'Braverton Research',
@@ -36,5 +37,6 @@ export default function ResearchPage() {
         <article className="rounded-3xl border border-white/10 bg-white/[.035] p-7"><BookOpenCheck size={22} className="text-cyan-200"/><h2 className="mt-5 text-xl font-semibold">Publication standards</h2><p className="mt-4 text-sm leading-7 text-slate-400">Published work will identify its authors, publication date, methods, sources and limitations. Reproducibility artifacts and datasets will be linked when available and safe to release. Braverton will not present unpublished concepts as completed research.</p><div className="mt-6 flex items-center gap-2 text-xs text-slate-500"><GitBranch size={14}/> Methods, artifacts and version history matter.</div></article>
       </div>
     </section>
+    <div className="mx-auto max-w-6xl px-5 pb-16 sm:px-8 lg:px-12"><ResearchPublicationList /></div>
   </main>;
 }
