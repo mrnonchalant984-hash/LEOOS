@@ -1027,7 +1027,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
       const request = {
         model: selectedModel,
         messages,
-        signal: AbortSignal.timeout(100_000),
+        signal: AbortSignal.timeout(85_000),
         temperature: mode === "deep" ? 0.3 : 0.7,
         maxOutputTokens: buildMode || workspaceWriteRequest || explicitDeploymentIntent ? 16384 : mode === "deep" ? 4096 : 2048,
         maxToolTurns: 5,
@@ -1445,14 +1445,22 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         await refundCustomAgentUsage();
       }
       reportFailure(error);
+      const providerFailureMessage = error instanceof Error ? error.message.slice(0, 500) : 'Unknown provider execution failure';
+      const providerFailureCause = error instanceof Error && error.cause instanceof Error
+        ? { type: error.cause.name, message: error.cause.message.slice(0, 300) }
+        : undefined;
       console.error(JSON.stringify({
         event: 'bram.chat.provider_failure',
         request_id: requestId,
         execution_id: executionId,
         status_code: providerStatus,
         error_type: error instanceof Error ? error.name : 'unknown',
+        error_message: providerFailureMessage,
+        error_cause: providerFailureCause,
+        selected_model: selectedModel,
         completed_tool_count: toolExecutionState.toolResults.length,
         failed_tool_count: toolExecutionState.toolResults.filter(result => !result.success).length,
+        tool_call_count: toolExecutionState.toolCallCount,
       }));
       if (error instanceof ModelProviderError) {
         if (checkpointId && ctx) await releaseCheckpoint(false).catch(() => undefined);
