@@ -1,5 +1,5 @@
 export type JsonResponseResult = {
-  data: Record<string, unknown>;
+  data: Record<string, any>;
   error?: string;
 };
 
@@ -27,7 +27,7 @@ export async function readJsonResponse(
     try {
       const parsed: unknown = JSON.parse(body);
       if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-        return { data: parsed as Record<string, unknown> };
+        return { data: parsed as Record<string, any> };
       }
     } catch {
       // A non-JSON response is handled below without exposing its HTML or body.
