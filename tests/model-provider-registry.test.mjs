@@ -90,7 +90,7 @@ test('model defaults ignore local and alternative-provider configuration', () =>
     process.env.LEO_CHAT_MODEL = 'google/gemini-3.5-flash-lite';
     assert.equal(getDefaultTextModel(), 'google/gemini-3.5-flash-lite');
     process.env.LEO_CHAT_MODEL = 'openai/gpt-4o-mini';
-    assert.equal(getDefaultTextModel(), 'google/gemini-3.5-flash-lite');
+    assert.equal(getDefaultTextModel(), 'google/gemini-3.8-flash');
   } finally {
     for (const name of names) {
       if (previous[name] === undefined) delete process.env[name];
@@ -127,11 +127,11 @@ test('valid explicit fallback is normalized and requires a configured provider',
   const configured = provider => provider === 'google';
   assert.equal(
     getSafeFallbackModel('google/gemini-3.8-flash', 'gemini-3.5-flash-lite', false, configured),
-    'google/gemini-3.5-flash-lite',
+    'google/gemini-4-hydrogen',
   );
   assert.equal(
     getSafeFallbackModel('google/gemini-3.8-flash', 'anthropic/claude-3-5-haiku-latest', false, configured),
-    'google/gemini-3.5-flash-lite',
+    'google/gemini-4-hydrogen',
   );
 });
 
