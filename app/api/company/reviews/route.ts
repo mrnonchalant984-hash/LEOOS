@@ -32,7 +32,7 @@ export async function PATCH(req: NextRequest) {
   const db = adminSupabase();
   let result;
   if (kind === 'research' && ['in_review','accepted','rejected'].includes(status)) {
-    result = await db.from('research_submissions').update({ status, reviewed_at: ['accepted','rejected'].includes(status) ? new Date().toISOString() : null, review_notes: notes }).eq('id', id).select('id,status').maybeSingle();
+    result = await db.from('research_submissions').update({ status, reviewed_at: ['accepted','rejected'].includes(status) ? new Date().toISOString() : null, reviewed_by: owner.user.id, review_notes: notes }).eq('id', id).select('id,status').maybeSingle();
   } else if (kind === 'ventures' && ['in_review','approved','declined'].includes(status)) {
     const { data: application, error: applicationError } = await db.from('venture_applications').select('id,organization_name,relationship_type,summary,website_url').eq('id', id).maybeSingle();
     if (applicationError) return json({ error: 'The venture application could not be loaded.' }, 503);
@@ -52,13 +52,13 @@ export async function PATCH(req: NextRequest) {
       const { error: pauseError } = await db.from('venture_relationships').update({ status: 'paused' }).eq('venture_application_id', id);
       if (pauseError) return json({ error: 'The related venture record could not be paused.' }, 503);
     }
-    result = await db.from('venture_applications').update({ status, reviewed_at: ['approved','declined'].includes(status) ? new Date().toISOString() : null, review_notes: notes }).eq('id', id).select('id,status').maybeSingle();
+    result = await db.from('venture_applications').update({ status, reviewed_at: ['approved','declined'].includes(status) ? new Date().toISOString() : null, reviewed_by: owner.user.id, review_notes: notes }).eq('id', id).select('id,status').maybeSingle();
   } else if (kind === 'community_projects' && ['published','archived'].includes(status)) {
     result = await db.from('community_projects').update({ status, reviewed_at: new Date().toISOString(), reviewed_by: owner.user.id, updated_at: new Date().toISOString() }).eq('id', id).eq('status', 'pending_review').select('id,status').maybeSingle();
   } else if (kind === 'community' && ['accepted','declined'].includes(status)) {
-    result = await db.from('community_contributions').update({ status }).eq('id', id).select('id,status').maybeSingle();
+    result = await db.from('community_contributions').update({ status, reviewed_at: new Date().toISOString(), reviewed_by: owner.user.id, review_notes: notes }).eq('id', id).select('id,status').maybeSingle();
   } else if (kind === 'business' && ['in_progress','resolved','closed'].includes(status)) {
-    result = await db.from('business_support_requests').update({ status, updated_at: new Date().toISOString(), resolved_at: status === 'resolved' ? new Date().toISOString() : null }).eq('id', id).select('id,status').maybeSingle();
+    result = await db.from('business_support_requests').update({ status, updated_at: new Date().toISOString(), resolved_at: status === 'resolved' ? new Date().toISOString() : null, reviewed_by: owner.user.id, review_notes: notes }).eq('id', id).select('id,status').maybeSingle();
   } else return json({ error: 'Unsupported review decision.' }, 400);
   if (result.error) return json({ error: 'The review decision could not be saved.' }, 503);
   if (!result.data) return json({ error: 'Review record not found.' }, 404);

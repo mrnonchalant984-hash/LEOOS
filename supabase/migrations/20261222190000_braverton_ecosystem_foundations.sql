@@ -517,3 +517,13 @@ grant all on public.venture_mentorship_requests, public.venture_mentorship_sessi
 alter table public.community_projects
   add column if not exists reviewed_at timestamptz,
   add column if not exists reviewed_by uuid references auth.users(id) on delete set null;
+
+
+-- Persist who reviewed sensitive submissions and moderation decisions.
+alter table public.community_contributions
+  add column if not exists reviewed_at timestamptz,
+  add column if not exists reviewed_by uuid references auth.users(id) on delete set null,
+  add column if not exists review_notes text check (review_notes is null or char_length(review_notes) <= 2000);
+alter table public.business_support_requests
+  add column if not exists reviewed_by uuid references auth.users(id) on delete set null,
+  add column if not exists review_notes text check (review_notes is null or char_length(review_notes) <= 2000);

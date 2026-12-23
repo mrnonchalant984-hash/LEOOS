@@ -75,3 +75,14 @@ test('community projects enter moderation before public publication', async () =
   assert.match(board, /Pending review/);
   assert.match(board, /submitted for moderation/);
 });
+
+test('owner review decisions persist reviewer identity, timestamps and internal notes', async () => {
+  const [migration, route] = await Promise.all([
+    read('supabase/migrations/20261222190000_braverton_ecosystem_foundations.sql'),
+    read('app/api/company/reviews/route.ts'),
+  ]);
+  assert.match(migration, /alter table public\.community_contributions[\s\S]*reviewed_by/);
+  assert.match(migration, /alter table public\.business_support_requests[\s\S]*reviewed_by/);
+  assert.match(route, /reviewed_by: owner\.user\.id/);
+  assert.match(route, /review_notes: notes/);
+});
