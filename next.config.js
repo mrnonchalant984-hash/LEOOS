@@ -50,12 +50,13 @@ const nextConfig = {
   // TypeScript is checked as a required, separate CI step. Avoid repeating it
   // inside constrained platform builds.
   typescript: { ignoreBuildErrors: true },
-  // Next 16 defaults production builds to Turbopack. The Vercel build container
-  // was OOM-killed during its optimized compile, so use the lower-memory
-  // Webpack path with Next's memory optimizations and isolated build worker.
+  // Vercel's 8 GB build container OOM-killed the optimized compile. Keep the
+  // Webpack memory optimizations, but cap build parallelism to avoid concurrent
+  // compiler workers exhausting the container's remaining RAM.
   experimental: {
     webpackMemoryOptimizations: true,
     webpackBuildWorker: true,
+    cpus: 1,
   },
   productionBrowserSourceMaps: false,
   async headers() {
