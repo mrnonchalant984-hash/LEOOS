@@ -236,3 +236,93 @@ alter table public.venture_relationships
   add column if not exists venture_application_id uuid references public.venture_applications(id) on delete set null;
 create unique index if not exists venture_relationships_application_unique_idx
   on public.venture_relationships(venture_application_id);
+
+
+-- Community events and capacity-safe RSVP registration.
+create table if not exists public.community_events (
+  id uuid primary key default gen_random_uuid(),
+  title text not null check (char_length(title) between 5 and 160),
+  description text not null check (char_length(description) between 20 and 3000),
+  starts_at timestamptz not null,
+  ends_at timestamptz not null,
+  location text,
+  virtual_url text,
+  capacity integer check (capacity is null or capacity between 1 and 10000),
+  status text not null default 'draft' check (status in ('draft','published','cancelled')),
+  created_by uuid not null references auth.users(id) on delete restrict,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  check (ends_at > starts_at),
+  check (location is not null or virtual_url is not null)
+);
+create index if not exists community_events_public_schedule_idx
+  on public.community_events(status, starts_at) where status = 'published';
+
+create table if not exists public.community_event_rsvps (
+  id uuid primary key default gen_random_uuid(),
+  event_id uuid not null references public.community_events(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  status text not null default 'registered' check (status in ('registered','cancelled')),
+  registered_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (event_id, user_id)
+);
+create index if not exists community_event_rsvps_event_status_idx
+  on public.community_event_rsvps(event_id, status);
+create index if not exists community_event_rsvps_user_date_idx
+  on public.community_event_rsvps(user_id, registered_at desc);
+
+alter table public.community_events enable row level security;
+alter table public.community_event_rsvps enable row level security;
+drop policy if exists "Public can read published community events" on public.community_events;
+create policy "Public can read published community events" on public.community_events
+  for select to anon, authenticated using (status = 'published');
+drop policy if exists "Members read own event registrations" on public.community_event_rsvps;
+create policy "Members read own event registrations" on public.community_event_rsvps
+  for select to authenticated using (auth.uid() = user_id);
+revoke all on public.community_events, public.community_event_rsvps from anon, authenticated;
+grant select on public.community_events to anon, authenticated;
+grant select on public.community_event_rsvps to authenticated;
+grant all on public.community_events, public.community_event_rsvps to service_role;
+
+create or replace function public.register_community_event(p_event_id uuid, p_user_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_event public.community_events%rowtype;
+  v_existing public.community_event_rsvps%rowtype;
+  v_count integer;
+  v_rsvp_id uuid;
+begin
+  select * into v_event from public.community_events where id = p_event_id for update;
+  if not found or v_event.status <> 'published' then
+    return jsonb_build_object('ok', false, 'reason', 'unavailable');
+  end if;
+  if v_event.starts_at <= now() then
+    return jsonb_build_object('ok', false, 'reason', 'started');
+  end if;
+  select * into v_existing from public.community_event_rsvps
+    where event_id = p_event_id and user_id = p_user_id;
+  if found and v_existing.status = 'registered' then
+    return jsonb_build_object('ok', true, 'already_registered', true, 'rsvp_id', v_existing.id);
+  end if;
+  select count(*) into v_count from public.community_event_rsvps
+    where event_id = p_event_id and status = 'registered';
+  if v_event.capacity is not null and v_count >= v_event.capacity then
+    return jsonb_build_object('ok', false, 'reason', 'full');
+  end if;
+  if found then
+    update public.community_event_rsvps set status = 'registered', registered_at = now(), updated_at = now()
+      where id = v_existing.id returning id into v_rsvp_id;
+  else
+    insert into public.community_event_rsvps(event_id, user_id) values (p_event_id, p_user_id)
+      returning id into v_rsvp_id;
+  end if;
+  return jsonb_build_object('ok', true, 'already_registered', false, 'rsvp_id', v_rsvp_id);
+end;
+$$;
+revoke all on function public.register_community_event(uuid, uuid) from public, anon, authenticated;
+grant execute on function public.register_community_event(uuid, uuid) to service_role;
