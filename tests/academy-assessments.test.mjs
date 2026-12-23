@@ -30,3 +30,14 @@ test('Academy assessment grading calculates score and pass state from submitted 
   assert.equal(failed?.score, 0);
   assert.equal(failed?.passed, false);
 });
+
+test('Academy learning actions and public certificate verification are rate limited', async () => {
+  const [progress, certificate] = await Promise.all([
+    readFile(new URL('../app/api/academy/progress/route.ts', import.meta.url), 'utf8'),
+    readFile(new URL('../app/api/academy/certificates/[certificateId]/route.ts', import.meta.url), 'utf8'),
+  ]);
+  assert.match(progress, /academy-learning-actions/);
+  assert.match(progress, /academy-final-assessment/);
+  assert.match(certificate, /enforceIpRateLimit/);
+  assert.match(certificate, /academy-certificate-verification/);
+});

@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { adminSupabase } from '@/lib/auth';
+import { enforceIpRateLimit } from '@/lib/rate-limit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ certificateId: string }> }) {
+  const limited = await enforceIpRateLimit(_req, 'academy-certificate-verification', 60, 60);
+  if (limited) return limited;
   const { certificateId } = await params;
   if (!/^BRV-[A-F0-9]{16}$/i.test(certificateId)) return NextResponse.json({ error: 'Certificate not found.' }, { status: 404 });
   try {

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getProfile, adminSupabase } from '@/lib/auth';
+import { enforceUserRateLimit } from '@/lib/rate-limit';
 import { academyCourses } from '@/lib/academy-courses';
 import { getAcademyAssessment, gradeAcademyAssessment } from '@/lib/academy-assessments';
 
@@ -43,6 +44,12 @@ export async function POST(req: NextRequest) {
   const courseSlug = typeof body.course_slug === 'string' ? body.course_slug : '';
   const course = courseBySlug(courseSlug);
   if (!course) return json({ error: 'Unknown Academy course.' }, 404);
+  const limited = await enforceUserRateLimit(context.user.id, 'academy-learning-actions', 60, 60);
+  if (limited) return limited;
+  if (body.action === 'assessment_submit') {
+    const assessmentLimit = await enforceUserRateLimit(context.user.id, 'academy-final-assessment', 5, 3600);
+    if (assessmentLimit) return assessmentLimit;
+  }
   const db = adminSupabase();
   const enrollment = await db.from('academy_enrollments').upsert({ user_id: context.user.id, course_slug: courseSlug, last_activity_at: new Date().toISOString() }, { onConflict: 'user_id,course_slug' });
   if (enrollment.error) return json({ error: 'Could not save your course enrolment.', code: 'ACADEMY_SAVE_FAILED' }, 503);
