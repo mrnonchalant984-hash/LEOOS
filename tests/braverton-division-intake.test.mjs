@@ -101,3 +101,14 @@ test('public company divisions are discoverable through the sitemap', async () =
     assert.ok(sitemap.includes("path: '" + path + "'"), 'missing sitemap entry for ' + path);
   }
 });
+
+test('submitters can read review feedback on their own division records', async () => {
+  const [research, ventures, business, form] = await Promise.all([
+    read('app/api/research/submissions/route.ts'),
+    read('app/api/ventures/applications/route.ts'),
+    read('app/api/business/requests/route.ts'),
+    read('components/DivisionIntakeForm.tsx'),
+  ]);
+  for (const route of [research, ventures, business]) assert.match(route, /review_notes/);
+  assert.match(form, /Review feedback/);
+});

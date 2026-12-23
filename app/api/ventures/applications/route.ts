@@ -12,7 +12,7 @@ function safeUrl(value: unknown) {
 export async function GET(req: NextRequest) {
   const auth = await getProfile(req);
   if (!auth) return json({ error: 'Sign in to view venture applications.' }, 401);
-  const { data, error } = await adminSupabase().from('venture_applications').select('id,organization_name,relationship_type,stage,status,submitted_at,reviewed_at').eq('applicant_id', auth.user.id).order('submitted_at', { ascending: false }).limit(50);
+  const { data, error } = await adminSupabase().from('venture_applications').select('id,organization_name,relationship_type,stage,status,submitted_at,reviewed_at,review_notes').eq('applicant_id', auth.user.id).order('submitted_at', { ascending: false }).limit(50);
   if (error) return json({ error: 'Venture applications are unavailable until the ecosystem migration is applied.' }, 503);
   return json({ applications: data ?? [] });
 }

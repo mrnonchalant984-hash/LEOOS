@@ -12,7 +12,7 @@ function safeUrl(value: unknown) {
 export async function GET(req: NextRequest) {
   const auth = await getProfile(req);
   if (!auth) return json({ error: 'Sign in to view research submissions.' }, 401);
-  const { data, error } = await adminSupabase().from('research_submissions').select('id,title,research_area,status,submitted_at,reviewed_at').eq('user_id', auth.user.id).order('submitted_at', { ascending: false }).limit(50);
+  const { data, error } = await adminSupabase().from('research_submissions').select('id,title,research_area,status,submitted_at,reviewed_at,review_notes').eq('user_id', auth.user.id).order('submitted_at', { ascending: false }).limit(50);
   if (error) return json({ error: 'Research submissions are unavailable until the ecosystem migration is applied.' }, 503);
   return json({ submissions: data ?? [] });
 }

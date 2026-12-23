@@ -8,7 +8,7 @@ const categories = ['product_support','billing','enterprise','sales','partnershi
 export async function GET(req: NextRequest) {
   const auth = await getProfile(req);
   if (!auth) return json({ error: 'Sign in to view business support requests.' }, 401);
-  const { data, error } = await adminSupabase().from('business_support_requests').select('id,category,subject,status,created_at,updated_at,resolved_at').eq('user_id', auth.user.id).order('created_at', { ascending: false }).limit(50);
+  const { data, error } = await adminSupabase().from('business_support_requests').select('id,category,subject,status,created_at,updated_at,resolved_at,review_notes').eq('user_id', auth.user.id).order('created_at', { ascending: false }).limit(50);
   if (error) return json({ error: 'Business requests are unavailable until the ecosystem migration is applied.' }, 503);
   return json({ requests: data ?? [] });
 }
