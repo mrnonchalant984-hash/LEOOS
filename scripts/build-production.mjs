@@ -8,10 +8,10 @@ const skipBuildTypecheck =
   || process.env.VERCEL === '1'
   || process.env.WORKERS_CI === '1';
 
-// Vercel's standard 8 GB build machine was exhausting V8's ~3.4 GB default
-// heap during Next's production compilation. Reserve headroom for webpack workers
-// and native processes while allowing the compiler a larger bounded heap.
-const requestedHeapMb = process.env.VERCEL === '1' ? 5120 : 4096;
+// Keep the Vercel Node heap below the container's total memory budget. The
+// previous 5 GB heap left too little headroom for Next.js/Webpack worker and
+// native processes, causing the 8 GB build container to OOM-kill the worker.
+const requestedHeapMb = 4096;
 const heapFlag = `--max-old-space-size=${requestedHeapMb}`;
 const existingNodeOptions = process.env.NODE_OPTIONS?.trim() ?? '';
 const nodeOptions = existingNodeOptions.includes('--max-old-space-size')
