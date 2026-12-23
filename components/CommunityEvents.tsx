@@ -16,7 +16,7 @@ export default function CommunityEvents() {
     fetch('/api/community/events', { cache: 'no-store' }).then(async response => {
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || 'Events are unavailable.');
-      if (active) setEvents(body.events || []);
+      if (active) { setEvents(body.events || []); setRegistered(body.registered_event_ids || []); }
     }).catch(error => { if (active) setMessage(error instanceof Error ? error.message : 'Events are unavailable.'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };

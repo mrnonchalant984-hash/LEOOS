@@ -13,7 +13,7 @@ function validPublicUrl(value: unknown): string | null | false {
   catch { return false; }
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
     const db = adminSupabase();
     const { data, error } = await db.from('community_events')
@@ -24,7 +24,10 @@ export async function GET() {
     const events = data ?? [];
     const counts = await Promise.all(events.map(event => db.from('community_event_rsvps')
       .select('id', { count: 'exact', head: true }).eq('event_id', event.id).eq('status', 'registered')));
-    return json({ events: events.map((event, index) => ({ ...event, registered_count: counts[index].count ?? 0 })) });
+    const auth = await getProfile(req);
+    const registrations = auth ? await db.from('community_event_rsvps').select('event_id').eq('user_id', auth.user.id).eq('status', 'registered') : { data: [] };
+    if ('error' in registrations && registrations.error) throw registrations.error;
+    return json({ events: events.map((event, index) => ({ ...event, registered_count: counts[index].count ?? 0 })), registered_event_ids: (registrations.data ?? []).map(row => row.event_id) });
   } catch {
     return json({ error: 'Community events are unavailable until the ecosystem database update is applied.', code: 'COMMUNITY_EVENTS_UNAVAILABLE' }, 503);
   }

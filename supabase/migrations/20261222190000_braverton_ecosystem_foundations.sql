@@ -296,6 +296,7 @@ declare
   v_existing public.community_event_rsvps%rowtype;
   v_count integer;
   v_rsvp_id uuid;
+  v_has_existing boolean := false;
 begin
   select * into v_event from public.community_events where id = p_event_id for update;
   if not found or v_event.status <> 'published' then
@@ -306,7 +307,8 @@ begin
   end if;
   select * into v_existing from public.community_event_rsvps
     where event_id = p_event_id and user_id = p_user_id;
-  if found and v_existing.status = 'registered' then
+  v_has_existing := found;
+  if v_has_existing and v_existing.status = 'registered' then
     return jsonb_build_object('ok', true, 'already_registered', true, 'rsvp_id', v_existing.id);
   end if;
   select count(*) into v_count from public.community_event_rsvps
@@ -314,7 +316,7 @@ begin
   if v_event.capacity is not null and v_count >= v_event.capacity then
     return jsonb_build_object('ok', false, 'reason', 'full');
   end if;
-  if found then
+  if v_has_existing then
     update public.community_event_rsvps set status = 'registered', registered_at = now(), updated_at = now()
       where id = v_existing.id returning id into v_rsvp_id;
   else

@@ -10,7 +10,7 @@ export default function CompanyEventsPage() {
   async function publish(event: React.FormEvent) {
     event.preventDefault(); setBusy(true); setMessage('');
     try {
-      const response = await fetch('/api/community/events', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(values) });
+      const response = await fetch('/api/community/events', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...values, starts_at: new Date(values.starts_at).toISOString(), ends_at: new Date(values.ends_at).toISOString() }) });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || 'Event could not be published.');
       setMessage(`Published “${body.event.title}”. It is now visible on the Community page.`);
