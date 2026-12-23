@@ -20,7 +20,7 @@ const websiteBuilder = await readFile(new URL('../lib/agents/website-builder.ts'
 test('Leo chat sends its server-generated system prompt and bounded conversation history to the selected provider', () => {
   assert.match(route, /getLeoSystemPrompt\(/);
   assert.match(route, /history\.slice\(-20\)/);
-  assert.match(route, /generateText\(\{ \.\.\.request, model, webSearch: webSearchRequested \}\)/);
+  assert.match(route, /return generateText\\(\\{ \\.\\.\\.providerRequest, model, webSearch: webSearchRequested \\}\\)/);
   assert.match(route, /requestedWebSearch === true \|\| shouldUseWebSearch\(message\)/);
 });
 
