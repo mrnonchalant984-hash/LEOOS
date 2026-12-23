@@ -18,7 +18,7 @@ export default function ResearchReviewPage() {
     return () => { active = false; };
   }, []);
   function update(id: string, key: 'score' | 'recommendation' | 'strengths' | 'concerns' | 'review', value: string) {
-    setDrafts(current => ({ ...current, [id]: { score: '3', recommendation: 'revise', strengths: '', concerns: '', review: '', ...current[id], [key]: value } }));
+    setDrafts(current => { const previous = current[id] || { score: '3', recommendation: 'revise', strengths: '', concerns: '', review: '' }; return { ...current, [id]: { ...previous, [key]: value } }; });
   }
   async function submit(assignment: Assignment) {
     const draft = drafts[assignment.id];
