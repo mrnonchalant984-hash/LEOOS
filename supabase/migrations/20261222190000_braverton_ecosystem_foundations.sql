@@ -464,3 +464,52 @@ end;
 $$;
 revoke all on function public.submit_research_peer_review(uuid, uuid, smallint, text, text, text, text) from public, anon, authenticated;
 grant execute on function public.submit_research_peer_review(uuid, uuid, smallint, text, text, text, text) to service_role;
+
+
+-- Founder mentorship requests and scheduled venture support sessions.
+create table if not exists public.venture_mentorship_requests (
+  id uuid primary key default gen_random_uuid(),
+  founder_id uuid not null references auth.users(id) on delete cascade,
+  venture_application_id uuid references public.venture_applications(id) on delete set null,
+  topic text not null check (char_length(topic) between 5 and 160),
+  context text not null check (char_length(context) between 30 and 3000),
+  desired_outcome text not null check (char_length(desired_outcome) between 20 and 1000),
+  status text not null default 'requested' check (status in ('requested','approved','declined','completed')),
+  mentor_id uuid references auth.users(id) on delete set null,
+  reviewed_by uuid references auth.users(id) on delete set null,
+  review_notes text check (review_notes is null or char_length(review_notes) <= 2000),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists venture_mentorship_founder_idx on public.venture_mentorship_requests(founder_id, created_at desc);
+create index if not exists venture_mentorship_mentor_idx on public.venture_mentorship_requests(mentor_id, status);
+
+create table if not exists public.venture_mentorship_sessions (
+  id uuid primary key default gen_random_uuid(),
+  request_id uuid not null references public.venture_mentorship_requests(id) on delete cascade,
+  scheduled_at timestamptz not null,
+  duration_minutes smallint not null check (duration_minutes between 15 and 240),
+  meeting_url text not null,
+  agenda text not null check (char_length(agenda) between 10 and 1000),
+  mentor_notes text,
+  status text not null default 'scheduled' check (status in ('scheduled','completed','cancelled')),
+  created_by uuid not null references auth.users(id) on delete restrict,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists venture_mentorship_sessions_request_idx on public.venture_mentorship_sessions(request_id, scheduled_at);
+
+alter table public.venture_mentorship_requests enable row level security;
+alter table public.venture_mentorship_sessions enable row level security;
+drop policy if exists "Founders and assigned mentors read mentorship requests" on public.venture_mentorship_requests;
+create policy "Founders and assigned mentors read mentorship requests" on public.venture_mentorship_requests
+  for select to authenticated using (auth.uid() = founder_id or auth.uid() = mentor_id);
+drop policy if exists "Founders and assigned mentors read sessions" on public.venture_mentorship_sessions;
+create policy "Founders and assigned mentors read sessions" on public.venture_mentorship_sessions
+  for select to authenticated using (exists (
+    select 1 from public.venture_mentorship_requests r
+    where r.id = request_id and (r.founder_id = auth.uid() or r.mentor_id = auth.uid())
+  ));
+revoke all on public.venture_mentorship_requests, public.venture_mentorship_sessions from anon, authenticated;
+grant select on public.venture_mentorship_requests, public.venture_mentorship_sessions to authenticated;
+grant all on public.venture_mentorship_requests, public.venture_mentorship_sessions to service_role;
