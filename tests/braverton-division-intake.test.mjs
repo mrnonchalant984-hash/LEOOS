@@ -60,3 +60,18 @@ test('company metrics use major-unit payment amounts and exclude expired keys fr
   assert.ok(route.includes("Number(payment.amount_minor || 0) / 100"));
   assert.match(route, /amount_kobo/);
 });
+
+test('community projects enter moderation before public publication', async () => {
+  const [migration, route, reviews, board] = await Promise.all([
+    read('supabase/migrations/20261222190000_braverton_ecosystem_foundations.sql'),
+    read('app/api/community/projects/route.ts'),
+    read('app/api/company/reviews/route.ts'),
+    read('components/CommunityProjectBoard.tsx'),
+  ]);
+  assert.match(migration, /'draft','pending_review','published','archived'/);
+  assert.match(route, /status: 'pending_review'/);
+  assert.match(route, /pending_review/);
+  assert.match(reviews, /kind === 'community_projects'/);
+  assert.match(board, /Pending review/);
+  assert.match(board, /submitted for moderation/);
+});

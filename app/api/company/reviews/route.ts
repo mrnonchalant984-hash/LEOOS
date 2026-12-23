@@ -8,15 +8,16 @@ export async function GET(req: NextRequest) {
   const owner = await requireOwner(req);
   if (!owner) return json({ error: 'Owner access and trusted-device verification are required.' }, 403);
   const db = adminSupabase();
-  const [research, ventures, community, business] = await Promise.all([
+  const [research, ventures, community, communityProjects, business] = await Promise.all([
     db.from('research_submissions').select('id,title,abstract,research_area,artifact_url,methodology_url,status,submitted_at').in('status', ['submitted','in_review']).order('submitted_at', { ascending: false }).limit(100),
     db.from('venture_applications').select('id,organization_name,relationship_type,stage,summary,website_url,status,submitted_at').in('status', ['submitted','in_review']).order('submitted_at', { ascending: false }).limit(100),
     db.from('community_contributions').select('id,project_id,contributor_id,contribution_type,description,evidence_url,status,created_at').eq('status', 'submitted').order('created_at', { ascending: false }).limit(100),
+    db.from('community_projects').select('id,owner_id,title,summary,project_url,repository_url,status,created_at').eq('status', 'pending_review').order('created_at', { ascending: false }).limit(100),
     db.from('business_support_requests').select('id,user_id,category,subject,message,status,created_at').in('status', ['open','in_progress']).order('created_at', { ascending: false }).limit(100),
   ]);
-  const failure = [research, ventures, community, business].find(result => result.error);
+  const failure = [research, ventures, community, communityProjects, business].find(result => result.error);
   if (failure?.error) return json({ error: 'Review queues are unavailable until the ecosystem migration is applied.', code: 'REVIEW_SCHEMA_UNAVAILABLE' }, 503);
-  return json({ research: research.data ?? [], ventures: ventures.data ?? [], community: community.data ?? [], business: business.data ?? [] });
+  return json({ research: research.data ?? [], ventures: ventures.data ?? [], community: community.data ?? [], community_projects: communityProjects.data ?? [], business: business.data ?? [] });
 }
 
 export async function PATCH(req: NextRequest) {
@@ -52,6 +53,8 @@ export async function PATCH(req: NextRequest) {
       if (pauseError) return json({ error: 'The related venture record could not be paused.' }, 503);
     }
     result = await db.from('venture_applications').update({ status, reviewed_at: ['approved','declined'].includes(status) ? new Date().toISOString() : null, review_notes: notes }).eq('id', id).select('id,status').maybeSingle();
+  } else if (kind === 'community_projects' && ['published','archived'].includes(status)) {
+    result = await db.from('community_projects').update({ status, reviewed_at: new Date().toISOString(), reviewed_by: owner.user.id, updated_at: new Date().toISOString() }).eq('id', id).eq('status', 'pending_review').select('id,status').maybeSingle();
   } else if (kind === 'community' && ['accepted','declined'].includes(status)) {
     result = await db.from('community_contributions').update({ status }).eq('id', id).select('id,status').maybeSingle();
   } else if (kind === 'business' && ['in_progress','resolved','closed'].includes(status)) {

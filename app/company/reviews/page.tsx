@@ -5,8 +5,8 @@ import Link from 'next/link';
 import { ArrowLeft, RefreshCw } from 'lucide-react';
 
 type RecordItem = { id: string; status: string; title?: string; subject?: string; organization_name?: string; abstract?: string; summary?: string; message?: string; description?: string; research_area?: string; category?: string; relationship_type?: string; contribution_type?: string };
-type Queue = { research: RecordItem[]; ventures: RecordItem[]; community: RecordItem[]; business: RecordItem[] };
-const labels = { research: 'Research submissions', ventures: 'Venture applications', community: 'Community contributions', business: 'Business requests' } as const;
+type Queue = { research: RecordItem[]; ventures: RecordItem[]; community: RecordItem[]; community_projects: RecordItem[]; business: RecordItem[] };
+const labels = { research: 'Research submissions', ventures: 'Venture applications', community: 'Community contributions', community_projects: 'Community project moderation', business: 'Business requests' } as const;
 
 export default function CompanyReviewsPage() {
   const [queue, setQueue] = useState<Queue | null>(null);
@@ -47,6 +47,7 @@ export default function CompanyReviewsPage() {
     if (kind === 'research') return [['in_review','Move to review'],['accepted','Accept'],['rejected','Reject']];
     if (kind === 'ventures') return [['in_review','Move to review'],['approved','Approve'],['declined','Decline']];
     if (kind === 'community') return [['accepted','Accept contribution'],['declined','Decline']];
+    if (kind === 'community_projects') return [['published','Approve and publish'],['archived','Archive project']];
     return [['in_progress','In progress'],['resolved','Resolve'],['closed','Close']];
   }
   return <main className="min-h-screen bg-[var(--bg)] px-5 py-12 text-white sm:px-8 lg:px-12"><div className="mx-auto max-w-7xl">
