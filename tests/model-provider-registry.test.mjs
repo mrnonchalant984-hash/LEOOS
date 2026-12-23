@@ -7,7 +7,15 @@ import {
   resolveModel,
 } from '../lib/ai/model-catalog.ts';
 import { getExternalModelBuilderAvailability } from '../lib/builders/providers.ts';
-import { generateText, generateTextWithTools } from '../lib/ai/provider-registry.ts';
+import { generateText, generateTextWithTools, isGoogleProviderFallbackEligible } from '../lib/ai/provider-registry.ts';
+
+test('Gemini HTTP 400 request rejections can fall through to another approved model', () => {
+  assert.equal(isGoogleProviderFallbackEligible('google', 400), true);
+  assert.equal(isGoogleProviderFallbackEligible('google', 401), false);
+  assert.equal(isGoogleProviderFallbackEligible('google', 403), false);
+  assert.equal(isGoogleProviderFallbackEligible('google', 429), false);
+  assert.equal(isGoogleProviderFallbackEligible('groq', 400), false);
+});
 
 test('provider registry accepts approved Gemini and Groq fallback models and rejects unknown providers', () => {
   assert.deepEqual(resolveModel('google/gemini-3.8-flash'), { provider: 'google', model: 'gemini-3.8-flash' });
