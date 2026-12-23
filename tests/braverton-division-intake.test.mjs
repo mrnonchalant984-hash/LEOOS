@@ -94,3 +94,10 @@ test('Braverton has a public AI and technology division page in navigation', asy
   assert.match(page, /href="\/developers"/);
   assert.match(header, /\['AI & technology', '\/ai'\]/);
 });
+
+test('public company divisions are discoverable through the sitemap', async () => {
+  const sitemap = await read('app/sitemap.ts');
+  for (const path of ['/ai','/academy','/developers','/research','/community','/ventures','/business']) {
+    assert.ok(sitemap.includes("path: '" + path + "'"), 'missing sitemap entry for ' + path);
+  }
+});
