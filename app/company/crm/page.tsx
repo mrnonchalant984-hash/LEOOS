@@ -16,7 +16,7 @@ export default function CompanyCrmPage() {
     setLeads(body.leads || []);
     setDrafts(Object.fromEntries((body.leads || []).map((lead:Lead)=>[lead.id,{stage:lead.stage,value:String(lead.estimated_value ?? ''),currency:lead.currency,probability:String(lead.probability),closeDate:lead.expected_close_date || '',notes:lead.notes || ''}])));
   }
-  useEffect(()=>{let active=true;load().catch(error=>{if(active)setMessage(error instanceof Error?error.message:'CRM pipeline could not be loaded.');});return()=>{active=false;};},[]);
+  useEffect(()=>{let active=true;fetch('/api/company/crm',{cache:'no-store'}).then(async response=>{const body=await response.json();if(!response.ok)throw new Error(body.error||'CRM pipeline could not be loaded.');if(active){const rows=body.leads||[];setLeads(rows);setDrafts(Object.fromEntries(rows.map((lead:Lead)=>[lead.id,{stage:lead.stage,value:String(lead.estimated_value??''),currency:lead.currency,probability:String(lead.probability),closeDate:lead.expected_close_date||'',notes:lead.notes||''}])));}}).catch(error=>{if(active)setMessage(error instanceof Error?error.message:'CRM pipeline could not be loaded.');});return()=>{active=false;};},[]);
   const visible=useMemo(()=>leads.filter(lead=>filter==='all'||(filter==='open'&&!['won','lost'].includes(lead.stage))||(filter===lead.stage)),[leads,filter]);
   function update(id:string,key:keyof typeof drafts[string],value:string) { setDrafts(current=>({...current,[id]:{...current[id],[key]:value}})); }
   async function save(lead:Lead) {

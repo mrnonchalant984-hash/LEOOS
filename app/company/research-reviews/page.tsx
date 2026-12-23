@@ -18,7 +18,7 @@ export default function CompanyResearchReviewsPage() {
     if (!response.ok) throw new Error(body.error || 'Research review queue could not be loaded.');
     setSubmissions(body.submissions || []); setAssignments(body.assignments || []); setReviews(body.reviews || []);
   }
-  useEffect(() => { let active=true; load().catch(error => { if(active) setMessage(error instanceof Error ? error.message : 'Research review queue could not be loaded.'); }); return () => { active=false; }; },[]);
+  useEffect(() => { let active=true; fetch('/api/company/research-reviews',{cache:'no-store'}).then(async response => { const body=await response.json(); if(!response.ok) throw new Error(body.error || 'Research review queue could not be loaded.'); if(active){setSubmissions(body.submissions||[]);setAssignments(body.assignments||[]);setReviews(body.reviews||[]);} }).catch(error => { if(active) setMessage(error instanceof Error ? error.message : 'Research review queue could not be loaded.'); }); return () => { active=false; }; },[]);
   async function assign(submissionId:string) {
     setBusy(submissionId); setMessage('');
     try {
