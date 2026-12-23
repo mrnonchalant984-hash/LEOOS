@@ -24,3 +24,13 @@ test('founder and company mentorship workspaces are linked from division pages',
  assert.match(owner,/Assign mentor/);assert.match(owner,/Schedule session/);
  assert.match(venture,/ventures\/mentorship/);assert.match(operations,/company\/mentorship/);
 });
+
+test('founders can cancel sessions while only assigned mentors can complete them',async()=>{
+ const route=await read('app/api/ventures/mentorship/sessions/route.ts');
+ const page=await read('app/ventures/mentorship/page.tsx');
+ assert.match(route,/request\.founder_id !== auth\.user\.id && request\.mentor_id !== auth\.user\.id/);
+ assert.match(route,/status === 'completed' && !isMentor/);
+ assert.match(route,/mentor_notes/);
+ assert.match(page,/Complete session/);
+ assert.match(page,/Cancel session/);
+});

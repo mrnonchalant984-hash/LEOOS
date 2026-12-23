@@ -19,7 +19,9 @@ export async function GET(req: NextRequest) {
     ? await db.from('venture_mentorship_sessions').select('id,request_id,scheduled_at,duration_minutes,meeting_url,agenda,mentor_notes,status').in('request_id', ids).order('scheduled_at', { ascending: true })
     : { data: [], error: null };
   if (error) return json({ error: 'Mentorship sessions could not be loaded.' }, 503);
-  return json({ founder_requests: founder.data ?? [], mentor_requests: mentor.data ?? [], sessions: sessions ?? [] });
+  const founderIds = new Set((founder.data ?? []).map(item => item.id));
+  const mentorIds = new Set((mentor.data ?? []).map(item => item.id));
+  return json({ founder_requests: founder.data ?? [], mentor_requests: mentor.data ?? [], sessions: (sessions ?? []).map(item => ({ ...item, can_cancel: founderIds.has(item.request_id) || mentorIds.has(item.request_id), can_manage: mentorIds.has(item.request_id) })) });
 }
 
 export async function POST(req: NextRequest) {
