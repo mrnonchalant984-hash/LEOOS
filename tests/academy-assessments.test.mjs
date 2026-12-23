@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { getAcademyAssessment, gradeAcademyAssessment } from '../lib/academy-assessments.ts';
 
 test('every Academy course has a server-graded assessment with stable question IDs', () => {
