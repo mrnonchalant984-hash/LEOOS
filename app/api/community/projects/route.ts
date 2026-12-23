@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
   if (title.length < 3 || title.length > 120 || summary.length < 20 || summary.length > 2000) return json({ error: 'Provide a project title and a summary within the documented limits.' }, 400);
   if (projectUrl === false || repositoryUrl === false) return json({ error: 'Project links must be valid public HTTP or HTTPS URLs.' }, 400);
   try {
-    const { data, error } = await adminSupabase().from('community_projects').insert({ owner_id: context.user.id, title, summary, project_url: projectUrl, repository_url: repositoryUrl, status: 'pending_review' }).select('id,title,summary,project_url,repository_url,created_at').single();
+    const { data, error } = await adminSupabase().from('community_projects').insert({ owner_id: context.user.id, title, summary, project_url: projectUrl, repository_url: repositoryUrl, status: 'pending_review' }).select('id,title,summary,project_url,repository_url,status,created_at').single();
     if (error) throw error;
     return json({ ok: true, project: data, message: 'Project submitted for moderation.' }, 201);
   } catch { return json({ error: 'Your project could not be published.', code: 'COMMUNITY_PUBLISH_FAILED' }, 503); }
