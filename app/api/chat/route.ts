@@ -1,6 +1,6 @@
 import { recordAiUsageFinancials } from '@/lib/ai/usage-financials';
 import { captureConversationMemories } from '@/lib/bram/memory-intelligence';
-import { buildBramConversationContext, getBramProviderErrorMessage, MAX_BRAM_MESSAGE_CHARS } from '@/lib/bram/context-manager';
+import { buildBramConversationContext, compactBramMessagesForFallback, getBramProviderErrorMessage, MAX_BRAM_MESSAGE_CHARS } from '@/lib/bram/context-manager';
 import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from "next/server";
 import { getLeoSystemPrompt, LEO_PLAN_TERMINOLOGY } from "@/lib/leo-system-prompt";
@@ -1167,8 +1167,12 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         const countedFailedProjectJobs = new Set<string>();
         const projectOperationByJob = new Map<string, string>();
         const failedToolCallAttempts = new Map<string, number>();
-        const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels, model => generateTextWithTools({
-          ...request,
+        const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels, model => {
+          const providerRequest = resolveModel(model).provider === 'groq'
+            ? { ...request, messages: compactBramMessagesForFallback(request.messages) }
+            : request;
+          return generateTextWithTools({
+          ...providerRequest,
           executionState: toolExecutionState,
           model,
           tools: selectedTools,
@@ -1366,7 +1370,8 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           },
           maxToolCalls: selectedTool ? 1 : buildMode ? 10 : 8,
           ...((selectedTool?.name || explicitDeploymentIntent && (project_id || activeProjectId) || buildMode || webResearchWorkflow || previewCreateWorkflow || previewStatusWorkflow || integrationStatusWorkflow) ? { requiredToolName: selectedTool?.name || (explicitDeploymentIntent && (project_id || activeProjectId) ? 'deploy_project' : buildMode && requestedProjectType === 'game' && !project_id ? 'create_project' : buildMode ? 'save_project_files' : browserWorkflow ? 'bram_computer_use' : webResearchWorkflow ? 'web_research' : previewCreateWorkflow ? 'create_project_preview' : previewStatusWorkflow ? 'get_project_preview_status' : 'get_project_integrations') } : {}),
-        }), undefined, { shouldFallbackOnError: () => !request.signal?.aborted && toolExecutionState.toolCallCount === 0 });
+        });
+        }, undefined, { shouldFallbackOnError: () => !request.signal?.aborted && toolExecutionState.toolCallCount === 0 });
         const response = outcome.result;
         citations = (response.sources || []).flatMap(source => {
           try {
@@ -1384,7 +1389,12 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         const fallbackModels = customAgent && !owner
           ? []
           : getSafeFallbackModels(selectedModel, process.env.LEO_FALLBACK_MODEL?.trim());
-        const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels, model => generateText({ ...request, model, webSearch: webSearchRequested }), undefined, { shouldFallbackOnError: () => !request.signal?.aborted });
+const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels, model => {
+          const providerRequest = resolveModel(model).provider === 'groq'
+            ? { ...request, messages: compactBramMessagesForFallback(request.messages) }
+            : request;
+          return generateText({ ...providerRequest, model, webSearch: webSearchRequested });
+        }, undefined, { shouldFallbackOnError: () => !request.signal?.aborted });
         const response = outcome.result;
         citations = (response.sources || []).flatMap(source => {
           try {
