@@ -45,8 +45,10 @@ export function getSafeFallbackModels(
   const groqFallbacks = ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b'];
   const candidates: string[] = [];
   if (configuredFallback) candidates.push(configuredFallback);
-  candidates.push(...canonical.map(model => `google/${model}`));
+  // Prefer the cross-provider fallback immediately: another slow Gemini
+  // attempt can consume the entire serverless request window.
   if (configured('groq')) candidates.push(...groqFallbacks);
+  candidates.push(...canonical.map(model => `google/${model}`));
   const seen = new Set([primary.model, `${primary.provider}/${primary.model}`]);
   return candidates.flatMap(candidate => {
     try {
@@ -81,10 +83,6 @@ function logFallbackEvent(event: string, fields: Record<string, string | number 
   console.info(JSON.stringify({ time: new Date().toISOString(), level: 'info', event, ...fields }));
 }
 
-const TRANSIENT_OVERLOAD_STATUSES = new Set([429, 502, 503, 504]);
-const OVERLOAD_RETRY_DELAY_MS = 1500;
-const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
-
 export async function generateWithExplicitFallback<T>(
   primaryModel: string,
   fallbackModel: string | string[] | undefined,
@@ -115,18 +113,9 @@ export async function generateWithExplicitFallback<T>(
   const candidateAttempts = Array.isArray(fallbackModel)
     ? candidates.slice(0, maxFallbackAttempts)
     : Array.from({ length: candidates.length ? maxFallbackAttempts : 0 }, () => candidates[0]);
-  const runModel = async (modelId: string, allowOverloadRetry: boolean): Promise<T> => {
-    try { return await generate(modelId); }
-    catch (error) {
-      const status = providerStatus(error);
-      if (allowOverloadRetry && status !== null && TRANSIENT_OVERLOAD_STATUSES.has(status) && shouldFallbackOnError(error)) {
-        logFallbackEvent('bram.ai.overload_retry', { model: modelId, status_code: status, delay_ms: OVERLOAD_RETRY_DELAY_MS });
-        await delay(OVERLOAD_RETRY_DELAY_MS);
-        return await generate(modelId);
-      }
-      throw error;
-    }
-  };
+  // Each provider adapter owns its bounded retry policy. Do not retry a
+  // timed-out model again here; advance to the next provider instead.
+  const runModel = (modelId: string): Promise<T> => generate(modelId);
 
   if (!configured(primary.provider)) {
     if (!candidates.length || maxFallbackAttempts === 0) {
@@ -135,7 +124,7 @@ export async function generateWithExplicitFallback<T>(
     let lastError: unknown;
     for (const candidate of candidateAttempts) {
       try {
-        const result = await runModel(candidate, true);
+        const result = await runModel(candidate);
         return { result, model: candidate, fallback_used: true };
       } catch (error) {
         lastError = error;
@@ -146,7 +135,7 @@ export async function generateWithExplicitFallback<T>(
   }
 
   try {
-    return { result: await runModel(primaryId, true), model: primaryId, fallback_used: false };
+    return { result: await runModel(primaryId), model: primaryId, fallback_used: false };
   } catch (primaryError) {
     if (!candidates.length || maxFallbackAttempts === 0 ||
         !isRetryableProviderFailure(primaryError) || !shouldFallbackOnError(primaryError)) throw primaryError;
