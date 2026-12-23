@@ -375,3 +375,47 @@ create policy "Reviewers read own submitted reviews" on public.research_peer_rev
 revoke all on public.research_review_assignments, public.research_peer_reviews from anon, authenticated;
 grant select on public.research_review_assignments, public.research_peer_reviews to authenticated;
 grant all on public.research_review_assignments, public.research_peer_reviews to service_role;
+
+
+-- Sales and enterprise CRM records are created from authenticated business enquiries.
+create table if not exists public.business_leads (
+  id uuid primary key default gen_random_uuid(),
+  request_id uuid not null unique references public.business_support_requests(id) on delete cascade,
+  organization_name text not null check (char_length(organization_name) between 2 and 180),
+  stage text not null default 'new' check (stage in ('new','qualified','proposal','negotiation','won','lost')),
+  estimated_value numeric(18,2) check (estimated_value is null or estimated_value between 0 and 1000000000000),
+  currency text not null default 'NGN' check (currency ~ '^[A-Z]{3}$'),
+  probability smallint not null default 0 check (probability between 0 and 100),
+  expected_close_date date,
+  owner_user_id uuid references auth.users(id) on delete set null,
+  notes text check (notes is null or char_length(notes) <= 5000),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  closed_at timestamptz
+);
+create index if not exists business_leads_stage_updated_idx on public.business_leads(stage, updated_at desc);
+create index if not exists business_leads_owner_stage_idx on public.business_leads(owner_user_id, stage);
+
+alter table public.business_leads enable row level security;
+revoke all on public.business_leads from anon, authenticated;
+grant all on public.business_leads to service_role;
+
+create or replace function public.create_business_lead_from_enquiry()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if new.category in ('sales','enterprise') then
+    insert into public.business_leads(request_id, organization_name, stage)
+    values (new.id, left(new.subject, 180), 'new')
+    on conflict (request_id) do nothing;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists business_enquiry_create_lead on public.business_support_requests;
+create trigger business_enquiry_create_lead
+  after insert on public.business_support_requests
+  for each row execute function public.create_business_lead_from_enquiry();
