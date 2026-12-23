@@ -6,7 +6,7 @@ import { Menu, X, ArrowRight, Search, ChevronDown } from 'lucide-react';
 import { ThemeToggle } from '@/components/ThemeToggle';
 
 const navGroups = [
-  { label: 'Products', items: [['Braverton AI', '/app'], ['Bram workspace', '/app'], ['Braverton Store', '/store'], ['Templates', '/templates'], ['Integrations', '/integrations']] },
+  { label: 'Products', items: [['AI & technology', '/ai'], ['Braverton AI', '/app'], ['Bram workspace', '/app'], ['Braverton Store', '/store'], ['Templates', '/templates'], ['Integrations', '/integrations']] },
   { label: 'Learn', items: [['Braverton Academy', '/academy'], ['Tutorials', '/tutorials'], ['Resource centre', '/resources'], ['Documentation', '/docs']] },
   { label: 'Research & Community', items: [['Braverton Research', '/research'], ['Submit research', '/research/submit'], ['Braverton Community', '/community']] },
   { label: 'Developers', items: [['Developer platform', '/developers'], ['API keys', '/api-keys'], ['Webhooks', '/webhooks'], ['Command-line tools', '/cli']] },

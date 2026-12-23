@@ -86,3 +86,11 @@ test('owner review decisions persist reviewer identity, timestamps and internal 
   assert.match(route, /reviewed_by: owner\.user\.id/);
   assert.match(route, /review_notes: notes/);
 });
+
+test('Braverton has a public AI and technology division page in navigation', async () => {
+  const [page, header] = await Promise.all([read('app/ai/page.tsx'), read('components/Header.tsx')]);
+  assert.match(page, /Braverton AI & Technology/);
+  assert.match(page, /Responsible execution/);
+  assert.match(page, /href="\/developers"/);
+  assert.match(header, /\['AI & technology', '\/ai'\]/);
+});
