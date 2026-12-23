@@ -64,6 +64,40 @@ export function buildBramConversationContext(
   return { summary, recent, currentMessage };
 }
 
+
+/** Bound fallback context while preserving system policy and the complete current instruction. */
+export const MAX_BRAM_FALLBACK_CONTEXT_CHARS = 100_000;
+export function compactBramMessagesForFallback<T extends { role: string; content: string }>(
+  messages: T[],
+  maxChars = MAX_BRAM_FALLBACK_CONTEXT_CHARS,
+): T[] {
+  const system = messages.filter(item => item.role === 'system' || item.role === 'developer');
+  const currentIndex = messages.map(item => item.role).lastIndexOf('user');
+  if (currentIndex < 0) return messages;
+  const current = messages[currentIndex];
+  const mandatory = [...system, current];
+  const mandatoryChars = mandatory.reduce((sum, item) => sum + item.content.length, 0);
+  if (mandatoryChars > maxChars) throw new RangeError('The current instruction and required system context exceed the safe fallback provider limit. Split source material into separate files; keep the complete project requirements in the current instruction.');
+  let remaining = maxChars - mandatoryChars;
+  const history = messages.filter((item, index) => index !== currentIndex && item.role !== 'system' && item.role !== 'developer');
+  const retained: T[] = [];
+  for (let i = history.length - 1; i >= 0 && remaining > 0; i -= 1) {
+    const item = history[i];
+    if (item.content.length <= remaining) {
+      retained.unshift(item);
+      remaining -= item.content.length;
+      continue;
+    }
+    const marker = '\n[Earlier context omitted for provider size; full conversation remains saved.]';
+    if (remaining <= marker.length + 32) break;
+    const content = item.content.slice(-(remaining - marker.length)) + marker;
+    retained.unshift({ ...item, content });
+    remaining -= content.length;
+    break;
+  }
+  return [...system, ...retained, current];
+}
+
 export function getBramProviderErrorMessage(statusCode: number, originalMessage = ''): string {
   if (statusCode === 429) return 'Bram is temporarily receiving too many requests from the AI provider. Your instruction has not been deliberately shortened. Please wait briefly and continue in this conversation; saved project changes remain subject to Bram’s file-save verification.';
   if (statusCode === 502 || statusCode === 503 || statusCode === 504) return 'Bram’s AI provider is temporarily unavailable or took too long to respond. The request may be resumable from its saved execution checkpoint. No build is marked complete unless the workspace files are verified.';
