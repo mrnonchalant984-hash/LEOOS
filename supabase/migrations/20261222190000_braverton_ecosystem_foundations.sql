@@ -328,3 +328,50 @@ end;
 $$;
 revoke all on function public.register_community_event(uuid, uuid) from public, anon, authenticated;
 grant execute on function public.register_community_event(uuid, uuid) to service_role;
+
+
+-- Auditable research peer-review assignments and reviewer submissions.
+create table if not exists public.research_review_assignments (
+  id uuid primary key default gen_random_uuid(),
+  submission_id uuid not null references public.research_submissions(id) on delete cascade,
+  reviewer_id uuid not null references auth.users(id) on delete cascade,
+  assigned_by uuid not null references auth.users(id) on delete restrict,
+  status text not null default 'assigned' check (status in ('assigned','submitted','withdrawn')),
+  assigned_at timestamptz not null default now(),
+  due_at timestamptz,
+  completed_at timestamptz,
+  unique (submission_id, reviewer_id),
+  check (due_at is null or due_at > assigned_at)
+);
+create index if not exists research_review_assignments_reviewer_idx
+  on public.research_review_assignments(reviewer_id, status, due_at);
+create index if not exists research_review_assignments_submission_idx
+  on public.research_review_assignments(submission_id, assigned_at desc);
+
+create table if not exists public.research_peer_reviews (
+  id uuid primary key default gen_random_uuid(),
+  assignment_id uuid not null unique references public.research_review_assignments(id) on delete cascade,
+  overall_score smallint not null check (overall_score between 1 and 5),
+  recommendation text not null check (recommendation in ('accept','revise','reject')),
+  strengths text not null check (char_length(strengths) between 20 and 3000),
+  concerns text not null check (char_length(concerns) between 20 and 3000),
+  review_text text not null check (char_length(review_text) between 50 and 5000),
+  submitted_at timestamptz not null default now()
+);
+create index if not exists research_peer_reviews_submitted_idx
+  on public.research_peer_reviews(submitted_at desc);
+
+alter table public.research_review_assignments enable row level security;
+alter table public.research_peer_reviews enable row level security;
+drop policy if exists "Reviewers read own assignments" on public.research_review_assignments;
+create policy "Reviewers read own assignments" on public.research_review_assignments
+  for select to authenticated using (auth.uid() = reviewer_id);
+drop policy if exists "Reviewers read own submitted reviews" on public.research_peer_reviews;
+create policy "Reviewers read own submitted reviews" on public.research_peer_reviews
+  for select to authenticated using (exists (
+    select 1 from public.research_review_assignments a
+    where a.id = assignment_id and a.reviewer_id = auth.uid()
+  ));
+revoke all on public.research_review_assignments, public.research_peer_reviews from anon, authenticated;
+grant select on public.research_review_assignments, public.research_peer_reviews to authenticated;
+grant all on public.research_review_assignments, public.research_peer_reviews to service_role;

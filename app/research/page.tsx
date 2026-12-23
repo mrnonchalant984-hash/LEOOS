@@ -24,7 +24,7 @@ export default function ResearchPage() {
         <p className="mt-6 max-w-3xl text-base leading-8 text-slate-300">A dedicated research and insights division focused on applied AI, software systems, developer infrastructure and the responsible use of emerging technology.</p>
         <div className="mt-9 flex flex-wrap gap-3">
           <Link href="/research/insights" className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-slate-950 hover:bg-violet-100">Explore research insights <ArrowRight size={15}/></Link>
-          <Link href="/research/submit" className="inline-flex items-center gap-2 rounded-xl border border-white/15 px-5 py-3 text-sm font-semibold hover:bg-white/[.06]">Submit research</Link>
+          <Link href="/research/submit" className="inline-flex items-center gap-2 rounded-xl border border-white/15 px-5 py-3 text-sm font-semibold hover:bg-white/[.06]">Submit research</Link><Link href="/research/review" className="inline-flex items-center gap-2 rounded-xl border border-white/15 px-5 py-3 text-sm font-semibold hover:bg-white/[.06]">Reviewer workspace</Link>
         </div>
       </div>
     </section>
