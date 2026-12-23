@@ -42,11 +42,17 @@ export async function POST(req: NextRequest) {
     .select('id,submission_id').eq('id', assignmentId).eq('reviewer_id', auth.user.id).eq('status', 'assigned').maybeSingle();
   if (assignmentError) return json({ error: 'Your assignment could not be verified.' }, 503);
   if (!assignment) return json({ error: 'This review assignment is not active for your account.' }, 404);
-  const { data, error } = await db.from('research_peer_reviews').insert({
-    assignment_id: assignment.id, overall_score: score, recommendation, strengths, concerns, review_text: reviewText,
-  }).select('id,assignment_id,overall_score,recommendation,submitted_at').single();
+  const { data, error } = await db.rpc('submit_research_peer_review', {
+    p_assignment_id: assignment.id,
+    p_reviewer_id: auth.user.id,
+    p_overall_score: score,
+    p_recommendation: recommendation,
+    p_strengths: strengths,
+    p_concerns: concerns,
+    p_review_text: reviewText,
+  });
   if (error) return json({ error: 'Your peer review could not be saved.', code: 'PEER_REVIEW_SAVE_FAILED' }, 503);
-  const { error: updateError } = await db.from('research_review_assignments').update({ status: 'submitted', completed_at: new Date().toISOString() }).eq('id', assignment.id).eq('status', 'assigned');
-  if (updateError) return json({ error: 'The review was saved, but assignment status could not be updated. Contact research operations.' }, 503);
-  return json({ ok: true, review: data }, 201);
+  const result = Array.isArray(data) ? data[0] : data;
+  if (!result?.ok) return json({ error: 'This review assignment has already been submitted or is no longer active.' }, 409);
+  return json({ ok: true, review_id: result.review_id }, 201);
 }

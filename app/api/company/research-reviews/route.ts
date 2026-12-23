@@ -28,14 +28,14 @@ export async function POST(req: NextRequest) {
   if (!submissionId || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: 'Provide a research submission and the registered reviewer email.' }, 400);
   if (dueAt && (!Number.isFinite(dueAt.getTime()) || dueAt.getTime() < Date.now() + 60_000 || dueAt.getTime() > Date.now() + 90 * 86400_000)) return json({ error: 'Review due date must be between one minute and 90 days from now.' }, 400);
   const db = adminSupabase();
-  const { data: submission, error: submissionError } = await db.from('research_submissions').select('id,status').eq('id', submissionId).maybeSingle();
+  const { data: submission, error: submissionError } = await db.from('research_submissions').select('id,status,user_id').eq('id', submissionId).maybeSingle();
   if (submissionError) return json({ error: 'The research submission could not be loaded.' }, 503);
   if (!submission || !['submitted','in_review'].includes(submission.status)) return json({ error: 'This submission is not available for peer review.' }, 404);
   const { data: users, error: usersError } = await db.auth.admin.listUsers({ page: 1, perPage: 1000 });
   if (usersError) return json({ error: 'Reviewer accounts could not be verified.' }, 503);
   const reviewer = users.users.find(user => user.email?.toLowerCase() === email);
   if (!reviewer) return json({ error: 'No registered Braverton account matches that reviewer email.' }, 404);
-  if (reviewer.id === owner.user.id) return json({ error: 'The submission owner cannot assign themselves as its peer reviewer.' }, 400);
+  if (reviewer.id === owner.user.id || reviewer.id === submission.user_id) return json({ error: 'The submission author and company owner cannot act as its peer reviewer.' }, 400);
   const { data, error } = await db.from('research_review_assignments').insert({
     submission_id: submissionId, reviewer_id: reviewer.id, assigned_by: owner.user.id,
     due_at: dueAt?.toISOString() ?? null,

@@ -18,7 +18,6 @@ export default function CompanyCrmPage() {
   }
   useEffect(()=>{let active=true;load().catch(error=>{if(active)setMessage(error instanceof Error?error.message:'CRM pipeline could not be loaded.');});return()=>{active=false;};},[]);
   const visible=useMemo(()=>leads.filter(lead=>filter==='all'||(filter==='open'&&!['won','lost'].includes(lead.stage))||(filter===lead.stage)),[leads,filter]);
-  const pipeline=useMemo(()=>leads.filter(lead=>!['won','lost'].includes(lead.stage)).reduce((sum,lead)=>sum+Number(lead.estimated_value||0),0),[leads]);
   function update(id:string,key:keyof typeof drafts[string],value:string) { setDrafts(current=>({...current,[id]:{...current[id],[key]:value}})); }
   async function save(lead:Lead) {
     const draft=drafts[lead.id]; if(!draft)return;

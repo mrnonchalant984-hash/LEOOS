@@ -419,3 +419,48 @@ drop trigger if exists business_enquiry_create_lead on public.business_support_r
 create trigger business_enquiry_create_lead
   after insert on public.business_support_requests
   for each row execute function public.create_business_lead_from_enquiry();
+
+
+-- Keep peer-review submission and assignment completion in one transaction.
+create or replace function public.submit_research_peer_review(
+  p_assignment_id uuid,
+  p_reviewer_id uuid,
+  p_overall_score smallint,
+  p_recommendation text,
+  p_strengths text,
+  p_concerns text,
+  p_review_text text
+) returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_assignment public.research_review_assignments%rowtype;
+  v_review_id uuid;
+begin
+  if p_overall_score < 1 or p_overall_score > 5
+    or p_recommendation not in ('accept','revise','reject')
+    or char_length(p_strengths) not between 20 and 3000
+    or char_length(p_concerns) not between 20 and 3000
+    or char_length(p_review_text) not between 50 and 5000 then
+    return jsonb_build_object('ok', false, 'reason', 'invalid');
+  end if;
+  select * into v_assignment from public.research_review_assignments
+    where id = p_assignment_id and reviewer_id = p_reviewer_id for update;
+  if not found or v_assignment.status <> 'assigned' then
+    return jsonb_build_object('ok', false, 'reason', 'inactive');
+  end if;
+  insert into public.research_peer_reviews(
+    assignment_id, overall_score, recommendation, strengths, concerns, review_text
+  ) values (
+    p_assignment_id, p_overall_score, p_recommendation, p_strengths, p_concerns, p_review_text
+  ) returning id into v_review_id;
+  update public.research_review_assignments
+    set status = 'submitted', completed_at = now()
+    where id = p_assignment_id and status = 'assigned';
+  return jsonb_build_object('ok', true, 'review_id', v_review_id);
+end;
+$$;
+revoke all on function public.submit_research_peer_review(uuid, uuid, smallint, text, text, text, text) from public, anon, authenticated;
+grant execute on function public.submit_research_peer_review(uuid, uuid, smallint, text, text, text, text) to service_role;
