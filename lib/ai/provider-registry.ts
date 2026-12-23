@@ -36,6 +36,13 @@ export type TextGenerationResult = {
 export type AssistantTool = { name: string; description: string; inputSchema: Record<string, unknown> };
 export type AssistantToolExecutor = (name: string, args: Record<string, unknown>, signal?: AbortSignal) => Promise<{ text: string; isError?: boolean }>;
 
+export function isGoogleProviderFallbackEligible(provider: ModelProvider, status: number | null) {
+  // A Gemini HTTP 400 can be model-specific (unsupported request feature or
+  // model rollout mismatch). Try the next approved model before failing the
+  // whole chat request; authentication and authorization errors stay fatal.
+  return provider === 'google' && status === 400;
+}
+
 function normalizeUsage(inputTokens?: number | null, outputTokens?: number | null) {
   if (!Number.isFinite(inputTokens) || !Number.isFinite(outputTokens)) return null;
   const input = Math.max(0, Math.trunc(inputTokens || 0));
@@ -54,16 +61,17 @@ async function withProviderError<T>(provider: ModelProvider, model: string, requ
       : typeof candidate.status === 'number' ? candidate.status
         : typeof candidate.statusCode === 'number' ? candidate.statusCode : null;
     const message = error instanceof Error ? error.message.toLowerCase() : '';
-    const modelUnavailable = status === 400 && /model(?:s)?[^\n]{0,120}(?:not found|not supported|unsupported|not available|does not exist|invalid)|(?:not found|not supported|unsupported|not available)[^\n]{0,120}model/i.test(message);
     const safeStatus = status && status >= 400 && status <= 599 ? status : /timeout|timed out|aborterror|aborted/.test(message) ? 504 : 502;
     recordModelHealth(model, false, safeStatus);
     if (error instanceof ModelProviderError) throw error;
     const cause = safeStatus === 401 || safeStatus === 403 ? 'rejected the configured credential or denied model access'
-      : safeStatus === 404 ? 'could not find the configured model'
-        : safeStatus === 429 ? 'reached a rate or quota limit'
-          : safeStatus >= 500 ? 'is temporarily unavailable'
-            : 'rejected the generation request';
-    throw new ModelProviderError(`Gemini model ${model} ${safeStatus === 504 ? 'timed out before completing the request' : cause} (HTTP ${safeStatus}). ${safeStatus === 504 ? 'Retry once; if it repeats, reduce the request size.' : 'Check the model ID, provider key, and quota.'}`, safeStatus, modelUnavailable);
+      : safeStatus === 400 ? 'rejected the request parameters'
+        : safeStatus === 404 ? 'could not find the configured model'
+          : safeStatus === 429 ? 'reached a rate or quota limit'
+            : safeStatus >= 500 ? 'is temporarily unavailable'
+              : 'rejected the generation request';
+    const fallbackEligible = isGoogleProviderFallbackEligible(provider, safeStatus);
+    throw new ModelProviderError(`Gemini model ${model} ${safeStatus === 504 ? 'timed out before completing the request' : cause} (HTTP ${safeStatus}). ${safeStatus === 504 ? 'Retry once; if it repeats, reduce the request size.' : safeStatus === 400 ? 'Trying another approved model may recover this request.' : 'Check the model ID, provider key, and quota.'}`, safeStatus, fallbackEligible);
   }
 }
 
