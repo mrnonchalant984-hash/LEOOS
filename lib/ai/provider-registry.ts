@@ -52,7 +52,7 @@ function normalizeUsage(inputTokens?: number | null, outputTokens?: number | nul
 
 async function withProviderError<T>(provider: ModelProvider, model: string, request: () => Promise<T>, signal?: AbortSignal): Promise<T> {
   try {
-    const result = await retryProviderRequest(request, { signal, maxAttempts: 2, baseDelayMs: 400, maxDelayMs: 1_800 });
+    const result = await retryProviderRequest(request, { signal, maxAttempts: 1, baseDelayMs: 400, maxDelayMs: 1_800 });
     recordModelHealth(model, true);
     return result;
   } catch (error) {
@@ -201,7 +201,7 @@ async function groqChatCompletion(
         throw new ModelProviderError(`Groq model ${model} request failed (HTTP ${result.status}).`, result.status);
       }
       return payload;
-    }, { signal, maxAttempts: 2, baseDelayMs: 400, maxDelayMs: 1_800 });
+    }, { signal, maxAttempts: 1, baseDelayMs: 400, maxDelayMs: 1_800 });
     recordModelHealth(model, true);
     return response;
   } catch (error) {
