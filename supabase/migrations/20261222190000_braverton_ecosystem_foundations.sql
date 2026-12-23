@@ -60,7 +60,7 @@ create table if not exists public.community_projects (
   summary text not null check (char_length(summary) between 20 and 2000),
   project_url text,
   repository_url text,
-  status text not null default 'draft' check (status in ('draft','published','archived')),
+  status text not null default 'draft' check (status in ('draft','pending_review','published','archived')),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -513,3 +513,7 @@ create policy "Founders and assigned mentors read sessions" on public.venture_me
 revoke all on public.venture_mentorship_requests, public.venture_mentorship_sessions from anon, authenticated;
 grant select on public.venture_mentorship_requests, public.venture_mentorship_sessions to authenticated;
 grant all on public.venture_mentorship_requests, public.venture_mentorship_sessions to service_role;
+
+alter table public.community_projects
+  add column if not exists reviewed_at timestamptz,
+  add column if not exists reviewed_by uuid references auth.users(id) on delete set null;

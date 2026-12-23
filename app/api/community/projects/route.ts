@@ -9,11 +9,15 @@ function publicUrl(value: unknown) {
   if (typeof value !== 'string' || value.length > 2048) return false;
   try { const url = new URL(value); return ['http:', 'https:'].includes(url.protocol) ? url.toString() : false; } catch { return false; }
 }
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
-    const { data, error } = await adminSupabase().from('community_projects').select('id,title,summary,project_url,repository_url,created_at').eq('status','published').order('created_at',{ascending:false}).limit(60);
+    const { data, error } = await adminSupabase().from('community_projects').select('id,title,summary,project_url,repository_url,status,created_at').eq('status','published').order('created_at',{ascending:false}).limit(60);
     if (error) throw error;
-    return json({ projects: data ?? [] });
+    const auth = await getProfile(req);
+    const ownResult = auth ? await adminSupabase().from('community_projects').select('id,title,summary,project_url,repository_url,status,created_at').eq('owner_id', auth.user.id).in('status', ['pending_review','published']).order('created_at', { ascending: false }).limit(60) : { data: [], error: null };
+    if (ownResult.error) throw ownResult.error;
+    const projects = new Map([...(data ?? []), ...(ownResult.data ?? [])].map(project => [project.id, project]));
+    return json({ projects: [...projects.values()] });
   } catch { return json({ error: 'Community project listings are unavailable until the ecosystem migration is applied.', code: 'COMMUNITY_SCHEMA_UNAVAILABLE' }, 503); }
 }
 export async function POST(req: NextRequest) {
@@ -29,8 +33,8 @@ export async function POST(req: NextRequest) {
   if (title.length < 3 || title.length > 120 || summary.length < 20 || summary.length > 2000) return json({ error: 'Provide a project title and a summary within the documented limits.' }, 400);
   if (projectUrl === false || repositoryUrl === false) return json({ error: 'Project links must be valid public HTTP or HTTPS URLs.' }, 400);
   try {
-    const { data, error } = await adminSupabase().from('community_projects').insert({ owner_id: context.user.id, title, summary, project_url: projectUrl, repository_url: repositoryUrl, status: 'published' }).select('id,title,summary,project_url,repository_url,created_at').single();
+    const { data, error } = await adminSupabase().from('community_projects').insert({ owner_id: context.user.id, title, summary, project_url: projectUrl, repository_url: repositoryUrl, status: 'pending_review' }).select('id,title,summary,project_url,repository_url,created_at').single();
     if (error) throw error;
-    return json({ ok: true, project: data }, 201);
+    return json({ ok: true, project: data, message: 'Project submitted for moderation.' }, 201);
   } catch { return json({ error: 'Your project could not be published.', code: 'COMMUNITY_PUBLISH_FAILED' }, 503); }
 }
