@@ -137,7 +137,7 @@ test('logs fallback metadata without exposing the primary provider error text', 
 test('selects the canonical cross-provider fallback chain with Groq before secondary Gemini models', () => {
   assert.deepEqual(
     getSafeFallbackModels('google/gemini-3.5-flash-lite', undefined, false, () => true),
-    ['google/gemini-3.8-flash', 'google/gemini-4-hydrogen', 'groq/openai/gpt-oss-120b', 'groq/qwen/qwen3.8-27b', 'groq/openai/gpt-oss-20b'],
+    ['groq/openai/gpt-oss-120b', 'groq/qwen/qwen3.8-27b', 'groq/openai/gpt-oss-20b', 'google/gemini-3.8-flash', 'google/gemini-4-hydrogen'],
   );
   assert.equal(
     getSafeFallbackModel('google/gemini-3.5-flash-lite', undefined, false, () => true),
@@ -212,11 +212,11 @@ test('Groq fallback candidates require GROQ_API_KEY and precede secondary Gemini
     assert.deepEqual(
       getSafeFallbackModels('google/gemini-3.5-flash-lite', undefined),
       [
-        'google/gemini-3.8-flash',
-        'google/gemini-4-hydrogen',
         'groq/openai/gpt-oss-120b',
         'groq/qwen/qwen3.8-27b',
         'groq/openai/gpt-oss-20b',
+        'google/gemini-3.8-flash',
+        'google/gemini-4-hydrogen',
       ],
     );
   } finally {
