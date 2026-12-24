@@ -47,6 +47,9 @@ test('walks the full fallback chain without repeating failed provider calls', as
   );
   assert.deepEqual(calls, [
     'google/gemini-3.5-flash-lite',
+    'groq/openai/gpt-oss-120b',
+    'groq/qwen/qwen3.8-27b',
+    'groq/openai/gpt-oss-20b',
     'google/gemini-3.8-flash',
     'google/gemini-4-hydrogen',
   ]);
