@@ -83,7 +83,8 @@ test('Leo chat wires transient provider fallback and defaults to Gemini when con
   assert.match(fallback, /const primary = resolveModel\(primaryModel\)/);
   assert.match(fallback, /gemini-3\.5-flash-lite/);
   assert.match(fallback, /gemini-4-hydrogen/);
-  assert.match(fallback, /if \(configured\('groq'\)\) candidates\.push\(\.\.\.groqFallbacks\)/);\n  assert.doesNotMatch(fallback, /OVERLOAD_RETRY_DELAY_MS|runModel\([^)]*,\s*true\)/);
+  assert.match(fallback, /if \(configured\('groq'\)\) candidates\.push\(\.\.\.groqFallbacks\)/);
+  assert.doesNotMatch(fallback, /OVERLOAD_RETRY_DELAY_MS|runModel\([^)]*,\s*true\)/);
   assert.doesNotMatch(fallback, /gemini-2\.5-flash/);
   assert.doesNotMatch(fallback, /gemini-3\.1-flash-lite|gemini-4-argon|gemini-3\.1-pro-preview/);
   assert.match(fallback, /openai\/gpt-oss-120b/);
