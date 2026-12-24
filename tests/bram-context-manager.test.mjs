@@ -4,6 +4,8 @@ import {
   buildBramConversationContext,
   getBramProviderErrorMessage,
   MAX_BRAM_MESSAGE_CHARS,
+  compactBramMessagesForFallback,
+  MAX_BRAM_FALLBACK_CONTEXT_CHARS,
 } from '../lib/bram/context-manager.ts';
 
 test('long current project briefs remain intact while older conversation is summarized', () => {
@@ -59,4 +61,15 @@ test('provider errors explain transient availability and preserve save-verificat
   assert.match(getBramProviderErrorMessage(503), /No build is marked complete unless the workspace files are verified/);
   assert.match(getBramProviderErrorMessage(413), /not silently shortened/);
   assert.match(getBramProviderErrorMessage(422), /required project step/);
+});
+
+test('fallback compaction preserves mandatory system policy and current instruction above the former 16k ceiling', () => {
+  const system = 'SYSTEM POLICY '.repeat(1800);
+  const current = 'Save the complete generated component. '.repeat(500);
+  const messages = [{ role: 'system', content: system }, { role: 'assistant', content: 'old history '.repeat(1000) }, { role: 'user', content: current }];
+  const compacted = compactBramMessagesForFallback(messages);
+  assert.equal(MAX_BRAM_FALLBACK_CONTEXT_CHARS, 64_000);
+  assert.equal(compacted[0].content, system);
+  assert.equal(compacted.at(-1).content, current);
+  assert.ok(compacted.reduce((sum, item) => sum + item.content.length, 0) <= MAX_BRAM_FALLBACK_CONTEXT_CHARS);
 });
