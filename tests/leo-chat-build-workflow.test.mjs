@@ -93,6 +93,7 @@ test('Bram can persist code it generated in chat when the user explicitly asks t
   assert.match(chat, /const codeSaveFollowUp = Boolean/);
   assert.match(chat, /allowProjectSave: Boolean\(projectSaveFollowUp \|\| codeSaveFollowUp/);
   assert.match(chat, /CODE SAVE FOLLOW-UP/);
+  assert.match(chat, /codeSaveFollowUp \? \['save_project_files'\] : undefined/);
   assert.match(tools, /!options\?\.allowBuildActions && !options\?\.allowProjectSave/);
   assert.match(tools, /projectType: \{ type: 'string', enum: \['website', 'web_app', 'saas'\]/);
 });
