@@ -79,7 +79,7 @@ test('new website builds use the authenticated source-write path instead of an i
   assert.match(systemPrompt, /fabricated IDs/);
   assert.doesNotMatch(chatRoute, /requireWebsiteIntakeTool/);
   assert.ok(chatRoute.includes("registerWorkspaceTools: true"));
-  assert.ok(chatRoute.includes("allowProjectSave: Boolean(projectSaveFollowUp || (buildMode && requestedProjectType === 'game' && !project_id))"));
+  assert.ok(chatRoute.includes("allowProjectSave: Boolean(projectSaveFollowUp || codeSaveFollowUp || (buildMode && requestedProjectType === 'game' && !project_id))"));
   assert.match(websiteBuilder, /Never ask the user to say "save"/);
   assert.match(websiteBuilder, /call save_project_files with files and optional projectName/);
   assert.match(tools, /name: 'save_website_intake'/);
@@ -143,7 +143,7 @@ test('explicit website builds create the project workspace and persist source fi
   assert.doesNotMatch(route, /requireWebsiteIntakeTool/);
   assert.ok(route.includes("registerWorkspaceTools: true"));
   assert.match(tools, /if \(!options\.allowProjectSave && \['save_website_intake', 'create_website_from_intake'\]\.includes\(tool\.name\)\) continue/);
-  assert.match(tools, /if \(!options\?\.allowBuildActions\) return \{ text: 'Creating a new project requires an explicit build request/);
+  assert.match(tools, /if \(!options\?\.allowBuildActions && !options\?\.allowProjectSave\) return \{ text: 'Creating a new project requires an explicit build or code-save request/);
   assert.match(prompt, /When a user explicitly asks you to build a new website, web app, or SaaS, immediately create the authenticated, plan-authorized project workspace/);
   assert.match(prompt, /then generate and persist the actual source files using the returned canonical project ID/);
   assert.doesNotMatch(prompt, /Do not persist intake or create the account-scoped project during the initial architecture response/);
