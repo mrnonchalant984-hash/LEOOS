@@ -10,7 +10,7 @@ test('new Bram web builds persist through the atomic project-and-files tool', as
   const tools = await read('lib/ai/tool-orchestrator.ts');
   assert.match(chat, /registerWorkspaceTools: true/);
   assert.match(tools, /name: 'save_project_files'/);
-  assert.match(chat, /allowProjectSave: Boolean\(projectSaveFollowUp \|\| \(buildMode && requestedProjectType === 'game' && !project_id\)\)/);
+  assert.match(chat, /allowProjectSave: Boolean\(projectSaveFollowUp \|\| codeSaveFollowUp \|\| \(buildMode && requestedProjectType === 'game' && !project_id\)\)/);
 });
 
 test('Bram accepts yes only after it explicitly offered production deployment', async () => {
