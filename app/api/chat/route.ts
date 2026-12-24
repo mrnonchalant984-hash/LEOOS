@@ -1190,7 +1190,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
             'get_project_preview_status',
             'run_project_operation',
             'get_project_operation_status',
-          ] : undefined,
+          ] : codeSaveFollowUp ? ['save_project_files'] : undefined,
           executeTool: async (toolName, toolArgs, signal) => {
             const eventSessionId = typeof session_id === 'string' && PROJECT_ID_RE.test(session_id) ? session_id : '';
             const eventRequestId = PROJECT_ID_RE.test(requestId) ? requestId : executionId;
