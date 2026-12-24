@@ -87,3 +87,12 @@ test('Bram cannot claim a project save without a successful save_website_intake 
   assert.doesNotMatch(widget, /Open Workspace/);
   assert.match(widget, /Project linked/);
 });
+test('Bram can persist code it generated in chat when the user explicitly asks to save it', async () => {
+  const chat = await source('app/api/chat/route.ts');
+  const tools = await source('lib/ai/tool-orchestrator.ts');
+  assert.match(chat, /const codeSaveFollowUp = Boolean/);
+  assert.match(chat, /allowProjectSave: Boolean\(projectSaveFollowUp \|\| codeSaveFollowUp/);
+  assert.match(chat, /CODE SAVE FOLLOW-UP/);
+  assert.match(tools, /!options\?\.allowBuildActions && !options\?\.allowProjectSave/);
+  assert.match(tools, /projectType: \{ type: 'string', enum: \['website', 'web_app', 'saas'\]/);
+});
