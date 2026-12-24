@@ -7,7 +7,7 @@ test('moves to the next approved model after one bounded primary attempt', async
   const calls = [];
   const result = await generateWithExplicitFallback('google/gemini-3.5-flash-lite', ['google/gemini-3.8-flash', 'google/gemini-4-hydrogen'], async model => {
     calls.push(model);
-    if (model.endsWith('3.5-flash-lite') && calls.filter(item => item === model).length <= 2) throw new ModelProviderError('rate limited', 429);
+    if (model.endsWith('3.5-flash-lite')) throw new ModelProviderError('rate limited', 429);
     return { text: 'fallback response' };
   }, () => true);
   assert.deepEqual(calls, ['google/gemini-3.5-flash-lite', 'google/gemini-3.8-flash']);
@@ -141,7 +141,7 @@ test('selects the canonical cross-provider fallback chain with Groq before secon
   );
   assert.equal(
     getSafeFallbackModel('google/gemini-3.5-flash-lite', undefined, false, () => true),
-    'google/gemini-3.8-flash',
+    'groq/openai/gpt-oss-120b',
   );
   assert.equal(resolveModel('gemini-4-hydrogen').model, 'gemini-4-hydrogen');
   assert.deepEqual(resolveModel('openai/gpt-oss-120b'), { provider: 'groq', model: 'openai/gpt-oss-120b' });
