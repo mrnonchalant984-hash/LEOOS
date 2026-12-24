@@ -3,14 +3,14 @@ import { test } from 'node:test';
 import { ModelProviderError, resolveModel } from '../lib/ai/model-catalog.ts';
 import { generateWithExplicitFallback, getSafeFallbackModel, getSafeFallbackModels, isRetryableProviderFailure } from '../lib/ai/provider-fallback.ts';
 
-test('retries a transient primary overload once before moving to the next free model', async () => {
+test('moves to the next approved model after one bounded primary attempt', async () => {
   const calls = [];
   const result = await generateWithExplicitFallback('google/gemini-3.5-flash-lite', ['google/gemini-3.8-flash', 'google/gemini-4-hydrogen'], async model => {
     calls.push(model);
     if (model.endsWith('3.5-flash-lite') && calls.filter(item => item === model).length <= 2) throw new ModelProviderError('rate limited', 429);
     return { text: 'fallback response' };
   }, () => true);
-  assert.deepEqual(calls, ['google/gemini-3.5-flash-lite', 'google/gemini-3.5-flash-lite', 'google/gemini-3.8-flash']);
+  assert.deepEqual(calls, ['google/gemini-3.5-flash-lite', 'google/gemini-3.8-flash']);
   assert.equal(result.model, 'google/gemini-3.8-flash');
   assert.equal(result.fallback_used, true);
   assert.equal(result.result.text, 'fallback response');
@@ -33,11 +33,11 @@ test('does not replay a failed model turn after a tool side effect started', asy
   assert.deepEqual(calls, ['google/gemini-3.8-flash']);
 });
 
-test('walks the full three-model chain after each model exhausts its overload retry', async () => {
+test('walks the full fallback chain without repeating failed provider calls', async () => {
   const calls = [];
   const result = await generateWithExplicitFallback(
     'google/gemini-3.5-flash-lite',
-    ['google/gemini-3.8-flash', 'google/gemini-4-hydrogen', 'groq/openai/gpt-oss-120b', 'groq/qwen/qwen3.8-27b', 'groq/openai/gpt-oss-20b'],
+    ['groq/openai/gpt-oss-120b', 'groq/qwen/qwen3.8-27b', 'groq/openai/gpt-oss-20b', 'google/gemini-3.8-flash', 'google/gemini-4-hydrogen'],
     async model => {
       calls.push(model);
       if (!model.endsWith('gemini-4-hydrogen')) throw new ModelProviderError('temporary provider failure', 503);
@@ -46,8 +46,8 @@ test('walks the full three-model chain after each model exhausts its overload re
     () => true,
   );
   assert.deepEqual(calls, [
-    'google/gemini-3.5-flash-lite', 'google/gemini-3.5-flash-lite',
-    'google/gemini-3.8-flash', 'google/gemini-3.8-flash',
+    'google/gemini-3.5-flash-lite',
+    'google/gemini-3.8-flash',
     'google/gemini-4-hydrogen',
   ]);
   assert.equal(result.model, 'google/gemini-4-hydrogen');
@@ -67,7 +67,7 @@ test('does not retry the same fallback after an authorization failure', async ()
     () => true,
     { maxFallbackAttempts: 2 },
   ), /fallback credential rejected/);
-  assert.deepEqual(calls, ['google/gemini-3.8-flash', 'google/gemini-3.8-flash', 'google/gemini-3.5-flash-lite']);
+  assert.deepEqual(calls, ['google/gemini-3.8-flash', 'google/gemini-3.5-flash-lite']);
 });
 
 test('does not hide authentication, permission, or model-not-found failures behind fallback', () => {
@@ -134,7 +134,7 @@ test('logs fallback metadata without exposing the primary provider error text', 
   } finally { console.info = originalInfo; }
 });
 
-test('selects the canonical ordered Gemini and Groq fallback chain', () => {
+test('selects the canonical cross-provider fallback chain with Groq before secondary Gemini models', () => {
   assert.deepEqual(
     getSafeFallbackModels('google/gemini-3.5-flash-lite', undefined, false, () => true),
     ['google/gemini-3.8-flash', 'google/gemini-4-hydrogen', 'groq/openai/gpt-oss-120b', 'groq/qwen/qwen3.8-27b', 'groq/openai/gpt-oss-20b'],
@@ -149,18 +149,18 @@ test('selects the canonical ordered Gemini and Groq fallback chain', () => {
   assert.deepEqual(resolveModel('openai/gpt-oss-20b'), { provider: 'groq', model: 'openai/gpt-oss-20b' });
 });
 
-test('appends the three configured Groq model IDs after the Gemini chain', () => {
+test('prioritizes configured Groq models before secondary Gemini models', () => {
   const previous = process.env.GROQ_API_KEY;
   process.env.GROQ_API_KEY = 'test-groq-key';
   try {
     assert.deepEqual(
       getSafeFallbackModels('google/gemini-3.5-flash-lite', undefined, false, () => true),
       [
-        'google/gemini-3.8-flash',
-        'google/gemini-4-hydrogen',
         'groq/openai/gpt-oss-120b',
         'groq/qwen/qwen3.8-27b',
         'groq/openai/gpt-oss-20b',
+        'google/gemini-3.8-flash',
+        'google/gemini-4-hydrogen',
       ],
     );
   } finally {
@@ -169,14 +169,14 @@ test('appends the three configured Groq model IDs after the Gemini chain', () =>
   }
 });
 
-test('cross-provider fallback proceeds through all Groq models after Gemini overloads', async () => {
+test('cross-provider fallback proceeds through Groq models immediately after primary failure', async () => {
   const calls = [];
   const candidates = [
-    'google/gemini-3.8-flash',
-    'google/gemini-4-hydrogen',
     'groq/openai/gpt-oss-120b',
     'groq/qwen/qwen3.8-27b',
     'groq/openai/gpt-oss-20b',
+    'google/gemini-3.8-flash',
+    'google/gemini-4-hydrogen',
   ];
   const result = await generateWithExplicitFallback(
     'google/gemini-3.5-flash-lite',
@@ -189,18 +189,16 @@ test('cross-provider fallback proceeds through all Groq models after Gemini over
     () => true,
   );
   assert.deepEqual(calls, [
-    'google/gemini-3.5-flash-lite', 'google/gemini-3.5-flash-lite',
-    'google/gemini-3.8-flash', 'google/gemini-3.8-flash',
-    'google/gemini-4-hydrogen', 'google/gemini-4-hydrogen',
-    'groq/openai/gpt-oss-120b', 'groq/openai/gpt-oss-120b',
-    'groq/qwen/qwen3.8-27b', 'groq/qwen/qwen3.8-27b',
+    'google/gemini-3.5-flash-lite',
+    'groq/openai/gpt-oss-120b',
+    'groq/qwen/qwen3.8-27b',
     'groq/openai/gpt-oss-20b',
   ]);
   assert.equal(result.model, 'groq/openai/gpt-oss-20b');
   assert.equal(result.fallback_used, true);
 });
 
-test('Groq fallback candidates require GROQ_API_KEY and preserve the Gemini-first order', () => {
+test('Groq fallback candidates require GROQ_API_KEY and precede secondary Gemini models', () => {
   const oldGemini = process.env.GEMINI_API_KEY;
   const oldGroq = process.env.GROQ_API_KEY;
   process.env.GEMINI_API_KEY = 'test-gemini-key';
