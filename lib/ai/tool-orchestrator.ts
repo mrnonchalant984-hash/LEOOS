@@ -552,12 +552,13 @@ export async function createUserAssistantTools(
   {
     const saveProjectFilesTool = {
       name: 'save_project_files',
-      description: 'Save 1–250 source files to the authenticated active project. Use exactly { projectId?, projectName?, files: [{ path, content }] }. Omit projectId for a new project; an invalid or missing projectId is resolved from the active chat project or creates a new authorized project. The server verifies persistence and queues an isolated preview; it never deploys production.',
+      description: 'Save 1–250 source files to the authenticated active project. Use { projectId?, projectName?, projectType?: website|web_app|saas, files: [{ path, content }] }. Omit projectId for a new project; an invalid or missing projectId is resolved from the active chat project or creates a new plan-authorized project when this request explicitly authorizes saving. The server verifies persistence and queues an isolated preview; it never deploys production.',
       inputSchema: {
         type: 'object',
         properties: {
           projectId: { type: 'string', description: 'Optional canonical project UUID. Omit for a new project.' },
           projectName: { type: 'string', description: 'Optional project name used when a new project is created.' },
+          projectType: { type: 'string', enum: ['website', 'web_app', 'saas'], description: 'Project type for a new project; use web_app for interactive React applications.' },
           files: { type: 'array', minItems: 1, maxItems: 250, items: { type: 'object', properties: { path: { type: 'string' }, content: { type: 'string' } }, required: ['path', 'content'], additionalProperties: false } },
         },
         required: ['files'],
@@ -1255,11 +1256,12 @@ export async function createUserAssistantTools(
             const { data: activeWebsite } = await db.from('website_projects').select('id').eq('source_project_id', sourceId).eq('owner_user_id', userId).maybeSingle();
             websiteProjectId = activeWebsite?.id;
           } else {
-          if (!options?.allowBuildActions) return { text: 'Creating a new project requires an explicit build request. No project or files were created.', isError: true };
+          if (!options?.allowBuildActions && !options?.allowProjectSave) return { text: 'Creating a new project requires an explicit build or code-save request. No project or files were created.', isError: true };
           const { data: profile, error: profileError } = await db.from('profiles').select('role,email').eq('id', userId).maybeSingle();
           if (profileError || !profile) return { text: 'Your account profile could not be verified. No project was created.', isError: true };
           const owner = isPlatformOwner(profile);
-          const projectType = ['website', 'web_app', 'saas'].includes(String(args.project_type)) ? String(args.project_type) as ProjectType : 'website';
+          const requestedType = args.projectType ?? args.project_type;
+          const projectType = ['website', 'web_app', 'saas'].includes(String(requestedType)) ? String(requestedType) as ProjectType : 'website';
           const plan = await getEffectiveUserPlan(userId, owner);
           const feature = projectType === 'saas' ? 'saas-builder' : projectType === 'web_app' ? 'web-app-builder' : 'website-builder';
           if (!owner && (!plan.projectTypes.includes(projectType) || !planAllows(plan, feature))) {
