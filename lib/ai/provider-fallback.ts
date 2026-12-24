@@ -149,7 +149,7 @@ export async function generateWithExplicitFallback<T>(
         status_code: safeErrorStatus(lastError),
       });
       try {
-        const result = await runModel(candidate, true);
+        const result = await runModel(candidate);
         logFallbackEvent('bram.ai.fallback.success', { primary_model: primary.model, fallback_model: resolved.model });
         return { result, model: candidate, fallback_used: true };
       } catch (fallbackError) {
