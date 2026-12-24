@@ -10,7 +10,7 @@ const intent = read('lib/agents/workspace-write-intent.ts');
 
 test('active projects keep workspace mutation and preview tools registered on follow-up turns', () => {
   assert.match(route, /const hasActiveProject = typeof activeProjectId === 'string' && PROJECT_ID_RE\.test\(activeProjectId\)/);
-  assert.match(route, /hasActiveProject \|\| requestedWorkMode === true \|\| workspaceMutationIntent \|\| buildMode/);
+  assert.match(route, /hasActiveProject \|\| requestedWorkMode === true \|\| workspaceMutationIntent \|\| codeSaveFollowUp \|\| buildMode/);
   assert.match(route, /existingSessionMetadata\.projectContext/);
   assert.match(route, /activeProjectId = typeof project_id === 'string'.*sessionProjectId/);
   assert.match(route, /workspaceMutationIntent \|\| \(affirmativeFollowUp && assistantOfferedWorkspaceChange\)/);
