@@ -57,7 +57,7 @@ test('Bram streams multimodal chat responses for up to seven owner-verified imag
 });
 
 test('Groq fallback uses real SSE deltas rather than emitting a completed response as one chunk', () => {
-  const streamStart = provider.indexOf('export async function generateTextStream');
+  const streamStart = provider.indexOf('async function generateTextStreamUnchecked');
   const groqStart = provider.indexOf("if (resolved.provider === 'groq')", streamStart);
   const groqBranch = provider.slice(groqStart, provider.indexOf("if (resolved.provider !== 'google')", groqStart));
   assert.match(groqBranch, /stream: true/);
