@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const read = path => readFile(new URL('../' + path, import.meta.url), 'utf8');
+
+test('empty footer destinations are labelled coming soon', async () => {
+  const footer = await read('components/Footer.tsx');
+  for (const label of ['Braverton Store', 'Braverton Research', 'Braverton Community']) {
+    assert.match(footer, new RegExp(label + '[\\s\\S]{0,220}Coming soon'));
+  }
+});
+
+test('status page does not infer provider health from configured credentials', async () => {
+  const [page, liveness] = await Promise.all([
+    read('app/status/page.tsx'),
+    read('components/ServiceLiveness.tsx'),
+  ]);
+  assert.match(page, /ServiceLiveness/);
+  assert.doesNotMatch(page, /Google Gemini|Paystack|Vercel API|Sentry|services\.map/);
+  assert.match(liveness, /'Operational'/);
+  assert.match(liveness, /'Down'/);
+  assert.match(liveness, /fetch\('\/api\/health'/);
+});
+
+test('contact categories include account billing and partnership', async () => {
+  const form = await read('lib/contact-form.ts');
+  assert.match(form, /"Account or billing"/);
+  assert.match(form, /"Partnership"/);
+});
+
+test('Bram chat uses the new mobile layout and keeps location opt-in in settings', async () => {
+  const [widget, styles] = await Promise.all([
+    read('components/LEOWidget.tsx'),
+    read('app/globals.css'),
+  ]);
+  assert.match(widget, /braverton-chat-ui/);
+  assert.doesNotMatch(widget, /no-scrollbar flex gap-2 overflow-x-auto border-b border-white\/10 px-3 pr-4 py-2 md:hidden/);
+  assert.match(widget, /bg-\[#2A2A2A\]/);
+  assert.match(widget, /aria-label="Copy Bram response"/);
+  assert.match(widget, /aria-label="Read Bram response aloud"/);
+  assert.match(widget, /aria-label="Retry response"/);
+  assert.match(widget, /const localContextSettings =/);
+  assert.match(widget, /setLocalContextEnabled\(false\)/);
+  assert.match(widget, /setSettingsOpen\(true\)/);
+  assert.match(widget, /Auto · \{effort/);
+  for (const token of ['#121212', '#1E1E1E', '#333333', '#F2F2F0', '#A8A8A8', '#3FD0A8', 'Space Grotesk']) {
+    assert.ok(styles.includes(token), 'missing chat design token ' + token);
+  }
+});
+
+test('Bram uses the requested conversational style', async () => {
+  const prompt = await read('lib/leo-system-prompt.ts');
+  assert.match(prompt, /Talk like a natural, friendly person\./);
+  assert.match(prompt, /Don't end replies with offers to build\./);
+  assert.match(prompt, /Match the user's tone and length\./);
+});
