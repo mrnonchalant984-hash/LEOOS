@@ -49,7 +49,7 @@ test('owner workforce and meetings are listed only in administration navigation'
   assert.doesNotMatch(customerGroups, /\['Meeting room','\/meeting-room'/);
   assert.doesNotMatch(widget, /href="\/workforce"/);
   assert.doesNotMatch(widget, /href="\/meeting-room"/);
-  assert.match(widget, /<span>Menu<\/span>/);
+  assert.match(widget, /aria-label="Open workspace menu");
 });
 
 test('workforce and every meeting API method enforce platform-owner access', async () => {
