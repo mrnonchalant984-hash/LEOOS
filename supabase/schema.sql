@@ -189,15 +189,15 @@ revoke all on schema private from public, anon;
 grant usage on schema private to authenticated, service_role;
 create or replace function private.is_owner(uid uuid)
 returns boolean language sql security definer set search_path=pg_catalog, public stable as $
-  select uid is not null and uid = auth.uid() and exists(
-    select 1 from public.profiles where id = auth.uid() and role = 'owner' and lower(email) = lower('leonardudoh5@gmail.com')
+  select uid is not null and exists(
+    select 1 from public.profiles where id = uid and role = 'owner' and lower(email) = lower('leonardudoh5@gmail.com')
   );
 $;
 revoke all on function private.is_owner(uuid) from public, anon;
 grant execute on function private.is_owner(uuid) to authenticated, service_role;
 create or replace function public.is_owner(uid uuid)
 returns boolean language sql security invoker set search_path=pg_catalog, public, private stable as $
-  select private.is_owner(uid);
+  select case when auth.role() = 'service_role' then private.is_owner(uid) when uid = auth.uid() then private.is_owner(uid) else false end;
 $;
 revoke all on function public.is_owner(uuid) from public, anon;
 grant execute on function public.is_owner(uuid) to authenticated, service_role;

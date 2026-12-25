@@ -40,7 +40,7 @@ security invoker
 set search_path = pg_catalog, public, private
 stable
 as $$
-  select private.is_owner(uid);
+  select case when auth.role() = 'service_role' then private.is_owner(uid) when uid = auth.uid() then private.is_owner(uid) else false end;
 $$;
 
 revoke all on function public.is_owner(uuid) from public, anon;
