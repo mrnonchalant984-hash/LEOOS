@@ -29,7 +29,7 @@ test('complaints form is available from Contact and submits through Web3Forms', 
   assert.match(sitemap, /path: '\/complaints'/);
 });
 
-test('Nigeria terms and refund commitments are present without changing the privacy policy', async () => {
+test('Nigeria terms, refund commitments and privacy disclosures are present', async () => {
   const [terms, refund, privacy] = await Promise.all([
     read('app/terms/page.tsx'),
     read('app/refund-policy/page.tsx'),
@@ -43,7 +43,7 @@ test('Nigeria terms and refund commitments are present without changing the priv
   assert.match(refund, /within five days of purchase/);
   assert.match(refund, /respond within two days/);
   assert.match(refund, /does not limit any refund or consumer rights/);
-  assert.match(privacy, /Last updated: December 17, 2026/);
+  assert.match(privacy, /Last updated: December 25, 2026/);\n  assert.match(privacy, /Conversation history is stored/);\n  assert.match(privacy, /private file storage/);\n  assert.match(privacy, /Google Tag Manager/);\n  assert.match(privacy, /Vercel Analytics and Speed Insights/);\n  assert.match(privacy, /PostHog/);\n  assert.match(privacy, /Nigeria Data Protection Commission/);\n  assert.match(privacy, /international processing/);
 });
 
 test('documentation includes a first-project walkthrough and practical security explanation', async () => {
