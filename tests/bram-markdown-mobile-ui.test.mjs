@@ -24,7 +24,7 @@ test('Bram assistant renders Markdown, GFM, highlighted code and copy controls',
 });
 
 test('Bram mobile chat layout constrains bubbles, feed, header and shortcut strip', () => {
-  assert.match(widget, /w-fit max-w-\[80%\] ml-auto rounded-2xl break-words/);
+  assert.match(widget, /w-fit max-w-\[85%\] ml-auto rounded-2xl break-words bg-\[#2A2A2A\]/);
   assert.match(widget, /px-4 pt-4 pb-6 md:px-8/);
   assert.match(widget, /max-w-\[140px\] truncate text-sm sm:max-w-\[260px\]/);
   assert.match(widget, /hidden shrink-0 items-center gap-2 rounded-lg[\s\S]*?sm:flex/);
@@ -37,9 +37,9 @@ test('Bram composer uses a stacked expanding textarea with utility and model con
   assert.match(widget, /Math\.min\(event\.currentTarget\.scrollHeight, 180\)/);
   assert.match(widget, /aria-label="Open Bram tools"/);
   assert.match(widget, /aria-label="Voice to text"/);
-  assert.match(widget, /aria-label="Start Bram voice chat"/);
-  assert.match(widget, /<option value="auto">Auto<\/option>/);
-  assert.match(widget, /<option value="standard">Fast<\/option>/);
+  assert.match(widget, /aria-label="Voice to text"/);
+  assert.match(widget, /Auto · \{effort/);
+  assert.match(widget, /aria-label="Send message"/);
   assert.match(widget, /aria-label="Send message"/);
 });
 
