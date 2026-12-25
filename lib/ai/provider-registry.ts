@@ -783,9 +783,9 @@ async function executeWithPlatformSpend<T extends TextGenerationResult>(
   if (request.spendReservationId) return execute(request);
   const resolved = resolveModel(request.model);
   if (!isProviderConfigured(resolved.provider)) return execute(request);
+  const spendControls = await import('./platform-spend-controls.ts');
   try {
-    const { PlatformSpendLimitError, withPlatformSpendControl } = await import('./platform-spend-controls.ts');
-    return await withPlatformSpendControl({
+    return await spendControls.withPlatformSpendControl({
       provider: resolved.provider,
       model: resolved.model,
       feature: 'braverton_ai',
@@ -795,7 +795,7 @@ async function executeWithPlatformSpend<T extends TextGenerationResult>(
       imageCount: request.images?.length || 0,
     }, (reservationId) => execute({ ...request, spendReservationId: reservationId }));
   } catch (error) {
-    if (error instanceof PlatformSpendLimitError) {
+    if (error instanceof spendControls.PlatformSpendLimitError) {
       throw new ModelProviderError(error.message, error.statusCode);
     }
     throw error;
