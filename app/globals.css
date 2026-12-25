@@ -515,3 +515,8 @@ body {
   background: linear-gradient(145deg,rgba(22,32,62,.86),rgba(11,17,37,.94)) !important;
   box-shadow: 0 28px 90px rgba(0,0,0,.28);
 }
+
+
+/* Public navigation dropdowns use a deliberate light surface inside the dark site chrome. */
+.public-nav .public-nav-dropdown a { color: #111827; }
+.public-nav .public-nav-dropdown a:hover { color: #111827; background-color: #f3f4f6; }
