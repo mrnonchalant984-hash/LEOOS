@@ -7,7 +7,7 @@ export const DOCS_ARTICLES: DocsArticle[] = [
 ]},
 {slug:"create-your-first-project",title:"Create your first project",description:"A step-by-step guide from your first idea to a saved, reviewed project.",group:"Start here",sections:[
 {heading:"1. Sign in and open your workspace",body:["Create or sign in to your Braverton account, then open the workspace. Your projects and saved work are associated with your account."]},
-{heading:"2. Start a new project",body:["Open Projects and choose the option to create a project. Give it a clear name so you can recognise it later."]},
+{heading:"2. Start a new project",body:["Open the Braverton workspace and start a new conversation with Bram. Tell Bram you are starting a new project, give it a clear working name and ask it to create the project in your workspace."]},
 {heading:"3. Describe what you want to build",body:["In the project conversation, tell Bram what you are building, who it is for, the main features and any design or technical requirements. Attach reference files only when they are relevant to the project."]},
 {heading:"4. Review the plan",body:["Read Bram's proposed scope and implementation steps. Correct assumptions and add missing requirements before asking Bram to build."]},
 {heading:"5. Ask Bram to create the project",body:["Ask Bram to implement the agreed plan. Wait for confirmation that the source files were saved; generated code appearing in a chat message is not by itself proof that project files were saved."]},
