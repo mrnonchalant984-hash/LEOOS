@@ -43,7 +43,14 @@ test('Nigeria terms, refund commitments and privacy disclosures are present', as
   assert.match(refund, /within five days of purchase/);
   assert.match(refund, /respond within two days/);
   assert.match(refund, /does not limit any refund or consumer rights/);
-  assert.match(privacy, /Last updated: December 25, 2026/);\n  assert.match(privacy, /Conversation history is stored/);\n  assert.match(privacy, /private file storage/);\n  assert.match(privacy, /Google Tag Manager/);\n  assert.match(privacy, /Vercel Analytics and Speed Insights/);\n  assert.match(privacy, /PostHog/);\n  assert.match(privacy, /Nigeria Data Protection Commission/);\n  assert.match(privacy, /international processing/);
+  assert.match(privacy, /Last updated: December 25, 2026/);
+  assert.match(privacy, /Conversation history is stored/);
+  assert.match(privacy, /private file storage/);
+  assert.match(privacy, /Google Tag Manager/);
+  assert.match(privacy, /Vercel Analytics and Speed Insights/);
+  assert.match(privacy, /PostHog/);
+  assert.match(privacy, /Nigeria Data Protection Commission/);
+  assert.match(privacy, /international processing/);
 });
 
 test('documentation includes a first-project walkthrough and practical security explanation', async () => {
