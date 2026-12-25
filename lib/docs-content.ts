@@ -5,6 +5,15 @@ export const DOCS_ARTICLES: DocsArticle[] = [
 {heading:"Start with a clear brief",body:["Describe what you want to build, who it is for and the main outcome. Bram can help clarify the brief and turn it into an implementation plan."]},
 {heading:"Review before continuing",body:["Review the proposed scope and project direction before asking Bram to make changes. Keep decisions and requirements visible in the project conversation."]},
 ]},
+{slug:"create-your-first-project",title:"Create your first project",description:"A step-by-step guide from your first idea to a saved, reviewed project.",group:"Start here",sections:[
+{heading:"1. Sign in and open your workspace",body:["Create or sign in to your Braverton account, then open the workspace. Your projects and saved work are associated with your account."]},
+{heading:"2. Start a new project",body:["Open Projects and choose the option to create a project. Give it a clear name so you can recognise it later."]},
+{heading:"3. Describe what you want to build",body:["In the project conversation, tell Bram what you are building, who it is for, the main features and any design or technical requirements. Attach reference files only when they are relevant to the project."]},
+{heading:"4. Review the plan",body:["Read Bram's proposed scope and implementation steps. Correct assumptions and add missing requirements before asking Bram to build."]},
+{heading:"5. Ask Bram to create the project",body:["Ask Bram to implement the agreed plan. Wait for confirmation that the source files were saved; generated code appearing in a chat message is not by itself proof that project files were saved."]},
+{heading:"6. Preview and check the result",body:["Open the available preview and inspect the pages and interactions. Run the checks available for your project type, then ask Bram to fix issues you find. Preview, build checks and production deployment are separate steps."]},
+{heading:"7. Publish when ready",body:["When the project is ready, connect the required hosting provider and review the deployment settings. Publish only after checking the project and confirming the provider reports a successful deployment. Keep the resulting production URL for future updates."]}
+]},
 {slug:"working-with-bram",title:"Working with Bram",description:"Understand Bram's role as Braverton's AI Software Architect and how specialist roles contribute.",group:"Core workspace",sections:[
 {heading:"Bram's role",body:["Bram is the central AI Software Architect in Braverton. Bram helps clarify requirements, plan architecture, coordinate specialist tasks and keep project work connected."]},
 {heading:"Give useful instructions",body:["State the user, goal, essential features, constraints and what a successful result should do. Share relevant files or screenshots when they help explain the task."]},
@@ -40,10 +49,14 @@ export const DOCS_ARTICLES: DocsArticle[] = [
 {heading:"Plan limits",body:["Plans define project capacity, successful builds, image credits and seats. See /pricing for the current plan comparison."]},
 {heading:"Billing periods",body:["Quarterly payment is 5% off the monthly equivalent. Yearly payment provides 12 months of access for the price of 10 months."]},
 ]},
-{slug:"security-and-permissions",title:"Security and permissions",description:"Understand account access, connected credentials and project permissions.",group:"Trust",sections:[
-{heading:"Account and project access",body:["Access to projects and connected services should be limited to the account and team members who need it. Review access before sharing a project."]},
-{heading:"MCP permissions",body:["Review the scopes requested by external AI clients. Read access and write access are different; approve write actions only when you understand the effect."]},
-]},
+{slug:"security-and-permissions",title:"Security and permissions",description:"How Braverton protects account and project access, handles connected tools and helps you work safely.",group:"Trust",sections:[
+{heading:"How account access works",body:["Braverton uses authenticated accounts to associate workspaces, projects and saved files with the signed-in user. Keep your sign-in credentials private and sign out on devices you do not control.","Project and account operations are checked on the server. Database access is scoped through user and owner permissions; a URL or project identifier does not grant access to another person's data."]},
+{heading:"Project data and storage",body:["Braverton uses Supabase for account and project data, including saved project files and generated assets. Only upload information you are permitted to use and avoid putting passwords, private keys or other secrets into prompts or ordinary project files.","Prompts and project messages may be stored as part of conversation history. Review the Privacy Policy for the current description of information handled by Braverton and its service providers."]},
+{heading:"Connected services and permissions",body:["When you connect GitHub, Vercel or another provider, review the account and repository permissions requested by that connection. Grant only the access needed for the task and disconnect services you no longer use.","An AI-generated instruction or code change is not automatically safe. Review proposed changes, inspect generated files and approve consequential actions only when you understand what they do."]},
+{heading:"Protect secrets",body:["Never paste passwords, API keys, payment-card details or private credentials into public project files, screenshots or support messages. Use a provider's supported secret or environment-variable settings for application credentials, and do not commit secret values to source control."]},
+{heading:"Report a security concern",body:["If you believe someone has accessed your account or project without permission, secure the affected account and submit a report through the Braverton complaints form at /complaints. Include the affected page or project and a clear description, but do not send passwords or secret values."]},
+{heading:"Security limits",body:["No online platform can guarantee perfect security. This guide describes practical controls and safe-use expectations; it is not a certification, independent security audit or guarantee that every connected provider is available or configured in the same way."]}
+]}
 {slug:"teams",title:"Teams",description:"Shared team projects, seats and role-based access.",group:"Collaboration",sections:[
 {heading:"Seats",body:["A seat represents one person with access to a shared Braverton team workspace. The Team plan currently includes five seats."]},
 ]}
