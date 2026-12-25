@@ -52,6 +52,7 @@ import {
   Palette,
   Puzzle,
   Copy,
+  RefreshCw,
   Monitor,
 } from "lucide-react";
 import { createBrowserClient } from "@supabase/ssr";
@@ -388,7 +389,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
   const [savingResourceUrl, setSavingResourceUrl] = useState("");
   const [localLocation, setLocalLocation] = useState<{ latitude: number; longitude: number; accuracy: number } | null>(null);
   const [locationPermissionStatus, setLocationPermissionStatus] = useState<"not_requested" | "requesting" | "granted" | "denied" | "unavailable">("not_requested");
-  const [localContextEnabled, setLocalContextEnabled] = useState(true);
+  const [localContextEnabled, setLocalContextEnabled] = useState(false);
   const [toolActivityEvents, setToolActivityEvents] = useState<BramToolActivity[]>([]);
   const [toolActivitySince, setToolActivitySince] = useState("");
   const [toolOptions, setToolOptions] = useState<ToolOption[]>([]);
@@ -410,6 +411,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
   const [loadingToolOptions, setLoadingToolOptions] = useState(false);
   const [chatHistory, setChatHistory] = useState<ChatHistoryItem[]>([]);
   const [memoryOpen, setMemoryOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [memories, setMemories] = useState<MemoryItem[]>([]);
   const [memoryDraft, setMemoryDraft] = useState("");
   const [memoryBusy, setMemoryBusy] = useState(false);
@@ -2787,8 +2789,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
     }
   }
 
-  const messagesView = (
-    <div className="mx-auto w-full max-w-[760px] space-y-5">
+  const localContextSettings = (
       <section className="rounded-xl border border-white/10 bg-white/[.025] p-3" aria-label="Bram local context permissions">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div><p className="text-xs font-semibold text-zinc-200">Local context</p><p className="mt-1 text-[11px] text-zinc-500">Date, time and timezone are shared with Bram for this request. GPS is optional.</p></div>
@@ -2804,6 +2805,10 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           {localLocation && <button type="button" onClick={() => { setLocalLocation(null); setLocationPermissionStatus("not_requested"); }} className="underline underline-offset-2">Clear location</button>}
         </div>
       </section>
+  );
+
+  const messagesView = (
+    <div className="mx-auto w-full max-w-[760px] space-y-5">
       {workProject && <section className="rounded-xl border border-white/10 bg-white/[.025] p-3">
         <div className="flex items-center justify-between gap-2"><p className="text-xs font-semibold text-zinc-200">Project resources · {workProject.name}</p><span className="text-[10px] text-zinc-500">{activeProjectResources.length} saved</span></div>
         {workspaceCollectionBusy && <p className="mt-2 text-[11px] text-zinc-500">Syncing project collections…</p>}
@@ -2815,7 +2820,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           key={i}
           className={
             m.role === "user"
-              ? "w-fit max-w-[80%] ml-auto rounded-2xl break-words bg-[var(--gold)] px-4 py-3 text-black"
+              ? "w-fit max-w-[85%] ml-auto rounded-2xl break-words bg-[#2A2A2A] px-4 py-3 text-[#F2F2F0]"
               : "max-w-[92%] min-w-0 px-1 py-2 text-zinc-200"
           }
         >
@@ -3054,7 +3059,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
               chatPinnedToBottom.current = atBottom;
               setShowJumpToLatest(distanceFromBottom > 120 && messages.length > 0);
             }} className="leo-chat-scroll relative mx-auto min-h-0 w-full max-w-3xl flex-1 overflow-y-auto px-4 pt-4 pb-6 md:px-8 md:pt-8 md:pb-8">
-              {memoryOpen ? <div className="mx-auto max-w-2xl"><div className="mb-6 flex items-start gap-3"><div className="rounded-2xl bg-[var(--gold)]/10 p-3 text-[var(--gold)]"><Brain size={22}/></div><div><h1 className="text-2xl font-bold">Bram memory</h1><p className="mt-1 text-sm text-zinc-400">Review, correct and control the context Bram keeps for your account.</p></div></div><section className="mb-5 rounded-2xl border border-white/10 bg-black/20 p-4"><div className="flex items-center justify-between gap-3"><div><p className="text-sm font-semibold text-zinc-100">Automatic memory</p><p className="mt-1 text-xs leading-5 text-zinc-400">When enabled, Bram can save clear, durable details you state in text or voice chats. Sensitive details are excluded. This does not train the AI model.</p></div><button type="button" disabled={memoryBusy} aria-pressed={memoryAutoCapture} onClick={() => void toggleMemoryAutoCapture()} className={`rounded-full px-4 py-2 text-xs font-semibold ${memoryAutoCapture ? "bg-emerald-400 text-black" : "border border-white/15 text-zinc-300"} disabled:opacity-50`}>{memoryAutoCapture ? "On" : "Off"}</button></div></section><form onSubmit={(event) => { event.preventDefault(); void addMemory(); }} className="mb-6 flex gap-2"><input value={memoryDraft} onChange={(event) => setMemoryDraft(event.target.value)} placeholder="Remember that I prefer…" maxLength={1000} className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/40 px-3 py-3 text-sm outline-none focus:border-[var(--gold)]"/><button disabled={memoryBusy || !memoryDraft.trim()} className="rounded-xl bg-[var(--gold)] px-4 py-3 text-sm font-bold text-black disabled:opacity-50">Save</button></form>{memoryBusy ? <p className="text-sm text-zinc-500">Loading memories…</p> : memories.length ? <div className="space-y-2">{memories.map((memory) => <article key={memory.id} className="rounded-2xl border border-white/10 bg-black/20 p-4"><div className="flex items-start justify-between gap-3"><div className="min-w-0 flex-1">{editingMemoryId === memory.id ? <><textarea value={editingMemoryDraft} onChange={event => setEditingMemoryDraft(event.target.value)} maxLength={3000} rows={3} className="w-full rounded-xl border border-white/10 bg-black/40 p-3 text-sm text-zinc-100 outline-none focus:border-[var(--gold)]"/><div className="mt-2 flex gap-2"><button type="button" disabled={memoryBusy || !editingMemoryDraft.trim()} onClick={() => void saveMemoryEdit(memory.id)} className="rounded-lg bg-[var(--gold)] px-3 py-2 text-xs font-semibold text-black">Save changes</button><button type="button" onClick={() => { setEditingMemoryId(null); setEditingMemoryDraft(""); }} className="rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-300">Cancel</button></div></> : <p className="whitespace-pre-wrap text-sm text-zinc-200">{memory.memory}</p>}<p className="mt-2 text-[10px] uppercase tracking-wider text-zinc-600">{memory.source || "saved"}</p></div><div className="flex shrink-0 gap-1">{editingMemoryId !== memory.id && <button type="button" onClick={() => { setEditingMemoryId(memory.id); setEditingMemoryDraft(memory.memory); }} className="rounded-lg px-2 py-2 text-xs text-zinc-400 hover:bg-white/5">Edit</button>}<button type="button" onClick={() => void deleteMemory(memory.id)} className="rounded-lg p-2 text-zinc-500 hover:bg-red-500/10 hover:text-red-300" aria-label="Delete memory"><Trash size={15}/></button></div></div></article>)}</div> : <div className="rounded-2xl border border-dashed border-white/10 p-8 text-center"><Bookmark className="mx-auto mb-3 text-zinc-500"/><p className="text-sm text-zinc-300">No saved memories yet</p><p className="mt-1 text-xs text-zinc-500">Add preferences, project context or instructions you want to keep.</p></div>}</div> : messages.length === 0 ? (
+              {settingsOpen ? <div className="mx-auto max-w-2xl"><div className="mb-6"><h1 className="text-2xl font-bold text-white">Settings</h1><p className="mt-1 text-sm text-zinc-400">Control the information Bram can use in your conversations.</p></div>{localContextSettings}</div> : memoryOpen ? <div className="mx-auto max-w-2xl"><div className="mb-6 flex items-start gap-3"><div className="rounded-2xl bg-[var(--gold)]/10 p-3 text-[var(--gold)]"><Brain size={22}/></div><div><h1 className="text-2xl font-bold">Bram memory</h1><p className="mt-1 text-sm text-zinc-400">Review, correct and control the context Bram keeps for your account.</p></div></div><section className="mb-5 rounded-2xl border border-white/10 bg-black/20 p-4"><div className="flex items-center justify-between gap-3"><div><p className="text-sm font-semibold text-zinc-100">Automatic memory</p><p className="mt-1 text-xs leading-5 text-zinc-400">When enabled, Bram can save clear, durable details you state in text or voice chats. Sensitive details are excluded. This does not train the AI model.</p></div><button type="button" disabled={memoryBusy} aria-pressed={memoryAutoCapture} onClick={() => void toggleMemoryAutoCapture()} className={`rounded-full px-4 py-2 text-xs font-semibold ${memoryAutoCapture ? "bg-emerald-400 text-black" : "border border-white/15 text-zinc-300"} disabled:opacity-50`}>{memoryAutoCapture ? "On" : "Off"}</button></div></section><form onSubmit={(event) => { event.preventDefault(); void addMemory(); }} className="mb-6 flex gap-2"><input value={memoryDraft} onChange={(event) => setMemoryDraft(event.target.value)} placeholder="Remember that I prefer…" maxLength={1000} className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/40 px-3 py-3 text-sm outline-none focus:border-[var(--gold)]"/><button disabled={memoryBusy || !memoryDraft.trim()} className="rounded-xl bg-[var(--gold)] px-4 py-3 text-sm font-bold text-black disabled:opacity-50">Save</button></form>{memoryBusy ? <p className="text-sm text-zinc-500">Loading memories…</p> : memories.length ? <div className="space-y-2">{memories.map((memory) => <article key={memory.id} className="rounded-2xl border border-white/10 bg-black/20 p-4"><div className="flex items-start justify-between gap-3"><div className="min-w-0 flex-1">{editingMemoryId === memory.id ? <><textarea value={editingMemoryDraft} onChange={event => setEditingMemoryDraft(event.target.value)} maxLength={3000} rows={3} className="w-full rounded-xl border border-white/10 bg-black/40 p-3 text-sm text-zinc-100 outline-none focus:border-[var(--gold)]"/><div className="mt-2 flex gap-2"><button type="button" disabled={memoryBusy || !editingMemoryDraft.trim()} onClick={() => void saveMemoryEdit(memory.id)} className="rounded-lg bg-[var(--gold)] px-3 py-2 text-xs font-semibold text-black">Save changes</button><button type="button" onClick={() => { setEditingMemoryId(null); setEditingMemoryDraft(""); }} className="rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-300">Cancel</button></div></> : <p className="whitespace-pre-wrap text-sm text-zinc-200">{memory.memory}</p>}<p className="mt-2 text-[10px] uppercase tracking-wider text-zinc-600">{memory.source || "saved"}</p></div><div className="flex shrink-0 gap-1">{editingMemoryId !== memory.id && <button type="button" onClick={() => { setEditingMemoryId(memory.id); setEditingMemoryDraft(memory.memory); }} className="rounded-lg px-2 py-2 text-xs text-zinc-400 hover:bg-white/5">Edit</button>}<button type="button" onClick={() => void deleteMemory(memory.id)} className="rounded-lg p-2 text-zinc-500 hover:bg-red-500/10 hover:text-red-300" aria-label="Delete memory"><Trash size={15}/></button></div></div></article>)}</div> : <div className="rounded-2xl border border-dashed border-white/10 p-8 text-center"><Bookmark className="mx-auto mb-3 text-zinc-500"/><p className="text-sm text-zinc-300">No saved memories yet</p><p className="mt-1 text-xs text-zinc-500">Add preferences, project context or instructions you want to keep.</p></div>}</div> : messages.length === 0 ? (
                 <div className="mx-auto flex min-h-[52vh] max-w-2xl flex-col justify-center py-10 text-center">
                   <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--gold)]/40 text-[var(--gold)]">
                     <Bot size={22} />
