@@ -19,7 +19,9 @@ export function Header() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [authenticated, setAuthenticated] = useState<boolean | null>(null);
-  const headerRef = useRef<HTMLElement>(null);
+  const desktopNavRef = useRef<HTMLElement>(null);
+  const mobileNavRef = useRef<HTMLElement>(null);
+  const mobileToggleRef = useRef<HTMLButtonElement>(null);
   const pathname = usePathname();
   useEffect(() => {
     const controller = new AbortController();
@@ -30,7 +32,11 @@ export function Header() {
   }, [pathname]);
   useEffect(() => {
     function handlePointerDown(event: PointerEvent) {
-      if (headerRef.current && !headerRef.current.contains(event.target as Node)) {
+      const target = event.target as Node;
+      const insideNavigation = desktopNavRef.current?.contains(target)
+        || mobileNavRef.current?.contains(target)
+        || mobileToggleRef.current?.contains(target);
+      if (!insideNavigation) {
         setOpenMenu(null);
         setMobileOpen(false);
       }
@@ -51,10 +57,10 @@ export function Header() {
 
   if (appPrefixes.some(prefix => pathname === prefix || pathname.startsWith(`${prefix}/`))) return null;
 
-  return <header ref={headerRef} className="public-header">
+  return <header className="public-header">
     <div className="public-header-inner">
       <Link href="/" className="public-brand"><span className="public-mark">B</span><span>Braverton</span></Link>
-      <nav className="public-nav" aria-label="Main navigation">
+      <nav ref={desktopNavRef} className="public-nav" aria-label="Main navigation">
         {navGroups.map(group => <div key={group.label} className="relative" onMouseLeave={() => setOpenMenu(null)}>
           <button
             type="button"
@@ -79,10 +85,10 @@ export function Header() {
         {authenticated === false && <Link href={`/auth?next=${encodeURIComponent(pathname || '/')}`} className="public-sign-in">Sign in</Link>}
         {authenticated === true && <Link href="/dashboard" className="public-sign-in">My account</Link>}
         <Link href="/app" className="get-started">Start building <ArrowRight size={13}/></Link>
-        <button type="button" onClick={() => { setMobileOpen(current => !current); setOpenMenu(null); }} aria-label={mobileOpen ? 'Close navigation' : 'Open navigation'} className="menu-button">{mobileOpen ? <X size={17}/> : <Menu size={17}/>}</button>
+        <button ref={mobileToggleRef} type="button" onClick={() => { setMobileOpen(current => !current); setOpenMenu(null); }} aria-label={mobileOpen ? 'Close navigation' : 'Open navigation'} className="menu-button">{mobileOpen ? <X size={17}/> : <Menu size={17}/>}</button>
       </div>
     </div>
-    {mobileOpen && <nav className="mobile-public-nav" aria-label="Mobile navigation">
+    {mobileOpen && <nav ref={mobileNavRef} className="mobile-public-nav" aria-label="Mobile navigation">
       {navGroups.map(group => <div key={group.label} className="border-b border-white/10 py-2">
         <button
           type="button"
