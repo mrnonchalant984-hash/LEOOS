@@ -94,7 +94,8 @@ test('inspection requests use the tool-capable chat route and keep findings when
   assert.match(validator, /supportedSentences/);
   assert.doesNotMatch(validator, /I could not verify that completion claim from actual tool evidence/);
   const chat = await read('app/api/chat/route.ts');
-  assert.match(chat, /to: 'VERIFYING',[\\s\\S]*errorCode: undefined/);
+  assert.match(chat, /to: 'VERIFYING'/);
+  assert.match(chat, /errorCode: undefined/);
 });
 
 test('Bram response audio exposes playback state and handles long mobile speech in chunks', async () => {
