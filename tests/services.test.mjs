@@ -25,8 +25,8 @@ test('public navigation exposes the Braverton company ecosystem and keeps legacy
   const sitemap = await read('app/sitemap.ts');
   assert.match(header, /Braverton Research.*\/research/);
   assert.match(header, /Braverton Community.*\/community/);
-  assert.match(footer, /href="\/research">Braverton Research/);
-  assert.match(footer, /href="\/community">Braverton Community/);
+  assert.match(footer, /href="\/research"[^>]*>[\s\S]*?Braverton Research/);
+  assert.match(footer, /href="\/community"[^>]*>[\s\S]*?Braverton Community/);
   assert.match(sidebar, /\['Services','\/services',Sparkles\]/);
   assert.match(config, /source: '\/portfolio', destination: '\/services', permanent: true/);
   assert.match(sitemap, /path: '\/services'/);
@@ -35,10 +35,10 @@ test('public navigation exposes the Braverton company ecosystem and keeps legacy
   assert.doesNotMatch(sitemap, /path: '\/portfolio'/);
 });
 
-test('about page positions Braverton as a global AI and technology company', async () => {
+test('about page positions Braverton as an independent AI software platform from Nigeria', async () => {
   const about = await read('app/about/page.tsx');
-  assert.match(about, /Braverton is a global AI and technology company/);
-  assert.match(about, /education, developer infrastructure, research and responsible innovation/);
+  assert.match(about, /Braverton is an independent AI software platform from Nigeria/);
+  assert.match(about, /I’m Leonard Udoh, an independent software builder from Akwa Ibom, Nigeria/);
   assert.match(about, /Start building with Bram/);
   assert.doesNotMatch(about, /My portfolio|View portfolio|developer portfolio/i);
 });

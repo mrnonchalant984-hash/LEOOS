@@ -6,7 +6,7 @@ const widget = fs.readFileSync(new URL('../components/LEOWidget.tsx', import.met
 
 test('Leo workspace exposes a mobile navigation drawer and accessible open/close controls', () => {
   assert.match(widget, /mobileSidebarOpen/);
-  assert.match(widget, /aria-label="Open workspace navigation"/);
+  assert.match(widget, /aria-label="Open workspace menu"/);
   assert.match(widget, /aria-label="Close workspace navigation"/);
   assert.match(widget, /role="dialog" aria-modal="true"/);
   assert.match(widget, /Recent chats/);

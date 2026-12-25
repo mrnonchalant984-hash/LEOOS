@@ -520,3 +520,98 @@ body {
 /* Public navigation dropdowns use a deliberate light surface inside the dark site chrome. */
 .public-nav .public-nav-dropdown a { color: #111827; }
 .public-nav .public-nav-dropdown a:hover { color: #111827; background-color: #f3f4f6; }
+
+
+/* Braverton Bram mobile-first chat surface. */
+.braverton-chat-ui {
+  --gold: #3FD0A8;
+  --gold-bright: #3FD0A8;
+  --gold-deep: #28B990;
+  --gold-rgb: 63,208,168;
+  --cyan: #3FD0A8;
+  --violet: #3FD0A8;
+  --blue: #3FD0A8;
+  color: #F2F2F0 !important;
+  background: #121212 !important;
+  font-family: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif !important;
+}
+.braverton-chat-ui .leo-chat-main,
+.braverton-chat-ui .leo-chat-scroll,
+.braverton-chat-ui .leo-chat-main > header {
+  color: #F2F2F0 !important;
+  background: #121212 !important;
+  border-color: #333333 !important;
+  box-shadow: none !important;
+}
+.braverton-chat-ui .leo-chat-scroll {
+  background-image: none !important;
+}
+.braverton-chat-ui [class*="violet"],
+.braverton-chat-ui [class*="purple"],
+.braverton-chat-ui [class*="indigo"] {
+  border-color: rgba(63,208,168,.22) !important;
+  color: #3FD0A8 !important;
+}
+.braverton-chat-ui [class*="bg-violet-"],
+.braverton-chat-ui [class*="bg-purple-"],
+.braverton-chat-ui [class*="bg-indigo-"] {
+  background-color: rgba(63,208,168,.10) !important;
+}
+.braverton-chat-ui [class*="border-white/"],
+.braverton-chat-ui [class*="border-zinc-"] {
+  border-color: #333333 !important;
+}
+.braverton-chat-ui [class*="bg-[#0b0b"],
+.braverton-chat-ui [class*="bg-[#1010"],
+.braverton-chat-ui [class*="bg-[#1111"],
+.braverton-chat-ui [class*="bg-[#1515"],
+.braverton-chat-ui [class*="bg-[#1919"] {
+  background-color: #1E1E1E !important;
+}
+.braverton-chat-ui .leo-chat-composer-dock,
+.braverton-chat-ui .leo-chat-composer-dock > div {
+  border-color: #333333 !important;
+  background: #1E1E1E !important;
+}
+.braverton-chat-ui textarea,
+.braverton-chat-ui input,
+.braverton-chat-ui select {
+  color: #F2F2F0;
+  caret-color: #3FD0A8;
+}
+.braverton-chat-ui textarea::placeholder,
+.braverton-chat-ui input::placeholder {
+  color: #A8A8A8 !important;
+}
+.braverton-chat-ui button,
+.braverton-chat-ui a[role="button"] {
+  touch-action: manipulation;
+}
+.braverton-chat-ui .leo-chat-main button {
+  min-height: 44px;
+}
+.braverton-chat-ui .leo-chat-scroll {
+  overflow-wrap: anywhere;
+}
+.braverton-chat-ui .leo-chat-scroll > div {
+  min-width: 0;
+}
+.braverton-chat-ui .leo-chat-scroll pre,
+.braverton-chat-ui .leo-chat-scroll code,
+.braverton-chat-ui .leo-chat-scroll table {
+  max-width: 100%;
+}
+@media (max-width: 640px) {
+  .braverton-chat-ui {
+    min-height: 100dvh;
+    height: 100dvh;
+  }
+  .braverton-chat-ui .leo-chat-scroll {
+    padding-inline: 12px !important;
+    padding-top: 14px !important;
+    padding-bottom: 18px !important;
+  }
+  .braverton-chat-ui .leo-chat-composer-dock {
+    padding: 10px !important;
+  }
+}

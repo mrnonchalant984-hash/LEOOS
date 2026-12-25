@@ -24,7 +24,7 @@ export function ServiceLiveness() {
     }
   }
 
-  const statusLabel = health.status === 'idle' ? 'Not checked' : health.status === 'checking' ? 'Checking' : health.status === 'ok' ? 'Responding' : 'Unavailable';
+  const statusLabel = health.status === 'idle' ? 'Not checked' : health.status === 'checking' ? 'Checking' : health.status === 'ok' ? 'Operational' : 'Down';
 
   return <section aria-labelledby="liveness-title" className="rounded-2xl border border-white/10 bg-white/[.025] p-5">
     <div className="flex flex-wrap items-start justify-between gap-4">
@@ -32,7 +32,7 @@ export function ServiceLiveness() {
         <div className="data-icon"><Activity size={16}/></div>
         <div>
           <h2 id="liveness-title" className="text-sm font-semibold">Application liveness</h2>
-          <p className="mt-1 text-xs leading-5 text-zinc-500">Checks whether this web process answers HTTP. It does not test databases or external providers.</p>
+          <p className="mt-1 text-xs leading-5 text-zinc-500">A live HTTP health check of the Braverton application. This does not represent the health of external providers.</p>
         </div>
       </div>
       <Button type="button" variant="outline" onClick={() => void check()} disabled={health.status === 'checking'}>

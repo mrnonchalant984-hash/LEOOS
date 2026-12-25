@@ -82,7 +82,7 @@ const organizationSchema = {
   '@type': 'Organization',
   '@id': SITE_ORIGIN + '/#organization',
   name: SITE_NAME,
-  description: 'A global AI and technology company building intelligent products, developer tools and learning opportunities that empower people and businesses.',
+  description: 'An independent AI software platform from Nigeria, helping people plan, build and improve digital products with Bram.',
   areaServed: 'Worldwide',
   contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', url: SITE_ORIGIN + '/contact' },
   url: SITE_ORIGIN + '/',

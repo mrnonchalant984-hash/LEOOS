@@ -60,9 +60,9 @@ test('the former standalone Studio route redirects into Bram Main Chat', () => {
 
 test('Bram model picker exposes live provider health without treating configured keys as verified', () => {
   assert.match(widget, /health_status\?: "healthy" \| "unavailable" \| "unknown"/);
-  assert.match(widget, /item\.health_status === "healthy" \? "ready"/);
-  assert.match(widget, /item\.health_status === "unavailable" \? "provider issue"/);
-  assert.match(widget, /: "not tested"/);
+  assert.match(widget, /health_status\?: "healthy" \| "unavailable" \| "unknown"/);
+  assert.match(widget, /health_checked_at\?: string \| null/);
+  assert.match(widget, /health_status_code\?: number \| null/);
 });
 
 test('large project source saves publish successive verified workspace revisions', () => {

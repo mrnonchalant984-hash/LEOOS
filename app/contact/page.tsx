@@ -111,6 +111,11 @@ export default function ContactPage() {
         </p>
       </header>
 
+      <div className="mx-auto mt-8 max-w-2xl rounded-2xl border border-white/10 bg-white/[.025] p-5 text-center">
+        <p className="text-sm text-zinc-300">Need to raise a complaint about an account, payment, hosting or project?</p>
+        <Link href="/complaints" className="mt-3 inline-flex min-h-11 items-center justify-center rounded-xl border border-white/20 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-white/[.06]">Open the complaints form</Link>
+      </div>
+
       <form
         onSubmit={submit}
         className="mx-auto mt-10 max-w-2xl rounded-2xl border border-white/10 bg-white/[.025] p-5 shadow-[0_24px_80px_rgba(0,0,0,.24)] sm:mt-12 sm:p-8"
