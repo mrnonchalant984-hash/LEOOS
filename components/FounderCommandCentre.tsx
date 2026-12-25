@@ -7,6 +7,9 @@ import { Activity, AlertTriangle, ArrowDownRight, ArrowUpRight, Bot, CreditCard,
 type Overview = {
   metrics: Record<string, number | null>;
   operations: Record<string, number | null>;
+  growth: Record<string, number | null>;
+  retention: Record<string, number | null>;
+  revenue: { byCurrency: Array<{ currency: string; amount: number; transactions: number }>; sourcesAvailable: number };
   generatedAt: string;
 };
 type Spend = {
@@ -133,6 +136,36 @@ export function FounderCommandCentre() {
       <Metric label="New business leads · 30 days" value={m?.newLeads30d} icon={ArrowUpRight}/>
       <Metric label="Active marketplace products" value={m?.activeMarketplaceProducts} icon={Wallet}/>
       <Metric label="Marketplace orders" value={m?.marketplaceOrders} icon={ArrowDownRight}/>
+    </div>}
+    {overview && <div className="mt-5 rounded-2xl border border-white/10 p-4">
+      <h3 className="font-bold">Verified revenue · This month</h3>
+      <p className="mt-1 text-xs text-zinc-400">Core subscriptions, developer API payments and paid marketplace orders, grouped by transaction currency.</p>
+      <div className="mt-3 flex flex-wrap gap-3">
+        {overview.revenue.byCurrency.length ? overview.revenue.byCurrency.map(item => <div key={item.currency} className="rounded-xl bg-white/[.04] px-4 py-3">
+          <p className="text-xs text-zinc-400">{item.currency} · {item.transactions} transactions</p>
+          <strong className="mt-1 block text-xl tabular-nums">{new Intl.NumberFormat('en-US', { style: 'currency', currency: item.currency, maximumFractionDigits: 2 }).format(item.amount)}</strong>
+        </div>) : <p className="text-sm text-zinc-400">No verified revenue transactions are recorded for this month.</p>}
+      </div>
+    </div>}
+    {overview && <div className="mt-5 grid gap-3 lg:grid-cols-2">
+      <div className="rounded-2xl border border-white/10 p-4">
+        <h3 className="font-bold">Customer acquisition</h3>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <Metric label="Active affiliates" value={overview.growth.activeAffiliates} icon={Globe2}/>
+          <Metric label="Affiliate clicks · 30 days" value={overview.growth.affiliateClicks30d} icon={ArrowUpRight}/>
+          <Metric label="Affiliate commissions · 30 days" value={overview.growth.affiliateCommissions30d} icon={Wallet}/>
+          <Metric label="New business leads · 30 days" value={m?.newLeads30d} icon={Activity}/>
+        </div>
+      </div>
+      <div className="rounded-2xl border border-white/10 p-4">
+        <h3 className="font-bold">Customer retention</h3>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <Metric label="Incomplete onboarding" value={overview.retention.onboardingIncomplete} icon={Activity}/>
+          <Metric label="Plans expiring · 7 days" value={overview.retention.expiringSubscriptions7d} icon={CreditCard}/>
+          <Metric label="Expired plans · 30 days" value={overview.retention.expiredSubscriptions30d} icon={ArrowDownRight}/>
+          <Metric label="Renewal reminders sent · 30 days" value={overview.retention.remindersSent30d} icon={RefreshCw}/>
+        </div>
+      </div>
     </div>}
     {overview && <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <Metric label="Pending agent approvals" value={o?.pendingAgentApprovals} icon={AlertTriangle}/>
