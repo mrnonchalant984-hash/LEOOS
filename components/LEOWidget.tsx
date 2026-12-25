@@ -2825,6 +2825,12 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           }
         >
           {m.role === "user" && m.selectedToolLabel && <p className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-black/20 bg-black/10 px-2.5 py-1 text-[11px] font-semibold"><Wrench size={12}/> {m.selectedToolLabel}</p>}
+          {m.role === "assistant" && <div className="mb-2 flex items-center gap-2 text-xs">
+            <span className="mr-1 font-semibold text-[#3FD0A8]">Bram</span>
+            <button type="button" onClick={() => void navigator.clipboard?.writeText(m.content)} aria-label="Copy Bram response" title="Copy" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-[#A8A8A8] hover:bg-white/5 hover:text-white"><Copy size={16}/></button>
+            <button type="button" onClick={() => { if ("speechSynthesis" in window && m.content.trim()) { window.speechSynthesis.cancel(); window.speechSynthesis.speak(new SpeechSynthesisUtterance(m.content)); } }} aria-label="Read Bram response aloud" title="Read aloud" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-[#A8A8A8] hover:bg-white/5 hover:text-white"><Volume2 size={16}/></button>
+            <button type="button" disabled={loading || !messages.slice(0, i).some(item => item.role === "user")} onClick={() => { const previous = messages.slice(0, i).reverse().find(item => item.role === "user")?.content; if (previous) void send(previous); }} aria-label="Retry response" title="Retry" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-[#A8A8A8] hover:bg-white/5 hover:text-white disabled:opacity-30"><RefreshCw size={15}/></button>
+          </div>}
           {m.role === "assistant" && m.voiceTurnId && <div className="mt-2 flex items-center gap-2 text-[10px] text-zinc-500" role="status" aria-live="polite">
             <Volume2 size={12}/><span>{m.voicePlaybackState === "preparing" ? "Preparing audio…" : m.voicePlaybackState === "playing" ? "Bram is speaking" : m.voicePlaybackState === "failed" ? "Audio playback unavailable" : "Voice response ready"}</span>
             {typeof m.voiceDuration === "number" && m.voiceDuration > 0 && <span>{Math.floor(m.voiceCurrentTime || 0)}s / {Math.floor(m.voiceDuration)}s</span>}
