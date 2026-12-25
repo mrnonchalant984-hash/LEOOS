@@ -49,11 +49,6 @@ export function Header() {
     };
   }, []);
 
-  useEffect(() => {
-    setOpenMenu(null);
-    setMobileOpen(false);
-  }, [pathname]);
-
   if (appPrefixes.some(prefix => pathname === prefix || pathname.startsWith(`${prefix}/`))) return null;
 
   return <header ref={headerRef} className="public-header">
