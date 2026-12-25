@@ -25,8 +25,9 @@ export default function AboutPage() {
         <div>
           <p className="inline-flex rounded-full border border-cyan-300/20 bg-cyan-300/[.07] px-4 py-2 text-xs font-semibold uppercase tracking-[.18em] text-cyan-200">About Braverton</p>
           <h1 className="mt-6 text-4xl font-semibold leading-tight tracking-[-.05em] sm:text-6xl">Building intelligent technology for a more connected world.</h1>
-          <p className="mt-4 max-w-2xl text-sm leading-7 text-cyan-100">I’m Leonard Udoh, an independent software builder from Akwa Ibom, Nigeria, and the founder of Braverton. I started Braverton to make software creation more connected, understandable and verifiable.</p>\n          <p className="mt-6 max-w-2xl text-base leading-8 text-slate-300">Braverton is an independent AI software platform from Nigeria. It brings AI-assisted software creation and practical developer tools together in one workspace.</p>
-          <p className="mt-4 max-w-2xl text-sm leading-7 text-slate-400">Bram and Braverton AI are central products in a wider technology company. Our long-term work spans education, developer infrastructure, research and responsible innovation.</p>
+          <p className="mt-4 max-w-2xl text-sm leading-7 text-cyan-100">I’m Leonard Udoh, an independent software builder from Akwa Ibom, Nigeria, and the founder of Braverton. I started Braverton to make software creation more connected, understandable and verifiable.</p>
+          <p className="mt-6 max-w-2xl text-base leading-8 text-slate-300">Braverton is an independent AI software platform from Nigeria. It brings AI-assisted software creation and practical developer tools together in one workspace.</p>
+          <p className="mt-4 max-w-2xl text-sm leading-7 text-slate-400">Bram is the central AI assistant in Braverton, helping people plan, build and improve software projects. The platform is developed independently from Nigeria.</p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link href="/app" className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-slate-950">Start building with Bram <ArrowRight size={16}/></Link>
             <Link href="/contact" className="inline-flex items-center gap-2 rounded-xl border border-white/20 px-5 py-3 text-sm font-semibold text-white">Discuss a project</Link>
