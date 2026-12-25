@@ -112,10 +112,12 @@ async function measurePageSpeedInsights(url: string): Promise<SeoPerformanceRepo
   }
 }
 
-export async function runSeoAudit(task: string, fetchers: Fetchers = {
-  fetchHtml: fetchPublicHtml as Fetchers['fetchHtml'],
-  fetchText: fetchPublicText as Fetchers['fetchText'],
-}): Promise<SeoAuditReport> {
+export async function runSeoAudit(task: string, fetchers?: Fetchers): Promise<SeoAuditReport> {
+  const customFetchers = Boolean(fetchers);
+  const activeFetchers: Fetchers = fetchers || {
+    fetchHtml: fetchPublicHtml as Fetchers['fetchHtml'],
+    fetchText: fetchPublicText as Fetchers['fetchText'],
+  };
   const candidates = [...task.matchAll(/https?:\/\/[^\s<>"')]+/gi)].map(match => match[0].replace(/[.,;]+$/, ''));
   const target = candidates.find(candidate => {
     try { return !/github\.com$/i.test(new URL(candidate).hostname) && !/github\.com\//i.test(candidate); }
@@ -126,9 +128,9 @@ export async function runSeoAudit(task: string, fetchers: Fetchers = {
   }
 
   try {
-    const page = await fetchers.fetchHtml(target);
+    const page = await activeFetchers.fetchHtml(target);
     const html = page.html;
-    const performance = fetchers.measurePageSpeed ? await fetchers.measurePageSpeed(page.url) : await measurePageSpeedInsights(page.url);
+    const performance = activeFetchers.measurePageSpeed ? await activeFetchers.measurePageSpeed(page.url) : customFetchers ? { status: 'not_measured' as const, reason: 'The supplied audit fetcher did not include a PageSpeed Insights provider.' } : await measurePageSpeedInsights(page.url);
     const restrictedTopic = /\b(weapon|firearm|knife|knives|self[- ]defen[sc]e|controlled substance|drug|intoxicant|casino|gambling|sports bet|betting|prediction market|nicotine|alcohol|dangerous challenge|stunt)\b/i;
     if (restrictedTopic.test(target + ' ' + html.slice(0, 30000))) return { status: 'failed', error_code: 'unsupported_site_topic', message: 'This website audit topic is not supported.' };
     const title = cleanText(html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1] || '');
@@ -150,7 +152,7 @@ export async function runSeoAudit(task: string, fetchers: Fetchers = {
       }).filter(Boolean))].slice(0, 12);
     const internalLinkChecks = await Promise.all(internalLinkUrls.map(async url => {
       try {
-        const response = await fetchers.fetchText(url);
+        const response = await activeFetchers.fetchText(url);
         return { url, status: response.status };
       } catch {
         return { url, status: 0 };
@@ -180,7 +182,7 @@ export async function runSeoAudit(task: string, fetchers: Fetchers = {
     let robotsStatus: number | null = null;
     let robotsText = '';
     try {
-      const robots = await fetchers.fetchText(new URL('/robots.txt', origin).toString());
+      const robots = await activeFetchers.fetchText(new URL('/robots.txt', origin).toString());
       robotsStatus = robots.status;
       robotsText = robots.html;
     } catch (error) {
@@ -193,7 +195,7 @@ export async function runSeoAudit(task: string, fetchers: Fetchers = {
     let sitemapCount = 0;
     let sitemapError = '';
     try {
-      const sitemap = await fetchers.fetchText(sitemapUrl);
+      const sitemap = await activeFetchers.fetchText(sitemapUrl);
       sitemapStatus = sitemap.status;
       sitemapCount = urlsFromSitemap(sitemap.html).length;
     } catch (error) {
