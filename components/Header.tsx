@@ -84,7 +84,7 @@ export function Header() {
         {authenticated === false && <Link href={`/auth?next=${encodeURIComponent(pathname || '/')}`} className="public-sign-in">Sign in</Link>}
         {authenticated === true && <Link href="/dashboard" className="public-sign-in">My account</Link>}
         <Link href="/app" className="get-started">Start building <ArrowRight size={13}/></Link>
-        <button type="button" onClick={() => setMobileOpen(current => !current)} aria-label={mobileOpen ? 'Close navigation' : 'Open navigation'} className="menu-button">{mobileOpen ? <X size={17}/> : <Menu size={17}/>}</button>
+        <button type="button" onClick={() => { setMobileOpen(current => !current); setOpenMenu(null); }} aria-label={mobileOpen ? 'Close navigation' : 'Open navigation'} className="menu-button">{mobileOpen ? <X size={17}/> : <Menu size={17}/>}</button>
       </div>
     </div>
     {mobileOpen && <nav className="mobile-public-nav" aria-label="Mobile navigation">
