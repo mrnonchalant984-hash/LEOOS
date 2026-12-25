@@ -20,8 +20,11 @@ create table if not exists public.platform_spend_controls (
   )
 );
 
-insert into public.platform_spend_controls (id, enabled, hard_stop)
-values (1, false, true)
+insert into public.platform_spend_controls (
+  id, monthly_budget_usd, daily_budget_usd, per_request_budget_usd,
+  warning_threshold_pct, enabled, hard_stop
+)
+values (1, 100.00, 5.00, 1.00, 80, false, true)
 on conflict (id) do nothing;
 
 create table if not exists public.platform_spend_reservations (
