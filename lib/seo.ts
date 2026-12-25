@@ -2,9 +2,9 @@ import type { Metadata } from 'next';
 
 export const SITE_ORIGIN = (process.env.NEXT_PUBLIC_SITE_URL || 'https://leoos-omega.vercel.app').replace(/\/+$/, '');
 export const SITE_NAME = 'Braverton';
-export const SITE_TITLE = 'Braverton — Global AI & Technology Company';
+export const SITE_TITLE = 'Braverton — Independent AI Software Platform from Nigeria';
 export const SITE_DESCRIPTION =
-  'Braverton is a global AI and technology company building intelligent products, developer tools and learning opportunities that empower people and businesses.';
+  'Braverton is an independent AI software platform from Nigeria, helping people plan, build and improve digital products with Bram.';
 export const SOCIAL_IMAGE_PATH = '/braverton-og.svg';
 export const SOCIAL_IMAGE_ALT = 'Braverton — Build What You Imagine';
 
