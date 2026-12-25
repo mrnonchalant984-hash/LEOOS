@@ -9,6 +9,7 @@ type FetchResult = {
 type Fetchers = {
   fetchHtml: (url: string) => Promise<FetchResult>;
   fetchText: (url: string) => Promise<FetchResult>;
+  measurePageSpeed?: (url: string) => Promise<SeoPerformanceReport>;
 };
 type Finding = { severity: 'critical' | 'high' | 'medium' | 'low' | 'info'; code: string; finding: string; evidence: string };
 
@@ -31,7 +32,9 @@ export type SeoAuditCompletedReport = {
     sitemap_url: string | null; sitemap_http_status: number | null; sitemap_url_count: number;
   };
   adsense: { publisher_meta_present: boolean; ads_script_present: boolean; status: 'tag_detected' | 'not_detected'; note: string };
-  performance: { status: 'not_measured'; reason: string };
+  performance:
+    | { status: 'measured'; strategy: 'mobile'; scores: { performance: number | null; seo: number | null; accessibility: number | null; best_practices: number | null }; metrics: { lcp_ms: number | null; cls: number | null; inp_ms: number | null; fcp_ms: number | null; speed_index_ms: number | null; total_blocking_time_ms: number | null } }
+    | { status: 'not_measured'; reason: string };
   search_console: { status: 'not_accessible'; reason: string };
   repository: { status: 'not_read'; reason: string };
   findings: Finding[];
@@ -61,6 +64,54 @@ function urlsFromSitemap(xml: string) {
   return [...xml.matchAll(/<loc>\s*([^<]+?)\s*<\/loc>/gi)].map(match => cleanText(match[1])).slice(0, 5000);
 }
 
+type SeoPerformanceReport = SeoAuditCompletedReport['performance'];
+
+async function measurePageSpeedInsights(url: string): Promise<SeoPerformanceReport> {
+  try {
+    const endpoint = new URL('https://www.googleapis.com/pagespeedonline/v5/runPagespeed');
+    endpoint.searchParams.set('url', url);
+    endpoint.searchParams.set('strategy', 'mobile');
+    for (const category of ['performance', 'seo', 'accessibility', 'best-practices']) endpoint.searchParams.append('category', category);
+    if (process.env.GOOGLE_PAGESPEED_API_KEY) endpoint.searchParams.set('key', process.env.GOOGLE_PAGESPEED_API_KEY);
+    const response = await fetch(endpoint, { cache: 'no-store', signal: AbortSignal.timeout(25000) });
+    if (!response.ok) return { status: 'not_measured', reason: 'Google PageSpeed Insights returned HTTP ' + response.status + '.' };
+    const payload = await response.json() as { lighthouseResult?: { categories?: Record<string, { score?: number | null }>; audits?: Record<string, { numericValue?: number | null }> } };
+    const lighthouse = payload.lighthouseResult;
+    if (!lighthouse?.categories || !lighthouse.audits) return { status: 'not_measured', reason: 'PageSpeed Insights did not return a complete Lighthouse report.' };
+    const score = (key: string) => {
+      const value = lighthouse.categories?.[key]?.score;
+      return typeof value === 'number' ? Math.round(value * 100) : null;
+    };
+    const metric = (key: string) => {
+      const value = lighthouse.audits?.[key]?.numericValue;
+      return typeof value === 'number' && Number.isFinite(value) ? Number(value.toFixed(2)) : null;
+    };
+    return {
+      status: 'measured',
+      strategy: 'mobile',
+      scores: {
+        performance: score('performance'),
+        seo: score('seo'),
+        accessibility: score('accessibility'),
+        best_practices: score('best-practices'),
+      },
+      metrics: {
+        lcp_ms: metric('largest-contentful-paint'),
+        cls: metric('cumulative-layout-shift'),
+        inp_ms: metric('interaction-to-next-paint'),
+        fcp_ms: metric('first-contentful-paint'),
+        speed_index_ms: metric('speed-index'),
+        total_blocking_time_ms: metric('total-blocking-time'),
+      },
+    };
+  } catch (error) {
+    const reason = error instanceof Error && error.name === 'TimeoutError'
+      ? 'PageSpeed Insights timed out after 25 seconds.'
+      : 'PageSpeed Insights could not be reached for this audit.';
+    return { status: 'not_measured', reason };
+  }
+}
+
 export async function runSeoAudit(task: string, fetchers: Fetchers = {
   fetchHtml: fetchPublicHtml as Fetchers['fetchHtml'],
   fetchText: fetchPublicText as Fetchers['fetchText'],
@@ -77,6 +128,7 @@ export async function runSeoAudit(task: string, fetchers: Fetchers = {
   try {
     const page = await fetchers.fetchHtml(target);
     const html = page.html;
+    const performance = fetchers.measurePageSpeed ? await fetchers.measurePageSpeed(page.url) : await measurePageSpeedInsights(page.url);
     const restrictedTopic = /\b(weapon|firearm|knife|knives|self[- ]defen[sc]e|controlled substance|drug|intoxicant|casino|gambling|sports bet|betting|prediction market|nicotine|alcohol|dangerous challenge|stunt)\b/i;
     if (restrictedTopic.test(target + ' ' + html.slice(0, 30000))) return { status: 'failed', error_code: 'unsupported_site_topic', message: 'This website audit topic is not supported.' };
     const title = cleanText(html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1] || '');
@@ -172,6 +224,13 @@ export async function runSeoAudit(task: string, fetchers: Fetchers = {
     if (!jsonLdCount) findings.push({ severity: 'low', code: 'structured_data', finding: 'No JSON-LD structured data script was found on this page.', evidence: '0 application/ld+json scripts.' });
     else if (validJsonLdCount < jsonLdCount) findings.push({ severity: 'medium', code: 'structured_data_invalid', finding: 'Some JSON-LD blocks are invalid or missing a schema type.', evidence: validJsonLdCount + ' of ' + jsonLdCount + ' JSON-LD blocks passed basic syntax and @type checks.' });
     if (brokenInternalLinks.length) findings.push({ severity: 'medium', code: 'broken_internal_links', finding: 'Some sampled internal links returned an error or could not be reached.', evidence: brokenInternalLinks.length + ' of ' + internalLinkChecks.length + ' sampled internal links failed.' });
+    if (performance.status === 'measured') {
+      if (performance.scores.performance !== null && performance.scores.performance < 50) findings.push({ severity: 'high', code: 'mobile_performance_low', finding: 'The mobile Lighthouse performance score is low.', evidence: 'Mobile performance score: ' + performance.scores.performance + '/100.' });
+      else if (performance.scores.performance !== null && performance.scores.performance < 90) findings.push({ severity: 'medium', code: 'mobile_performance_improvable', finding: 'The mobile Lighthouse performance score has room for improvement.', evidence: 'Mobile performance score: ' + performance.scores.performance + '/100.' });
+      if (performance.metrics.lcp_ms !== null && performance.metrics.lcp_ms > 2500) findings.push({ severity: 'high', code: 'slow_lcp', finding: 'Largest Contentful Paint is slower than the recommended good threshold.', evidence: 'LCP: ' + Math.round(performance.metrics.lcp_ms) + ' ms.' });
+      if (performance.metrics.cls !== null && performance.metrics.cls > 0.1) findings.push({ severity: 'medium', code: 'high_cls', finding: 'The page has layout shift beyond the recommended good threshold.', evidence: 'CLS: ' + performance.metrics.cls + '.' });
+      if (performance.metrics.inp_ms !== null && performance.metrics.inp_ms > 200) findings.push({ severity: 'medium', code: 'slow_inp', finding: 'Interaction to Next Paint is slower than the recommended good threshold.', evidence: 'INP: ' + Math.round(performance.metrics.inp_ms) + ' ms.' });
+    }
 
     return {
       status: 'completed',
@@ -182,7 +241,7 @@ export async function runSeoAudit(task: string, fetchers: Fetchers = {
       page: { title, title_length: title.length, description, description_length: description.length, canonical, robots_meta: robotsMeta || null, x_robots_tag: xRobotsTag || null, h1, h2_count: h2Count, internal_link_count: internalLinkUrls.length, internal_links_checked: internalLinkChecks.length, broken_internal_links: brokenInternalLinks.slice(0, 10), image_count: images.length, images_missing_alt: imagesMissingAlt, json_ld_scripts: jsonLdCount, valid_json_ld_scripts: validJsonLdCount, og_title: ogTitle || null, og_description: ogDescription || null, twitter_card: twitterCard || null },
       crawl: { robots_url: new URL('/robots.txt', origin).toString(), robots_http_status: robotsStatus, robots_sitemap_directive: sitemapDirective || null, sitemap_url: sitemapUrl, sitemap_http_status: sitemapStatus, sitemap_url_count: sitemapCount },
       adsense: { publisher_meta_present: Boolean(adsenseMeta), ads_script_present: adsenseScript, status: adsenseMeta || adsenseScript ? 'tag_detected' : 'not_detected', note: 'No AdSense approval, account status, or monetization eligibility can be inferred from page tags alone.' },
-      performance: { status: 'not_measured', reason: 'This read-only audit did not call Google PageSpeed Insights or a paid performance API.' },
+      performance,
       search_console: { status: 'not_accessible', reason: 'No authorized Search Console connector or exported report was supplied to this run.' },
       repository: { status: 'not_read', reason: 'This executor audits public HTTP resources only; it does not claim repository file access.' },
       findings,
