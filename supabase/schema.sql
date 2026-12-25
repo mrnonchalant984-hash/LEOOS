@@ -184,7 +184,23 @@ create table if not exists upgrade_changes (
   created_at timestamptz not null default now()
 );
 
-create or replace function public.is_owner(uid uuid) returns boolean language sql security definer set search_path=public stable as $$ select exists(select 1 from public.profiles where id=uid and role='owner' and lower(email)=lower('leonardudoh5@gmail.com')); $$;
+create schema if not exists private;
+revoke all on schema private from public, anon;
+grant usage on schema private to authenticated, service_role;
+create or replace function private.is_owner(uid uuid)
+returns boolean language sql security definer set search_path=pg_catalog, public stable as $
+  select uid is not null and uid = auth.uid() and exists(
+    select 1 from public.profiles where id = auth.uid() and role = 'owner' and lower(email) = lower('leonardudoh5@gmail.com')
+  );
+$;
+revoke all on function private.is_owner(uuid) from public, anon;
+grant execute on function private.is_owner(uuid) to authenticated, service_role;
+create or replace function public.is_owner(uid uuid)
+returns boolean language sql security invoker set search_path=pg_catalog, public, private stable as $
+  select private.is_owner(uid);
+$;
+revoke all on function public.is_owner(uuid) from public, anon;
+grant execute on function public.is_owner(uuid) to authenticated, service_role;
 
 create table if not exists ai_usage (id uuid primary key default gen_random_uuid(), user_id uuid not null references profiles(id) on delete cascade, feature text not null, model text, prompt_tokens integer not null default 0, completion_tokens integer not null default 0, total_tokens integer not null default 0, credits_used integer not null default 0, metadata jsonb not null default '{}'::jsonb, created_at timestamptz not null default now());
 create index if not exists idx_ai_usage_created on ai_usage(created_at desc); create index if not exists idx_ai_usage_user_feature on ai_usage(user_id,feature,created_at desc);
@@ -214,6 +230,7 @@ begin
   return new;
 end; $$;
 drop trigger if exists on_auth_user_created on auth.users; create trigger on_auth_user_created after insert on auth.users for each row execute procedure public.handle_new_user();
+revoke all on function public.handle_new_user() from public, anon, authenticated;
 insert into public.profiles (id,email,full_name,role)
 select id,email,coalesce(nullif(raw_user_meta_data->>'full_name',''), split_part(email,'@',1)),'owner'
 from auth.users
@@ -861,7 +878,7 @@ begin
   update public.api_rate_limits set request_count=request_count+1,updated_at=now_ts where key_id=p_key_id;
   return true;
 end; $$;
-revoke all on function public.consume_api_rate_limit(uuid,integer,integer) from public;
+revoke all on function public.consume_api_rate_limit(uuid,integer,integer) from public, anon, authenticated;
 grant execute on function public.consume_api_rate_limit(uuid,integer,integer) to service_role;
 
 create table if not exists public.webhook_events (
@@ -904,7 +921,7 @@ revoke all on public.api_rate_limits from anon;
 revoke all on public.webhook_events from anon;
 revoke all on public.security_events from anon;
 
-create or replace function public.set_updated_at() returns trigger language plpgsql as $$ begin new.updated_at=now(); return new; end; $$;
+create or replace function public.set_updated_at() returns trigger language plpgsql set search_path=pg_catalog, public as $ begin new.updated_at=now(); return new; end; $;
 drop trigger if exists trg_webhooks_updated_at on public.webhooks;
 create trigger trg_webhooks_updated_at before update on public.webhooks for each row execute function public.set_updated_at();
 -- LeonardX workforce meeting persistence. Apply through the existing Supabase migration workflow.
