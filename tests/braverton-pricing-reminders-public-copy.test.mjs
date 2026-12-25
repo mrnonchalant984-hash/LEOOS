@@ -67,7 +67,7 @@ test('integration and status pages hide setup diagnostics from non-admin visitor
   assert.match(mcp, /mcpErrorMessage/);
   assert.match(await read('../app/api/integrations/connections/route.ts'), /console\.error\('\[integrations\]/);
   assert.match(await read('../app/api/mcp/servers/route.ts'), /console\.error\('\[mcp\]/);
-  assert.match(status, /Service status is monitored by Braverton operations/);
+  assert.match(status, /Only the application health endpoint is checked here/);
   assert.match(plugins, /Plugin listings could not be loaded/);
 });
 
