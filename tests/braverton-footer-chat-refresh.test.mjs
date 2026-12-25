@@ -41,7 +41,7 @@ test('Bram chat uses the new mobile layout and keeps location opt-in in settings
   assert.match(widget, /aria-label="Read Bram response aloud"/);
   assert.match(widget, /aria-label="Retry response"/);
   assert.match(widget, /const localContextSettings =/);
-  assert.match(widget, /setLocalContextEnabled\(false\)/);
+  assert.match(widget, /const \[localContextEnabled, setLocalContextEnabled\] = useState\(false\)/);
   assert.match(widget, /setSettingsOpen\(true\)/);
   assert.match(widget, /Auto · \{effort/);
   for (const token of ['#121212', '#1E1E1E', '#333333', '#F2F2F0', '#A8A8A8', '#3FD0A8', 'Space Grotesk']) {
