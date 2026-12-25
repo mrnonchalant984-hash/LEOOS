@@ -2525,9 +2525,6 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           className="min-h-[44px] max-h-[180px] w-full resize-none overflow-y-auto bg-transparent px-2 py-2 text-sm leading-6 outline-none placeholder:text-zinc-500 transition-[height] duration-150 ease-out"
           placeholder={workspaceMode === "work" ? "Describe what you want Bram to do with your files…" : "Message Bram..."}
         />
-        <div className="flex items-center px-1 pt-1">
-          <StylePresetSelector value={designPreset} onChange={setDesignPreset} disabled={loading} />
-        </div>
         {(selectedTool || selectedAgent || workspaceMode === "work") && (
           <div className="mb-2 flex flex-wrap items-center gap-2 px-1">
             {(selectedTool || selectedAgent) && <button type="button" onClick={() => { setSelectedTool(null); setSelectedAgent(null); }} aria-label="Remove selected tool or agent" className="inline-flex max-w-[60%] items-center gap-1 rounded-full border border-white/10 px-2 py-1 text-[10px] text-zinc-300"><Wrench size={11}/><span className="truncate">{selectedAgent ? "Agent: " + selectedAgent.name : selectedTool?.name}</span><X size={11}/></button>}
@@ -2566,6 +2563,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       </div>
       {menu && (
         <div className="absolute bottom-[calc(100%+10px)] left-0 z-50 w-[min(360px,calc(100vw-24px))] rounded-3xl border border-white/10 bg-[#101011]/98 p-2 shadow-2xl backdrop-blur-xl">
+          <div className="border-b border-white/10 p-2"><p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">Style</p><StylePresetSelector value={designPreset} onChange={setDesignPreset} disabled={loading}/></div>
           <div className="space-y-0.5">
             <button type="button" onClick={() => { setMenu(false); fileRef.current?.click(); }} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-zinc-200 hover:bg-white/[.08]"><Paperclip size={17}/><span className="flex-1">Upload or add files</span><span className="text-[10px] text-zinc-600">Ctrl+U</span></button>
             <Link href="/app/projects" onClick={() => setMenu(false)} className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-zinc-200 hover:bg-white/[.08]"><Library size={17}/><span className="flex-1">Add to project</span><ChevronRight size={14} className="text-zinc-600"/></Link>
