@@ -41,7 +41,7 @@ export async function reservePlatformSpend(input: {
     const message = code === 'model_pricing_missing'
       ? 'Braverton AI is paused until verified pricing is configured for this model.'
       : code === 'monthly_budget_exceeded' || code === 'daily_budget_exceeded' || code === 'per_request_limit'
-        ? 'Braverton AI has reached its configured spending limit. The founder has been notified.'
+        ? 'Braverton AI has reached its configured spending limit. The spending event has been recorded in the Founder Command Centre.'
         : 'Braverton AI spending controls are not configured and enabled yet.';
     throw new PlatformSpendLimitError(code, message, code.includes('budget') || code === 'per_request_limit' ? 429 : 503);
   }
@@ -70,12 +70,13 @@ export async function withPlatformSpendControl<T>(input: {
   messages: Array<{ content?: string }>;
   maxOutputTokens?: number;
   turns?: number;
+  imageCount?: number;
 }, execute: (reservationId: string) => Promise<{ usage?: SpendUsage } & T>): Promise<T> {
   const reservation = await reservePlatformSpend({
     provider: input.provider,
     model: input.model,
     feature: input.feature,
-    inputTokens: estimateInputTokens(input.messages),
+    inputTokens: estimateInputTokens(input.messages, input.imageCount),
     outputTokens: estimateOutputTokens(input.maxOutputTokens, input.turns),
   });
   try {

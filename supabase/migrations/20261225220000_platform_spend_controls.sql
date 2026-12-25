@@ -133,11 +133,11 @@ begin
   from public.ai_model_pricing
   where provider = p_provider
     and model = p_model
-    and service_tier = 'paid'
+    and service_tier in ('paid','free')
     and active = true
     and effective_at <= now()
     and (effective_until is null or effective_until > now())
-  order by effective_at desc
+  order by effective_at desc, case service_tier when 'paid' then 0 else 1 end
   limit 1;
 
   if not found then

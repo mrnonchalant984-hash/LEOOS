@@ -1,4 +1,5 @@
 import { recordAiUsageFinancials } from '@/lib/ai/usage-financials';
+import { PlatformSpendLimitError, reservePlatformSpend, settlePlatformSpend } from '@/lib/ai/platform-spend-controls';
 import { after, NextRequest, NextResponse } from 'next/server';
 import { randomUUID } from 'node:crypto';
 import { GoogleGenAI, type Content } from '@google/genai';
@@ -76,6 +77,23 @@ export async function POST(req: NextRequest) {
     if (!authorization.ok) return authorization.response;
 
     const startedAt = Date.now();
+    let platformReservationId: string;
+    try {
+      const reservation = await reservePlatformSpend({
+        requestId: randomUUID(),
+        provider: 'google',
+        model,
+        feature: 'developer_api',
+        inputTokens: Math.max(1, Math.ceil(inputTokenCeiling / 4)),
+        outputTokens: maxTokensRaw,
+      });
+      platformReservationId = reservation.id;
+    } catch (error) {
+      const message = error instanceof PlatformSpendLimitError
+        ? error.message
+        : 'Company AI spending controls could not be verified.';
+      return apiResponse({ error: { code: 'PLATFORM_SPEND_LIMITED', message }, request_id: auth.requestId }, 503, auth.requestId);
+    }
     const client = new GoogleGenAI({ apiKey });
     const { systemInstruction, contents } = mapMessages(messages);
     const config = { maxOutputTokens: maxTokensRaw, ...(systemInstruction ? { systemInstruction } : {}) };
@@ -113,6 +131,7 @@ export async function POST(req: NextRequest) {
               const billedCredits = auth.owner ? 0 : actualCredits;
               const { data: usageRow } = await adminSupabase().from('ai_usage').insert({ user_id: auth.userId, feature: 'developer_api', model, prompt_tokens: inputTokens, completion_tokens: outputTokens, total_tokens: inputTokens + outputTokens, credits_used: billedCredits, metadata: { request_status: 'completed', provider: 'google' } }).select('id').single();
               if (usageRow) await recordAiUsageFinancials({ aiUsageId: usageRow.id, provider: 'google', model: model.startsWith('google/') ? model.slice(7) : model, inputTokens, outputTokens });
+              await settlePlatformSpend(platformReservationId, { inputTokens, outputTokens }, true);
               after(async () => { try { await emitWebhookEvent(auth.userId, 'api.usage.completed', { request_id: auth.requestId, model, input_tokens: inputTokens, output_tokens: outputTokens, total_tokens: inputTokens + outputTokens, credits_used: billedCredits, duration_ms: Date.now() - startedAt }); } catch { /* queued delivery retries handle transient failures */ } });
               controller.enqueue(sse('content_block_stop', { type: 'content_block_stop', index: 0 }));
               controller.enqueue(sse('message_delta', { type: 'message_delta', delta: { stop_reason: mapFinishReason(finishReason), stop_sequence: null }, usage: { output_tokens: outputTokens, input_tokens: inputTokens, total_tokens: inputTokens + outputTokens, credits_used: billedCredits } }));
@@ -120,6 +139,7 @@ export async function POST(req: NextRequest) {
               controller.close();
             } catch (error) {
               safeLog(error);
+              await settlePlatformSpend(platformReservationId, null, false);
               if (auth.usageId) { try { if (providerAccepted && auth.reservedCredits) await settleBillableUsage(auth, auth.reservedCredits); else await adminSupabase().rpc('refund_api_request_credit', { p_usage_id: auth.usageId }); } catch { /* retain reservation if reconciliation fails */ } }
               controller.enqueue(sse('error', { type: 'error', error: { type: 'api_error', message: 'The model stream failed. Please retry shortly.' }, request_id: auth.requestId }));
               controller.close();
@@ -152,6 +172,7 @@ export async function POST(req: NextRequest) {
       return apiResponse({ id: `msg_${randomUUID()}`, type: 'message', role: 'assistant', model, content: [{ type: 'text', text: answer }], stop_reason: mapFinishReason(finishReason), stop_sequence: null, usage: { input_tokens: input, output_tokens: output, total_tokens: input + output, credits_used: billedCredits }, request_id: auth.requestId }, 200, auth.requestId);
     } catch (error) {
       safeLog(error);
+      await settlePlatformSpend(platformReservationId, null, false);
       if (auth.usageId) { try { if (providerAccepted && auth.reservedCredits) await settleBillableUsage(auth, auth.reservedCredits); else await adminSupabase().rpc('refund_api_request_credit', { p_usage_id: auth.usageId }); } catch { /* retain reservation if reconciliation fails */ } }
       return apiResponse({ error: { code: 'INFERENCE_FAILED', message: 'The model request failed. Please retry shortly.' }, request_id: auth.requestId }, 502, auth.requestId);
     }

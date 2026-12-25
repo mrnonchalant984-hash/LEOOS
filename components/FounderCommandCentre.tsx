@@ -11,7 +11,7 @@ type Overview = {
 };
 type Spend = {
   policy: { monthly_budget_usd: number | null; daily_budget_usd: number | null; per_request_budget_usd: number | null; warning_threshold_pct: number; enabled: boolean } | null;
-  pricing: { activePaidModels: number; models: Array<{ provider: string; model: string }> };
+  pricing: { activeModels: number; models: Array<{ provider: string; model: string }> };
   usage: { monthUsd: number; dayUsd: number; reservedUsd: number };
   events: Array<{ event_type: string; reason: string | null; created_at: string }>;
   generatedAt: string;
@@ -35,6 +35,7 @@ export function FounderCommandCentre() {
   const [overview, setOverview] = useState<Overview | null>(null);
   const [spend, setSpend] = useState<Spend | null>(null);
   const [error, setError] = useState('');
+  const [spendError, setSpendError] = useState('');
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
   const [monthly, setMonthly] = useState('');
@@ -57,9 +58,17 @@ export function FounderCommandCentre() {
       overviewResponse.json().catch(() => null),
       spendResponse.json().catch(() => null),
     ]);
-    if (!overviewResponse.ok) throw new Error(overviewJson?.error || 'Company overview could not be loaded.');
-    if (!spendResponse.ok) throw new Error(spendJson?.error || 'Spending controls could not be loaded.');
-    setOverview(overviewJson);
+    if (overviewResponse.ok) {
+      setOverview(overviewJson);
+    } else {
+      setError(overviewJson?.error || 'Company overview could not be loaded.');
+    }
+    if (!spendResponse.ok) {
+      setSpendError(spendJson?.error || 'Spending controls could not be loaded.');
+      setSpend(null);
+      return;
+    }
+    setSpendError('');
     setSpend(spendJson);
     const policy = spendJson.policy;
     setMonthly(policy?.monthly_budget_usd == null ? '' : String(policy.monthly_budget_usd));
@@ -136,11 +145,12 @@ export function FounderCommandCentre() {
         <div><h3 className="font-bold">Company AI spending controls</h3><p className="text-xs text-zinc-400">Hard USD caps apply before AI execution; reservations are reconciled against measured usage.</p></div>
         <span className={'rounded-full px-3 py-1 text-xs font-bold ' + (spend?.policy?.enabled ? 'bg-emerald-500/15 text-emerald-300' : 'bg-amber-500/15 text-amber-200')}>{spend?.policy?.enabled ? 'ACTIVE' : 'NOT ACTIVE'}</span>
       </div>
+      {spendError && <p role="status" className="mt-3 rounded-xl border border-amber-300/20 bg-amber-950/20 p-3 text-xs text-amber-100">{spendError}</p>}
       {spend && <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
         <Metric label="Month-to-date AI spend" value={null} icon={Wallet} detail={money(spend.usage.monthUsd)}/>
         <Metric label="Today's AI spend" value={null} icon={Activity} detail={money(spend.usage.dayUsd)}/>
         <Metric label="Reserved spend" value={null} icon={CreditCard} detail={money(spend.usage.reservedUsd)}/>
-        <Metric label="Verified model prices" value={spend.pricing.activePaidModels} icon={ShieldCheck}/>
+        <Metric label="Verified model prices" value={spend.pricing.activeModels} icon={ShieldCheck}/>
       </div>}
       <form onSubmit={saveSpendControls} className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <label className="text-xs text-zinc-400">Monthly cap · USD<input required type="number" min="0.01" step="0.01" value={monthly} onChange={e => setMonthly(e.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-white/10 bg-zinc-900 px-3 text-sm text-white"/></label>
@@ -150,7 +160,7 @@ export function FounderCommandCentre() {
         <label className="flex items-center gap-2 text-sm text-zinc-300 sm:col-span-2"><input type="checkbox" checked={enabled} onChange={e => setEnabled(e.target.checked)}/> Enable hard spending limits (blocks paid AI when a cap is reached)</label>
         <button disabled={saving} className="min-h-11 rounded-xl bg-emerald-400 px-4 font-bold text-zinc-950 disabled:opacity-50 sm:col-span-2">{saving ? 'Saving…' : 'Save spending controls'}</button>
       </form>
-      {spend && spend.pricing.activePaidModels === 0 && <p className="mt-3 rounded-xl border border-amber-300/20 bg-amber-950/20 p-3 text-xs text-amber-100">No verified paid model prices are recorded. Configure verified prices in the AI Intelligence section before enabling hard limits. No model cost is guessed.</p>}
+      {spend && spend.pricing.activeModels === 0 && <p className="mt-3 rounded-xl border border-amber-300/20 bg-amber-950/20 p-3 text-xs text-amber-100">No verified model prices are recorded. Configure verified prices in the AI Intelligence section before enabling hard limits. No model cost is guessed.</p>}
       {message && <p className="mt-3 text-sm text-emerald-300" role="status">{message}</p>}
       {spend?.events?.length ? <div className="mt-4"><h4 className="mb-2 text-sm font-semibold">Recent spend-control events</h4><div className="space-y-2">{spend.events.slice(0,6).map((event,index)=><div key={index} className="rounded-lg bg-white/[.035] p-2 text-xs"><b>{event.event_type}</b> · {event.reason || 'Recorded'} · {new Date(event.created_at).toLocaleString()}</div>)}</div></div> : null}
       <p className="mt-3 text-xs text-zinc-500">Model prices are configured under <a href="#ai-intelligence" className="text-emerald-300 underline">AI Intelligence</a>. The hard stop is enforced server-side and cannot be overridden by an AI agent.</p>

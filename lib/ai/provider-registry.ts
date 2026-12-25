@@ -792,6 +792,7 @@ async function executeWithPlatformSpend<T extends TextGenerationResult>(
       messages: request.messages,
       maxOutputTokens: request.maxOutputTokens,
       turns,
+      imageCount: request.images?.length || 0,
     }, (reservationId) => execute({ ...request, spendReservationId: reservationId }));
   } catch (error) {
     if (error instanceof PlatformSpendLimitError) {

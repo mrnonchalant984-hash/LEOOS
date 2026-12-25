@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
   const db = adminSupabase();
   const [policy, prices, reservations, events] = await Promise.all([
     db.from('platform_spend_controls').select('*').eq('id', 1).maybeSingle(),
-    db.from('ai_model_pricing').select('id,provider,model,service_tier,active').eq('active', true).eq('service_tier', 'paid'),
+    db.from('ai_model_pricing').select('id,provider,model,service_tier,active').eq('active', true).in('service_tier', ['paid', 'free']),
     db.from('platform_spend_reservations').select('estimated_usd,actual_usd,status,created_at').gte('created_at', new Date(Date.now() - 31 * 86400000).toISOString()).in('status', ['reserved','settled','estimated_failed','uncertain']).limit(5000),
     db.from('platform_spend_events').select('event_type,reason,created_at').order('created_at', { ascending: false }).limit(20),
   ]);
@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
   const dayRows = rows.filter(row => new Date(row.created_at) >= dayStart);
   return NextResponse.json({
     policy: policy.data,
-    pricing: { activePaidModels: prices.data?.length || 0, models: (prices.data || []).map(row => ({ provider: row.provider, model: row.model })) },
+    pricing: { activeModels: prices.data?.length || 0, models: (prices.data || []).map(row => ({ provider: row.provider, model: row.model })) },
     usage: { monthUsd: spend(monthRows), dayUsd: spend(dayRows), reservedUsd: spend(rows.filter(row => row.status === 'reserved')) },
     events: events.data || [],
     generatedAt: new Date().toISOString(),
@@ -55,7 +55,7 @@ export async function POST(req: NextRequest) {
   const { count, error: priceError } = await db.from('ai_model_pricing').select('id', { count: 'exact', head: true }).eq('active', true).eq('service_tier', 'paid');
   if (priceError) return NextResponse.json({ error: 'Verified model pricing could not be checked.' }, { status: 503 });
   const enabled = body.enabled === true;
-  if (enabled && !count) return NextResponse.json({ error: 'Add verified paid-tier model prices in AI Intelligence before enabling hard spending limits.' }, { status: 409 });
+  if (enabled && !count) return NextResponse.json({ error: 'Add verified model prices in AI Intelligence before enabling hard spending limits.' }, { status: 409 });
   const { error } = await db.from('platform_spend_controls').upsert({
     id: 1,
     currency: 'USD',
