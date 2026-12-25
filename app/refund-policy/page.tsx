@@ -4,7 +4,7 @@ export default function RefundPolicyPage() {
       <article className="rounded-3xl border border-white/10 bg-white/[.04] p-8 md:p-10">
         <p className="text-sm font-bold text-yellow-300">BRAVERTON · CUSTOMER POLICY</p>
         <h1 className="text-4xl font-black">Refund and Cancellation Policy</h1>
-        <p className="mt-3 text-sm text-zinc-500">Last updated: December 17, 2026</p>
+        <p className="mt-3 text-sm text-zinc-500">Last updated: December 25, 2026</p>
         <p className="mt-6 leading-7 text-zinc-300">We want you to understand what you are paying for and what happens if something goes wrong. This policy covers Braverton plans, hosting and separately agreed services. It does not limit any refund or consumer rights that apply by law.</p>
         <div className="mt-8 space-y-7 leading-7 text-zinc-300">
           <section><h2 className="text-xl font-bold text-white">1. Braverton plans</h2><p className="mt-2">Plans are paid in advance for the period selected at checkout and do not automatically renew. You can simply choose not to purchase another period. Access remains available through the paid period, subject to these terms.</p><p className="mt-2">Once a plan period has started, payments are generally not refundable for unused time or allowances, except where a refund is required by law, a payment was duplicated or unauthorised, or Braverton was unable to provide the paid service as agreed. We will review the circumstances fairly.</p></section>
