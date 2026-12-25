@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Menu, X, ArrowRight, Search, ChevronDown } from 'lucide-react';
@@ -16,8 +16,10 @@ const navGroups = [
 
 const appPrefixes = ['/dashboard','/app','/projects','/agents','/deployments','/analytics','/api-keys','/audit','/auth','/account','/admin','/developers','/docs','/integrations','/notifications','/observability','/organizations','/engineering','/leocode-early-access','/resources','/settings','/status','/support','/templates','/tutorials','/setup/keys','/team','/webhooks','/workflows','/workforce','/studio','/ide','/cli','/plugins','/meeting-room','/offline','/mcp','/payment','/company'];
 export function Header() {
-  const [open, setOpen] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [authenticated, setAuthenticated] = useState<boolean | null>(null);
+  const headerRef = useRef<HTMLElement>(null);
   const pathname = usePathname();
   useEffect(() => {
     const controller = new AbortController();
@@ -26,18 +28,55 @@ export function Header() {
       .catch(() => setAuthenticated(false));
     return () => controller.abort();
   }, [pathname]);
+  useEffect(() => {
+    function handlePointerDown(event: PointerEvent) {
+      if (headerRef.current && !headerRef.current.contains(event.target as Node)) {
+        setOpenMenu(null);
+        setMobileOpen(false);
+      }
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setOpenMenu(null);
+        setMobileOpen(false);
+      }
+    }
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, []);
+
+  useEffect(() => {
+    setOpenMenu(null);
+    setMobileOpen(false);
+  }, [pathname]);
+
   if (appPrefixes.some(prefix => pathname === prefix || pathname.startsWith(`${prefix}/`))) return null;
 
-  return <header className="public-header">
+  return <header ref={headerRef} className="public-header">
     <div className="public-header-inner">
       <Link href="/" className="public-brand"><span className="public-mark">B</span><span>Braverton</span></Link>
       <nav className="public-nav" aria-label="Main navigation">
-        {navGroups.map(group => <details key={group.label} className="group relative">
-          <summary className="flex cursor-pointer list-none items-center gap-1 px-3 py-2 text-sm font-semibold text-current hover:opacity-75">{group.label}<ChevronDown size={13}/></summary>
-          <div className="absolute left-0 top-full z-50 mt-2 min-w-48 rounded-xl border border-white/10 bg-[#151515] p-2 text-white shadow-2xl">
-            {group.items.map(([label, href]) => <Link key={href} href={href} className="block rounded-lg px-3 py-2.5 text-sm text-zinc-300 hover:bg-white/10 hover:text-white">{label}</Link>)}
-          </div>
-        </details>)}
+        {navGroups.map(group => <div key={group.label} className="relative" onMouseLeave={() => setOpenMenu(null)}>
+          <button
+            type="button"
+            aria-haspopup="true"
+            aria-expanded={openMenu === group.label}
+            onClick={() => setOpenMenu(current => current === group.label ? null : group.label)}
+            className="flex items-center gap-1 rounded-full px-3 py-2 text-sm font-semibold text-current transition hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+          >
+            {group.label}
+            <ChevronDown size={13} className={`transition-transform ${openMenu === group.label ? 'rotate-180' : ''}`}/>
+          </button>
+          {openMenu === group.label && (
+            <div className="public-nav-dropdown absolute left-0 top-full z-50 mt-2 min-w-52 rounded-2xl border border-gray-200 bg-white p-2 text-gray-900 shadow-xl">
+              {group.items.map(([label, href]) => <Link key={href} href={href} onClick={() => setOpenMenu(null)} className="block rounded-lg px-3 py-2.5 text-sm text-gray-900 transition-colors hover:bg-gray-100 hover:text-gray-900">{label}</Link>)}
+            </div>
+          )}
+        </div>)}
       </nav>
       <div className="public-actions">
         <ThemeToggle />
@@ -45,18 +84,28 @@ export function Header() {
         {authenticated === false && <Link href={`/auth?next=${encodeURIComponent(pathname || '/')}`} className="public-sign-in">Sign in</Link>}
         {authenticated === true && <Link href="/dashboard" className="public-sign-in">My account</Link>}
         <Link href="/app" className="get-started">Start building <ArrowRight size={13}/></Link>
-        <button type="button" onClick={() => setOpen(!open)} aria-label={open ? 'Close navigation' : 'Open navigation'} className="menu-button">{open ? <X size={17}/> : <Menu size={17}/>}</button>
+        <button type="button" onClick={() => setMobileOpen(current => !current)} aria-label={mobileOpen ? 'Close navigation' : 'Open navigation'} className="menu-button">{mobileOpen ? <X size={17}/> : <Menu size={17}/>}</button>
       </div>
     </div>
-    {open && <nav className="mobile-public-nav" aria-label="Mobile navigation">
-      {navGroups.map(group => <details key={group.label} className="border-b border-white/10 py-2">
-        <summary className="flex cursor-pointer list-none items-center justify-between py-2 font-semibold">{group.label}<ChevronDown size={14}/></summary>
-        <div className="grid gap-1 pb-2">{group.items.map(([label, href]) => <Link key={href} href={href} onClick={() => setOpen(false)} className="rounded-lg px-3 py-2 text-sm">{label}</Link>)}</div>
-      </details>)}
+    {mobileOpen && <nav className="mobile-public-nav" aria-label="Mobile navigation">
+      {navGroups.map(group => <div key={group.label} className="border-b border-white/10 py-2">
+        <button
+          type="button"
+          aria-haspopup="true"
+          aria-expanded={openMenu === group.label}
+          onClick={() => setOpenMenu(current => current === group.label ? null : group.label)}
+          className="flex w-full items-center justify-between rounded-lg py-2 text-left font-semibold"
+        >
+          {group.label}<ChevronDown size={14} className={`transition-transform ${openMenu === group.label ? 'rotate-180' : ''}`}/>
+        </button>
+        {openMenu === group.label && <div className="public-nav-dropdown mt-1 grid gap-1 rounded-2xl border border-gray-200 bg-white p-2 text-gray-900 shadow-xl">
+          {group.items.map(([label, href]) => <Link key={href} href={href} onClick={() => { setOpenMenu(null); setMobileOpen(false); }} className="block rounded-lg px-3 py-2 text-sm text-gray-900 hover:bg-gray-100 hover:text-gray-900">{label}</Link>)}
+        </div>}
+      </div>)}
       <div className="flex flex-wrap gap-2 pt-3">
-        {authenticated === false && <Link href={`/auth?next=${encodeURIComponent(pathname || '/')}`} onClick={() => setOpen(false)} className="mobile-primary">Sign in</Link>}
-        {authenticated === true && <Link href="/dashboard" onClick={() => setOpen(false)} className="mobile-primary">My account</Link>}
-        <Link href="/app" onClick={() => setOpen(false)} className="mobile-primary">Start building <ArrowRight size={13}/></Link>
+        {authenticated === false && <Link href={`/auth?next=${encodeURIComponent(pathname || '/')}`} onClick={() => setMobileOpen(false)} className="mobile-primary">Sign in</Link>}
+        {authenticated === true && <Link href="/dashboard" onClick={() => setMobileOpen(false)} className="mobile-primary">My account</Link>}
+        <Link href="/app" onClick={() => setMobileOpen(false)} className="mobile-primary">Start building <ArrowRight size={13}/></Link>
       </div>
     </nav>}
   </header>;
