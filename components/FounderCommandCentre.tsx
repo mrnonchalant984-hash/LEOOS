@@ -17,10 +17,10 @@ type Spend = {
   generatedAt: string;
 };
 
-function Metric({ label, value, icon: Icon, detail }: { label: string; value: number | null | undefined; icon: typeof Activity; detail?: string }) {
+function Metric({ label, value, icon: Icon, detail }: { label: string; value: number | string | null | undefined; icon: typeof Activity; detail?: string }) {
   return <div className="rounded-2xl border border-white/10 bg-white/[.035] p-4">
     <div className="flex items-center justify-between gap-2 text-zinc-400"><span className="text-xs">{label}</span><Icon size={16}/></div>
-    <strong className="mt-2 block text-2xl font-bold tabular-nums">{value == null ? '—' : value.toLocaleString('en-US')}</strong>
+    <strong className="mt-2 block text-2xl font-bold tabular-nums">{value == null ? '—' : typeof value === 'number' ? value.toLocaleString('en-US') : value}</strong>
     {detail && <p className="mt-1 text-xs text-zinc-500">{detail}</p>}
   </div>;
 }
@@ -147,9 +147,9 @@ export function FounderCommandCentre() {
       </div>
       {spendError && <p role="status" className="mt-3 rounded-xl border border-amber-300/20 bg-amber-950/20 p-3 text-xs text-amber-100">{spendError}</p>}
       {spend && <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <Metric label="Month-to-date AI spend" value={null} icon={Wallet} detail={money(spend.usage.monthUsd)}/>
-        <Metric label="Today's AI spend" value={null} icon={Activity} detail={money(spend.usage.dayUsd)}/>
-        <Metric label="Reserved spend" value={null} icon={CreditCard} detail={money(spend.usage.reservedUsd)}/>
+        <Metric label="Month-to-date AI spend" value={money(spend.usage.monthUsd)} icon={Wallet}/>
+        <Metric label="Today's AI spend" value={money(spend.usage.dayUsd)} icon={Activity}/>
+        <Metric label="Reserved spend" value={money(spend.usage.reservedUsd)} icon={CreditCard}/>
         <Metric label="Verified model prices" value={spend.pricing.activeModels} icon={ShieldCheck}/>
       </div>}
       <form onSubmit={saveSpendControls} className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

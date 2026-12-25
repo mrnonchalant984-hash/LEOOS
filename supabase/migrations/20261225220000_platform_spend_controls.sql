@@ -142,7 +142,7 @@ begin
 
   if not found then
     insert into public.platform_spend_events(request_id, event_type, reason, details)
-    values (p_request_id, 'blocked', 'No verified active paid-tier model price exists for this provider/model.', jsonb_build_object('provider', p_provider, 'model', p_model, 'feature', p_feature));
+    values (p_request_id, 'blocked', 'No verified active model price exists for this provider/model.', jsonb_build_object('provider', p_provider, 'model', p_model, 'feature', p_feature));
     return jsonb_build_object('allowed', false, 'code', 'model_pricing_missing');
   end if;
 

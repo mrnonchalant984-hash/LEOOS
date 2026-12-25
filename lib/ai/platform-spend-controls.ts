@@ -76,7 +76,7 @@ export async function withPlatformSpendControl<T>(input: {
     provider: input.provider,
     model: input.model,
     feature: input.feature,
-    inputTokens: estimateInputTokens(input.messages, input.imageCount),
+    inputTokens: estimateInputTokens(input.messages, input.imageCount) * Math.max(1, Math.min(5, Math.trunc(input.turns || 1))),
     outputTokens: estimateOutputTokens(input.maxOutputTokens, input.turns),
   });
   try {

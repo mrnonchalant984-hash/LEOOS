@@ -52,7 +52,7 @@ export async function POST(req: NextRequest) {
   }
   if (monthly > 1000000 || daily > 1000000 || perRequest > 1000000) return NextResponse.json({ error: 'The configured spending limit is outside the supported range.' }, { status: 400 });
   const db = adminSupabase();
-  const { count, error: priceError } = await db.from('ai_model_pricing').select('id', { count: 'exact', head: true }).eq('active', true).eq('service_tier', 'paid');
+  const { count, error: priceError } = await db.from('ai_model_pricing').select('id', { count: 'exact', head: true }).eq('active', true).in('service_tier', ['paid', 'free']);
   if (priceError) return NextResponse.json({ error: 'Verified model pricing could not be checked.' }, { status: 503 });
   const enabled = body.enabled === true;
   if (enabled && !count) return NextResponse.json({ error: 'Add verified model prices in AI Intelligence before enabling hard spending limits.' }, { status: 409 });
