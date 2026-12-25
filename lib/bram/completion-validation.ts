@@ -22,7 +22,7 @@ export function validateBramCompletionClaims(reply: string, toolResults: Recorde
   // Preserve useful inspection findings. Reject only the individual sentence that
   // makes an unsupported completion claim; never replace the entire answer with
   // an internal verification warning.
-  const sentences = safeReply.split(/(?<=[.!?])\\s+(?=[A-Z0-9])/);
+  const sentences = safeReply.split(/(?<=[.!?])\s+(?=[A-Z0-9])/);
   const supportedSentences = sentences.filter(sentence =>
     !CLAIMS.some(claim => claim.pattern.test(sentence) && !claim.evidence(toolResults)),
   );
