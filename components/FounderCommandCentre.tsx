@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { createBrowserClient } from '@supabase/ssr';
-import { Activity, AlertTriangle, ArrowDownRight, ArrowUpRight, Bot, CreditCard, Globe2, RefreshCw, ShieldCheck, Wallet, Workflow } from 'lucide-react';
+import { Activity, AlertTriangle, ArrowDownRight, ArrowUpRight, Bot, CreditCard, Globe2, RefreshCw, ShieldCheck, Wallet, Workflow, type LucideIcon } from 'lucide-react';
 
 type Overview = {
   metrics: Record<string, number | null>;
@@ -20,7 +20,7 @@ type Spend = {
   generatedAt: string;
 };
 
-function Metric({ label, value, icon: Icon, detail }: { label: string; value: number | string | null | undefined; icon: typeof Activity; detail?: string }) {
+function Metric({ label, value, icon: Icon, detail }: { label: string; value: number | string | null | undefined; icon: LucideIcon; detail?: string }) {
   return <div className="rounded-2xl border border-white/10 bg-white/[.035] p-4">
     <div className="flex items-center justify-between gap-2 text-zinc-400"><span className="text-xs">{label}</span><Icon size={16}/></div>
     <strong className="mt-2 block text-2xl font-bold tabular-nums">{value == null ? '—' : typeof value === 'number' ? value.toLocaleString('en-US') : value}</strong>
@@ -83,7 +83,7 @@ export function FounderCommandCentre() {
 
   useEffect(() => { void Promise.resolve().then(() => load()).catch(e => setError(e instanceof Error ? e.message : 'Founder dashboard could not be loaded.')); }, [load]);
 
-  async function saveSpendControls(event: React.FormEvent<HTMLFormElement>) {
+  async function saveSpendControls(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
     setMessage('');

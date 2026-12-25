@@ -16,7 +16,7 @@ async function rows<T>(query: PromiseLike<{ data: T[] | null; error: unknown }>)
 function addCurrency(totals: Map<string, { amount: number; transactions: number }>, currencyValue: unknown, minorValue: unknown) {
   const currency = typeof currencyValue === 'string' ? currencyValue.trim().toUpperCase() : '';
   const minor = Number(minorValue);
-  if (!/^[A-Z]{3}$/.test(currency) || !Number.isFinite(minor) || minor < 0) return;
+  if (minorValue == null || !/^[A-Z]{3}$/.test(currency) || !Number.isFinite(minor) || minor < 0) return;
   const current = totals.get(currency) || { amount: 0, transactions: 0 };
   current.amount += minor / 100;
   current.transactions += 1;
@@ -51,7 +51,7 @@ export async function GET(req: NextRequest) {
     count(db.from('marketplace_orders').select('id', { count: 'exact', head: true })),
     count(db.from('business_leads').select('id', { count: 'exact', head: true }).gte('created_at', since30)),
     count(db.from('agent_approvals').select('id', { count: 'exact', head: true }).eq('status', 'pending')),
-    count(db.from('mcp_remote_tool_approvals').select('id', { count: 'exact', head: true }).eq('status', 'pending')),
+    count(db.from('mcp_remote_tool_approvals').select('tool_name', { count: 'exact', head: true }).is('approved_at', 'is', null)),
     count(db.from('agent_jobs').select('id', { count: 'exact', head: true }).eq('status', 'queued')),
     count(db.from('agent_jobs').select('id', { count: 'exact', head: true }).eq('status', 'failed').gte('updated_at', since7)),
     count(db.from('workflow_jobs').select('id', { count: 'exact', head: true }).eq('status', 'queued')),
