@@ -1446,8 +1446,10 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
       await transitionBramExecution({
         executionId,
         userId: ctx.user.id,
-        to: completionValidation.rejectedClaims.length ? 'FAILED' : 'VERIFYING',
-        errorCode: completionValidation.rejectedClaims.length ? 'UNSUPPORTED_COMPLETION_CLAIM' : undefined,
+        to: 'VERIFYING',
+        // A rejected completion claim is a response-quality correction, not proof
+        // that the user's inspection or other tool work failed.
+        errorCode: undefined,
         metadata: { rejected_claim_count: completionValidation.rejectedClaims.length, tool_result_count: toolExecutionState.toolResults.length },
       }).catch(() => undefined);
     }
