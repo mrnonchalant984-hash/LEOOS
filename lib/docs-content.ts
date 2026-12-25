@@ -56,7 +56,7 @@ export const DOCS_ARTICLES: DocsArticle[] = [
 {heading:"Protect secrets",body:["Never paste passwords, API keys, payment-card details or private credentials into public project files, screenshots or support messages. Use a provider's supported secret or environment-variable settings for application credentials, and do not commit secret values to source control."]},
 {heading:"Report a security concern",body:["If you believe someone has accessed your account or project without permission, secure the affected account and submit a report through the Braverton complaints form at /complaints. Include the affected page or project and a clear description, but do not send passwords or secret values."]},
 {heading:"Security limits",body:["No online platform can guarantee perfect security. This guide describes practical controls and safe-use expectations; it is not a certification, independent security audit or guarantee that every connected provider is available or configured in the same way."]},
-}]},
+ ]},
 {slug:"teams",title:"Teams",description:"Shared team projects, seats and role-based access.",group:"Collaboration",sections:[
 {heading:"Seats",body:["A seat represents one person with access to a shared Braverton team workspace. The Team plan currently includes five seats."]},
 ]}
