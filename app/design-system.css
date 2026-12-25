@@ -94,14 +94,14 @@ html[data-theme='dark'] body:has(.lx-route-scope[data-lx-theme-scope='public']) 
 
 /* Migrate legacy public-page Tailwind palettes without touching the preserved
    developer/workspace/store shells. Product imagery and the editorial hero are exempt. */
-.lx-route-scope[data-lx-theme-scope='public'] :not([data-lx-preserve-contrast] *) :is([class*='text-zinc-'],[class*='text-neutral-'],[class*='text-slate-'],[class*='text-gray-'],[class*='text-stone-']) { color: var(--lx-text-secondary) !important; }
-.lx-route-scope[data-lx-theme-scope='public'] :not([data-lx-preserve-contrast] *) :is(h1,h2,h3,h4,strong,[class*='font-bold'],[class*='font-black']):not([class*='text-']) { color: var(--lx-text); }
-.lx-route-scope[data-lx-theme-scope='public'] :not([data-lx-preserve-contrast] *) :is([class*='text-orange-'],[class*='text-amber-'],[class*='text-yellow-'],[class*='text-violet-'],[class*='text-purple-']) { color: var(--lx-accent) !important; }
-.lx-route-scope[data-lx-theme-scope='public'] :not([data-lx-preserve-contrast] *) :is([class*='border-white/'],[class*='border-zinc-'],[class*='border-neutral-']) { border-color: var(--lx-line) !important; }
-.lx-route-scope[data-lx-theme-scope='public'] :not([data-lx-preserve-contrast] *) :is([class*='bg-white/['],[class*='bg-black/'],[class*='bg-zinc-950'],[class*='bg-neutral-950'],[class*='bg-slate-950']) { background: var(--lx-surface) !important; }
-.lx-route-scope[data-lx-theme-scope='public'] :not([data-lx-preserve-contrast] *) :is([class*='bg-orange-'],[class*='bg-amber-'],[class*='bg-yellow-'],[class*='bg-violet-'],[class*='bg-purple-']) { background-color: var(--lx-accent) !important; color: #fff !important; }
-html[data-theme='dark'] .lx-route-scope[data-lx-theme-scope='public'] :not([data-lx-preserve-contrast] *) :is([class*='text-white'],[class*='text-black']) { color: var(--lx-text) !important; }
-html[data-theme='light'] .lx-route-scope[data-lx-theme-scope='public'] :not([data-lx-preserve-contrast] *) :is([class*='text-white'],[class*='text-black']) { color: var(--lx-text) !important; }
+.lx-route-scope[data-lx-theme-scope='public'] :not([data-lx-preserve-contrast]):not([data-lx-preserve-contrast] *) :is([class*='text-zinc-'],[class*='text-neutral-'],[class*='text-slate-'],[class*='text-gray-'],[class*='text-stone-']) { color: var(--lx-text-secondary) !important; }
+.lx-route-scope[data-lx-theme-scope='public'] :not([data-lx-preserve-contrast]):not([data-lx-preserve-contrast] *) :is(h1,h2,h3,h4,strong,[class*='font-bold'],[class*='font-black']):not([class*='text-']) { color: var(--lx-text); }
+.lx-route-scope[data-lx-theme-scope='public'] :not([data-lx-preserve-contrast]):not([data-lx-preserve-contrast] *) :is([class*='text-orange-'],[class*='text-amber-'],[class*='text-yellow-'],[class*='text-violet-'],[class*='text-purple-']) { color: var(--lx-accent) !important; }
+.lx-route-scope[data-lx-theme-scope='public'] :not([data-lx-preserve-contrast]):not([data-lx-preserve-contrast] *) :is([class*='border-white/'],[class*='border-zinc-'],[class*='border-neutral-']) { border-color: var(--lx-line) !important; }
+.lx-route-scope[data-lx-theme-scope='public'] :not([data-lx-preserve-contrast]):not([data-lx-preserve-contrast] *) :is([class*='bg-white/['],[class*='bg-black/'],[class*='bg-zinc-950'],[class*='bg-neutral-950'],[class*='bg-slate-950']) { background: var(--lx-surface) !important; }
+.lx-route-scope[data-lx-theme-scope='public'] :not([data-lx-preserve-contrast]):not([data-lx-preserve-contrast] *) :is([class*='bg-orange-'],[class*='bg-amber-'],[class*='bg-yellow-'],[class*='bg-violet-'],[class*='bg-purple-']) { background-color: var(--lx-accent) !important; color: #fff !important; }
+html[data-theme='dark'] .lx-route-scope[data-lx-theme-scope='public'] :not([data-lx-preserve-contrast]):not([data-lx-preserve-contrast] *) :is([class*='text-white'],[class*='text-black']) { color: var(--lx-text) !important; }
+html[data-theme='light'] .lx-route-scope[data-lx-theme-scope='public'] :not([data-lx-preserve-contrast]):not([data-lx-preserve-contrast] *) :is([class*='text-white'],[class*='text-black']) { color: var(--lx-text) !important; }
 
 /* Keep the homepage's 3D editorial artwork as a deliberate visual asset while
    making the surrounding page, navigation and content theme-aware. */
