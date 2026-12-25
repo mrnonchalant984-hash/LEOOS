@@ -81,7 +81,7 @@ export function FounderCommandCentre() {
     setEnabled(Boolean(policy?.enabled));
   }, [client]);
 
-  useEffect(() => { void load().catch(e => setError(e instanceof Error ? e.message : 'Founder dashboard could not be loaded.')); }, [load]);
+  useEffect(() => { void Promise.resolve().then(() => load()).catch(e => setError(e instanceof Error ? e.message : 'Founder dashboard could not be loaded.')); }, [load]);
 
   async function saveSpendControls(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
