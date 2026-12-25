@@ -1,7 +1,7 @@
 import 'server-only';
 import { randomUUID } from 'node:crypto';
 import { adminSupabase } from '@/lib/auth';
-import { estimateInputTokens, estimateOutputTokens, type SpendUsage } from './spend-controls-core';
+import { estimateInputTokens, estimateOutputTokens, type SpendUsage } from './spend-controls-core.ts';
 
 export class PlatformSpendLimitError extends Error {
   statusCode: number;

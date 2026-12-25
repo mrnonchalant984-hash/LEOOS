@@ -1,5 +1,4 @@
 import { GoogleGenAI } from '@google/genai';
-import { PlatformSpendLimitError, withPlatformSpendControl } from './platform-spend-controls';
 import { ModelProviderError, isProviderConfigured, recordModelHealth, resolveModel, type ModelMessage, type ModelProvider } from './model-catalog.ts';
 import { FunctionCallingConfigMode, type Content, type Part } from '@google/genai';
 import { retryProviderRequest, retryStreamBeforeFirstChunk } from './provider-retry.ts';
@@ -785,6 +784,7 @@ async function executeWithPlatformSpend<T extends TextGenerationResult>(
   const resolved = resolveModel(request.model);
   if (!isProviderConfigured(resolved.provider)) return execute(request);
   try {
+    const { PlatformSpendLimitError, withPlatformSpendControl } = await import('./platform-spend-controls.ts');
     return await withPlatformSpendControl({
       provider: resolved.provider,
       model: resolved.model,
