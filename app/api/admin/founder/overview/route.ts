@@ -52,7 +52,7 @@ export async function GET(req: NextRequest) {
     count(db.from('marketplace_orders').select('id', { count: 'exact', head: true })),
     count(db.from('business_leads').select('id', { count: 'exact', head: true }).gte('created_at', since30)),
     count(db.from('agent_approvals').select('id', { count: 'exact', head: true }).eq('status', 'pending')),
-    count(db.from('mcp_remote_tool_approvals').select('tool_name', { count: 'exact', head: true }).is('approved_at', 'is', null)),
+    count(db.from('mcp_remote_tool_approvals').select('tool_name', { count: 'exact', head: true }).is('approved_at', null)),
     count(db.from('agent_jobs').select('id', { count: 'exact', head: true }).eq('status', 'queued')),
     count(db.from('agent_jobs').select('id', { count: 'exact', head: true }).eq('status', 'failed').gte('updated_at', since7)),
     count(db.from('workflow_jobs').select('id', { count: 'exact', head: true }).eq('status', 'queued')),

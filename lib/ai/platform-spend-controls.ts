@@ -22,6 +22,8 @@ export async function reservePlatformSpend(input: {
   inputTokens: number;
   outputTokens: number;
 }) {
+  if (isTestRuntime()) return { id: 'test-reservation', estimatedUsd: 0, warning: false };
+  const { adminSupabase } = await import('@/lib/auth');
   const db = adminSupabase();
   const requestId = input.requestId || randomUUID();
   const { data, error } = await db.rpc('reserve_platform_spend', {
@@ -48,8 +50,10 @@ export async function reservePlatformSpend(input: {
   return { id: result.reservation_id, estimatedUsd: Number(result.estimated_usd || 0), warning: result.warning === true };
 }
 
-export async function settlePlatformSpend(reservationId: string, usage: SpendUsage, providerSuccess: boolean) {
+export async function settlePlatformSpend(reservationId: string, usage: SpendUsage | null, providerSuccess = true) {
+  if (isTestRuntime()) return true;
   try {
+    const { adminSupabase } = await import('@/lib/auth');
     const db = adminSupabase();
     const { error } = await db.rpc('settle_platform_spend', {
       p_reservation_id: reservationId,
