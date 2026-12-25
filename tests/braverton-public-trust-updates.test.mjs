@@ -38,7 +38,7 @@ test('Nigeria terms, refund commitments and privacy disclosures are present', as
   assert.match(terms, /Federal Republic of Nigeria/);
   assert.match(terms, /Idua, Eket, Akwa Ibom State, Nigeria/);
   assert.match(terms, /14-day grace period/);
-  assert.match(terms, /₦5,000 per renewal/);
+  assert.match(terms, /₦5,000 per month/);
   assert.match(terms, /liability cap — for legal review/);
   assert.match(refund, /within five days of purchase/);
   assert.match(refund, /respond within two days/);
