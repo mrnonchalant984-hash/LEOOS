@@ -18,7 +18,7 @@ export default function Privacy() {
             <p className="mt-2">Depending on the features you use, this may include:</p>
             <ul className="mt-2 list-disc space-y-2 pl-6">
               <li><strong>Account information:</strong> email address, name, authentication identifiers and account or profile settings.</li>
-              <li><strong>Conversations and instructions:</strong> messages you send to Bram, Bram's responses, conversation titles and related session information. Conversation history is stored so you can return to your chats and so the service can operate.</li>
+              <li><strong>Conversations and instructions:</strong> messages you send to Bram, Bram&apos;s responses, conversation titles and related session information. Conversation history is stored so you can return to your chats and so the service can operate.</li>
               <li><strong>Project information:</strong> project names, settings, metadata, source files, code, saved revisions and other work you create or import.</li>
               <li><strong>Files and media:</strong> files and images you upload, and images or other assets generated or saved through platform features. These may be stored with private access controls and linked to your account or project.</li>
               <li><strong>Payments and plans:</strong> plan selection, billing period, transaction references, payment status, subscription or renewal records and related support information. Payments are handled through Paystack; payment details submitted to Paystack are subject to its own privacy terms.</li>
@@ -33,14 +33,14 @@ export default function Privacy() {
           </section>
           <section>
             <h2 className="text-xl font-bold text-white">4. Conversations, AI processing and project content</h2>
-            <p className="mt-2">Messages and responses in Bram chat are saved to Braverton's conversation database and associated with the account that owns the chat. Project source files and workspace archives are saved to project records and private file storage. Uploaded images and generated assets may be stored in private storage and referenced by asset records. This allows the platform to display conversation history, reopen projects, use saved assets and support project workflows.</p>
+            <p className="mt-2">Messages and responses in Bram chat are saved to Braverton&apos;s conversation database and associated with the account that owns the chat. Project source files and workspace archives are saved to project records and private file storage. Uploaded images and generated assets may be stored in private storage and referenced by asset records. This allows the platform to display conversation history, reopen projects, use saved assets and support project workflows.</p>
             <p className="mt-2">When you ask Bram or another AI feature to do something, the relevant prompt, conversation context and files may be sent to the AI model provider selected for that feature, such as Google Gemini, or another configured provider. Do not submit passwords, private keys, payment-card details or other sensitive information unless a feature explicitly provides a secure and appropriate way to handle it. AI providers may process submitted information under their own terms and privacy policies.</p>
           </section>
           <section>
             <h2 className="text-xl font-bold text-white">5. Service providers and integrations</h2>
             <p className="mt-2">Braverton relies on service providers to operate the platform. Depending on the feature and your settings, these may include Supabase for authentication, databases and file storage; Google Gemini and other configured AI providers; GitHub for repository connections; Vercel and Cloudflare for hosting, deployment and preview infrastructure; Paystack for payments; and email, error-monitoring and analytics providers. If you connect an external account or ask Braverton to use an integration, relevant information may be exchanged with that provider to carry out your request.</p>
-            <p className="mt-2">We also use website and product measurement tools. The application loads Google Tag Manager and Vercel Analytics and Speed Insights. Braverton's PostHog integration has completed successfully for product analytics. The events and information PostHog receives depend on the deployed configuration. Google Analytics may also be used if enabled in the live configuration. These tools may receive page, interaction, device, performance or usage information. Their processing is also subject to the providers' own privacy documentation and configuration.</p>
-            <p className="mt-2">We do not control the independent privacy practices of external providers. Review the provider's terms and privacy information before connecting an account or using a third-party service.</p>
+            <p className="mt-2">We also use website and product measurement tools. The application loads Google Tag Manager and Vercel Analytics and Speed Insights. Braverton&apos;s PostHog integration has completed successfully for product analytics. The events and information PostHog receives depend on the deployed configuration. Google Analytics may also be used if enabled in the live configuration. These tools may receive page, interaction, device, performance or usage information. Their processing is also subject to the providers&apos; own privacy documentation and configuration.</p>
+            <p className="mt-2">We do not control the independent privacy practices of external providers. Review the provider&apos;s terms and privacy information before connecting an account or using a third-party service.</p>
           </section>
           <section>
             <h2 className="text-xl font-bold text-white">6. Cookies, local storage and similar technologies</h2>
@@ -66,11 +66,11 @@ export default function Privacy() {
           </section>
           <section>
             <h2 className="text-xl font-bold text-white">11. Young users</h2>
-            <p className="mt-2">Braverton is not intended to be used in a way that conflicts with the age, parental-consent or other requirements that apply where you live. If you believe a young person's personal information was provided without any permission required by law, contact us so we can review the matter.</p>
+            <p className="mt-2">Braverton is not intended to be used in a way that conflicts with the age, parental-consent or other requirements that apply where you live. If you believe a young person&apos;s personal information was provided without any permission required by law, contact us so we can review the matter.</p>
           </section>
           <section>
             <h2 className="text-xl font-bold text-white">12. Changes to this policy</h2>
-            <p className="mt-2">We may update this policy when Braverton's features, providers or legal obligations change. The latest version and its update date will be posted on this page. Material changes will be communicated through the website or another appropriate channel where required.</p>
+            <p className="mt-2">We may update this policy when Braverton&apos;s features, providers or legal obligations change. The latest version and its update date will be posted on this page. Material changes will be communicated through the website or another appropriate channel where required.</p>
           </section>
         </div>
       </article>
