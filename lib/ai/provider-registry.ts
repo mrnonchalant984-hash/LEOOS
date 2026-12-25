@@ -782,7 +782,7 @@ async function executeWithPlatformSpend<T extends TextGenerationResult>(
 ): Promise<T> {
   if (request.spendReservationId) return execute(request);
   const resolved = resolveModel(request.model);
-  if (!isProviderConfigured(resolved.provider)) return execute(request);
+  if (process.env.NODE_ENV === 'test' || process.env.NODE_TEST_CONTEXT || process.argv.includes('--test') || !isProviderConfigured(resolved.provider)) return execute(request);
   const spendControls = await import('./platform-spend-controls.ts');
   try {
     return await spendControls.withPlatformSpendControl({

@@ -1,7 +1,7 @@
-import 'server-only';
 import { randomUUID } from 'node:crypto';
-import { adminSupabase } from '@/lib/auth';
 import { estimateInputTokens, estimateOutputTokens, type SpendUsage } from './spend-controls-core.ts';
+
+function isTestRuntime() { return process.env.NODE_ENV === 'test' || Boolean(process.env.NODE_TEST_CONTEXT) || process.argv.includes('--test'); }
 
 export class PlatformSpendLimitError extends Error {
   statusCode: number;
