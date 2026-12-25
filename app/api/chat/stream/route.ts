@@ -182,7 +182,7 @@ export async function POST(req: NextRequest) {
             model,
             fallbackModels,
             selectedModel => generateTextStream(
-              { model: selectedModel, messages, ...(chatImages.length ? { images: chatImages.map(({ mimeType, data }) => ({ mimeType, data })) } : {}), signal: generationSignal, temperature: 0.7, maxOutputTokens: 1200 },
+              { model: selectedModel, messages, ...(chatImages.length ? { images: chatImages.map(({ mimeType, data }) => ({ mimeType, data })) } : {}), signal: generationSignal, temperature: 0.7, maxOutputTokens: 8192 },
               chunk => { receivedAnyChunk = true; safeEmitter.push(chunk); },
             ),
             undefined,

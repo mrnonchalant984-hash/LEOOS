@@ -1,5 +1,6 @@
 "use client";import {useEffect,useState} from 'react';import Link from 'next/link';import Image from 'next/image';import {useRouter} from 'next/navigation';import {createBrowserClient} from '@supabase/ssr';import {BarChart3,BookOpen,FolderKanban,Menu,Settings2,Sparkles,Users,X} from 'lucide-react';import {GlassCard} from '@/components/GlassCard';
 import {AdminIntelligencePanel} from '@/components/AdminIntelligencePanel';
+import {FounderCommandCentre} from '@/components/FounderCommandCentre';
 
 function formatFeatureLabel(feature: unknown) {
   const raw = typeof feature === 'string' ? feature.trim() : '';
@@ -84,4 +85,4 @@ export default function Admin(){useEffect(()=>{document.title='Braverton Admin'}
 <tbody>{(d?.users||[]).map((u:any)=><tr key={u.id} className='border-t border-white/10'><td className='py-3'>{u.email}</td><td>{u.role}</td><td>{new Date(u.created_at).toLocaleDateString()}</td></tr>)}</tbody></table>
 		</div>
 	</div>
-	</section><AdminIntelligencePanel/></div></div></main>}
+	</section><FounderCommandCentre/><AdminIntelligencePanel/></div></div></main>}

@@ -24,6 +24,8 @@ export type TextGenerationRequest = {
   executionState?: ToolExecutionState;
   /** Persists bounded provider conversation and pending tool state after each safe transition. */
   persistCheckpoint?: (snapshot: Record<string, unknown>) => Promise<void>;
+  /** Internal reservation marker prevents nested stream/tool fallbacks from reserving twice. */
+  spendReservationId?: string;
 };
 export type TextGenerationResult = {
   text: string;
@@ -336,7 +338,7 @@ async function generateGroqTextWithTools(
   };
 }
 
-export async function generateTextWithTools(
+async function generateTextWithToolsUnchecked(
   request: TextGenerationRequest & { tools: AssistantTool[]; executeTool: AssistantToolExecutor; maxToolCalls?: number; requiredToolName?: string; requiredToolSequence?: string[] },
 ): Promise<TextGenerationResult> {
   const resolved = resolveModel(request.model);
@@ -585,7 +587,7 @@ export async function generateTextWithTools(
 
 /** Streams genuine Gemini output chunks. Once any chunk is emitted, failures are
  * surfaced to the caller rather than retried, avoiding duplicated partial text. */
-export async function generateTextStream(
+async function generateTextStreamUnchecked(
   request: TextGenerationRequest,
   onText: (chunk: string) => void,
 ): Promise<TextGenerationResult> {
@@ -729,7 +731,7 @@ export async function generateTextStream(
   }
 }
 
-export async function generateText(request: TextGenerationRequest): Promise<TextGenerationResult> {
+async function generateTextUnchecked(request: TextGenerationRequest): Promise<TextGenerationResult> {
   const resolved = resolveModel(request.model);
   if (resolved.provider === 'groq') return generateGroqText(request, resolved.model);
   if (resolved.provider !== 'google') {
@@ -771,4 +773,48 @@ export async function generateText(request: TextGenerationRequest): Promise<Text
     toolCalls: [],
     ...(sources.length ? { sources: sources.map(source => ({ title: source.title, uri: source.uri })) } : {}),
   };
+}
+
+async function executeWithPlatformSpend<T extends TextGenerationResult>(
+  request: TextGenerationRequest,
+  execute: (reservedRequest: TextGenerationRequest) => Promise<T>,
+  turns = 1,
+): Promise<T> {
+  if (request.spendReservationId) return execute(request);
+  const resolved = resolveModel(request.model);
+  if (process.env.NODE_ENV === 'test' || process.env.NODE_TEST_CONTEXT || process.argv.includes('--test') || !isProviderConfigured(resolved.provider)) return execute(request);
+  const spendControls = await import('./platform-spend-controls.ts');
+  try {
+    return await spendControls.withPlatformSpendControl({
+      provider: resolved.provider,
+      model: resolved.model,
+      feature: 'braverton_ai',
+      messages: request.messages,
+      maxOutputTokens: request.maxOutputTokens,
+      turns,
+      imageCount: request.images?.length || 0,
+    }, (reservationId) => execute({ ...request, spendReservationId: reservationId }));
+  } catch (error) {
+    if (error instanceof spendControls.PlatformSpendLimitError) {
+      throw new ModelProviderError(error.message, error.statusCode);
+    }
+    throw error;
+  }
+}
+
+export async function generateTextWithTools(
+  request: TextGenerationRequest & { tools: AssistantTool[]; executeTool: AssistantToolExecutor; maxToolCalls?: number; requiredToolName?: string; requiredToolSequence?: string[] },
+): Promise<TextGenerationResult> {
+  return executeWithPlatformSpend(request, reserved => generateTextWithToolsUnchecked(reserved as typeof request), request.maxToolTurns || 5);
+}
+
+export async function generateTextStream(
+  request: TextGenerationRequest,
+  onText: (chunk: string) => void,
+): Promise<TextGenerationResult> {
+  return executeWithPlatformSpend(request, reserved => generateTextStreamUnchecked(reserved, onText));
+}
+
+export async function generateText(request: TextGenerationRequest): Promise<TextGenerationResult> {
+  return executeWithPlatformSpend(request, reserved => generateTextUnchecked(reserved));
 }

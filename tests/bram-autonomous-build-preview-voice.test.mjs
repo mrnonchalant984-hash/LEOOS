@@ -83,3 +83,27 @@ test('source persistence queues Cloudflare preview before independent QA and exp
   assert.ok(prompt.includes('Do not wait for separate QA, lint, typecheck, or test jobs before sharing an issued preview URL'));
   assert.match(prompt, /6\. Immediately queue an isolated preview[\s\S]*?7\. Queue available inspect, typecheck, lint, test, and build operations independently/);
 });
+
+test('inspection requests use the tool-capable chat route and keep findings when a claim is unsupported', async () => {
+  const widget = await read('components/LEOWidget.tsx');
+  const stream = await read('app/api/chat/stream/route.ts');
+  const validator = await read('lib/bram/completion-validation.ts');
+  assert.match(widget, /inspectionIntent =/);
+  assert.match(widget, /!inspectionIntent/);
+  assert.match(stream, /maxOutputTokens: 8192/);
+  assert.match(validator, /supportedSentences/);
+  assert.doesNotMatch(validator, /I could not verify that completion claim from actual tool evidence/);
+  const chat = await read('app/api/chat/route.ts');
+  assert.match(chat, /to: 'VERIFYING'/);
+  assert.match(chat, /errorCode: undefined/);
+});
+
+test('Bram response audio exposes playback state and handles long mobile speech in chunks', async () => {
+  const widget = await read('components/LEOWidget.tsx');
+  assert.match(widget, /toggleMessageSpeech/);
+  assert.match(widget, /synthesis\.cancel\(\)/);
+  assert.match(widget, /synthesis\.resume\(\)/);
+  assert.match(widget, /lastIndexOf\(" ", 180\)/);
+  assert.match(widget, /utterance\.onerror/);
+  assert.match(widget, /aria-pressed=\{speakingMessageIndex === i\}/);
+});

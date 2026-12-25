@@ -379,6 +379,8 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
     [voiceLocked, setVoiceLocked] = useState(false),
     [voiceFallbackMode, setVoiceFallbackMode] = useState(false);
   const [designPreset, setDesignPreset] = useState<DesignPresetId>("dark-obsidian");
+  const [speakingMessageIndex, setSpeakingMessageIndex] = useState<number | null>(null);
+  const [speechPlaybackError, setSpeechPlaybackError] = useState("");
   const [selectedPreviewElement, setSelectedPreviewElement] = useState<{ selector: string; tag: string; id: string; classes: string; text: string; color: string; backgroundColor: string; fontSize: string; fontFamily: string; margin: string; padding: string } | null>(null);
   const [platformCredits, setPlatformCredits] = useState<number | null>(null);
   const [activityLabel, setActivityLabel] = useState("Thinking");
@@ -1107,6 +1109,69 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
     return () => { cancelled = true; controller.abort(); };
   }, [remoteOpen, remoteSessionId, remoteCursor]);
 
+  function toggleMessageSpeech(messageIndex: number, content: string) {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      setSpeechPlaybackError("Audio playback is not supported by this browser.");
+      return;
+    }
+    const synthesis = window.speechSynthesis;
+    if (speakingMessageIndex === messageIndex) {
+      synthesis.cancel();
+      setSpeakingMessageIndex(null);
+      setSpeechPlaybackError("");
+      return;
+    }
+    synthesis.cancel();
+    const plainText = content
+      .replace(/```[\s\S]*?```/g, " Code block omitted. ")
+      .replace(/!?\[([^\]]+)\]\([^)]+\)/g, "$1")
+      .replace(/^\s{0,3}#{1,6}\s*/gm, "")
+      .replace(/[>*_~`]/g, "")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+    if (!plainText) {
+      setSpeechPlaybackError("There is no readable text in this response.");
+      return;
+    }
+    const chunks: string[] = [];
+    let remaining = plainText;
+    while (remaining.length) {
+      if (remaining.length <= 180) { chunks.push(remaining); break; }
+      let splitAt = remaining.lastIndexOf(" ", 180);
+      if (splitAt < 80) splitAt = 180;
+      chunks.push(remaining.slice(0, splitAt).trim());
+      remaining = remaining.slice(splitAt).trim();
+    }
+    const voices = synthesis.getVoices();
+    const voice = voices.find(item => /^en-NG$/i.test(item.lang))
+      || voices.find(item => /^en-(GB|US)/i.test(item.lang))
+      || voices.find(item => /^en/i.test(item.lang));
+    let cursor = 0;
+    setSpeakingMessageIndex(messageIndex);
+    setSpeechPlaybackError("");
+    const speakNext = () => {
+      if (cursor >= chunks.length) {
+        setSpeakingMessageIndex(null);
+        return;
+      }
+      const utterance = new SpeechSynthesisUtterance(chunks[cursor]);
+      utterance.lang = voice?.lang || "en-NG";
+      utterance.rate = 0.96;
+      utterance.pitch = 1;
+      if (voice) utterance.voice = voice;
+      utterance.onend = () => { cursor += 1; speakNext(); };
+      utterance.onerror = event => {
+        setSpeakingMessageIndex(null);
+        setSpeechPlaybackError(event.error === "canceled" || event.error === "interrupted"
+          ? ""
+          : "Your browser could not play this response. Check the device media volume and browser audio permissions.");
+      };
+      synthesis.speak(utterance);
+      synthesis.resume();
+    };
+    speakNext();
+  }
+
   async function send(text = input, mode: "normal" | "deep" | "tools" = "normal", attachedTool = selectedTool, attachedAgent = selectedAgent, forceWebSearch = false) {
     if ((!text.trim() && !pendingImages.length && !pendingDocuments.length) || loading) return;
     const rawNext = text.trim() || (pendingImages.length ? 'Please analyse the attached image(s) and describe what you can see.' : 'Please inspect the attached project files and tell me what you can help with.');
@@ -1180,7 +1245,8 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           || lowerNext.includes(`drop ${name}`) || lowerNext.includes(`drop @${name}`);
       });
       const teamMembershipAction = Boolean(activeWorkforce && (addSpecialistIntent || specialistToRemove));
-      const shouldStream = workspaceMode !== "work" && !workProject && !selectedPreviewElement && effectiveMode === "normal" && !attachedTool && !attachedAgent && !buildIntent && !imageIntent && !repositoryIntent && !forceWebSearch && !attachedDocuments.length && !isCurrentResearchRequest(next) && !teamCreationIntent && !teamRunIntent && !teamMembershipAction;
+      const inspectionIntent = /\b(?:check|inspect|review|audit|test|verify|diagnose|debug|investigate|examine)\b/i.test(next);
+      const shouldStream = workspaceMode !== "work" && !workProject && !selectedPreviewElement && effectiveMode === "normal" && !attachedTool && !attachedAgent && !buildIntent && !imageIntent && !repositoryIntent && !inspectionIntent && !forceWebSearch && !attachedDocuments.length && !isCurrentResearchRequest(next) && !teamCreationIntent && !teamRunIntent && !teamMembershipAction;
       if (shouldStream) {
         const aborter = new AbortController();
         chatAbortController.current = aborter;
@@ -2831,9 +2897,10 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           {m.role === "assistant" && <div className="mb-2 flex items-center gap-2 text-xs">
             <span className="mr-1 font-semibold text-[#3FD0A8]">Bram</span>
             <button type="button" onClick={() => void navigator.clipboard?.writeText(m.content)} aria-label="Copy Bram response" title="Copy" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-[#A8A8A8] hover:bg-white/5 hover:text-white"><Copy size={16}/></button>
-            <button type="button" onClick={() => { if ("speechSynthesis" in window && m.content.trim()) { window.speechSynthesis.cancel(); window.speechSynthesis.speak(new SpeechSynthesisUtterance(m.content)); } }} aria-label="Read Bram response aloud" title="Read aloud" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-[#A8A8A8] hover:bg-white/5 hover:text-white"><Volume2 size={16}/></button>
+            <button type="button" onClick={() => toggleMessageSpeech(i, m.content)} aria-label="Read Bram response aloud" aria-pressed={speakingMessageIndex === i} title={speakingMessageIndex === i ? "Stop reading" : "Read aloud"} className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg ${speakingMessageIndex === i ? "bg-[#3FD0A8]/15 text-[#3FD0A8]" : "text-[#A8A8A8] hover:bg-white/5 hover:text-white"}`}><Volume2 size={16}/></button>
             <button type="button" disabled={loading || !messages.slice(0, i).some(item => item.role === "user")} onClick={() => { const previous = messages.slice(0, i).reverse().find(item => item.role === "user")?.content; if (previous) void send(previous); }} aria-label="Retry response" title="Retry" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-[#A8A8A8] hover:bg-white/5 hover:text-white disabled:opacity-30"><RefreshCw size={15}/></button>
           </div>}
+          {m.role === "assistant" && speechPlaybackError && <p className="mb-2 text-[11px] text-amber-300" role="status">{speechPlaybackError}</p>}
           {m.role === "assistant" && m.voiceTurnId && <div className="mt-2 flex items-center gap-2 text-[10px] text-zinc-500" role="status" aria-live="polite">
             <Volume2 size={12}/><span>{m.voicePlaybackState === "preparing" ? "Preparing audio…" : m.voicePlaybackState === "playing" ? "Bram is speaking" : m.voicePlaybackState === "failed" ? "Audio playback unavailable" : "Voice response ready"}</span>
             {typeof m.voiceDuration === "number" && m.voiceDuration > 0 && <span>{Math.floor(m.voiceCurrentTime || 0)}s / {Math.floor(m.voiceDuration)}s</span>}
