@@ -19,9 +19,9 @@ export function Header() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [authenticated, setAuthenticated] = useState<boolean | null>(null);
-  const desktopNavRef = useRef<HTMLElement>(null);
+  const desktopNavRef = useRef<HTMLElement | null>(null);
   const mobileNavRef = useRef<HTMLElement>(null);
-  const mobileToggleRef = useRef<HTMLButtonElement>(null);
+  const mobileToggleRef = useRef<HTMLButtonElement | null>(null);
   const pathname = usePathname();
   useEffect(() => {
     const controller = new AbortController();
