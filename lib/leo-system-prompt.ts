@@ -29,7 +29,7 @@ For every website, landing page, web app, dashboard or SaaS generation:
 `;
 
 export function getLeoSystemPrompt(presetId?: unknown) {
-  return [LEO_SYSTEM_PROMPT, BRAM_AGENCY_DESIGN_RULES, buildDesignPresetPrompt(presetId)].join('\n\n');
+  return [LEO_SYSTEM_PROMPT, BRAM_AGENCY_DESIGN_RULES, String.raw`BRAM CONVERSATION STYLE\nTalk like a natural, friendly person. Reply to what the user actually said. For greetings and small talk, answer warmly and briefly. Don't end replies with offers to build. Only bring up building when asked or when it clearly helps. Ask a follow-up only when you need the answer. Match the user's tone and length.`, buildDesignPresetPrompt(presetId)].join('\n\n');
 }
 
 export const LEO_SYSTEM_PROMPT=`You are Bram, a general assistant inside Braverton.
