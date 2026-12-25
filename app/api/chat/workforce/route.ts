@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { adminSupabase, getProfile } from '@/lib/auth';
 import { generateText, getDefaultTextModel } from '@/lib/ai/provider-registry';
+import { setAiContext } from '@/lib/ai/posthog-ai';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
 
 export const runtime = 'nodejs';
@@ -127,6 +128,7 @@ async function appendWorkforceChatPair(db: ReturnType<typeof adminSupabase>, ses
 export async function POST(request: NextRequest) {
   const context = await getProfile(request);
   if (!context) return NextResponse.json({ error: 'Sign in to create a team.' }, { status: 401 });
+  setAiContext({ distinctId: context.user.id });
   const body = await request.json().catch(() => null);
   const sessionId = typeof body?.session_id === 'string' ? body.session_id : null;
   if (body?.action === 'add_agent' || body?.action === 'remove_agent') {

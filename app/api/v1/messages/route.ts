@@ -1,7 +1,8 @@
 import { recordAiUsageFinancials } from '@/lib/ai/usage-financials';
 import { after, NextRequest, NextResponse } from 'next/server';
 import { randomUUID } from 'node:crypto';
-import { GoogleGenAI, type Content } from '@google/genai';
+import type { Content } from '@google/genai';
+import { createGeminiClient, scheduleAiFlush } from '@/lib/ai/posthog-ai';
 import { adminSupabase } from '@/lib/auth';
 import { apiResponse, authorizeBillableUsage, settleBillableUsage, withApiKey } from '@/lib/api-auth';
 import { emitWebhookEvent } from '@/lib/webhooks';
@@ -76,10 +77,11 @@ export async function POST(req: NextRequest) {
     if (!authorization.ok) return authorization.response;
 
     const startedAt = Date.now();
-    const client = new GoogleGenAI({ apiKey });
+    // PostHog AI Observability: each API request is its own trace, attributed to the key owner's account.
+    const client = createGeminiClient({ apiKey }, { distinctId: auth.userId, traceId: auth.requestId });
     const { systemInstruction, contents } = mapMessages(messages);
     const config = { maxOutputTokens: maxTokensRaw, ...(systemInstruction ? { systemInstruction } : {}) };
-    const safeLog = (error: unknown) => console.error('LeonardX Gemini API inference failed', { requestId: auth.requestId, errorType: error instanceof Error ? error.name : 'unknown' });
+    const safeLog = (error: unknown) => { scheduleAiFlush(); console.error('LeonardX Gemini API inference failed', { requestId: auth.requestId, errorType: error instanceof Error ? error.name : 'unknown' }); };
 
     if (body.stream === true) {
       const encoder = new TextEncoder();
@@ -105,6 +107,7 @@ export async function POST(req: NextRequest) {
                 if (usage?.candidatesTokenCount !== undefined) outputTokens = usage.candidatesTokenCount;
                 finishReason = chunk.candidates?.[0]?.finishReason ?? finishReason;
               }
+              scheduleAiFlush();
               if (!inputTokens && !outputTokens) throw new Error('Gemini did not return measured usage; billing settlement is unsafe.');
               auth.providerUsageMeasured = true;
               const actualCredits = calculateApiCredits(model, inputTokens, outputTokens);
@@ -134,6 +137,7 @@ export async function POST(req: NextRequest) {
     try {
       const completion = await client.models.generateContent({ model, contents, config });
       providerAccepted = true;
+      scheduleAiFlush();
       const inputTokens = completion.usageMetadata?.promptTokenCount;
       const outputTokens = completion.usageMetadata?.candidatesTokenCount;
       if (!Number.isFinite(inputTokens) || !Number.isFinite(outputTokens)) throw new Error('Gemini did not return measured usage; billing settlement is unsafe.');

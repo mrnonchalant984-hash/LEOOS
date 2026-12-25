@@ -26,3 +26,4 @@ LEOOS-RUNTIME/
 
 # Temporary local patch overlays must not enter production TypeScript builds
 tmp/
+.env.local

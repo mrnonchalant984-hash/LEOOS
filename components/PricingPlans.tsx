@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import posthog from "posthog-js";
 import { formatNairaKobo } from "@/lib/pricing";
 const plans = ["standard", "pro", "business"] as const;
 const periods = ["monthly", "quarterly", "yearly"] as const;
@@ -38,8 +39,10 @@ export function PricingPlans() {
         body: JSON.stringify({ kind: "plan", plan, billing_period: period }),
       });
       const d = await r.json();
-      if (d.authorization_url) window.location.assign(d.authorization_url);
-      else setMsg(d.error || "Payment could not be started.");
+      if (d.authorization_url) {
+        posthog.capture("checkout_started", { kind: "plan", plan, billing_period: period });
+        window.location.assign(d.authorization_url);
+      } else setMsg(d.error || "Payment could not be started.");
     } catch {
       setMsg("Payment could not be started. Check your connection and try again.");
     } finally {
@@ -60,8 +63,10 @@ export function PricingPlans() {
         body: JSON.stringify({ kind: "service", item_key }),
       });
       const d = await r.json();
-      if (d.authorization_url) window.location.assign(d.authorization_url);
-      else setMsg(d.error || "Payment could not be started.");
+      if (d.authorization_url) {
+        posthog.capture("checkout_started", { kind: "service", item_key });
+        window.location.assign(d.authorization_url);
+      } else setMsg(d.error || "Payment could not be started.");
     } catch {
       setMsg("Payment could not be started. Check your connection and try again.");
     } finally {

@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { getLeoSystemPrompt } from '@/lib/leo-system-prompt';
 import { isDesignPresetId } from '@/lib/design-presets';
 import { generateTextStream, getDefaultTextModel, ModelProviderError, type ModelMessage } from '@/lib/ai/provider-registry';
+import { setAiContext } from '@/lib/ai/posthog-ai';
 import { generateWithExplicitFallback, getSafeFallbackModels } from '@/lib/ai/provider-fallback';
 import { getProfile, adminSupabase, isPlatformOwner } from '@/lib/auth';
 import { getEffectiveUserPlan } from '@/lib/plan-access';
@@ -66,6 +67,8 @@ export async function POST(req: NextRequest) {
   const requestId = req.headers.get('x-request-id') || req.headers.get('idempotency-key') || randomUUID();
   if (!/^[A-Za-z0-9._:-]{1,128}$/.test(requestId)) return NextResponse.json({ error: 'Invalid request ID.' }, { status: 400 });
   const sessionId = typeof body.session_id === 'string' ? body.session_id : '';
+  // PostHog AI Observability: one session per chat, one trace per turn, attributed to the signed-in user.
+  setAiContext({ distinctId: ctx.user.id, sessionId: sessionId || undefined, traceId: requestId });
   const designPreset = isDesignPresetId(body.design_preset) ? body.design_preset : 'dark-obsidian';
   const message = typeof body.message === 'string' ? body.message.trim() : '';
   if (!/^[0-9a-f-]{36}$/i.test(sessionId) || !message || message.length > 20_000) {

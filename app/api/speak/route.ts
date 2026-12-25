@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { GoogleGenAI } from '@google/genai';
+import { createGeminiClient, scheduleAiFlush } from '@/lib/ai/posthog-ai';
 import { z } from 'zod';
 import { getProfile } from '@/lib/auth';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
@@ -26,11 +26,13 @@ export async function POST(req: NextRequest) {
   const key = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
   if (!key) return NextResponse.json({ error: 'Gemini speech is not configured. Set GEMINI_API_KEY or GOOGLE_API_KEY.' }, { status: 503 });
   try {
-    const response = await new GoogleGenAI({ apiKey: key }).models.generateContent({
+    // PostHog AI Observability: attributed to the signed-in user; one trace per speech request.
+    const response = await createGeminiClient({ apiKey: key }, { distinctId: ctx.user.id }).models.generateContent({
       model: 'gemini-2.5-flash-preview-tts',
       contents: [{ role: 'user', parts: [{ text: parsed.data.text }] }],
       config: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } } },
     });
+    scheduleAiFlush();
     const part = response.candidates?.[0]?.content?.parts?.find(item => item.inlineData?.data);
     if (!part?.inlineData?.data) return NextResponse.json({ error: 'Gemini returned no audio. Verify that the configured Gemini model supports text-to-speech.' }, { status: 502 });
     const bytes = Buffer.from(part.inlineData.data, 'base64');

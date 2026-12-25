@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getProfile } from '@/lib/auth';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
 import { generateText, getDefaultTextModel } from '@/lib/ai/provider-registry';
+import { setAiContext } from '@/lib/ai/posthog-ai';
 import { getWorkspaceManifest, readWorkspaceTextFile, WorkspaceSourceError } from '@/lib/workspace-source';
 
 export const runtime = 'nodejs';
@@ -35,6 +36,7 @@ function reviewPriority(path: string) {
 export async function POST(request: NextRequest) {
   const auth = await getProfile(request);
   if (!auth) return json({ error: 'Authentication required.' }, 401);
+  setAiContext({ distinctId: auth.user.id });
   const limited = await enforceUserRateLimit(auth.user.id, 'bram-project-review', 8, 3600);
   if (limited) return limited;
 

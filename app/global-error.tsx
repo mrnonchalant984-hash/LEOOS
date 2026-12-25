@@ -1,11 +1,13 @@
 'use client';
 
 import * as Sentry from '@sentry/nextjs';
+import posthog from 'posthog-js';
 import { useEffect } from 'react';
 
 export default function GlobalError({ error, retry }: { error: Error & { digest?: string }; retry: () => void }) {
   useEffect(() => {
     Sentry.captureException(error);
+    posthog.captureException(error);
   }, [error]);
 
   return <html lang="en"><body className="min-h-screen bg-[#070707] text-zinc-100">

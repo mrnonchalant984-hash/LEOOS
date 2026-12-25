@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { createBrowserClient } from '@supabase/ssr';
+import posthog from 'posthog-js';
 import { ArrowRight, Chrome, Eye, EyeOff, LoaderCircle, LockKeyhole, Mail, UserRound } from 'lucide-react';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { readApiResponse } from '@/lib/api-response';
@@ -120,12 +121,24 @@ export function AuthForm() {
         ? { email, password }
         : { email, password, full_name: fullName.trim(), ...(storeSignup ? { store_account_type: storeAccountType } : {}) };
       const response = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-      const parsedAuth = await readApiResponse<{ session?: { access_token: string; refresh_token: string }; user?: { storeAccountType?: string }; message?: string; error?: string }>(response);
+      const parsedAuth = await readApiResponse<{ session?: { access_token: string; refresh_token: string }; user?: { id?: string; storeAccountType?: string }; message?: string; error?: string }>(response);
       const result = parsedAuth.data;
       if (!parsedAuth.ok || !result) throw new Error(parsedAuth.error || 'Authentication failed. Please try again.');
       if (result.session) {
         const { error } = await supabase.auth.setSession(result.session);
         if (error) throw error;
+        if (result.user?.id && posthog.__loaded) {
+          // Supabase user id is the stable distinct id; email and name are person properties.
+          posthog.identify(result.user.id, {
+            email,
+            ...(mode === 'signup' && fullName.trim() ? { name: fullName.trim() } : {}),
+            ...(result.user.storeAccountType ? { store_account_type: result.user.storeAccountType } : {}),
+          });
+          posthog.capture(mode === 'signup' ? 'user_signed_up' : 'user_logged_in', {
+            method: 'password',
+            ...(mode === 'signup' && storeSignup ? { store_account_type: storeAccountType } : {}),
+          });
+        }
         const requestedNext = safeInternalNext(new URLSearchParams(window.location.search).get('next'));
         const accountType = result.user?.storeAccountType;
         const next = mode === 'signup' && storeSignup
@@ -147,6 +160,7 @@ export function AuthForm() {
         setStatus(mode === 'login' ? 'Signed in successfully. Redirecting to your workspace…' : 'Account created. Redirecting to your workspace…');
         window.location.assign(destination);
       } else {
+        if (mode === 'signup' && posthog.__loaded) posthog.capture('user_signed_up', { method: 'password', email_confirmation_required: true });
         setStatus(result.message || 'Your account request was received. Check your email for any required confirmation steps.');
       }
     } catch (error) {

@@ -7,6 +7,8 @@ import { WORKFLOW_STAGE_IDS, type WorkflowStageId, type WorkflowStatus } from '.
 import { PROJECT_RUNNER_OPERATIONS, type ProjectRunnerOperation } from '../project-runner.ts';
 import { getApplicationCapabilities } from '../builders/application-capabilities.ts';
 import { getModelProviderStatus } from '../ai/model-catalog.ts';
+import { instrument } from '@posthog/mcp';
+import { posthogServer } from '../posthog-server.ts';
 
 function toolError(message: string) {
   return { content: [{ type: 'text' as const, text: message }], isError: true };
@@ -108,6 +110,9 @@ export function createUserMcpServer(userId: string, scopes: string[], projects: 
   const server = new McpServer({ name: 'LeonardX', version: '1.0.0' }, {
     maxToolInputElements: 2048,
   });
+  if (posthogServer) {
+    instrument(server, posthogServer, { identify: { distinctId: userId } });
+  }
   const writeAccess = scopes.includes('mcp:write');
   if (scopes.includes('mcp:read') && projects.getProjectOperationStatus) {
     server.registerTool('get_project_operation_status', {
@@ -847,5 +852,7 @@ export async function handleUserMcpRequest(request: Request, userId: string, sco
     return await transport.handleRequest(request);
   } finally {
     await server.close();
+    // Request handlers are short-lived: send queued MCP analytics events before returning.
+    if (posthogServer) await posthogServer.flush().catch(() => {});
   }
 }

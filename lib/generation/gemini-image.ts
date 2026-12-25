@@ -1,4 +1,5 @@
-import { GoogleGenAI, type Part } from '@google/genai';
+import type { Part } from '@google/genai';
+import { createGeminiClient, scheduleAiFlush } from '../ai/posthog-ai.ts';
 
 type ImageInput = { bytes: Buffer; mimeType: string };
 
@@ -25,7 +26,7 @@ export async function generateGeminiImage(prompt: string, inputImage?: ImageInpu
   if (inputImage) {
     parts.push({ inlineData: { mimeType: inputImage.mimeType, data: inputImage.bytes.toString('base64') } });
   }
-  const client = new GoogleGenAI({ apiKey });
+  const client = createGeminiClient({ apiKey });
   const response = await client.models.generateContent({
     model,
     contents: [{ role: 'user', parts }],
@@ -36,6 +37,7 @@ export async function generateGeminiImage(prompt: string, inputImage?: ImageInpu
     },
   });
 
+  scheduleAiFlush();
   const responseParts = response.candidates?.flatMap(candidate => candidate.content?.parts ?? []) ?? [];
   const generated = responseParts.find(part => part.inlineData?.data);
   const base64 = generated?.inlineData?.data;

@@ -1,5 +1,14 @@
 import OpenAI from 'openai';
+import { OpenAI as PostHogOpenAI } from '@posthog/ai/openai';
 import { leoCreatorProfile } from '@/data/leo-profile';
+import { posthogApp } from '@/lib/posthog-server';
+import { aiParams } from '@/lib/ai/posthog-ai';
+
+/** OpenAI client that reports generations to PostHog when a server client is configured (privacyMode left at its default of false). */
+function createOpenAIClient(options: ConstructorParameters<typeof OpenAI>[0]): OpenAI {
+  if (!posthogApp) return new OpenAI(options);
+  return new PostHogOpenAI({ ...options, posthog: posthogApp } as never) as unknown as OpenAI;
+}
 
 function modelTimeout() {
   const configured = Number(process.env.LEO_MODEL_TIMEOUT_MS || 45_000);
@@ -11,7 +20,7 @@ export function getOpenAI(){
   if (process.env.LEO_OFFLINE_MODE === 'true') throw new Error('Hosted provider calls are disabled by LEO_OFFLINE_MODE.');
   const key=process.env.OPENAI_API_KEY || process.env.LEO_API_KEY;
   if(!key) throw new Error('OPENAI_API_KEY or LEO_API_KEY is not configured');
-  return new OpenAI({ apiKey:key, timeout:modelTimeout(), maxRetries:1 });
+  return createOpenAIClient({ apiKey:key, timeout:modelTimeout(), maxRetries:1 });
 }
 
 /**
@@ -28,7 +37,7 @@ export function getTextOpenAI(){
   if (!['http:', 'https:'].includes(parsed.protocol) || parsed.username || parsed.password) {
     throw new Error('LEO_LOCAL_MODEL_URL must use HTTP(S) without embedded credentials');
   }
-  return new OpenAI({
+  return createOpenAIClient({
     apiKey: process.env.LEO_LOCAL_MODEL_API_KEY || 'local-openai-compatible',
     baseURL: localUrl.replace(/\/+$/, ''),
     timeout: modelTimeout(),
@@ -53,7 +62,7 @@ type TextResponseParams = { model: string; input: string | TextInputMessage[]; m
 export async function createTextResponse(params: TextResponseParams): Promise<{ output_text: string }> {
   if (process.env.LEO_OFFLINE_MODE === 'true' && !process.env.LEO_LOCAL_MODEL_URL?.trim()) throw new Error('Offline mode requires LEO_LOCAL_MODEL_URL; no hosted fallback is permitted.');
   if (!process.env.LEO_LOCAL_MODEL_URL?.trim()) {
-    const response = await getOpenAI().responses.create(params as never);
+    const response = await getOpenAI().responses.create({ ...params, ...aiParams(undefined, { $ai_provider: 'openai' }) } as never);
     return { output_text: response.output_text || '' };
   }
   if (params.tools?.length) throw new Error('Configured local text models do not support hosted tool execution.');
@@ -71,7 +80,9 @@ export async function createTextResponse(params: TextResponseParams): Promise<{ 
     messages,
     max_tokens: Math.max(64, Math.min(4000, params.max_output_tokens || 1200)),
     temperature: params.temperature ?? 0.3,
-  });
+    // The local endpoint is an OpenAI-compatible server, not OpenAI itself.
+    ...aiParams(undefined, { $ai_provider: 'openai-compatible-local' }),
+  } as never) as OpenAI.Chat.Completions.ChatCompletion;
   const content = response.choices[0]?.message?.content;
   return { output_text: typeof content === 'string' ? content : '' };
 }

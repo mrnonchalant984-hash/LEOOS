@@ -8,6 +8,7 @@ import { ModelProviderError } from '@/lib/ai/provider-registry';
 import { getLeoSystemPrompt } from '@/lib/leo-system-prompt';
 import { formatKnowledgeContext, retrieveLeoKnowledge } from '@/lib/leo-knowledge';
 import { withOperationalMonitoring } from '@/lib/monitoring';
+import { captureGeneration } from '@/lib/ai/posthog-ai';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -78,7 +79,7 @@ function usageFromSseLine(line: string) {
   }
 }
 
-function withUsageTracking(body: ReadableStream<Uint8Array>, userId: string, model: string) {
+function withUsageTracking(body: ReadableStream<Uint8Array>, userId: string, model: string, onComplete?: (usage: { inputTokens: number; outputTokens: number } | null) => void) {
   const reader = body.getReader();
   const decoder = new TextDecoder();
   let pending = '';
@@ -92,6 +93,7 @@ function withUsageTracking(body: ReadableStream<Uint8Array>, userId: string, mod
           const trailingUsage = usageFromSseLine(pending.trim());
           if (trailingUsage) latestUsage = trailingUsage;
           controller.close();
+          onComplete?.(latestUsage);
           if (latestUsage) {
             const usage = latestUsage;
             void Promise.resolve(adminSupabase().from('ai_usage').insert({
@@ -198,6 +200,9 @@ export async function POST(req: NextRequest) {
       if (body.parallel_tool_calls === false) allowedBody.parallel_tool_calls = false;
       if (isRecord(body.stream_options)) allowedBody.stream_options = { include_usage: body.stream_options.include_usage === true };
 
+      // PostHog AI Observability: this Gemini OpenAI-compatible fetch has no SDK wrapper, so it is captured manually.
+      const aiStartedAt = Date.now();
+      const aiGeneration = { context: { distinctId: ctx.user.id }, provider: 'gemini', model: resolved.model, baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', startedAt: aiStartedAt, input: forwardedMessages } as const;
       const upstream = await fetch(GEMINI_OPENAI_ENDPOINT, {
         method: 'POST',
         headers: {
@@ -211,6 +216,7 @@ export async function POST(req: NextRequest) {
       });
 
       if (!upstream.ok) {
+        captureGeneration({ ...aiGeneration, httpStatus: upstream.status, error: `Gemini request failed (HTTP ${upstream.status})` });
         const raw = await upstream.text().catch(() => '');
         let providerMessage = 'Gemini could not complete the Leo Agent Host request.';
         try {
@@ -230,9 +236,15 @@ export async function POST(req: NextRequest) {
       if (requestId) headers.set('X-Request-Id', requestId);
 
       let responseBody = upstream.body;
-      if (body.stream === true && responseBody) responseBody = withUsageTracking(responseBody, ctx.user.id, `google/${resolved.model}`);
+      if (body.stream === true && responseBody) responseBody = withUsageTracking(responseBody, ctx.user.id, `google/${resolved.model}`, usage => captureGeneration({ ...aiGeneration, stream: true, httpStatus: upstream.status, inputTokens: usage?.inputTokens, outputTokens: usage?.outputTokens }));
       else if (responseBody) {
-        const raw = await upstream.clone().json().catch(() => null) as { usage?: Record<string, unknown> } | null;
+        const raw = await upstream.clone().json().catch(() => null) as { usage?: Record<string, unknown>; choices?: Array<{ message?: { content?: unknown } }> } | null;
+        captureGeneration({
+          ...aiGeneration, httpStatus: upstream.status,
+          output: typeof raw?.choices?.[0]?.message?.content === 'string' ? raw.choices[0].message.content : null,
+          inputTokens: Number.isFinite(Number(raw?.usage?.prompt_tokens)) ? Number(raw?.usage?.prompt_tokens) : undefined,
+          outputTokens: Number.isFinite(Number(raw?.usage?.completion_tokens)) ? Number(raw?.usage?.completion_tokens) : undefined,
+        });
         if (raw?.usage) {
           const inputTokens = Number(raw.usage.prompt_tokens ?? raw.usage.input_tokens ?? 0);
           const outputTokens = Number(raw.usage.completion_tokens ?? raw.usage.output_tokens ?? 0);

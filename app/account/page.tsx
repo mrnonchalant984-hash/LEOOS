@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { createBrowserClient } from '@supabase/ssr';
 import Link from 'next/link';
+import posthog from 'posthog-js';
 import { useRouter } from 'next/navigation';
 import { getPlanDisplayName } from '@/lib/pricing';
 
@@ -38,6 +39,7 @@ export default function AccountPage() {
     const supabase = createBrowserClient(url, key);
     await supabase.auth.signOut();
     await fetch('/api/auth/logout', { method: 'POST' });
+    if (posthog.__loaded) posthog.reset();
     router.replace('/');
   }
 

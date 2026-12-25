@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { adminSupabase, getProfile } from '@/lib/auth';
 import { generateText, generateTextWithTools, getDefaultTextModel, type AssistantToolExecutor } from '@/lib/ai/provider-registry';
 import { createUserAssistantTools } from '@/lib/ai/tool-orchestrator';
+import { setAiContext } from '@/lib/ai/posthog-ai';
 import { isExplicitWorkspaceWriteRequest } from '@/lib/agents/workspace-write-intent';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
 
@@ -61,6 +62,8 @@ export async function POST(request: NextRequest, context: { params: Promise<{ te
   const profile = await getProfile(request);
   if (!profile) return NextResponse.json({ error: 'Sign in to run this team.' }, { status: 401 });
   const { teamId } = await context.params;
+  // PostHog AI Observability: a team is the conversation (session); each run is a trace.
+  setAiContext({ distinctId: profile.user.id, sessionId: teamId });
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(teamId)) {
     return NextResponse.json({ error: 'Invalid team.' }, { status: 400 });
   }
