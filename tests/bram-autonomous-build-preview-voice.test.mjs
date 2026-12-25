@@ -98,8 +98,8 @@ test('inspection requests use the tool-capable chat route and keep findings when
 test('Bram response audio exposes playback state and handles long mobile speech in chunks', async () => {
   const widget = await read('components/LEOWidget.tsx');
   assert.match(widget, /toggleMessageSpeech/);
-  assert.match(widget, /speechSynthesis\.cancel\(\)/);
-  assert.match(widget, /speechSynthesis\.resume\(\)/);
+  assert.match(widget, /synthesis\.cancel\(\)/);
+  assert.match(widget, /synthesis\.resume\(\)/);
   assert.match(widget, /lastIndexOf\(" ", 180\)/);
   assert.match(widget, /utterance\.onerror/);
   assert.match(widget, /aria-pressed=\{speakingMessageIndex === i\}/);
