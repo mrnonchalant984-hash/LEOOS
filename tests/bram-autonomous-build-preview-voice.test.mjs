@@ -27,7 +27,7 @@ test('Work-mode preview is hidden until the user explicitly expands it', async (
   const widget = await read('components/LEOWidget.tsx');
   assert.match(widget, /const \[previewCollapsed, setPreviewCollapsed\] = useState\(true\)/);
   assert.match(widget, /workspaceMode === "work" && !previewCollapsed/);
-  assert.match(widget, /setPreviewCollapsed\(value => !value\)/);
+  assert.match(widget, /setPreviewCollapsed\(false\)/);
 });
 
 test('website engineering contract requires automatic persistence and verified Cloudflare preview links', async () => {
