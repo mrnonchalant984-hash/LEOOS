@@ -20,7 +20,7 @@ export function Header() {
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [authenticated, setAuthenticated] = useState<boolean | null>(null);
   const desktopNavRef = useRef<HTMLElement | null>(null);
-  const mobileNavRef = useRef<HTMLElement>(null);
+  const mobileNavRef = useRef<HTMLElement | null>(null);
   const mobileToggleRef = useRef<HTMLButtonElement | null>(null);
   const pathname = usePathname();
   useEffect(() => {
