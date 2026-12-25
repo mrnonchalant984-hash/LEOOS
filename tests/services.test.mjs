@@ -25,8 +25,8 @@ test('public navigation exposes the Braverton company ecosystem and keeps legacy
   const sitemap = await read('app/sitemap.ts');
   assert.match(header, /Braverton Research.*\/research/);
   assert.match(header, /Braverton Community.*\/community/);
-  assert.match(footer, /href="\/research">Braverton Research/);
-  assert.match(footer, /href="\/community">Braverton Community/);
+  assert.match(footer, /href="\/research"[^>]*>[\s\S]*?Braverton Research/);
+  assert.match(footer, /href="\/community"[^>]*>[\s\S]*?Braverton Community/);
   assert.match(sidebar, /\['Services','\/services',Sparkles\]/);
   assert.match(config, /source: '\/portfolio', destination: '\/services', permanent: true/);
   assert.match(sitemap, /path: '\/services'/);
