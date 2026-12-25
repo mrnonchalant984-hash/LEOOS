@@ -26,7 +26,8 @@ test('Bram assistant renders Markdown, GFM, highlighted code and copy controls',
 test('Bram mobile chat layout constrains bubbles, feed, header and shortcut strip', () => {
   assert.match(widget, /w-fit max-w-\[85%\] ml-auto rounded-2xl break-words bg-\[#2A2A2A\]/);
   assert.match(widget, /px-4 pt-4 pb-6 md:px-8/);
-  assert.match(widget, /max-w-\[140px\] truncate text-sm sm:max-w-\[260px\]/);
+  assert.match(widget, /<header className="flex min-h-16 items-center justify-between gap-3 border-b/);
+  assert.match(widget, /<span>New chat<\/span>/);
   assert.match(widget, /hidden shrink-0 items-center gap-2 rounded-lg[\s\S]*?sm:flex/);
   assert.match(widget, /no-scrollbar flex gap-2 overflow-x-auto[\s\S]*?pr-4/);
 });
