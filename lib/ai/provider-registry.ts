@@ -1,4 +1,4 @@
-import { GoogleGenAI } from '@google/genai';
+import { createGeminiClient, captureGeneration, scheduleAiFlush, withTrace, type AiAnalyticsContext } from './posthog-ai.ts';
 import { ModelProviderError, isProviderConfigured, recordModelHealth, resolveModel, type ModelMessage, type ModelProvider } from './model-catalog.ts';
 import { FunctionCallingConfigMode, type Content, type Part } from '@google/genai';
 import { retryProviderRequest, retryStreamBeforeFirstChunk } from './provider-retry.ts';
@@ -24,6 +24,8 @@ export type TextGenerationRequest = {
   executionState?: ToolExecutionState;
   /** Persists bounded provider conversation and pending tool state after each safe transition. */
   persistCheckpoint?: (snapshot: Record<string, unknown>) => Promise<void>;
+  /** PostHog AI Observability identity: user id, conversation (session) id and optional turn (trace) id. */
+  analytics?: AiAnalyticsContext;
 };
 export type TextGenerationResult = {
   text: string;
@@ -54,8 +56,10 @@ async function withProviderError<T>(provider: ModelProvider, model: string, requ
   try {
     const result = await retryProviderRequest(request, { signal, maxAttempts: 1, baseDelayMs: 400, maxDelayMs: 1_800 });
     recordModelHealth(model, true);
+    scheduleAiFlush();
     return result;
   } catch (error) {
+    scheduleAiFlush();
     const candidate = error && typeof error === 'object' ? error as { status?: unknown; statusCode?: unknown } : {};
     const status = error instanceof ModelProviderError ? error.statusCode
       : typeof candidate.status === 'number' ? candidate.status
@@ -171,11 +175,12 @@ function groqMessages(messages: ModelMessage[]): GroqChatMessage[] {
 async function groqChatCompletion(
   model: string,
   messages: GroqChatMessage[],
-  options: { maxOutputTokens: number; temperature: number; reasoning?: TextGenerationRequest['reasoning']; tools?: AssistantTool[]; requiredToolName?: string },
+  options: { maxOutputTokens: number; temperature: number; reasoning?: TextGenerationRequest['reasoning']; tools?: AssistantTool[]; requiredToolName?: string; analytics?: AiAnalyticsContext },
   signal?: AbortSignal,
 ): Promise<GroqChatResponse> {
   const apiKey = process.env.GROQ_API_KEY?.trim();
   if (!apiKey) throw new ModelProviderError('Groq fallback is not configured. Set GROQ_API_KEY on the server.', 503);
+  const startedAt = Date.now();
   try {
     const response = await retryProviderRequest(async () => {
       const result = await fetch('https://api.groq.com/openai/v1/chat/completions', {
@@ -203,6 +208,11 @@ async function groqChatCompletion(
       return payload;
     }, { signal, maxAttempts: 1, baseDelayMs: 400, maxDelayMs: 1_800 });
     recordModelHealth(model, true);
+    captureGeneration({
+      context: options.analytics, provider: 'groq', model, baseUrl: 'https://api.groq.com/openai/v1', startedAt, httpStatus: 200,
+      input: messages, output: response.choices?.[0]?.message?.content || null,
+      inputTokens: response.usage?.prompt_tokens ?? null, outputTokens: response.usage?.completion_tokens ?? null,
+    });
     return response;
   } catch (error) {
     const candidate = error && typeof error === 'object' ? error as { status?: unknown; statusCode?: unknown } : {};
@@ -211,6 +221,7 @@ async function groqChatCompletion(
         : typeof candidate.statusCode === 'number' ? candidate.statusCode : 502;
     const safeStatus = status >= 400 && status <= 599 ? status : 502;
     recordModelHealth(model, false, safeStatus);
+    captureGeneration({ context: options.analytics, provider: 'groq', model, baseUrl: 'https://api.groq.com/openai/v1', startedAt, httpStatus: safeStatus, input: messages, error });
     if (error instanceof ModelProviderError) throw error;
     throw new ModelProviderError(`Groq model ${model} could not complete the request (HTTP ${safeStatus}).`, safeStatus);
   }
@@ -228,7 +239,7 @@ async function generateGroqText(request: TextGenerationRequest, model: string): 
   const system = request.messages.filter(message => message.role === 'system' || message.role === 'developer').map(message => message.content).join('\\n\\n');
   const messages = groqMessages(request.messages);
   if (system && !messages.some(message => message.role === 'system')) messages.unshift({ role: 'system', content: system });
-  const response = await groqChatCompletion(model, messages, { maxOutputTokens, temperature, reasoning: request.reasoning }, request.signal);
+  const response = await groqChatCompletion(model, messages, { maxOutputTokens, temperature, reasoning: request.reasoning, analytics: withTrace(request.analytics) }, request.signal);
   const text = (response.choices?.[0]?.message?.content || '').trim();
   if (!text) throw new ModelProviderError(`Groq model ${model} returned an empty response.`, 502);
   return { text, model, provider: 'groq', usage: groqUsage(response), toolCalls: [] };
@@ -248,6 +259,7 @@ async function generateGroqTextWithTools(
   const requiredToolNames = [...new Set([...(request.requiredToolSequence || []), ...(request.requiredToolName ? [request.requiredToolName] : [])])];
   if (requiredToolNames.some(name => !request.tools.some(tool => tool.name === name))) throw new ModelProviderError('A required project tool is not available for this request.', 400);
   const nextRequiredToolName = () => requiredToolNames.find(name => !executionState.toolResults.some(result => result.tool_name === name && result.success));
+  const ai = withTrace(request.analytics);
   const messages: GroqChatMessage[] = groqMessages(request.messages);
   const system = request.messages.filter(message => message.role === 'system' || message.role === 'developer').map(message => message.content).join('\\n\\n');
   if (system && !messages.some(message => message.role === 'system')) messages.unshift({ role: 'system', content: system });
@@ -273,6 +285,7 @@ async function generateGroqTextWithTools(
       maxOutputTokens, temperature, reasoning: request.reasoning,
       tools: request.tools,
       requiredToolName: nextRequiredToolName(),
+      analytics: ai,
     }, request.signal);
     if (response.usage) {
       usageReported = true;
@@ -320,7 +333,7 @@ async function generateGroqTextWithTools(
   }
   if (!finalText && executionState.toolResults.length) {
     if (!consumeProviderCall(executionState, 8)) throw new ModelProviderError('Bram preserved completed tool results but reached its provider-continuation limit.', 503);
-    const response = await groqChatCompletion(model, messages, { maxOutputTokens, temperature: 0.2, reasoning: request.reasoning }, request.signal);
+    const response = await groqChatCompletion(model, messages, { maxOutputTokens, temperature: 0.2, reasoning: request.reasoning, analytics: ai }, request.signal);
     finalText = (response.choices?.[0]?.message?.content || '').trim();
     if (response.usage) {
       usageReported = true;
@@ -353,7 +366,7 @@ export async function generateTextWithTools(
     throw new ModelProviderError('The selected tool is not available for this request.', 400);
   }
 
-  const client = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim() || '', httpOptions: { timeout: 30_000 } });
+  const client = createGeminiClient({ apiKey: process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim() || '', httpOptions: { timeout: 30_000 } }, withTrace(request.analytics));
   const system = request.messages.filter(message => message.role === 'system' || message.role === 'developer').map(message => message.content).join('\n\n');
   const executionState = request.executionState || createToolExecutionState('untracked');
   const requiredToolNames = [...new Set([...(request.requiredToolSequence || []), ...(request.requiredToolName ? [request.requiredToolName] : [])])];
@@ -590,6 +603,7 @@ export async function generateTextStream(
   onText: (chunk: string) => void,
 ): Promise<TextGenerationResult> {
   const resolved = resolveModel(request.model);
+  const ai = withTrace(request.analytics);
   if (resolved.provider === 'groq') {
     if (request.images?.length) throw new ModelProviderError('The selected Groq fallback does not support image attachments. Retry with a text-only request.', 400);
     if (request.webSearch) throw new ModelProviderError('Live web search is not available on the Groq fallback route.', 400);
@@ -598,6 +612,7 @@ export async function generateTextStream(
     const messages = groqMessages(request.messages);
     const maxOutputTokens = Math.max(64, Math.min(20_000, Math.trunc(request.maxOutputTokens || 1200)));
     const temperature = Math.max(0, Math.min(2, request.temperature ?? 0.3));
+    const groqStartedAt = Date.now();
     try {
       const streamed = await retryStreamBeforeFirstChunk(async emit => {
         const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
@@ -657,6 +672,12 @@ export async function generateTextStream(
           reader.releaseLock();
         }
         if (!fullText.trim()) throw new ModelProviderError('Groq returned an empty response.', 502);
+        captureGeneration({
+          context: ai, provider: 'groq', model: resolved.model, baseUrl: 'https://api.groq.com/openai/v1', startedAt: groqStartedAt, stream: true, httpStatus: 200,
+          input: messages, output: fullText,
+          inputTokens: (usage as { inputTokens: number; outputTokens: number } | null)?.inputTokens ?? null,
+          outputTokens: (usage as { inputTokens: number; outputTokens: number } | null)?.outputTokens ?? null,
+        });
         return { text: fullText, usage };
       }, onText, { signal: request.signal, maxAttempts: 2, baseDelayMs: 400, maxDelayMs: 1_800 });
       recordModelHealth(resolved.model, true);
@@ -668,6 +689,7 @@ export async function generateTextStream(
           : typeof candidate.statusCode === 'number' ? candidate.statusCode : request.signal?.aborted ? 504 : 502;
       const safeStatus = status >= 400 && status <= 599 ? status : 502;
       recordModelHealth(resolved.model, false, safeStatus);
+      captureGeneration({ context: ai, provider: 'groq', model: resolved.model, baseUrl: 'https://api.groq.com/openai/v1', startedAt: groqStartedAt, stream: true, httpStatus: safeStatus, input: messages, error });
       if (request.signal?.aborted) throw request.signal.reason ?? error;
       if (error instanceof ModelProviderError) throw error;
       throw new ModelProviderError(`Groq model ${resolved.model} could not complete the streamed response (HTTP ${safeStatus}).`, safeStatus);
@@ -676,7 +698,7 @@ export async function generateTextStream(
   if (resolved.provider !== 'google') throw new ModelProviderError('Only Gemini model execution is enabled. Configure GEMINI_API_KEY.', 503);
   if (!isProviderConfigured('google')) throw new ModelProviderError('Gemini is not configured. Set GEMINI_API_KEY on the server.', 503);
 
-  const client = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim() || '', httpOptions: { timeout: 30_000 } });
+  const client = createGeminiClient({ apiKey: process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim() || '', httpOptions: { timeout: 30_000 } }, ai);
   const system = request.messages.filter(message => message.role === 'system' || message.role === 'developer').map(message => message.content).join('\n\n');
   const maxOutputTokens = Math.max(64, Math.min(20_000, Math.trunc(request.maxOutputTokens || 1200)));
   const temperature = Math.max(0, Math.min(2, request.temperature ?? 0.3));
@@ -705,6 +727,7 @@ export async function generateTextStream(
       return { text: fullText, usage: normalizeUsage(inputTokens, outputTokens) };
     }, onText, { signal: request.signal, maxAttempts: 2, baseDelayMs: 400, maxDelayMs: 1_800 });
     recordModelHealth(resolved.model, true);
+    scheduleAiFlush();
     return { text: streamed.text, model: resolved.model, provider: 'google', usage: streamed.usage, toolCalls: [] };
   } catch (error) {
     if (request.signal?.aborted) throw request.signal.reason ?? error;
@@ -714,11 +737,12 @@ export async function generateTextStream(
         : typeof candidate.statusCode === 'number' ? candidate.statusCode : 502;
     const safeStatus = status >= 400 && status <= 599 ? status : 502;
     recordModelHealth(resolved.model, false, safeStatus);
+    scheduleAiFlush();
     try {
       const retryMessages = emittedText.trim()
         ? [...request.messages, { role: 'assistant' as const, content: emittedText }, { role: 'user' as const, content: 'Continue the response from exactly where it stopped. Do not repeat earlier content.' }]
         : request.messages;
-      const retry = await generateText({ ...request, messages: retryMessages, maxOutputTokens });
+      const retry = await generateText({ ...request, messages: retryMessages, maxOutputTokens, analytics: ai });
       if (retry.text) onText(retry.text);
       recordModelHealth(resolved.model, true);
       return { ...retry, text: retry.text };
@@ -739,7 +763,7 @@ export async function generateText(request: TextGenerationRequest): Promise<Text
     throw new ModelProviderError('Gemini is not configured. Set GEMINI_API_KEY on the server.', 503);
   }
 
-  const client = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim() || '', httpOptions: { timeout: 30_000 } });
+  const client = createGeminiClient({ apiKey: process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim() || '', httpOptions: { timeout: 30_000 } }, withTrace(request.analytics));
   const system = request.messages.filter(message => message.role === 'system' || message.role === 'developer').map(message => message.content).join('\n\n');
   const maxOutputTokens = Math.max(64, Math.min(20_000, Math.trunc(request.maxOutputTokens || 1200)));
   const temperature = Math.max(0, Math.min(2, request.temperature ?? 0.3));

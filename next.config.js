@@ -44,7 +44,25 @@ function createReportOnlyCsp() {
   ].join('; ');
 }
 
+// Proxy PostHog through this origin; the region follows NEXT_PUBLIC_POSTHOG_HOST (us or eu).
+let posthogApiHost = 'us.i.posthog.com';
+try {
+  posthogApiHost = new URL(process.env.NEXT_PUBLIC_POSTHOG_HOST || 'https://us.i.posthog.com').hostname;
+} catch {
+  // Fall back to the US region when the host is malformed.
+}
+const posthogAssetHost = posthogApiHost.replace('.i.posthog.com', '-assets.i.posthog.com');
+
 const nextConfig = {
+  // Required to support PostHog trailing-slash API requests.
+  skipTrailingSlashRedirect: true,
+  async rewrites() {
+    return [
+      { source: '/ingest/static/:path*', destination: `https://${posthogAssetHost}/static/:path*` },
+      { source: '/ingest/array/:path*', destination: `https://${posthogAssetHost}/array/:path*` },
+      { source: '/ingest/:path*', destination: `https://${posthogApiHost}/:path*` },
+    ];
+  },
   // OpenNext Cloudflare reads the standalone Next.js server output.
   output: 'standalone',
   // TypeScript is checked as a required, separate CI step. Avoid repeating it

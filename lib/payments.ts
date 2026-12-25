@@ -1,5 +1,7 @@
 import { getAdminSupabase } from '@/lib/auth';
 import type { PaystackTransaction } from '@/lib/payments-core';
+import { captureServerEvent } from '@/lib/posthog-server';
+import { postHogLog } from '@/lib/posthog-logs';
 
 type PaystackResult = {
   status?: boolean;
@@ -81,6 +83,20 @@ export async function verifyAndApplyPaystack(reference: string) {
     { p_reference: reference, p_paid_at: paidAt },
   );
   if (applyError) throw applyError;
+
+  if (applied !== false) {
+    postHogLog('info', 'Subscription payment verified and applied', {
+      posthogDistinctId: String(payment.user_id),
+      plan: payment.plan ?? null,
+      billing_period: payment.billing_period ?? null,
+    });
+    await captureServerEvent(String(payment.user_id), 'payment_completed', {
+      plan: payment.plan ?? null,
+      billing_period: payment.billing_period ?? null,
+      amount_kobo: payment.amount_kobo,
+      currency: payment.currency ?? 'NGN',
+    });
+  }
 
   return { userId: payment.user_id, reference, alreadyApplied: applied === false };
 }

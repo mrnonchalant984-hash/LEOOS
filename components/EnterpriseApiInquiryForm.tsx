@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { Send } from 'lucide-react';
+import posthog from 'posthog-js';
 
 export function EnterpriseApiInquiryForm() {
   const [organization, setOrganization] = useState('');
@@ -17,6 +18,7 @@ export function EnterpriseApiInquiryForm() {
       const response = await fetch('/api/enterprise-api-inquiry', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ organization, workEmail, expectedMonthlyRequests: usage, useCase }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Inquiry could not be submitted.');
+      posthog.capture('enterprise_api_inquiry_submitted', { expected_monthly_requests: usage });
       setSuccess(true); setMessage(data.message || 'Inquiry received.'); setOrganization(''); setWorkEmail(''); setUseCase(''); setUsage('unknown');
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Inquiry could not be submitted.'); }
     finally { setBusy(false); }

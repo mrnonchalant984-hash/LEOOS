@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from "next/server";
 import { getLeoSystemPrompt, LEO_PLAN_TERMINOLOGY } from "@/lib/leo-system-prompt";
 import { generateText, generateTextWithTools, getDefaultTextModel, ModelProviderError } from "@/lib/ai/provider-registry";
+import { setAiContext } from "@/lib/ai/posthog-ai";
 import { generateWithExplicitFallback, getSafeFallbackModels } from "@/lib/ai/provider-fallback";
 import type { AssistantTool, ModelMessage } from "@/lib/ai/provider-registry";
 import { createUserAssistantTools } from "@/lib/ai/tool-orchestrator";
@@ -317,6 +318,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Choose a valid model from the available model list." }, { status: 400 });
     }
     const ctx = await getProfile(req);
+    // PostHog AI Observability: one session per chat, one trace per turn, attributed to the signed-in user.
+    setAiContext({ distinctId: ctx?.user.id, sessionId: typeof session_id === 'string' ? session_id : undefined, traceId: requestId });
     if (ctx) {
       await startBramExecution({
         executionId,

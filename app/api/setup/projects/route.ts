@@ -6,6 +6,8 @@ import { getAccountBuilderAvailability } from '@/lib/builders/account-availabili
 import { createBrowserGameStarter } from '@/lib/builders/browser-game-starter';
 import { createExpoMobileStarter } from '@/lib/builders/expo-starter';
 import type { ProjectType } from '@/lib/pricing';
+import { captureServerEvent } from '@/lib/posthog-server';
+import { postHogLog } from '@/lib/posthog-logs';
 
 const websiteTypes = new Set(['company','portfolio','agency','restaurant','real_estate','ecommerce','digital_products','booking','membership','saas','blog','magazine','forum','event','school','course','church_ngo','government','landing','cv']);
 const paymentModes = new Set(['automatic_paystack','manual_email']);
@@ -87,6 +89,8 @@ export async function POST(req: NextRequest) {
       const created = Array.isArray(rows) ? rows[0] : rows;
       if (!created) return NextResponse.json({ error: 'Project workspace could not be created.' }, { status: 503 });
       const data = { id: created.id, project_name: created.project_name, type: created.type, status: created.status, progress: created.progress, created_at: created.created_at };
+      postHogLog('info', 'Project workspace created', { posthogDistinctId: ctx.user.id, project_type: projectType, project_id: String(created.id), plan: plan.key });
+      await captureServerEvent(ctx.user.id, 'project_created', { project_type: projectType, project_id: created.id, plan: plan.key });
       return NextResponse.json({ project: data, buildSetupRequired: provider.status !== 'ready', provider: provider.id }, { status: 201 });
     }
 
@@ -143,6 +147,8 @@ export async function POST(req: NextRequest) {
       await db.from('website_projects').delete().eq('id', projectId).eq('owner_user_id', ctx.user.id);
       return NextResponse.json({ error: readError?.message || 'The website project and source workspace could not be verified after creation; cleanup was attempted.' }, { status: 503 });
     }
+    postHogLog('info', 'Project workspace created', { posthogDistinctId: ctx.user.id, project_type: projectType, project_id: String(projectId), plan: plan.key });
+    await captureServerEvent(ctx.user.id, 'project_created', { project_type: projectType, website_type: websiteType, project_id: String(projectId), plan: plan.key, chatbot_enabled: body.chatbot_enabled, payment_mode: paymentMode });
     return NextResponse.json({
       project: data,
       sourceProject: verifiedSource,

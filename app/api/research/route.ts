@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { adminSupabase, getProfile } from '@/lib/auth';
 import { generateText, getDefaultTextModel } from '@/lib/ai/provider-registry';
+import { setAiContext } from '@/lib/ai/posthog-ai';
 import { generateWithExplicitFallback, getSafeFallbackModel } from '@/lib/ai/provider-fallback';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
 import { fetchPublicHtml, fetchPublicText } from '@/lib/public-site-fetch';
@@ -115,6 +116,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const auth = await getProfile(req);
   if (!auth) return json({ error: 'Please sign in to use research.' }, 401);
+  setAiContext({ distinctId: auth.user.id });
   const limited = await enforceUserRateLimit(auth.user.id, 'standalone-research', 10, 60);
   if (limited) return limited;
   try {

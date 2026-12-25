@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import posthog from 'posthog-js';
 import { Footer } from '@/components/Footer';
 import { Header } from '@/components/Header';
 
@@ -20,6 +21,7 @@ function StoreHeader() {
   }, [pathname]);
   async function signOut() {
     await fetch('/api/auth/logout', { method: 'POST' });
+    if (posthog.__loaded) posthog.reset();
     setAuthenticated(false);
     window.location.assign('/store');
   }

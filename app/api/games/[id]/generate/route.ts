@@ -4,6 +4,7 @@ import { adminSupabase, getProfile, isPlatformOwner } from '@/lib/auth';
 import { getEffectiveUserPlan, planAllowsCloudProject } from '@/lib/plan-access';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
 import { generateText, getDefaultTextModel } from '@/lib/ai/provider-registry';
+import { setAiContext } from '@/lib/ai/posthog-ai';
 import { getSafeFallbackModel, generateWithExplicitFallback } from '@/lib/ai/provider-fallback';
 import { isProviderConfigured } from '@/lib/ai/model-catalog';
 import { normalizeIdePath, validateIdeFiles } from '@/lib/ide-files';
@@ -18,6 +19,7 @@ const safeError = (error: unknown) => error instanceof Error ? error.message.sli
 export async function POST(req: NextRequest, { params }: Ctx) {
   const ctx = await getProfile(req);
   if (!ctx) return NextResponse.json({ error: 'Sign in to generate or repair a game.' }, { status: 401 });
+  setAiContext({ distinctId: ctx.user.id });
   const limited = await enforceUserRateLimit(ctx.user.id, 'browser-game-generation', 5, 60);
   if (limited) return limited;
   const contentLength = Number(req.headers.get('content-length'));

@@ -9,6 +9,8 @@ import { getVercelTokenForUser, promoteVercelDeployment } from '@/lib/vercel-hos
 import { withOperationalMonitoring } from '@/lib/monitoring';
 import { verifyAndConfirmDonation } from '@/lib/donations';
 import { dispatchSupplierFulfillment } from '@/lib/store/supplier-connectors';
+import { captureServerEvent } from '@/lib/posthog-server';
+import { postHogLog } from '@/lib/posthog-logs';
 
 export const runtime = 'nodejs';
 
@@ -285,6 +287,15 @@ export async function POST(req: NextRequest) {
       });
       if (applyError) throw applyError;
       if (applied !== false) {
+        postHogLog('info', 'Marketplace order payment applied from webhook', {
+          posthogDistinctId: String(order.buyer_id),
+          order_id: String(order.id),
+        });
+        await captureServerEvent(String(order.buyer_id), 'marketplace_order_paid', {
+          order_id: order.id,
+          amount_kobo: Number(verified.amount),
+          currency: 'NGN',
+        });
         const { data: orderItemsForNotice, error: noticeItemsError } = await db.from('marketplace_order_items')
           .select('seller_id').eq('order_id', orderId);
         if (noticeItemsError) reportFailure(noticeItemsError, 'marketplace_notification');
