@@ -2536,26 +2536,31 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         )}
         <div className="flex w-full flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-2">
           <div className="flex min-w-0 items-center gap-1">
-            <button type="button" onClick={() => setMenu((value) => !value)} aria-label="Open Bram tools" aria-expanded={menu} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[.04] hover:bg-white/[.08]"><Plus size={19}/></button>
+            <button type="button" onClick={() => setMenu((value) => !value)} aria-label="Open Bram tools" aria-expanded={menu} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#333333] bg-[#1E1E1E] text-[#F2F2F0] hover:bg-[#2A2A2A]"><Plus size={19}/></button>
             <div className="relative">
-              <button type="button" onClick={() => void openMicrophoneMenu()} aria-label="Voice to text" aria-expanded={microphoneMenuOpen} className={"flex h-9 w-9 shrink-0 items-center justify-center rounded-xl " + (recording ? "bg-red-500 text-white" : "hover:bg-white/[.06]")}>
+              <button type="button" onClick={() => void openMicrophoneMenu()} aria-label="Voice to text" aria-expanded={microphoneMenuOpen} className={"flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#333333] " + (recording ? "bg-red-500 text-white" : "bg-[#1E1E1E] text-[#F2F2F0] hover:bg-[#2A2A2A]")}>
                 {recording ? <span className="text-[10px] font-bold">STOP</span> : <Mic size={18}/>}
               </button>
               {microphoneMenuOpen && <div className="absolute bottom-[calc(100%+8px)] left-0 z-50 w-64 rounded-xl border border-white/15 bg-[#191919] p-2 shadow-2xl"><p className="px-2 py-1 text-[10px] uppercase tracking-[.14em] text-zinc-600">Microphone</p><button type="button" onClick={() => { setMicrophoneMenuOpen(false); void startVoiceInput(); }} className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-xs text-zinc-300 hover:bg-white/5"><Mic size={14}/> Dictate into composer</button><button type="button" onClick={() => { setMicrophoneMenuOpen(false); void startVoiceChat(); }} className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-xs text-zinc-300 hover:bg-white/5"><Volume2 size={14}/> Bram Voice conversation</button><div className="my-1 border-t border-white/10"/><p className="px-2 py-1 text-[10px] text-zinc-600">Audio input</p>{audioDevices.length ? audioDevices.map((device, index) => <button key={device.deviceId} type="button" onClick={() => setSelectedAudioDevice(device.deviceId)} className={"block w-full truncate rounded-lg px-2 py-1.5 text-left text-[11px] " + (selectedAudioDevice === device.deviceId ? "bg-white/10 text-white" : "text-zinc-500 hover:bg-white/5")}>{device.label || "Microphone " + (index + 1)}</button>) : <p className="px-2 py-1 text-[11px] text-zinc-600">Device names appear after permission is granted.</p>}</div>}
             </div>
-            <button type="button" onClick={startVoiceChat} aria-label="Start Bram voice chat" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 hover:bg-white/[.06]"><Volume2 size={18}/></button>
           </div>
           <div className="flex min-w-0 shrink items-center gap-1">
-            <label className="sr-only" htmlFor="leo-model-select">Bram model</label>
-            <select id="leo-model-select" value={selectedModel} onChange={(event) => setSelectedModel(event.target.value)} disabled={!modelOptions.some((item) => item.configured)} title={modelLoadError || (!modelOptions.some((item) => item.configured) ? "No configured text model is available." : "Choose the model for this message")} className="min-w-0 max-w-[60px] shrink rounded-lg border border-white/10 bg-white/[.04] px-1 py-2.5 text-[10px] text-zinc-300 outline-none focus:border-[var(--gold)] disabled:opacity-50 sm:max-w-[150px] sm:px-2">
-              {modelOptions.some((item) => item.configured) ? <option value="auto">Auto</option> : <option value="unavailable">No AI model connected</option>}
-              {modelOptions.filter((item) => item.configured).map((item) => <option key={item.id} value={item.id}>{item.name} · {item.model} · {item.health_status === "healthy" ? "ready" : item.health_status === "unavailable" ? "provider issue" : "not tested"}</option>)}
-            </select>
-            <label className="inline-flex h-9 items-center gap-1 rounded-lg border border-white/10 px-1.5 text-[10px] text-zinc-400 sm:px-2">
-              <span className="sr-only">Speed</span>
-              <select value={effort} onChange={(event) => setEffort(event.target.value as "standard" | "deep")} className="max-w-[44px] bg-transparent outline-none sm:max-w-[64px]"><option value="standard">Fast</option><option value="deep">Deep</option></select>
-            </label>
-            <button type="button" disabled={(!input.trim() && !pendingImages.length && !pendingDocuments.length) || loading} onClick={() => send()} aria-label="Send message" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--gold)] text-black disabled:opacity-30"><Send size={17}/></button>
+            <div className="relative">
+              <button type="button" onClick={() => setModelMenuOpen(value => !value)} aria-expanded={modelMenuOpen} className="inline-flex min-h-11 items-center justify-center rounded-full border border-[#333333] bg-[#1E1E1E] px-3 text-xs font-semibold text-[#F2F2F0]">Auto · {effort === "standard" ? "Fast" : "Deep"}</button>
+              {modelMenuOpen && <div className="absolute bottom-[calc(100%+8px)] right-0 z-50 w-64 rounded-2xl border border-[#333333] bg-[#1E1E1E] p-3 shadow-2xl">
+                <label htmlFor="leo-model-select" className="mb-2 block text-xs font-semibold text-[#A8A8A8]">Model</label>
+                <select id="leo-model-select" value={selectedModel} onChange={(event) => setSelectedModel(event.target.value)} disabled={!modelOptions.some((item) => item.configured)} className="min-h-11 w-full rounded-xl border border-[#333333] bg-[#121212] px-3 text-sm text-[#F2F2F0]">
+                  {modelOptions.some((item) => item.configured) ? <option value="auto">Auto</option> : <option value="unavailable">No AI model connected</option>}
+                  {modelOptions.filter((item) => item.configured).map((item) => <option key={item.id} value={item.id}>{item.name} · {item.model}</option>)}
+                </select>
+                <p className="mb-2 mt-3 text-xs font-semibold text-[#A8A8A8]">Response speed</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button type="button" onClick={() => setEffort("standard")} aria-pressed={effort === "standard"} className={`min-h-11 rounded-xl border px-3 text-sm ${effort === "standard" ? "border-[#3FD0A8] bg-[#3FD0A8]/10 text-[#3FD0A8]" : "border-[#333333] text-[#A8A8A8]"}`}>Fast</button>
+                  <button type="button" onClick={() => setEffort("deep")} aria-pressed={effort === "deep"} className={`min-h-11 rounded-xl border px-3 text-sm ${effort === "deep" ? "border-[#3FD0A8] bg-[#3FD0A8]/10 text-[#3FD0A8]" : "border-[#333333] text-[#A8A8A8]"}`}>Deep</button>
+                </div>
+              </div>}
+            </div>
+            <button type="button" disabled={(!input.trim() && !pendingImages.length && !pendingDocuments.length) || loading} onClick={() => send()} aria-label="Send message" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#3FD0A8] text-[#121212] disabled:opacity-30"><Send size={17}/></button>
           </div>
         </div>
       </div>
