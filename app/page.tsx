@@ -5,14 +5,14 @@ import BravertonEcosystemOverview from '@/components/BravertonEcosystemOverview'
 import { SITE_NAME, SITE_ORIGIN, SOCIAL_IMAGE_ALT, SOCIAL_IMAGE_PATH } from '@/lib/seo';
 
 export const metadata: Metadata = {
-  title: { absolute: 'Braverton | Global AI & Technology Company' },
-  description: 'Braverton builds intelligent products, developer tools and learning opportunities that empower people and businesses.',
+  title: { absolute: 'Braverton | Independent AI Software Platform from Nigeria' },
+  description: 'Braverton is an independent AI software platform from Nigeria, helping people plan, build and improve digital products with Bram.',
   alternates: { canonical: '/' },
   openGraph: {
     type: 'website',
     siteName: SITE_NAME,
-    title: 'Braverton | Global AI & Technology Company',
-    description: 'A global AI and technology company building intelligent products, developer tools and learning opportunities.',
+    title: 'Braverton | Independent AI Software Platform from Nigeria',
+    description: 'An independent AI software platform from Nigeria, helping people plan, build and improve digital products with Bram.',
     url: SITE_ORIGIN + '/',
     images: [{ url: SOCIAL_IMAGE_PATH, width: 1200, height: 630, alt: SOCIAL_IMAGE_ALT }],
   },
@@ -52,7 +52,7 @@ export default function Home() {
         '@context': 'https://schema.org',
         '@type': 'FAQPage',
         mainEntity: [
-          { '@type': 'Question', name: 'What is Braverton?', acceptedAnswer: { '@type': 'Answer', text: 'Braverton is a global AI and technology company building intelligent products, developer tools and learning opportunities. Its AI products help people turn ideas into digital products.' } },
+          { '@type': 'Question', name: 'What is Braverton?', acceptedAnswer: { '@type': 'Answer', text: 'Braverton is an independent AI software platform from Nigeria. Bram helps people turn ideas into digital products.' } },
           { '@type': 'Question', name: 'What does Bram do?', acceptedAnswer: { '@type': 'Answer', text: 'Bram is the AI Software Architect that helps coordinate project planning and authorized engineering tasks.' } },
           { '@type': 'Question', name: 'Can I connect my own tools?', acceptedAnswer: { '@type': 'Answer', text: 'Supported integrations can connect source control, data, hosting, preview and payment workflows.' } },
           { '@type': 'Question', name: 'Does a preview mean my app is live?', acceptedAnswer: { '@type': 'Answer', text: 'No. Preview, build verification and production deployment are distinct steps with separate evidence.' } },
