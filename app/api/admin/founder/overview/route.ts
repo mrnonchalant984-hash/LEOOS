@@ -36,7 +36,7 @@ export async function GET(req: NextRequest) {
 
   const [
     customers, activeSubscriptions, apiSubscriptions, activeApiKeys, aiRequests,
-    activeProducts, marketplaceOrders, newLeads, pendingAgentApprovals,
+    activeProducts, pendingProducts, marketplaceOrders, newLeads, pendingAgentApprovals,
     pendingToolApprovals, queuedAgentJobs, failedAgentJobs, queuedWorkflowJobs,
     failedWorkflowJobs, securityEvents, onboardingIncomplete, activeAffiliates,
     affiliateClicks30d, affiliateCommissions30d, remindersSent30d, expiredSubscriptions30d,
@@ -48,6 +48,7 @@ export async function GET(req: NextRequest) {
     count(db.from('api_keys').select('id', { count: 'exact', head: true }).eq('revoked', false)),
     count(db.from('ai_usage').select('id', { count: 'exact', head: true }).gte('created_at', since30)),
     count(db.from('marketplace_products').select('id', { count: 'exact', head: true }).eq('status', 'active')),
+    count(db.from('marketplace_products').select('id', { count: 'exact', head: true }).eq('status', 'pending_review')),
     count(db.from('marketplace_orders').select('id', { count: 'exact', head: true })),
     count(db.from('business_leads').select('id', { count: 'exact', head: true }).gte('created_at', since30)),
     count(db.from('agent_approvals').select('id', { count: 'exact', head: true }).eq('status', 'pending')),
@@ -58,7 +59,7 @@ export async function GET(req: NextRequest) {
     count(db.from('workflow_jobs').select('id', { count: 'exact', head: true }).eq('status', 'failed').gte('updated_at', since7)),
     count(db.from('security_events').select('id', { count: 'exact', head: true }).gte('created_at', since7)),
     count(db.from('profiles').select('id', { count: 'exact', head: true }).eq('onboarding_completed', false)),
-    count(db.from('marketplace_affiliates').select('user_id', { count: 'exact', head: true }).eq('status', 'active')),
+    count(db.from('marketplace_affiliates').select('user_id', { count: 'exact', head: true }).eq('status', 'approved')),
     count(db.from('marketplace_affiliate_clicks').select('id', { count: 'exact', head: true }).gte('clicked_at', since30)),
     count(db.from('marketplace_affiliate_commissions').select('id', { count: 'exact', head: true }).gte('created_at', since30)),
     count(db.from('subscription_reminder_deliveries').select('id', { count: 'exact', head: true }).eq('status', 'sent').gte('sent_at', since30)),
@@ -89,7 +90,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     metrics: {
       customers, activeSubscriptions, apiSubscriptions, activeApiKeys, aiRequests30d: aiRequests,
-      activeMarketplaceProducts: activeProducts, marketplaceOrders, newLeads30d: newLeads,
+      activeMarketplaceProducts: activeProducts, pendingMarketplaceProducts: pendingProducts, marketplaceOrders, newLeads30d: newLeads,
     },
     operations: {
       pendingAgentApprovals, pendingToolApprovals, queuedAgentJobs, failedAgentJobs,

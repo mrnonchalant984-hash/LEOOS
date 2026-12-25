@@ -135,8 +135,15 @@ export function FounderCommandCentre() {
       <Metric label="AI requests · 30 days" value={m?.aiRequests30d} icon={Activity}/>
       <Metric label="New business leads · 30 days" value={m?.newLeads30d} icon={ArrowUpRight}/>
       <Metric label="Active marketplace products" value={m?.activeMarketplaceProducts} icon={Wallet}/>
+      <Metric label="Products awaiting review" value={m?.pendingMarketplaceProducts} icon={AlertTriangle}/>
       <Metric label="Marketplace orders" value={m?.marketplaceOrders} icon={ArrowDownRight}/>
     </div>}
+    <div className="mt-5 flex flex-wrap gap-2">
+      <a href="/admin/store" className="rounded-xl border border-white/10 px-3 py-2 text-xs font-semibold text-zinc-200 hover:bg-white/[.06]">Marketplace operations</a>
+      <a href="/developers" className="rounded-xl border border-white/10 px-3 py-2 text-xs font-semibold text-zinc-200 hover:bg-white/[.06]">Developer API</a>
+      <a href="/agents" className="rounded-xl border border-white/10 px-3 py-2 text-xs font-semibold text-zinc-200 hover:bg-white/[.06]">AI agents</a>
+      <a href="/store" className="rounded-xl border border-white/10 px-3 py-2 text-xs font-semibold text-zinc-200 hover:bg-white/[.06]">Marketplace</a>
+    </div>
     {overview && <div className="mt-5 rounded-2xl border border-white/10 p-4">
       <h3 className="font-bold">Verified revenue · This month</h3>
       <p className="mt-1 text-xs text-zinc-400">Core subscriptions, developer API payments and paid marketplace orders, grouped by transaction currency.</p>
@@ -151,7 +158,7 @@ export function FounderCommandCentre() {
       <div className="rounded-2xl border border-white/10 p-4">
         <h3 className="font-bold">Customer acquisition</h3>
         <div className="mt-3 grid grid-cols-2 gap-2">
-          <Metric label="Active affiliates" value={overview.growth.activeAffiliates} icon={Globe2}/>
+          <Metric label="Approved affiliates" value={overview.growth.activeAffiliates} icon={Globe2}/>
           <Metric label="Affiliate clicks · 30 days" value={overview.growth.affiliateClicks30d} icon={ArrowUpRight}/>
           <Metric label="Affiliate commissions · 30 days" value={overview.growth.affiliateCommissions30d} icon={Wallet}/>
           <Metric label="New business leads · 30 days" value={m?.newLeads30d} icon={Activity}/>
