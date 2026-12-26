@@ -1730,12 +1730,11 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
     setError("");
     try {
       const source = code.trim();
-      const isCompleteHtmlDocument = /^(?:<!doctype\\s+html\\b|<html\\b)/i.test(source)
-        || (/<html\\b/i.test(source) && /<body\\b/i.test(source));
-      const existingPaths = new Set((workManifest.files || []).map((file: { path: string }) => file.path));
+      const isCompleteHtmlDocument = /^(?:<!doctype\s+html\b|<html\b)/i.test(source)
+        || (/<html\b/i.test(source) && /<body\b/i.test(source));
       const path = isCompleteHtmlDocument
         ? "index.html"
-        : `src/generated/bram-response-${workManifest.revision + 1}.tsx`;
+        : \`src/generated/bram-response-\${workManifest.revision + 1}.tsx\`;
       const response = await fetch(`/api/workspaces/${encodeURIComponent(workProject.id)}/source`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
