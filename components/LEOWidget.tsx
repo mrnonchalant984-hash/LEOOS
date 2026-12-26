@@ -1734,7 +1734,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         || (/<html\b/i.test(source) && /<body\b/i.test(source));
       const path = isCompleteHtmlDocument
         ? "index.html"
-        : \`src/generated/bram-response-\${workManifest.revision + 1}.tsx\`;
+        : "src/generated/bram-response-" + (workManifest.revision + 1) + ".tsx";
       const response = await fetch(`/api/workspaces/${encodeURIComponent(workProject.id)}/source`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
