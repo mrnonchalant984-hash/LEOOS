@@ -29,7 +29,7 @@ export function LeoWorkspaceSidebar({ active }: { active: "projects" | "artifact
     ["customize", "Customize", "/app/customize", Settings2],
   ] as const;
 
-  return <aside className="flex h-full w-[240px] shrink-0 flex-col border-r border-[#292929] bg-[#111111] text-zinc-300">
+  return <aside className="braverton-workspace-sidebar flex h-full w-[240px] shrink-0 flex-col">
     <div className="flex h-14 items-center gap-2 border-b border-[#242424] px-3">
       <Link href="/app" aria-label="Back to Bram chat" className="rounded-md p-1.5 text-zinc-500 hover:bg-white/10 hover:text-white"><ArrowLeft size={16}/></Link>
       <span className="text-xs font-semibold tracking-wide text-zinc-200">Braverton workspace</span>
@@ -45,5 +45,5 @@ export function LeoWorkspaceSidebar({ active }: { active: "projects" | "artifact
 }
 
 export function LeoWorkspaceFrame({ active, children }: { active: "projects" | "artifacts" | "customize" | "games"; children: React.ReactNode }) {
-  return <main className="flex min-h-screen overflow-hidden bg-[#0b0b0b] text-zinc-100"><LeoWorkspaceSidebar active={active}/><section className="min-w-0 flex-1 overflow-y-auto">{children}</section></main>;
+  return <main className="braverton-workspace-frame flex min-h-screen overflow-hidden"><LeoWorkspaceSidebar active={active}/><section className="min-w-0 flex-1 overflow-y-auto">{children}</section></main>;
 }
