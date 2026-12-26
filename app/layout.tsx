@@ -4,6 +4,7 @@ import './globals.css';
 import './premium-theme.css';
 import './store/store-theme.css';
 import './design-system.css';
+import './braverton-motion-system.css';
 import { Providers } from './providers';
 import VisualBackground from '@/components/VisualBackground';
 import { StoreChrome } from '@/components/StoreChrome';
@@ -107,7 +108,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+        <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&family=Sora:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 
         <script dangerouslySetInnerHTML={{ __html: "try{var t=(localStorage.getItem('braverton-theme')||localStorage.getItem('leonardx-theme'));if(t==='dark'){document.documentElement.dataset.theme='dark';}else{document.documentElement.dataset.theme='light';}}catch(e){document.documentElement.dataset.theme='light';}" }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(organizationSchema) }} />
