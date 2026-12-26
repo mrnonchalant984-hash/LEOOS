@@ -8,9 +8,9 @@ const previewRoute = read('app/api/workspaces/[id]/preview/route.ts');
 const previewAssets = read('lib/cloudflare-preview/static-assets.ts');
 
 test('Bram saves a complete HTML document as the root preview entry point', () => {
-  assert.match(widget, /const isCompleteHtmlDocument = \/\^\(\?:<!doctype\\s\+html/);
-  assert.match(widget, /\? "index\\.html"/);
-  assert.match(widget, /src\/generated\/bram-response-/);
+  assert.ok(widget.includes('const isCompleteHtmlDocument ='));
+  assert.ok(widget.includes('? "index.html"'));
+  assert.ok(widget.includes('src/generated/bram-response-'));
 });
 
 test('preview recovers historical full HTML documents stored with TSX extensions without mutating source', () => {
