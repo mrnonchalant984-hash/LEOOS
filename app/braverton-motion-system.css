@@ -106,3 +106,114 @@ body { font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
   .braverton-motion-primary,.braverton-chat-ui button,.braverton-chat-ui a { transition:none !important; }
   .braverton-motion-preview-card { cursor:default; }
 }
+
+
+/* Unified Braverton interaction language across public pages and authenticated tools. */
+:root {
+  --braverton-motion-fast: 160ms;
+  --braverton-motion-base: 240ms;
+  --braverton-motion-slow: 420ms;
+  --braverton-ease: cubic-bezier(.22,1,.36,1);
+  --braverton-violet-soft: rgba(139,92,246,.12);
+}
+.public-header {
+  border-color: rgba(196,181,253,.15) !important;
+  background: rgba(9,11,20,.82) !important;
+  box-shadow: 0 12px 44px rgba(0,0,0,.16);
+  backdrop-filter: blur(22px) saturate(145%);
+  transition: background var(--braverton-motion-base) var(--braverton-ease), border-color var(--braverton-motion-base) var(--braverton-ease);
+}
+.public-brand, .public-nav button, .public-actions > a, .public-actions > button {
+  transition: color var(--braverton-motion-fast) var(--braverton-ease), background var(--braverton-motion-fast) var(--braverton-ease), border-color var(--braverton-motion-fast) var(--braverton-ease), transform var(--braverton-motion-fast) var(--braverton-ease);
+}
+.public-mark { background: linear-gradient(145deg,#c4b5fd,#7c3aed) !important; box-shadow: 0 8px 26px rgba(124,58,237,.25) !important; }
+.public-nav-dropdown, .mobile-public-nav {
+  animation: braverton-menu-enter 220ms var(--braverton-ease) both;
+  transform-origin: top center;
+}
+.public-nav-dropdown a, .mobile-public-nav a {
+  transition: color var(--braverton-motion-fast) var(--braverton-ease), background var(--braverton-motion-fast) var(--braverton-ease), transform var(--braverton-motion-fast) var(--braverton-ease);
+}
+.public-nav-dropdown a:hover, .mobile-public-nav a:hover { transform: translateX(3px); }
+.get-started, .mobile-primary, .primary-button, .landing-primary, .braverton-motion-primary {
+  transition: transform var(--braverton-motion-fast) var(--braverton-ease), box-shadow var(--braverton-motion-base) var(--braverton-ease), background var(--braverton-motion-base) var(--braverton-ease) !important;
+}
+.get-started:hover, .mobile-primary:hover, .primary-button:hover, .landing-primary:hover { transform: translateY(-2px); box-shadow: 0 12px 30px rgba(124,58,237,.24); }
+.lx-route-scope[data-lx-theme-scope='public'] :is(.about-card,.pricing-card,.contact-card,.service-card,.resource-card,.blog-card,.donate-card,.faq-card,.page-card,.surface-card,.content-card,.auth-surface) {
+  transition: transform 260ms var(--braverton-ease), border-color 260ms var(--braverton-ease), box-shadow 260ms var(--braverton-ease);
+}
+.lx-route-scope[data-lx-theme-scope='public'] :is(.about-card,.pricing-card,.contact-card,.service-card,.resource-card,.blog-card,.donate-card,.faq-card,.page-card,.surface-card,.content-card):hover {
+  transform: translateY(-3px);
+  border-color: rgba(139,92,246,.28) !important;
+  box-shadow: 0 18px 46px rgba(36,20,76,.09) !important;
+}
+.lx-route-scope[data-lx-theme-scope='public'] :is(button,a,[role='button'],input,textarea,select) { transition-duration: var(--braverton-motion-fast); }
+.lx-route-scope[data-lx-theme-scope='public'] :is(input,textarea,select,[contenteditable='true']):focus {
+  border-color: rgba(139,92,246,.62) !important;
+  box-shadow: 0 0 0 3px rgba(139,92,246,.10);
+}
+.lx-route-scope[data-lx-theme-scope='public'] :is(button,a,[role='button']):focus-visible {
+  outline: 2px solid #8b5cf6 !important; outline-offset: 3px;
+}
+.leo-app-shell {
+  gap: 17px; padding: 17px;
+  background: radial-gradient(ellipse at 62% 0%,rgba(109,40,217,.075),transparent 44%);
+}
+.leo-sidebar {
+  border-color: rgba(196,181,253,.14) !important;
+  background: linear-gradient(165deg,rgba(17,21,36,.97),rgba(9,12,21,.97)) !important;
+  box-shadow: 0 22px 70px rgba(0,0,0,.27),inset 0 1px rgba(255,255,255,.035);
+}
+.leo-brand .leo-mark { background: linear-gradient(145deg,#c4b5fd,#7c3aed) !important; color:#fff !important; }
+.leo-nav-item {
+  min-height: 40px; border: 1px solid transparent;
+  transition: color var(--braverton-motion-fast) var(--braverton-ease), background var(--braverton-motion-fast) var(--braverton-ease), border-color var(--braverton-motion-fast) var(--braverton-ease), transform var(--braverton-motion-fast) var(--braverton-ease);
+}
+.leo-nav-item:hover { transform: translateX(2px); border-color: rgba(196,181,253,.10); background: rgba(255,255,255,.045) !important; }
+.leo-nav-item.active { border-color: rgba(167,139,250,.18); background: linear-gradient(100deg,rgba(139,92,246,.19),rgba(34,211,238,.035)) !important; box-shadow: inset 2px 0 #a78bfa; }
+.leo-nav-item i { background: #a78bfa !important; }
+.leo-topbar {
+  border-color: rgba(196,181,253,.14) !important;
+  background: rgba(13,16,29,.86) !important;
+  box-shadow: 0 12px 36px rgba(0,0,0,.13);
+}
+.topbar-search, .icon-button, .avatar-link, .command-button, .sidebar-collapse {
+  transition: transform var(--braverton-motion-fast) var(--braverton-ease), border-color var(--braverton-motion-fast) var(--braverton-ease), background var(--braverton-motion-fast) var(--braverton-ease), box-shadow var(--braverton-motion-fast) var(--braverton-ease) !important;
+}
+.topbar-search:hover, .icon-button:hover, .avatar-link:hover, .command-button:hover { transform: translateY(-1px); border-color: rgba(167,139,250,.35) !important; }
+.leo-panel, .metric, .data-card, .docs-index, .hub-card, .doc-card {
+  transition: border-color 260ms var(--braverton-ease), transform 260ms var(--braverton-ease), box-shadow 260ms var(--braverton-ease);
+}
+.leo-panel:hover, .metric:hover, .data-card:hover, .hub-card:hover, .doc-card:hover {
+  border-color: rgba(167,139,250,.22);
+}
+.profile-menu, .command-palette, .command-overlay, .command-result {
+  animation: braverton-menu-enter 200ms var(--braverton-ease) both;
+}
+.command-result { transition: background var(--braverton-motion-fast) var(--braverton-ease), transform var(--braverton-motion-fast) var(--braverton-ease); }
+.command-result:hover { transform: translateX(2px); }
+.braverton-workspace-frame { min-height: 100dvh; color: #f8fafc; background: #090b13; }
+.braverton-workspace-sidebar {
+  color: #cbd5e1; border-color: rgba(196,181,253,.13) !important;
+  background: linear-gradient(180deg,#111626,#0b0e18) !important;
+}
+.braverton-workspace-sidebar > div:first-child { border-color: rgba(196,181,253,.12) !important; }
+.braverton-workspace-sidebar a { transition: color var(--braverton-motion-fast) var(--braverton-ease), background var(--braverton-motion-fast) var(--braverton-ease), border-color var(--braverton-motion-fast) var(--braverton-ease), transform var(--braverton-motion-fast) var(--braverton-ease); }
+.braverton-workspace-sidebar a:hover { transform: translateX(2px); background: rgba(139,92,246,.10) !important; color: #f5f3ff !important; }
+.braverton-workspace-sidebar input { min-width:0; background:transparent !important; border:0 !important; box-shadow:none !important; }
+.braverton-workspace-sidebar input:focus { outline:none !important; }
+.braverton-workspace-sidebar a.text-\\[var\\(--gold\\)\\] { color:#c4b5fd !important; }
+:where(.braverton-chat-ui,.leo-app-shell,.lx-route-scope) :is(button,a,[role='button']) { touch-action: manipulation; }
+:where(.braverton-chat-ui,.leo-app-shell,.lx-route-scope) :is(button,a,[role='button']):focus-visible { outline:2px solid #a78bfa !important; outline-offset:3px; }
+@keyframes braverton-menu-enter { from { opacity:0; transform:translateY(-6px) scale(.985); } to { opacity:1; transform:translateY(0) scale(1); } }
+@media (max-width: 760px) {
+  .leo-app-shell { padding:9px; gap:9px; }
+  .leo-topbar { border-radius:15px; }
+  .leo-sidebar { box-shadow: 18px 0 65px rgba(0,0,0,.45); }
+  .braverton-workspace-sidebar { width:min(82vw,280px) !important; }
+  .public-header-inner { padding-inline:15px; }
+  .mobile-public-nav { max-height:calc(100dvh - 72px); overflow-y:auto; overscroll-behavior:contain; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior:auto !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
+}
