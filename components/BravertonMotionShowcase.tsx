@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef } from "react";
+import Link from "next/link";
 import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import { ArrowDownRight, ArrowUpRight, Blocks, Braces, Check, Code2, Database, Layers3, Sparkles } from "lucide-react";
 
@@ -33,7 +34,7 @@ export default function BravertonMotionShowcase() {
             Bram connects the brief, interface, application logic and review into one continuous workspace. Each layer has a purpose, and every action stays connected to the project.
           </p>
           <div className="mt-9 flex flex-wrap items-center gap-3">
-            <a href="/app" className="braverton-motion-primary">Build with Bram <ArrowUpRight size={15} /></a>
+            <Link href="/app" className="braverton-motion-primary">Build with Bram <ArrowUpRight size={15} /></Link>
             <span className="text-xs text-slate-500">One connected flow. Your decisions stay in control.</span>
           </div>
           <div className="mt-12 grid max-w-lg grid-cols-3 gap-3">
