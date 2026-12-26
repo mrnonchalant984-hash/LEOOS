@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const read = path => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
-test('public design tokens use the confirmed Google Forms-inspired palette', async () => {
+test('public design tokens use the Braverton violet palette', async () => {
   const css = await read('app/design-system.css');
   assert.match(css, /--lx-accent:\s*#673ab7/i);
   assert.match(css, /--lx-bg:\s*#f8f9fa/i);
