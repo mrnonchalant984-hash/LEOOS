@@ -12,6 +12,7 @@ import {
   MAX_CLOUDFLARE_PREVIEW_FILES,
   MAX_CLOUDFLARE_PREVIEW_TOTAL_BYTES,
   ensureNextJsPreviewScaffold,
+  recoverHtmlPreviewEntry,
   validateCloudflareWorkerPreviewFiles,
 } from '@/lib/cloudflare-preview/static-assets';
 
@@ -136,8 +137,9 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
   let previewSource: unknown;
   try { previewSource = await resolvePreviewSource(context.user.id, workspaceId, project.files); }
   catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : 'Workspace source could not be loaded for preview.' }, { status: error instanceof WorkspaceSourceError ? error.status : 503 }); }
-  const liveRuntime = previewSource && typeof previewSource === 'object'
-    ? detectLivePreviewRuntime(Object.keys(previewSource as Record<string, unknown>))
+  const compatiblePreviewSource = recoverHtmlPreviewEntry(previewSource) || previewSource;
+  const liveRuntime = compatiblePreviewSource && typeof compatiblePreviewSource === 'object'
+    ? detectLivePreviewRuntime(Object.keys(compatiblePreviewSource as Record<string, unknown>))
     : null;
   if (liveRuntime) {
     const { POST: createLivePreview } = await import('../live-preview/route');
@@ -146,10 +148,10 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
 
   // Browser-renderable React/Next pages use a preview-only HTML entry. The
   // original workspace source is never scaffolded, rewritten, or overwritten.
-  const instantReactFiles = createInstantReactPreviewFiles(previewSource);
+  const instantReactFiles = createInstantReactPreviewFiles(compatiblePreviewSource);
   const scaffold = instantReactFiles
     ? { files: instantReactFiles, addedFiles: {} }
-    : ensureNextJsPreviewScaffold(previewSource);
+    : ensureNextJsPreviewScaffold(compatiblePreviewSource);
   if (!instantReactFiles && Object.keys(scaffold.addedFiles).length) {
     try { await mergeWorkspaceFiles(context.user.id, workspaceId, scaffold.addedFiles); }
     catch (error) {
