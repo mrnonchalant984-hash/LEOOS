@@ -68,7 +68,7 @@ export async function searchWeb(query: string): Promise<WebSearchResult[]> {
   const payload = await tavilyPost('search', {
     query: query.slice(0, 4000),
     search_depth: 'advanced',
-    topic: /news|today|latest|recent|current|202[5-9]/i.test(query) ? 'news' : 'general',
+    topic: /news|headline|breaking|today|latest|recent|current|world events?|current affairs|politic|election|conflict|war updates?|crisis|who won|202[5-9]/i.test(query) ? 'news' : 'general',
     max_results: 8,
     include_answer: false,
     include_raw_content: false,
