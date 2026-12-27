@@ -211,8 +211,11 @@ test('provider continuation is bounded and the chat route returns partial result
   assert.match(registry, /consumeProviderCall\(executionState, 8\)/);
 });
 
-test('chat route uses JSON completion rather than an unhandled SSE response lifecycle', async () => {
+test('chat route flushes a valid JSON response promptly without an SSE lifecycle', async () => {
   const route = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
   assert.match(route, /return NextResponse\.json\(/);
-  assert.doesNotMatch(route, /new ReadableStream|text\/event-stream/);
+  assert.match(route, /new ReadableStream/);
+  assert.match(route, /Content-Type': 'application\/json; charset=utf-8'/);
+  assert.match(route, /_httpStatus: response\.status/);
+  assert.doesNotMatch(route, /text\/event-stream/);
 });
