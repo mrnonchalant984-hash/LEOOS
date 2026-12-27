@@ -104,7 +104,7 @@ export async function GET(req: NextRequest) {
     conversations: chatsResult.data || [], projects: dashboardProjects, websites: websitesResult.data || [],
     notifications: notificationsResult.data || [], activity, usageTrend,
     usageLimits: {
-      messages: { used: monthlyMessagesResult.count || 0, limit: entitlement.key === 'free' ? 0 : entitlement.limits.monthlyMessages },
+      messages: { used: monthlyMessagesResult.count || 0, limit: entitlement.limits.monthlyMessages },
       dailyMessages: { used: dailyMessagesResult.count || 0, limit: entitlement.key === 'free' ? 0 : entitlement.limits.dailyMessages },
       builds: { used: monthlyBuildsResult.count || 0, limit: entitlement.limits.monthlyBuilds },
       projects: { used: dashboardProjectCount, limit: entitlement.limits.maxProjects },
