@@ -95,18 +95,18 @@ const BRAVERTON_INTERNAL_ROUTES = new Set(['/pricing', '/privacy', '/terms', '/r
 /** Preserve official Braverton routes while stripping only unverified deployment URLs. */
 export function sanitizeBramLinks(value: string, verifiedUrls: string[] = []) {
   return value
-    .replace(/\\[Unverified link removed — project not deployed yet\\]/gi, '')
-    .replace(/https?:\\/\\/[^\\s)<>\\]]+/gi, raw => {
+    .replace(/\[Unverified link removed — project not deployed yet\]/gi, '')
+    .replace(/https?:\/\/[^\s)<>]+/gi, raw => {
       const candidate = raw.replace(/[.,!?;:]+$/, '');
       try {
         const url = new URL(candidate);
         if (BRAVERTON_INTERNAL_HOSTS.has(url.hostname.toLowerCase()) && BRAVERTON_INTERNAL_ROUTES.has(url.pathname)) return url.pathname + url.search + url.hash;
         if (verifiedUrls.includes(candidate)) return candidate;
-        if (/(?:^|\\.)(?:vercel\\.app|braverton\\.app)$/.test(url.hostname.toLowerCase())) return '';
+        if (/(?:^|\.)(?:vercel\.app|braverton\.app)$/.test(url.hostname.toLowerCase())) return '';
         return candidate;
       } catch { return raw; }
     })
-    .replace(/\\[\\s*\\]\\(\\s*\\)/g, '')
-    .replace(/[ \\t]{2,}/g, ' ')
+    .replace(/\[\s*\]\(\s*\)/g, '')
+    .replace(/[ \t]{2,}/g, ' ')
     .trim();
 }
