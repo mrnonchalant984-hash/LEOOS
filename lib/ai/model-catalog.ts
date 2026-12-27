@@ -29,6 +29,29 @@ function configuredProvider(provider: ModelProvider): boolean {
   return false;
 }
 
+const BRAM_MODEL_PREFERENCES: Record<string, string> = {
+  bram_lite: 'google/gemini-3.5-flash-lite',
+  bram_fast: 'google/gemini-3.8-flash',
+  bram_pro: 'google/gemini-4-hydrogen',
+};
+
+export function resolveBramModelPreference(value: string, effort: 'fast' | 'deep' = 'fast') {
+  const preference = value.trim().toLowerCase();
+  if (preference === 'auto' || !preference) return getDefaultTextModel(effort === 'deep' ? 'reasoning' : 'chat');
+  const mapped = BRAM_MODEL_PREFERENCES[preference];
+  if (!mapped) throw new ModelProviderError('Choose Auto, Bram Lite, Bram Fast, or Bram Pro.', 400);
+  return mapped;
+}
+
+export function getBramModelOptions() {
+  return [
+    { id: 'auto', name: 'Auto', description: 'Best model for your task (Recommended)', recommended: true },
+    { id: 'bram_lite', name: 'Bram Lite', description: 'Quick answers and lightweight edits' },
+    { id: 'bram_fast', name: 'Bram Fast', description: 'High-speed building and everyday coding' },
+    { id: 'bram_pro', name: 'Bram Pro', description: 'Deep reasoning, complex architecture, and debugging' },
+  ];
+}
+
 const modelHealth = new Map<string, { status: 'healthy' | 'unavailable'; checkedAt: string; statusCode?: number }>();
 
 export function recordModelHealth(modelName: string, healthy: boolean, statusCode?: number) {
@@ -60,6 +83,8 @@ export function getModelProviderStatus() {
 const SUPPORTED_GEMINI_TEXT_MODELS = new Set(['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-4-hydrogen']);
 
 export function resolveModel(modelName: string): { provider: ModelProvider; model: string } {
+  const preference = modelName.trim().toLowerCase();
+  if (BRAM_MODEL_PREFERENCES[preference]) return resolveModel(BRAM_MODEL_PREFERENCES[preference]);
   const normalized = modelName.trim();
   const preset = MODEL_PRESETS[normalized];
   if (preset) return { provider: preset.provider, model: preset.model };

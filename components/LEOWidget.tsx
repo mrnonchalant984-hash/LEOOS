@@ -121,7 +121,7 @@ type VoiceStatus =
   | "Bram Voice ready · speak naturally";
 type ToolOption = { name: string; description: string };
 type CustomAgentOption = { id: string; name: string; description: string; allowed_tools: string[] };
-type ModelOption = { id: string; name: string; provider: string; model: string; capabilities: string[]; configured: boolean; operational?: boolean; health_status?: "healthy" | "unavailable" | "unknown"; health_checked_at?: string | null; health_status_code?: number | null };
+type ModelOption = { id: string; name: string; description: string; recommended?: boolean };
 type OfflineDraft = { text: string; mode: "normal" | "deep" | "tools"; selectedToolName?: string; selectedAgentId?: string; savedAt: string };
 type GeminiLiveSession = Awaited<ReturnType<GoogleGenAI["live"]["connect"]>>;
 const OFFLINE_DRAFT_KEY = "leo_offline_chat_draft_v1";
@@ -790,7 +790,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         if (!response.ok) throw new Error(data.error || 'Models could not be loaded.');
         const available = Array.isArray(data.models) ? data.models as ModelOption[] : [];
         setModelOptions(available);
-        if (!available.some((item) => item.configured)) setSelectedModel("unavailable");
+        if (!available.some((item) => item.id === selectedModel)) setSelectedModel('auto');
       } catch (cause) { setModelLoadError(cause instanceof Error ? cause.message : 'Models could not be loaded.'); }
     })();
     const close = (e: MouseEvent) => {
@@ -2646,13 +2646,13 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           </div>
           <div className="flex min-w-0 shrink items-center gap-1">
             <div className="relative">
-              <button type="button" onClick={() => setModelMenuOpen(value => !value)} aria-expanded={modelMenuOpen} className="inline-flex min-h-11 items-center justify-center rounded-full border border-[#333333] bg-[#1E1E1E] px-3 text-xs font-semibold text-[#F2F2F0]">Auto · {effort === "standard" ? "Fast" : "Deep"}</button>
+              <button type="button" onClick={() => setModelMenuOpen(value => !value)} aria-expanded={modelMenuOpen} className="inline-flex min-h-11 items-center justify-center rounded-full border border-[#333333] bg-[#1E1E1E] px-3 text-xs font-semibold text-[#F2F2F0]">{modelOptions.find(item => item.id === selectedModel)?.name || 'Auto'} · {effort === "standard" ? "Fast" : "Deep"}</button>
               {modelMenuOpen && <div className="absolute bottom-[calc(100%+8px)] right-0 z-50 w-64 rounded-2xl border border-[#333333] bg-[#1E1E1E] p-3 shadow-2xl">
                 <label htmlFor="leo-model-select" className="mb-2 block text-xs font-semibold text-[#A8A8A8]">Model</label>
-                <select id="leo-model-select" value={selectedModel} onChange={(event) => setSelectedModel(event.target.value)} disabled={!modelOptions.some((item) => item.configured)} className="min-h-11 w-full rounded-xl border border-[#333333] bg-[#121212] px-3 text-sm text-[#F2F2F0]">
-                  {modelOptions.some((item) => item.configured) ? <option value="auto">Auto</option> : <option value="unavailable">No AI model connected</option>}
-                  {modelOptions.filter((item) => item.configured).map((item) => <option key={item.id} value={item.id}>{item.name} · {item.model}</option>)}
+                <select id="leo-model-select" value={selectedModel} onChange={(event) => setSelectedModel(event.target.value)} className="min-h-11 w-full rounded-xl border border-[#333333] bg-[#121212] px-3 text-sm text-[#F2F2F0]">
+                  {modelOptions.map((item) => <option key={item.id} value={item.id}>{item.name}{item.recommended ? ' — Recommended' : ''}</option>)}
                 </select>
+                <p className="mt-2 text-[11px] leading-5 text-zinc-500">{modelOptions.find(item => item.id === selectedModel)?.description || 'Best model for your task.'}</p>
                 <p className="mb-2 mt-3 text-xs font-semibold text-[#A8A8A8]">Response speed</p>
                 <div className="grid grid-cols-2 gap-2">
                   <button type="button" onClick={() => setEffort("standard")} aria-pressed={effort === "standard"} className={`min-h-11 rounded-xl border px-3 text-sm ${effort === "standard" ? "border-[#3FD0A8] bg-[#3FD0A8]/10 text-[#3FD0A8]" : "border-[#333333] text-[#A8A8A8]"}`}>Fast</button>
