@@ -70,7 +70,7 @@ test('Bram exposes its private ephemeral browser runner and keeps TinyFish optio
 test('integrations page publishes the canonical Streamable HTTP MCP endpoint path', () => {
   const page = read('app/integrations/page.tsx');
   const route = read('app/mcp/route.ts');
-  assert.match(page, /MCP_PUBLIC_URL \|\| origin/);
+  assert.match(page, /NEXT_PUBLIC_SITE_URL \|\| process\.env\.MCP_PUBLIC_URL \|\| origin/);
   assert.match(page, /const mcpUrl = `\$\{mcpOrigin\}\/mcp`/);
   assert.match(route, /export async function POST\(request: NextRequest\)/);
 });
