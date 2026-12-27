@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { randomUUID } from 'node:crypto';
 import { getLeoSystemPrompt } from '@/lib/leo-system-prompt';
 import { isDesignPresetId } from '@/lib/design-presets';
+import { sanitizeBramLinks } from '@/lib/bram/guardrails';
 import { generateTextStream, getDefaultTextModel, ModelProviderError, type ModelMessage } from '@/lib/ai/provider-registry';
 import { generateWithExplicitFallback, getSafeFallbackModels } from '@/lib/ai/provider-fallback';
 import { getProfile, adminSupabase, isPlatformOwner } from '@/lib/auth';
@@ -44,10 +45,7 @@ function createSafeDeltaEmitter(controller: ReadableStreamDefaultController<Uint
   };
 }
 
-const sanitizeBramOutput = (text: string, verifiedToolUrls: string[] = []) =>
-  text.replace(/https?:\/\/[a-zA-Z0-9-]+\.(?:braverton|vercel)\.app[^\s)]*/gi, url =>
-    verifiedToolUrls.includes(url) ? url : "[Unverified link removed — project not deployed yet]"
-  );
+const sanitizeBramOutput = (text: string, verifiedToolUrls: string[] = []) => sanitizeBramLinks(text, verifiedToolUrls);
 
 export async function POST(req: NextRequest) {
   const ctx = await getProfile(req);
