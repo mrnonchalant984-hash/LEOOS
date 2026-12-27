@@ -350,9 +350,10 @@ export async function POST(req: NextRequest) {
       if (!guestId) return NextResponse.json({ error: 'Refresh the page to start a guest session.' }, { status: 400 });
       const sessionLimit = await enforceDimensionRateLimit(req, 'guest-session:' + guestId, 'bram-guest-session', 3, 12 * 60 * 60);
       if (sessionLimit) return NextResponse.json(authRequired, { status: 200, headers: { 'Cache-Control': 'no-store' } });
-      const protectedGuestAction = isExplicitWebsiteBuildRequest(message) || isExplicitWorkspaceWriteRequest(message) || isExplicitDeploymentRequest(message)
-        || /\b(?:connect|link|authorize|integrate)\b.{0,60}\b(?:github|vercel|supabase|integration|account)\b/i.test(message)
-        || /\b(?:save|new project|create project|generate project files|launch live preview|upload project)\b/i.test(message);
+      const guestInformationalRequest = /\b(?:how do i|how can i|how to|what is|what are|explain|tell me about|steps to|can you explain)\b/i.test(message);
+      const protectedGuestAction = !guestInformationalRequest && (isExplicitWebsiteBuildRequest(message) || isExplicitWorkspaceWriteRequest(message) || isExplicitDeploymentRequest(message)
+        || /\b(?:connect|link|authorize|integrate)\b.{0,60}\b(?:github|vercel|supabase|integrations?|account)\b/i.test(message)
+        || /\b(?:save|new project|generate project files|launch live preview|upload project)\b/i.test(message));
       if (protectedGuestAction || workspaceContextEnabled || Boolean(project_id) || Boolean(requestedRequestType) || mode === 'tools' || requestedToolName || requestedCustomAgentId || requestedWebSearch === true || requestedImageMode ||
           (Array.isArray(requestedImageAssetIds) && requestedImageAssetIds.length) ||
           (Array.isArray(requestedDocumentAssetIds) && requestedDocumentAssetIds.length)) {
