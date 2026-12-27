@@ -804,7 +804,7 @@ export async function POST(req: NextRequest) {
     if (ctx && agentPlan && !owner && typeof requestedModel === 'string' && requestedModel.trim() && requestedModel.toLowerCase() !== 'auto') {
       const selected = resolveModel(requestedModel.trim());
       if (selected.provider !== 'google' && agentPlan.key === 'free') {
-        return NextResponse.json({ error: "Bram uses Gemini for chat. Configure Gemini access before selecting another provider model." }, { status: 403 });
+        return NextResponse.json({ error: "That model choice is not available for this account. Choose one of the Bram options." }, { status: 403 });
       }
     }
     const allowedAgentIds = agentPlan ? getAllowedAgentIds(agentPlan.key, owner) : [];
@@ -1056,7 +1056,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
     }
     traceModel = selectedModel;
     if (customAgent && !owner) {
-      return NextResponse.json({ error: "Custom-agent billing is not enabled for Gemini in this deployment." }, { status: 503 });
+      return NextResponse.json({ error: "Custom-agent billing is not enabled for this workspace." }, { status: 503 });
     }
     try {
     if (directImageRequest) {
@@ -1151,7 +1151,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         if (inputChars > 40_000) return NextResponse.json({ error: "Custom-agent requests are limited to 40,000 input characters." }, { status: 413 });
         if (!owner) {
           if (!customAgentBillingModel) return NextResponse.json({ error: "A provider-priced model is required for custom-agent usage." }, { status: 400 });
-          if (!isProviderConfigured('google')) return NextResponse.json({ error: "Gemini is not configured for custom-agent usage." }, { status: 503 });
+          if (!isProviderConfigured('google')) return NextResponse.json({ error: "The selected custom-agent model is temporarily unavailable. Choose another Bram option or try again later." }, { status: 503 });
           const inputTokenCeiling = request.messages.reduce((total, item) => total + new TextEncoder().encode(item.content).byteLength + 16, 0);
           const reservedCredits = calculateApiCredits(customAgentBillingModel, inputTokenCeiling, request.maxOutputTokens);
           if (reservedCredits === null) return NextResponse.json({ error: "The selected custom-agent model does not have a verified provider rate." }, { status: 400 });
@@ -1626,12 +1626,12 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
     if (customAgent && !owner) {
       if (!usage || !customAgentBillingModel) {
         if (!owner && customAgentReservedCredits !== null) await settleCustomAgentUsage(customAgentReservedCredits);
-        return NextResponse.json({ error: "The provider did not return measurable token usage. The request reservation was retained at its maximum amount; retry after checking provider configuration." }, { status: 502 });
+        return NextResponse.json({ error: "Bram could not verify token usage for this request. The usage reservation remains held until reconciliation." }, { status: 502 });
       }
       const actualCredits = calculateApiCredits(customAgentBillingModel, usage.inputTokens, usage.outputTokens);
       if (actualCredits === null) {
         if (!owner && customAgentReservedCredits !== null) await settleCustomAgentUsage(customAgentReservedCredits);
-        return NextResponse.json({ error: "The provider returned usage without a verified model rate. The request reservation was retained." }, { status: 502 });
+        return NextResponse.json({ error: "Bram could not verify the selected model’s usage rate. The request reservation was retained." }, { status: 502 });
       }
       customAgentCreditsUsed = owner ? 0 : actualCredits;
       if (!owner && !await settleCustomAgentUsage(actualCredits)) {
