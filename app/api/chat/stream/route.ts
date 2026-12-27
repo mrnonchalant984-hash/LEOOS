@@ -86,11 +86,14 @@ export async function POST(req: NextRequest) {
   const plan = await getEffectiveUserPlan(ctx.user.id, owner);
   if (!owner) {
     if (plan.key === 'free' && !ctx.user.email_confirmed_at) return NextResponse.json({ error: 'Verify your email address before using the Free plan.' }, { status: 403 });
-    const bucketPrefix = plan.key === 'free' ? 'braverton-free-chat' : `braverton-${plan.key}-chat`;
-    const monthlyLimit = await enforceUserRateLimit(ctx.user.id, `${bucketPrefix}-monthly`, plan.limits.monthlyMessages, 30 * 24 * 60 * 60);
-    if (monthlyLimit) return monthlyLimit;
-    const dailyLimit = await enforceUserRateLimit(ctx.user.id, `${bucketPrefix}-daily`, plan.limits.dailyMessages, 24 * 60 * 60);
-    if (dailyLimit) return dailyLimit;
+    // Free includes unlimited Bram AI usage; paid plans retain their existing request quotas.
+    if (plan.key !== 'free') {
+      const bucketPrefix = `braverton-${plan.key}-chat`;
+      const monthlyLimit = await enforceUserRateLimit(ctx.user.id, `${bucketPrefix}-monthly`, plan.limits.monthlyMessages, 30 * 24 * 60 * 60);
+      if (monthlyLimit) return monthlyLimit;
+      const dailyLimit = await enforceUserRateLimit(ctx.user.id, `${bucketPrefix}-daily`, plan.limits.dailyMessages, 24 * 60 * 60);
+      if (dailyLimit) return dailyLimit;
+    }
   }
   const model = typeof body.model === 'string' && body.model.length <= 160 ? body.model : getDefaultTextModel();
   const db = adminSupabase();
