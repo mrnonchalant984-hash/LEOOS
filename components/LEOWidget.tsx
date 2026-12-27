@@ -1478,6 +1478,15 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         });
         const parsedResponse = await readJsonResponse(r, "Check the Braverton deployment and API logs, then retry.");
         const d = parsedResponse.data;
+        if (d?.code === 'BRAM_REQUEST_ALREADY_COMPLETED' && d?.refresh_conversation === true) {
+          try { sessionStorage.removeItem(retryStorageKey); } catch { /* Ignore unavailable session storage. */ }
+          const refreshed = await fetch(`/api/chat?session_id=${encodeURIComponent(sidRef.current)}`, { headers: t ? { Authorization: `Bearer ${t}` } : {}, cache: 'no-store' });
+          const refreshedData = await refreshed.json().catch(() => ({}));
+          if (refreshed.ok && Array.isArray(refreshedData.messages)) setMessages(refreshedData.messages as Msg[]);
+          setError('This request had already finished. Your conversation has been refreshed.');
+          return;
+        }
+        if (d?.code === 'BRAM_REQUEST_IN_PROGRESS') throw new Error(d.error || 'This request is still processing. Wait a moment before retrying.');
         if (parsedResponse.error) throw new Error(parsedResponse.error);
         if (d.requiresAuth === true) { setGuestTrialRemaining(0); setSignInPromptOpen(true); setMessages(current => [...current, { role: "assistant", content: typeof d.reply === "string" ? d.reply : (d.message || "Sign in free to unlock project saving and live previews.") }]); setError(""); return; }
         if (!r.ok) {
