@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-  assert.match(voice, /captureConversationMemories\\(db, ctx\\.user\\.id, transcript, 'voice'\\)/);
+  assert.match(voice, /captureConversationMemories\(db, ctx\.user\.id, transcript, 'voice'\)/);
 
 const chat = readFileSync(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
 const voice = readFileSync(new URL('../app/api/voice/route.ts', import.meta.url), 'utf8');
@@ -81,7 +81,7 @@ test('automatic memory capture stays off until the account opts in', async () =>
 
 test('chat and voice use the same cross-chat memory store and background extraction pipeline', () => {
   assert.match(chat, /job_type: 'memory_extraction'/);
-  assert.match(voice, /captureConversationMemories\\(db, ctx\\.user\\.id, transcript, 'voice'\\)/);
+  assert.match(voice, /captureConversationMemories\(db, ctx\.user\.id, transcript, 'voice'\)/);
   assert.match(chat, /## Saved User & Project Context/);
   assert.match(voice, /## Saved User & Project Context/);
   const chatMemoryQuery = chat.slice(chat.indexOf(".from('user_memories')"), chat.indexOf(".from('user_memories')") + 300);
