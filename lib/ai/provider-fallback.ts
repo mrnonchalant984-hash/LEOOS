@@ -12,7 +12,8 @@ function isTransientNetworkError(error: unknown) {
     ? error.cause as { code?: unknown }
     : null;
   const code = typeof cause?.code === 'string' ? cause.code : '';
-  return /^(?:ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|EHOSTUNREACH|UND_ERR_SOCKET)$/.test(code) ||
+  return error.name === 'AbortError' || error.name === 'TimeoutError' ||
+    /^(?:ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|EHOSTUNREACH|UND_ERR_SOCKET)$/.test(code) ||
     (error instanceof TypeError && /fetch|network|socket/i.test(error.message));
 }
 
