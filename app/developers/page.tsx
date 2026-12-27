@@ -1,14 +1,17 @@
 import Link from 'next/link';
-import { ArrowRight, Bot, Code2, KeyRound, Webhook, Terminal, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Bot, Code2, KeyRound, Webhook, Terminal, ShieldCheck, Plug } from 'lucide-react';
 import { LEOAppShell, Panel } from '@/components/LEOAppShell';
 import { IntegrationStudio } from '@/components/IntegrationStudio';
 
+const SITE_ORIGIN = (process.env.NEXT_PUBLIC_SITE_URL || 'https://leoos-omega.vercel.app').replace(/\/+$/, '');
+const MCP_ENDPOINT = `${SITE_ORIGIN}/mcp`;
+
 export default function Developers() {
-  return <LEOAppShell title="Developer Platform" subtitle="Build on top of Braverton with scoped APIs, webhooks and SDKs.">
+  return <LEOAppShell title="Developer Platform" subtitle="Build on Braverton with scoped APIs, webhooks, SDKs and a remote MCP server.">
     <div className="page-hero">
       <span className="mini-label">Braverton API</span>
       <h2>Build your own layer on top of Braverton.</h2>
-      <p>The developer surface includes authenticated requests, explicit scopes, request IDs, usage tracking, signed event delivery, and private custom agents on paid Developer API plans.</p>
+      <p>Connect Braverton as a remote MCP Server using Streamable HTTP and OAuth, or build with scoped APIs, webhooks and SDKs. Compatible clients can trigger supported builds, inspect browser checks and manage your projects.</p>
       <div className="hero-actions">
         <Link href="/docs/api" className="primary-button">Read API docs <ArrowRight size={13}/></Link>
         <Link href="/api-keys" className="secondary-button"><KeyRound size={13}/> Manage API keys</Link>
@@ -40,6 +43,18 @@ export default function Developers() {
         </div>
       </Panel>
     </div>
+    <Panel>
+      <div className="flex items-start gap-3">
+        <div className="data-icon"><Plug size={16}/></div>
+        <div className="min-w-0 flex-1">
+          <div className="panel-title">Braverton MCP Connector</div>
+          <div className="panel-subtitle">Connect Braverton directly to Claude, Cursor or VS Code using remote MCP over Streamable HTTP with OAuth.</div>
+          <div className="code-block mt-4 break-all"><span className="gold-text">MCP endpoint</span><br/>{MCP_ENDPOINT}</div>
+          <p className="mt-3 text-sm leading-6 text-zinc-400">Use your connected client to trigger supported project builds, inspect browser checks and manage projects. Read and write access is governed by the OAuth scopes you approve.</p>
+          <Link href="/developers/docs#mcp" className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-cyan-200 hover:text-white">Connection setup <ArrowRight size={14}/></Link>
+        </div>
+      </div>
+    </Panel>
     <IntegrationStudio initialIntegration="cli"/>
   </LEOAppShell>;
 }
