@@ -1741,6 +1741,7 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
         latency_ms: Date.now() - requestStartedAt,
         tool_calls_executed: traceToolCalls,
         error_codes: toolExecutionState.toolResults.some((item: any) => !item.success) ? ['TOOL_EXECUTION_FAILED'] : [],
+        error_details: toolExecutionState.toolResults.filter((item: any) => !item.success).map((item: any) => `${item.tool_name}: ${item.result}`).slice(0, 10),
       }).catch(() => console.warn('Bram execution trace could not be persisted.'));
       await transitionBramExecution({
         executionId,
@@ -1791,7 +1792,7 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
       console.warn(JSON.stringify({ event: 'bram.chat.duplicate_request_blocked', request_id: requestId, execution_id: executionId }));
       return NextResponse.json({ error: 'This request is already being processed. Wait for the current attempt to finish before retrying.', code: e.code, request_id: requestId, retry_after_seconds: 3 }, { status: e.status, headers: { 'Retry-After': '3', 'Cache-Control': 'no-store' } });
     }
-    if (traceUserId && traceExecutionId) await recordBramTrace({ trace_id: traceExecutionId, user_id: traceUserId, project_id: traceProjectId, specialist_role: traceSpecialistRole, model_used: traceModel, cache_hit_status: traceCacheStatus, input_tokens: traceInputTokens, output_tokens: traceOutputTokens, latency_ms: Date.now() - requestStartedAt, tool_calls_executed: traceToolCalls, error_codes: ['BRAM_REQUEST_FAILED'], status: 'failed' }).catch(() => undefined);
+    if (traceUserId && traceExecutionId) await recordBramTrace({ trace_id: traceExecutionId, user_id: traceUserId, project_id: traceProjectId, specialist_role: traceSpecialistRole, model_used: traceModel, cache_hit_status: traceCacheStatus, input_tokens: traceInputTokens, output_tokens: traceOutputTokens, latency_ms: Date.now() - requestStartedAt, tool_calls_executed: traceToolCalls, error_codes: ['BRAM_REQUEST_FAILED'], error_details: [e instanceof Error ? e.message : 'Unknown Bram request failure'], status: 'failed' }).catch(() => undefined);
     reportFailure(e);
     if (e instanceof ModelProviderError) {
       return NextResponse.json({ error: getBramProviderErrorMessage(e.statusCode, e.message) }, { status: e.statusCode });
