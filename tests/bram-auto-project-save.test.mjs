@@ -51,11 +51,11 @@ test('the saved project ID is returned in structured output and propagated to ch
   assert.match(widget, /d\.projectContext\.projectId/);
 });
 
-test('desktop preview can collapse while mobile Chat/Work remains a single active panel', () => {
-  assert.match(widget, /previewCollapsed/);
-  assert.match(widget, /Collapse project preview/);
-  assert.match(widget, /workspaceMode === "work" && !previewCollapsed \? "flex" : "hidden"/);
-  assert.match(widget, /workspaceMode === "chat" \? "flex" : "hidden"/);
+test('desktop preview remains visible beside the single chat surface', () => {
+  assert.match(widget, /Chat and live preview/);
+  assert.doesNotMatch(widget, /aria-label="Workspace mode"/);
+  assert.doesNotMatch(widget, /Collapse project preview/);
+  assert.match(widget, /flex flex-1 flex-col border-l/);
   assert.match(widget, /const \[mobileSidebarOpen, setMobileSidebarOpen\] = useState\(false\)/);
   assert.match(widget, /mobileSidebarOpen && \(/);
 });
