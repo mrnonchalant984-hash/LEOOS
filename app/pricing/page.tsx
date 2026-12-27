@@ -228,7 +228,8 @@ export default function Pricing() {
           <p className="mt-2 min-h-14 text-sm leading-6 text-zinc-400">{freePlan.description}</p>
           <p className="mt-2 text-xs leading-5 text-zinc-500">Start building with Bram at no cost. No automatic charges.</p>
           <div className="mt-6"><p className="text-4xl font-black tracking-tight text-white">{formatAmount(0)}</p><p className="mt-2 text-sm text-zinc-400">Free forever</p></div>
-          <div className="mt-5 grid grid-cols-4 gap-2 border-y border-white/10 py-4 text-center">
+          <div className="mt-5 grid grid-cols-2 gap-2 border-y border-white/10 py-4 text-center sm:grid-cols-5">
+            <div><p className="text-lg font-bold text-white">{freePlan.limits.monthlyMessages.toLocaleString()}</p><p className="mt-1 text-[11px] text-zinc-500">Bram AI msgs / mo</p></div>
             <div><p className="text-lg font-bold text-white">{freePlan.limits.maxProjects}</p><p className="mt-1 text-[11px] text-zinc-500">Projects</p></div>
             <div><p className="text-lg font-bold text-white">{freePlan.limits.monthlyBuilds}</p><p className="mt-1 text-[11px] text-zinc-500">Builds / mo</p></div>
             <div><p className="text-lg font-bold text-white">{freePlan.limits.monthlyImageCredits}</p><p className="mt-1 text-[11px] text-zinc-500">Image credits / mo</p></div>
@@ -293,7 +294,12 @@ export default function Pricing() {
                 {period !== "monthly" && <p className="mt-2 text-xs font-medium text-emerald-200">Pay {formatAmount(amount)} instead of {formatAmount(expectedTotal)} · save {formatAmount(savings)}.</p>}
               </div>
 
-              <div className="mt-5 grid grid-cols-4 gap-2 border-y border-white/10 py-4 text-center">
+              <div className="mt-5 grid grid-cols-2 gap-2 border-y border-white/10 py-4 text-center sm:grid-cols-5">
+                <div>
+                  <p className="text-lg font-bold text-white">{plan.limits.monthlyMessages.toLocaleString()}</p>
+                  <p className="mt-1 text-[11px] text-zinc-500">Bram AI msgs / mo</p>
+                  {publicKey === "team" && <p className="mt-1 text-[10px] text-zinc-500">Shared across 5 seats</p>}
+                </div>
                 <div>
                   <p className="text-lg font-bold text-white">{plan.limits.maxProjects}</p>
                   <p className="mt-1 text-[11px] text-zinc-500">Projects</p>
