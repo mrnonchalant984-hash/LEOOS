@@ -72,7 +72,7 @@ function LimitBar({ label, used, limit }: { label: string; used: number; limit: 
   return <div className="rounded-xl border border-white/[.07] bg-black/15 p-3">
     <div className="flex items-center justify-between gap-3 text-xs">
       <span className="text-slate-300">{label}</span>
-      <span className="tabular-nums text-slate-400">{used.toLocaleString()} / {limit > 0 ? limit.toLocaleString() : "—"}</span>
+      <span className="tabular-nums text-slate-400">{used.toLocaleString()} / {limit > 0 ? limit.toLocaleString() : "Unlimited"}</span>
     </div>
     <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/[.07]">
       <div className="h-full rounded-full bg-gradient-to-r from-violet-400 via-indigo-400 to-cyan-300" style={{ width: percent + "%" }}/>
