@@ -67,9 +67,9 @@ test('MCP connection errors identify setup blockers without false coming-soon cl
 
 test('the chat route keeps the complete current instruction and summarizes older conversation', async () => {
   const route = await read('app/api/chat/route.ts');
-  assert.match(route, /buildBramConversationContext\\(history, message, conversationSummary\\)/);
-  assert.match(route, /slice\\(-20\\)/);
-  assert.match(route, /conversation_summary/);
+  assert.ok(route.includes('buildBramConversationContext(history, message, conversationSummary)'));
+  assert.ok(route.includes('slice(-20)'));
+  assert.ok(route.includes('conversation_summary'));
   assert.match(route, /conversationContext\.currentMessage/);
   assert.match(route, /MAX_BRAM_MESSAGE_CHARS/);
   assert.doesNotMatch(route, /That took a bit too much detail at once/);

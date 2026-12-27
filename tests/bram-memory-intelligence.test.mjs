@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { captureConversationMemories, extractDurableMemoryCandidates } from '../lib/bram/memory-intelligence.ts';
 
 const chat = readFileSync(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
 const voice = readFileSync(new URL('../app/api/voice/route.ts', import.meta.url), 'utf8');
