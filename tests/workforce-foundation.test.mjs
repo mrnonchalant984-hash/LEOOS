@@ -191,8 +191,9 @@ test('Leo chat loads only global and verified project memory, and saves remember
   const source = await read('app/api/chat/route.ts');
   assert.match(source, /PROJECT_ID_RE/);
   assert.match(source, /eq\("user_id", ctx\.user\.id\)/);
-  assert.match(source, /project_id\.is\.null,project_id\.eq/);
   assert.match(source, /from\('user_memories'\)/);
+  assert.match(source, /\.limit\(200\)/);
+  assert.match(source, /memories = memories\.filter\(memory => !memory\.project_id \|\| memory\.project_id === activeProjectId\)/);
   assert.match(source, /memory_type: memoryType/);
   assert.match(source, /project_id: projectId/);
   assert.match(source, /Project not found/);
