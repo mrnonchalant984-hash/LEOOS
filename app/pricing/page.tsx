@@ -289,7 +289,7 @@ export default function Pricing() {
                 </p>
                 <p className="mt-1 text-xs text-zinc-500">{displayedPeriod}</p>
                 {period !== "monthly" && <p className="mt-2 text-xs font-medium text-emerald-200">Total {formatAmount(amount)} · Save {formatAmount(savings)} compared with monthly payments.</p>}
-                {period !== "monthly" && <p className="mt-2 text-xs font-medium text-emerald-200">Pay {formatNairaKobo(amount)} instead of {formatAmount(expectedTotal)} · save {formatAmount(savings)}.</p>}
+                {period !== "monthly" && <p className="mt-2 text-xs font-medium text-emerald-200">Pay {formatAmount(amount)} instead of {formatAmount(expectedTotal)} · save {formatAmount(savings)}.</p>}
               </div>
 
               <div className="mt-5 grid grid-cols-4 gap-2 border-y border-white/10 py-4 text-center">
