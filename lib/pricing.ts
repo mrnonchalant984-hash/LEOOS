@@ -43,6 +43,7 @@ export const planConfig: Record<PaidPlanKey, PlanDefinition> = {
   },
 };
 
+// A zero monthly/daily message limit represents unlimited Bram AI usage for Free.
 export const freePlan: PlanDefinition = {
   key: 'free', name: 'FREE', description: 'Unlimited Bram AI usage, three projects and three successful builds each month.',
   features: ['chat', 'image-generation', 'website-builder'], projectTypes: ['website'],
