@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { extractDurableMemoryCandidates, captureConversationMemories } from '../lib/bram/memory-intelligence.ts';
+  assert.match(voice, /captureConversationMemories\\(db, ctx\\.user\\.id, transcript, 'voice'\\)/);
 
 const chat = readFileSync(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
 const voice = readFileSync(new URL('../app/api/voice/route.ts', import.meta.url), 'utf8');
@@ -86,7 +86,7 @@ test('chat and voice use the same cross-chat memory store and background extract
   assert.match(voice, /## Saved User & Project Context/);
   const chatMemoryQuery = chat.slice(chat.indexOf(".from('user_memories')"), chat.indexOf(".from('user_memories')") + 300);
   const voiceMemoryQuery = voice.slice(voice.indexOf(".from('user_memories')"), voice.indexOf(".from('user_memories')") + 300);
-  assert.ok(chatMemoryQuery.includes(".limit(100)"));
+  assert.ok(chatMemoryQuery.includes(".limit(200)"));
   assert.ok(voiceMemoryQuery.includes(".limit(50)"));
 });
 

@@ -40,7 +40,10 @@ test('Bram composer uses a stacked expanding textarea with utility and model con
   assert.match(widget, /aria-label="Open Bram tools"/);
   assert.match(widget, /aria-label="Voice to text"/);
   assert.match(widget, /aria-label="Voice to text"/);
-  assert.match(widget, /Auto · \{effort/);
+  assert.match(widget, /modelOptions\\.find\\(item => item\\.id === selectedModel\\)\\?\\.name/);
+  assert.match(widget, /Response speed/);
+  assert.match(widget, /Fast/);
+  assert.match(widget, /Deep/);
   assert.match(widget, /aria-label="Send message"/);
   assert.match(widget, /aria-label="Send message"/);
 });
