@@ -4,6 +4,9 @@ import { FunctionCallingConfigMode, type Content, type Part } from '@google/gena
 import { retryProviderRequest, retryStreamBeforeFirstChunk } from './provider-retry.ts';
 import { createToolExecutionState, consumeProviderCall, executeToolOnce, type PendingToolCall, type ToolExecutionState } from './tool-execution-state.ts';
 import { createToolExecutionBatches, isParallelSafeTool } from './tool-execution-batch.ts';
+import { getGeminiSystemInstructionConfig } from '@/lib/bram/gemini-context-cache';
+import { validatePublicPreviewUrl, validateBrowserCheckIntent } from '@/lib/bram/guardrails';
+import Ajv from 'ajv';
 
 export { getDefaultTextModel, getModelProviderStatus, ModelProviderError, resolveModel } from './model-catalog.ts';
 export type { ModelMessage, ModelProvider } from './model-catalog.ts';
@@ -97,6 +100,9 @@ function providerContents(messages: ModelMessage[], images: TextGenerationReques
   }));
 }
 
+const toolSchemaValidator = new Ajv({ allErrors: true, strict: false, allowUnionTypes: true });
+const compiledToolSchemas = new Map<string, ReturnType<typeof toolSchemaValidator.compile>>();
+
 function toolArguments(value: unknown) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   if (Buffer.byteLength(JSON.stringify(value)) > 16 * 1024) return null;
@@ -127,6 +133,25 @@ async function executeProviderTool(
   if (!args) return failed('Tool arguments must be a JSON object no larger than 16 KB.');
   const tool = tools.find(item => item.name === name);
   if (!tool) return failed('A requested capability is not available for this request. Please retry with a supported action.');
+  try {
+    let validate = compiledToolSchemas.get(name);
+    if (!validate) {
+      validate = toolSchemaValidator.compile(tool.inputSchema);
+      compiledToolSchemas.set(name, validate);
+    }
+    if (!validate(args)) {
+      const details = (validate.errors || []).slice(0, 4).map(issue => issue.message || 'invalid input').join('; ');
+      return failed('Tool arguments did not satisfy the required input schema: ' + details);
+    }
+  } catch {
+    return failed('The tool input schema could not be validated safely. No action was executed.');
+  }
+  if (name === 'bram_computer_use') {
+    const rawUrl = Object.values(args).find(value => typeof value === 'string' && /^https?:\/\//i.test(value)) as string | undefined;
+    if (rawUrl && !validatePublicPreviewUrl(rawUrl)) return failed('Browser checks are restricted to public Braverton preview URLs.');
+    const browserIntent = validateBrowserCheckIntent(JSON.stringify(args));
+    if (!browserIntent.ok) return failed(browserIntent.reason);
+  }
   const retrySafe = name === 'web_research' || /(?:^|_)(?:get|list|read|search|inspect|fetch|check|lookup|find|view|load|query|compare)(?:_|$)/i.test(name);
   try {
     const result = await executeToolOnce(executionState, name, args, () => executeTool(name, args, signal), maxExecutions, retrySafe);
@@ -357,6 +382,7 @@ async function generateTextWithToolsUnchecked(
 
   const client = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim() || '', httpOptions: { timeout: 30_000 } });
   const system = request.messages.filter(message => message.role === 'system' || message.role === 'developer').map(message => message.content).join('\n\n');
+  const systemConfig = await getGeminiSystemInstructionConfig(resolved.model, system);
   const executionState = request.executionState || createToolExecutionState('untracked');
   const requiredToolNames = [...new Set([...(request.requiredToolSequence || []), ...(request.requiredToolName ? [request.requiredToolName] : [])])];
   if (requiredToolNames.some(name => !request.tools.some(tool => tool.name === name))) throw new ModelProviderError('A required project tool is not available for this request.', 400);
@@ -456,7 +482,7 @@ async function generateTextWithToolsUnchecked(
           maxOutputTokens,
           temperature,
           ...(request.signal ? { abortSignal: request.signal } : {}),
-          ...(system ? { systemInstruction: system } : {}),
+          ...systemConfig,
           tools: [{ functionDeclarations: definitions }],
           ...(nextRequiredToolName() ? { toolConfig: { functionCallingConfig: { mode: FunctionCallingConfigMode.ANY, allowedFunctionNames: [nextRequiredToolName()!] } } } : {}),
         },
