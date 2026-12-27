@@ -75,7 +75,8 @@ test('Team organization membership enforces plan seat limits server-side', async
   assert.match(route, /p_seat_limit: Math\.min\(entitlement\.limits\.seats, 5\)/);
   assert.match(route, /team_seat_limit_reached/);
   const planAccess = await readFile(new URL('../lib/plan-access.ts', import.meta.url), 'utf8');
-  assert.match(planAccess, /teamOwnerUserId: id/);
+  assert.match(planAccess, /const teamOwnerUserId = teamOwnerPlanIndex >= 0 \? ownerIds\[teamOwnerPlanIndex\] : undefined/);
+  assert.match(planAccess, /teamOwnerUserId \}/);
   const migration = await readFile(new URL('../supabase/migrations/20261130170000_team_limits_atomic.sql', import.meta.url), 'utf8');
   assert.match(migration, /from public\.organizations where id = p_organization_id for update/);
   assert.match(migration, /current_seats \+ pending_seats >= p_seat_limit/);
