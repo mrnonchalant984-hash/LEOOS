@@ -444,16 +444,18 @@ export async function POST(req: NextRequest) {
     let activeProjectId: string | null = null;
     let memories: Array<{ id: string; content: string; memory_type: string; project_id: string | null }> = [];
     const privilegedModelAccess = Boolean(owner || isOwner || isFounder);
-    const chatPlanPromise = ctx ? getEffectiveUserPlan(ctx.user.id, privilegedModelAccess) : Promise.resolve(null);
+    let agentPlan: Awaited<ReturnType<typeof getEffectiveUserPlan>> | null = null;
     if (ctx && db) {
-      const [chatResult, memoryResult] = await Promise.all([
+      const [chatResult, memoryResult, resolvedPlan] = await Promise.all([
         db.from("chats_v2")
           .select("user_id,messages,session_metadata,conversation_summary")
           .eq("id", session_id)
           .maybeSingle(),
         db.from('user_memories').select('id,content,memory_type,project_id')
           .eq("user_id", ctx.user.id).order('updated_at', { ascending: false }).limit(200),
+        getEffectiveUserPlan(ctx.user.id, privilegedModelAccess),
       ]);
+      agentPlan = resolvedPlan;
       const { data, error } = chatResult;
       if (error) throw error;
       if (memoryResult.error) return NextResponse.json({ error: 'Saved context is temporarily unavailable.' }, { status: 503 });
@@ -810,7 +812,7 @@ export async function POST(req: NextRequest) {
         else if (resolvedRequested.model === 'gemini-4-hydrogen') requestedBramModelId = 'bram_pro';
       } catch { /* The normal model validation below returns the unsupported-model response. */ }
     }
-    const agentPlan = await chatPlanPromise;
+
     let fastQuotaExhausted = false;
     let fastQuotaResetsAt: string | null = null;
     if (ctx && agentPlan && !privilegedModelAccess) {
