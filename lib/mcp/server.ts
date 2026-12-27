@@ -77,9 +77,6 @@ export type McpProjectReader = {
   }): Promise<{ data: unknown; error: unknown }>;
   getCloudBuildStatus?(userId: string, provider: 'expo-eas', jobId: string): Promise<{ data: unknown; error: unknown }>;
   getCloudBuildLogs?(userId: string, provider: 'expo-eas' | 'godot-build-service', jobId: string): Promise<{ data: unknown; error: unknown }>;
-  getAndroidBuildCapabilities?(): Promise<{ data: unknown; error: unknown }>;
-  buildAndroidCalculator?(userId: string, idempotencyKey: string): Promise<{ data: unknown; error: unknown }>;
-  getAndroidBuildStatus?(userId: string, jobId: string): Promise<{ data: unknown; error: unknown }>;
   leoAiChat?(userId: string, input: { message: string; session_id?: string; project_id?: string; model?: string; fallback_model?: string; idempotency_key: string }): Promise<{ data: unknown; error: unknown }>;
   leoExternalAssistStart?(userId: string, input: { message: string; session_id?: string; project_id?: string; context?: string }): Promise<{ data: unknown; error: unknown }>;
   leoExternalAssistComplete?(userId: string, input: { session_id: string; assistant_response: string }): Promise<{ data: unknown; error: unknown }>;
@@ -625,20 +622,6 @@ export function createUserMcpServer(userId: string, scopes: string[], projects: 
         });
       }
     }
-    server.registerTool('build_android_calculator', {
-      title: 'Create and build the Android calculator APK',
-        description: 'Create a functional Java calculator project and enqueue a durable Android debug build. A separately scheduled, authenticated worker runs Gradle, validates and stores the APK privately, then status reports its owner-authorized download URL and SHA-256. Requires the Android worker, toolchain, private Supabase storage, and migration configured on the LeonardX server. Reuse idempotency_key for retries. Requires explicit user approval and confirm=true.',
-      inputSchema: {
-        idempotency_key: z.string().uuid(),
-        confirm: z.literal(true).describe('Set true only after the user explicitly approves creating a project and starting an Android build.'),
-      },
-      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
-    }, async ({ idempotency_key }) => {
-      if (!projects.buildAndroidCalculator) return toolError('Android calculator builds are unavailable in this deployment.');
-      const result = await projects.buildAndroidCalculator(userId, idempotency_key);
-      if (result.error) return toolError(typeof result.error === 'string' ? result.error : 'Android calculator build failed.');
-      return { content: [{ type: 'text', text: JSON.stringify(result.data) }] };
-    });
     server.registerTool('run_project_operation', {
       title: 'Install dependencies or run project validation',
       description: 'Queue one bounded operation in the authenticated project workspace on a fresh GitHub-hosted runner: install, test, typecheck, lint, or build. Returns the job ID and queued status; poll the runtime job endpoint for the actual result. Requires write scope and confirm=true.',
