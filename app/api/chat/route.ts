@@ -1435,7 +1435,12 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         traceInputTokens = usage?.inputTokens || 0;
         traceOutputTokens = usage?.outputTokens || 0;
         if ((usage?.cachedInputTokens || 0) > 0) traceCacheStatus = 'hit';
+        traceInputTokens = usage?.inputTokens || 0;
+        traceOutputTokens = usage?.outputTokens || 0;
+        if ((usage?.cachedInputTokens || 0) > 0) traceCacheStatus = 'hit';
+        if ((usage?.cachedInputTokens || 0) > 0) traceCacheStatus = 'hit';
         selectedModel = `${response.provider}/${response.model}`;
+        traceModel = selectedModel;
         traceModel = selectedModel;
       } else {
         if (customAgent) customAgentProviderStarted = true;
@@ -1465,6 +1470,7 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
         reply = response.text || "I could not generate a reply.";
         usage = response.usage;
         selectedModel = `${response.provider}/${response.model}`;
+        traceModel = selectedModel;
       }
     }
     const enforceVerifiedWorkspaceSave = () => {
@@ -1627,7 +1633,7 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
         project_id: typeof project_id === 'string' && PROJECT_ID_RE.test(project_id) ? project_id : null,
         specialist_role: bramRoute.specialistRole,
         model_used: selectedModel,
-        cache_hit_status: projectRagCacheHit || toolResultCacheHits > 0 ? 'hit' : 'miss',
+        cache_hit_status: (usage?.cachedInputTokens || 0) > 0 || projectRagCacheHit || toolResultCacheHits > 0 ? 'hit' : 'miss',
         input_tokens: usage?.inputTokens || 0,
         output_tokens: usage?.outputTokens || 0,
         latency_ms: Date.now() - requestStartedAt,
@@ -1650,8 +1656,8 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
         phase: 'chat_request',
         eventType: 'completed',
         status: 'succeeded',
-        message: 'Bram completed the request and saved the chat response.',
-        metadata: { mode, project_id: typeof project_id === 'string' && PROJECT_ID_RE.test(project_id) ? project_id : null },
+        message: 'Execution finished. Model: ' + selectedModel + '. Tools called: ' + toolExecutionState.toolResults.length + '. Tokens: ' + (usage?.inputTokens || 0) + ' in / ' + (usage?.outputTokens || 0) + ' out. Cache: ' + ((usage?.cachedInputTokens || 0) > 0 || projectRagCacheHit || toolResultCacheHits > 0 ? 'hit' : 'miss') + '. Duration: ' + (Date.now() - requestStartedAt) + ' ms.',
+        metadata: { mode, project_id: typeof project_id === 'string' && PROJECT_ID_RE.test(project_id) ? project_id : null, trace_id: executionId, specialist_role: bramRoute.specialistRole, model_used: selectedModel, cache_hit_status: (usage?.cachedInputTokens || 0) > 0 || projectRagCacheHit || toolResultCacheHits > 0 ? 'hit' : 'miss', input_tokens: usage?.inputTokens || 0, output_tokens: usage?.outputTokens || 0, latency_ms: Date.now() - requestStartedAt, tool_calls_executed: toolExecutionState.toolResults.map((item: any) => String(item.tool_name || 'unknown')) },
       }).catch(() => console.warn('Bram execution completion event could not be persisted.'));
     }
     const safeReply = redactSensitiveText(sanitizeBramOutput(
