@@ -1237,8 +1237,9 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
     setError("");
     try {
       const t = await token();
-       const imageIntent = /\b(generate|create|make|draw|design|render)\b.{0,60}\b(image|picture|illustration|visual|banner|logo|mockup|graphic|poster|icon|artwork)\b/i.test(next) || /\b(?:image|banner|logo|mockup|graphic|poster|icon|illustration)\b.{0,50}\b(?:design|create|generate|make|draw|render)\b/i.test(next);
-       const memoryIntent = /^(?:please\s+)?(?:what do you remember|what have you saved|show my saved memories|list my memories|forget\s+.+|remember(?:\s+that)?\s+.+)\??$/i.test(next.trim());
+      const imageIntent = /\b(generate|create|make|draw|design|render)\b.{0,60}\b(image|picture|illustration|visual|banner|logo|mockup|graphic|poster|icon|artwork)\b/i.test(next) || /\b(?:image|banner|logo|mockup|graphic|poster|icon|illustration)\b.{0,50}\b(?:design|create|generate|make|draw|render)\b/i.test(next);
+      const memoryIntent = /^(?:please\s+)?(?:what do you remember|what have you saved|show my saved memories|list my memories|forget\s+.+|remember(?:\s+that)?\s+.+)\??$/i.test(next.trim());
+      const metricsIntent = /\b(?:how many|total|count|number of|show|check|get)\b.{0,80}\b(?:users|sign[- ]?ups|projects|deployments|subscriptions|tokens|ai requests|cache hits|errors)\b/i.test(next) || /\b(?:platform|braverton)\b.{0,60}\b(?:stats|metrics|growth|token usage|sign[- ]?ups)\b/i.test(next);
       const repositoryIntent = /\b(github|git\s?hub|repository|repo)\b/i.test(next);
       const teamCreationIntent = /\b(?:create|build|assemble|form|put together|set up)\b.{0,100}\b(?:team|group|crew|squad|specialists|bots|agents|teammates|workforce)\b|\b(?:i need|i want|give me)\b.{0,80}\b(?:a team|a group|specialists|multiple agents|bots working together)\b/i.test(next);
       const mentionsWholeWorkforce = /(?:@team\b|\b(?:the whole team|whole team|everyone|all (?:the )?(?:specialists|agents|teammates)|the entire team)\b)/i.test(next);
@@ -1272,7 +1273,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       });
       const teamMembershipAction = Boolean(activeWorkforce && (addSpecialistIntent || specialistToRemove));
       const inspectionIntent = /\b(?:check|inspect|review|audit|test|verify|diagnose|debug|investigate|examine)\b/i.test(next);
-       const shouldStream = !isGuest && workspaceMode !== "work" && !workProject && !selectedPreviewElement && effectiveMode === "normal" && !attachedTool && !attachedAgent && !buildIntent && !imageIntent && !memoryIntent && !repositoryIntent && !inspectionIntent && !forceWebSearch && !attachedDocuments.length && !isCurrentResearchRequest(next) && !teamCreationIntent && !teamRunIntent && !teamMembershipAction;
+       const shouldStream = !isGuest && workspaceMode !== "work" && !workProject && !selectedPreviewElement && effectiveMode === "normal" && !attachedTool && !attachedAgent && !buildIntent && !imageIntent && !memoryIntent && !metricsIntent && !repositoryIntent && !inspectionIntent && !forceWebSearch && !attachedDocuments.length && !isCurrentResearchRequest(next) && !teamCreationIntent && !teamRunIntent && !teamMembershipAction;
       if (shouldStream) {
         const aborter = new AbortController();
         chatAbortController.current = aborter;

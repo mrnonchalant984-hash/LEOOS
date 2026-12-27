@@ -35,9 +35,9 @@ const BRAM_MODEL_PREFERENCES: Record<string, string> = {
   bram_pro: 'google/gemini-4-hydrogen',
 };
 
-export function resolveBramModelPreference(value: string, effort: 'fast' | 'deep' = 'fast') {
+export function resolveBramModelPreference(value: string): string | null {
   const preference = value.trim().toLowerCase();
-  if (preference === 'auto' || !preference) return getDefaultTextModel(effort === 'deep' ? 'reasoning' : 'chat');
+  if (preference === 'auto' || !preference) return null;
   const mapped = BRAM_MODEL_PREFERENCES[preference];
   if (!mapped) throw new ModelProviderError('Choose Auto, Bram Lite, Bram Fast, or Bram Pro.', 400);
   return mapped;

@@ -171,7 +171,7 @@ as $$
     'subscriptions', jsonb_build_object(
       'Standard', (select count(*) from public.subscriptions where lower(plan) = 'standard' and status = 'active' and (current_period_end is null or current_period_end > now())),
       'Pro', (select count(*) from public.subscriptions where lower(plan) = 'pro' and status = 'active' and (current_period_end is null or current_period_end > now())),
-      'Business', (select count(*) from public.subscriptions where lower(plan) = 'business' and status = 'active' and (current_period_end is null or current_period_end > now())),
+      'Business', (select count(*) from public.subscriptions where lower(plan) in ('business', 'unlimited') and status = 'active' and (current_period_end is null or current_period_end > now())),
       'Team', (select count(*) from public.subscriptions where lower(plan) = 'team' and status = 'active' and (current_period_end is null or current_period_end > now()))
     ),
     'ai', jsonb_build_object(

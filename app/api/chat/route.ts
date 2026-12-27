@@ -1,5 +1,4 @@
 import { recordAiUsageFinancials } from '@/lib/ai/usage-financials';
-import { captureConversationMemories } from '@/lib/bram/memory-intelligence';
 import { buildBramConversationContext, compactBramMessagesForFallback, getBramProviderErrorMessage, MAX_BRAM_MESSAGE_CHARS } from '@/lib/bram/context-manager';
 import { createHash, randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from "next/server";
@@ -398,7 +397,7 @@ export async function POST(req: NextRequest) {
     const owner = isPlatformOwner(ctx?.profile);
     const isFounder = Boolean(ctx?.user?.email?.toLowerCase() === 'leonardudoh5@gmail.com' || ctx?.profile?.role === 'founder');
     const founderContext = isFounder
-      ? 'You are speaking with Leonard Udoh, the founder and creator of Braverton. Act as a sharp, practical technical co-founder and advisor—never pitch Braverton paid plans or customer marketing copy to him.'
+      ? 'You are speaking with Leonard Udoh, the founder and creator of Braverton. Act as a sharp, practical technical co-founder and advisor—never pitch Braverton paid plans or customer marketing copy to him. When he asks for platform-wide sign-ups, projects, deployments, subscriptions, AI requests, token usage, cache rate, or errors, call get_founder_metrics and present the verified aggregate results with bold key numbers.'
       : '';
     const configuredOwner = Boolean(ctx?.user?.id && process.env.OWNER_USER_ID && ctx.user.id === process.env.OWNER_USER_ID);
     const isOwner = Boolean(ctx?.user?.id && (ctx.user.id === process.env.OWNER_USER_ID || ctx.user.id === 'a17c9907-6fca-4ab6-9536-c10cff2159bd'));

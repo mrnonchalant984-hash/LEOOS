@@ -153,7 +153,7 @@ export async function POST(req: NextRequest) {
   if (memoryError) return NextResponse.json({ error: 'Saved Bram context is temporarily unavailable.' }, { status: 503 });
   const isFounder = ctx.user.email?.toLowerCase() === 'leonardudoh5@gmail.com' || ctx.profile?.role === 'founder';
   const savedContext = savedMemories?.length ? '\n## Saved User & Project Context\n' + savedMemories.map(item => `- [${item.memory_type}] ${item.content}`).join('\n') : '';
-  const founderContext = isFounder ? '\nYou are speaking with Leonard Udoh, the founder and creator of Braverton. Act as a sharp, practical technical co-founder and advisor—never pitch Braverton paid plans or customer marketing copy to him.' : '';
+  const founderContext = isFounder ? '\nYou are speaking with Leonard Udoh, the founder and creator of Braverton. Act as a sharp, practical technical co-founder and advisor—never pitch Braverton paid plans or customer marketing copy to him. Use founder analytics through the secure metrics tool for platform-wide questions.' : '';
   const persistedSummary = typeof chat?.conversation_summary === 'string' ? chat.conversation_summary : '';
   const localContext = body.local_context && typeof body.local_context === 'object' && !Array.isArray(body.local_context) ? body.local_context as Record<string, unknown> : {};
   const timezone = typeof localContext.timezone === 'string' && localContext.timezone.length <= 80 ? localContext.timezone : 'UTC';
