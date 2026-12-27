@@ -342,7 +342,7 @@ export async function POST(req: NextRequest) {
     }
     const bramRoute = routeBramRequest(message);
     traceSpecialistRole = bramRoute.specialistRole;
-    const ctx = await getProfile(req);
+    const ctx = await getProfile(req).catch(() => null);
     traceUserId = ctx?.user?.id || null;
     if (!ctx) {
       const authRequired = { requiresAuth: true, code: 'AUTH_REQUIRED', message: 'Sign in free to save your chat, generate project files, and launch live previews.' };
@@ -355,7 +355,7 @@ export async function POST(req: NextRequest) {
       const protectedGuestAction = isExplicitWebsiteBuildRequest(message) || isExplicitWorkspaceWriteRequest(message) || isExplicitDeploymentRequest(message)
         || /\b(?:connect|link|authorize|integrate)\b.{0,60}\b(?:github|vercel|supabase|integration|account)\b/i.test(message)
         || /\b(?:save|new project|create project|generate project files|launch live preview|upload project)\b/i.test(message);
-      if (protectedGuestAction || requestedToolName || requestedCustomAgentId || requestedWebSearch === true ||
+      if (protectedGuestAction || workspaceContextEnabled || Boolean(project_id) || Boolean(requestedRequestType) || mode === 'tools' || requestedToolName || requestedCustomAgentId || requestedWebSearch === true || requestedImageMode ||
           (Array.isArray(requestedImageAssetIds) && requestedImageAssetIds.length) ||
           (Array.isArray(requestedDocumentAssetIds) && requestedDocumentAssetIds.length)) {
         return NextResponse.json({ ...authRequired, reply: authRequired.message }, { status: 200, headers: { 'Cache-Control': 'no-store' } });
