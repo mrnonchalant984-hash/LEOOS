@@ -83,3 +83,14 @@ test('chat and provider execution persist, claim, restore, and release checkpoin
   assert.match(migration, /claim_bram_execution_checkpoint/);
   assert.match(migration, /release_bram_execution_checkpoint/);
 });
+
+
+test('duplicate in-flight chat requests receive an explicit checkpoint lease conflict', async () => {
+  const route = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
+  const checkpoints = await readFile(new URL('../lib/bram/execution-checkpoints.ts', import.meta.url), 'utf8');
+  assert.match(checkpoints, /class BramCheckpointBusyError/);
+  assert.match(checkpoints, /checkpoint_lease_conflict/);
+  assert.match(checkpoints, /checkpoint_save_failed/);
+  assert.match(route, /BRAM_REQUEST_IN_PROGRESS/);
+  assert.match(route, /Retry-After/);
+});
