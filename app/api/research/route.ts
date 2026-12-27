@@ -146,7 +146,7 @@ export async function POST(req: NextRequest) {
     });
     let googleGroundedReport: Awaited<ReturnType<typeof generateText>> | null = null;
     const googleGroundedSources: ResearchSource[] = [];
-    if (requestedQuery && !safeSearchResults.length) {
+    if (requestedQuery && !safeSearchResults.length && !safeUrls.length) {
       const groundingModel = getDefaultTextModel('research');
       googleGroundedReport = await generateText({
         model: groundingModel,
