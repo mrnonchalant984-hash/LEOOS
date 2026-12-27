@@ -618,9 +618,9 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
     );
     if (latestPreviewUpdate) {
       lastPreviewUpdateEventIdRef.current = latestPreviewUpdate.id;
-      setPreviewUpdateAvailable(true);
+      setPreviewUpdateAvailable(mobileWorkspaceTab !== "preview");
     }
-  }, [toolActivityEvents]);
+  }, [toolActivityEvents, mobileWorkspaceTab]);
 
   useEffect(() => {
     const updateNetworkState = () => setNetworkOnline(navigator.onLine);
