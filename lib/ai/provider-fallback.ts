@@ -44,11 +44,11 @@ export function getSafeFallbackModels(
   const canonical = ['gemini-3.8-flash', 'gemini-4-hydrogen', 'gemini-3.5-flash-lite'];
   const groqFallbacks = ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b'];
   const candidates: string[] = [];
-  // Keep the approved Gemini free-tier models first. An optional configured
-  // fallback is considered only after Gemini alternatives.
-  candidates.push(...canonical.map(model => 'google/' + model));
   if (configuredFallback) candidates.push(configuredFallback);
+  // Prefer the configured cross-provider fallback immediately after the Gemini
+  // primary fails or reaches quota; the Gemini free-tier model remains primary.
   if (configured('groq')) candidates.push(...groqFallbacks);
+  candidates.push(...canonical.map(model => `google/${model}`));
   const seen = new Set([primary.model, `${primary.provider}/${primary.model}`]);
   return candidates.flatMap(candidate => {
     try {
