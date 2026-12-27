@@ -2634,7 +2634,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
 
       <div className="flex flex-col gap-2 rounded-2xl border border-white/[.13] bg-[#151515] p-2 sm:p-3 shadow-[0_12px_35px_rgba(0,0,0,.22)]">
         {fastQuotaBannerVisible && <div className="flex items-start gap-3 rounded-xl border border-amber-300/20 bg-[#201b24]/90 px-3 py-2.5 shadow-sm backdrop-blur-xl">
-          <div className="min-w-0 flex-1 text-[11px] leading-5 text-zinc-300">You've used your 10 free Bram Fast messages today. Responses now use Bram Lite until tomorrow.
+          <div className="min-w-0 flex-1 text-[11px] leading-5 text-zinc-300">You&apos;ve used your 10 free Bram Fast messages today. Responses now use Bram Lite until tomorrow.
             <div className="mt-1"><Link href="/pricing" className="font-semibold text-amber-200 hover:text-amber-100">Upgrade to Standard or Pro <span aria-hidden="true">→</span></Link></div>
           </div>
           <button type="button" aria-label="Dismiss Bram Fast limit notice" onClick={() => setFastQuotaBannerVisible(false)} className="shrink-0 rounded-md px-1 text-base leading-5 text-zinc-500 hover:text-zinc-200">×</button>
