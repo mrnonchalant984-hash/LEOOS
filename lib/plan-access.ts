@@ -67,9 +67,10 @@ export async function getEffectiveUserPlan(userId: string, isOwner = false, incl
   if (ownerIds.length) {
     const ownerPlans = await Promise.all(ownerIds.map(id => getEffectiveUserPlan(id, false, false)));
     const teamOwnerPlanIndex = ownerPlans.findIndex(plan => plan.key === 'team');
-    if (teamOwnerPlanIndex >= 0) {
+    const teamOwnerUserId = teamOwnerPlanIndex >= 0 ? ownerIds[teamOwnerPlanIndex] : undefined;
+    if (teamOwnerPlanIndex >= 0 && teamOwnerUserId) {
       const teamOwnerPlan = ownerPlans[teamOwnerPlanIndex];
-      return { ...getPlan('team'), owner: false, subscription: teamOwnerPlan.subscription, teamSeat: true, teamOwnerUserId: ownerIds[teamOwnerPlanIndex] };
+      return { ...getPlan('team'), owner: false, subscription: teamOwnerPlan.subscription, teamSeat: true, teamOwnerUserId };
     }
   }
 
