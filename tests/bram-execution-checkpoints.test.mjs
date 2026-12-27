@@ -93,6 +93,7 @@ test('duplicate in-flight chat requests receive an explicit checkpoint lease con
   assert.match(checkpoints, /BRAM_REQUEST_ALREADY_COMPLETED/);
   assert.match(checkpoints, /checkpoint_lease_conflict/);
   assert.match(checkpoints, /checkpoint_save_failed/);
-  assert.match(route, /BRAM_REQUEST_IN_PROGRESS/);
+  assert.match(checkpoints, /BRAM_REQUEST_IN_PROGRESS/);
+  assert.match(route, /e\.code/);
   assert.match(route, /Retry-After/);
 });
