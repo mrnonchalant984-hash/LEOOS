@@ -33,7 +33,7 @@ import { inspectImageUpload, MAX_STUDIO_IMAGE_BYTES } from '@/lib/generation/ima
 import { ensureWorkspaceSourceIndexed, getWorkspaceManifest } from '@/lib/workspace-source';
 import { requireWorkspaceAccess } from '@/lib/workspace-access';
 import { recordBramExecutionEvent } from '@/lib/bram/execution-events';
-import { BramCheckpointBusyError, claimBramExecutionCheckpoint, loadBramExecutionCheckpoint, releaseBramExecutionCheckpoint, saveBramExecutionCheckpoint } from '@/lib/bram/execution-checkpoints';
+import { BramCheckpointBusyError, BramCheckpointCompletedError, claimBramExecutionCheckpoint, loadBramExecutionCheckpoint, releaseBramExecutionCheckpoint, saveBramExecutionCheckpoint } from '@/lib/bram/execution-checkpoints';
 import { restoreToolExecutionState } from '@/lib/ai/tool-execution-state';
 import { isDesignPresetId } from '@/lib/design-presets';
 import { isExplicitDeploymentRequest, isExplicitWebsiteBuildRequest, isExplicitWorkspaceWriteRequest } from '@/lib/agents/workspace-write-intent';
@@ -1795,6 +1795,10 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
       ...(generatedImages.length ? { generatedImages } : {}),
     });
   } catch (e) {
+    if (e instanceof BramCheckpointCompletedError) {
+      console.info(JSON.stringify({ event: 'bram.chat.completed_request_replay_blocked', request_id: traceRequestId, execution_id: traceExecutionId }));
+      return NextResponse.json({ error: 'This request already finished. Refresh the conversation to see its saved response.', code: e.code, request_id: traceRequestId, refresh_conversation: true }, { status: e.status, headers: { 'Cache-Control': 'no-store' } });
+    }
     if (e instanceof BramCheckpointBusyError) {
       console.warn(JSON.stringify({ event: 'bram.chat.duplicate_request_blocked', request_id: traceRequestId, execution_id: traceExecutionId }));
       return NextResponse.json({ error: 'This request is already being processed. Wait for the current attempt to finish before retrying.', code: e.code, request_id: traceRequestId, retry_after_seconds: 3 }, { status: e.status, headers: { 'Retry-After': '3', 'Cache-Control': 'no-store' } });
