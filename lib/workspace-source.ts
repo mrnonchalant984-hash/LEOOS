@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { adminSupabase, isPlatformOwner } from '@/lib/auth';
 import { isSafeZipEntryPath, normalizeIdePath, validateIdeFiles } from '@/lib/ide-files';
 import { requireWorkspaceAccess, WorkspaceAccessError } from '@/lib/workspace-access';
+import { indexWorkspaceFiles } from '@/lib/bram/project-rag';
+import { invalidateBramProjectCaches } from '@/lib/bram/cache';
 
 export const WORKSPACE_SOURCE_BUCKET = 'leo-files';
 export const WORKSPACE_SOURCE_MAX_ARCHIVE_BYTES = 25 * 1024 * 1024;
@@ -96,6 +98,27 @@ async function persistArchive(userId: string, projectId: string, current: any, z
   if (error || !data) {
     await db.storage.from(WORKSPACE_SOURCE_BUCKET).remove([path]);
     throw new WorkspaceSourceError('Another workspace change was saved first. Reload the workspace and retry your edit.', 409);
+  }
+  // Source archives are authoritative. Index after the revision is committed;
+  // indexing failure must not roll back or misreport the verified source save.
+  try {
+    const indexFiles: Array<{ path: string; content: string }> = [];
+    for (const file of files as any[]) {
+      const sourcePath = safeSourcePath(file.name);
+      if (!TEXT_EXT.test(sourcePath) || /(?:package-lock\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb|\.map)$/i.test(sourcePath)) continue;
+      const bytes = await file.async('nodebuffer');
+      if (bytes.includes(0) || bytes.length > 500_000) continue;
+      indexFiles.push({ path: sourcePath, content: bytes.toString('utf8') });
+      if (indexFiles.length >= 500) break;
+    }
+    await indexWorkspaceFiles(storageOwnerId, projectId, nextRevision, indexFiles);
+    await invalidateBramProjectCaches(projectId);
+  } catch (indexError) {
+    await db.from('project_workspace_sources').update({
+      index_status: 'failed',
+      index_error: (indexError instanceof Error ? indexError.message : 'index_failed').slice(0, 500),
+    }).eq('project_id', projectId).eq('user_id', storageOwnerId).eq('revision', nextRevision);
+    console.warn('Bram source indexing failed after verified save', { projectId, revision: nextRevision });
   }
   const { data: staleRevisions } = await db.from('project_workspace_revisions')
     .select('id,storage_path').eq('project_id', projectId).order('revision', { ascending: false }).range(30, 1000);
