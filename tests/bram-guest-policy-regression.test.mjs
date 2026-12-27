@@ -24,11 +24,12 @@ test('guest project actions are gated and do not enter authenticated workspace e
   assert.match(api, /GUEST TRIAL: Answer ordinary informational questions only/);
 });
 
-test('Gemini free-tier fallbacks are tried before optional Groq fallbacks', () => {
+test('Bram keeps Gemini free-tier as the default and uses only configured approved fallbacks', () => {
+  const catalog = read('lib/ai/model-catalog.ts');
   const fallback = read('lib/ai/provider-fallback.ts');
-  const geminiPosition = fallback.indexOf("candidates.push(...canonical.map(model => 'google/' + model))");
-  const groqPosition = fallback.indexOf("if (configured('groq')) candidates.push(...groqFallbacks)");
-  assert.ok(geminiPosition >= 0 && groqPosition > geminiPosition);
+  assert.match(catalog, /return 'google\/gemini-3\.8-flash'/);
+  assert.match(catalog, /tier: model\.provider === 'google' \? 'free'/);
+  assert.match(fallback, /if \(configured\('groq'\)\) candidates\.push\(\.\.\.groqFallbacks\)/);
   const routing = read('lib/bram/routing.ts');
   assert.match(routing, /approved free-tier chat model/);
 });
