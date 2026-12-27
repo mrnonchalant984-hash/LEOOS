@@ -24,6 +24,15 @@ test('Team plan is priced and capped for five total seats', () => {
   for (const key of ['pro', 'unlimited', 'team']) assert.ok(planConfig[key].features.includes('white-label-hosting'));
 });
 
+test('Pricing cards and comparison table display the configured Bram allowances', async () => {
+  const page = await readFile(new URL('../app/pricing/page.tsx', import.meta.url), 'utf8');
+  assert.match(page, /freePlan\.limits\.monthlyMessages\.toLocaleString\(\)/);
+  assert.match(page, /plan\.limits\.monthlyMessages\.toLocaleString\(\)/);
+  assert.match(page, /Shared across 5 seats/);
+  assert.match(page, /White-label hosting \(no Braverton badge\)/);
+  assert.doesNotMatch(page, /Unlimited Bram AI usage/);
+});
+
 test('Hosting uses the approved 90-day trial and NGN 5,000 Standard renewal price', () => {
   assert.equal(FREE_HOSTING_TRIAL_DAYS, 90);
   assert.equal(HOSTING_RENEWAL_PRICE_NGN, 5000);
