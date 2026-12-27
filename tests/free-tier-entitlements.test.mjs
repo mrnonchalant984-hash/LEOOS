@@ -13,6 +13,7 @@ test('Free plan exposes unlimited Bram AI and the updated project allowance', ()
 
 test('Team plan is priced and capped for five total seats', () => {
   assert.equal(planConfig.team.limits.seats, 5);
+  assert.equal(planConfig.team.limits.monthlyBuilds, 50);
   assert.equal(planConfig.team.limits.monthlyMessages, 300);
 });
 
@@ -29,7 +30,7 @@ test('Free chat requires a verified email and bypasses monthly and daily request
   assert.match(route, /\$\{bucketPrefix\}-daily/);
 });
 
-test('Free streaming chat shares the same email and monthly/daily message gates', async () => {
+test('Free streaming chat shares verified-email checks and bypasses request caps', async () => {
   const route = await readFile(new URL('../app/api/chat/stream/route.ts', import.meta.url), 'utf8');
   assert.match(route, /getEffectiveUserPlan/);
   assert.match(route, /email_confirmed_at/);
@@ -58,12 +59,13 @@ test('Team organization membership enforces plan seat limits server-side', async
   assert.match(migration, /current_seats \+ pending_seats >= p_seat_limit/);
 });
 
-test('Streamed and non-streamed Free chat share verified-email and rolling quota gates', async () => {
+test('Free chat routes keep email verification while bypassing request quotas', async () => {
+  const route = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
   const stream = await readFile(new URL('../app/api/chat/stream/route.ts', import.meta.url), 'utf8');
+  assert.match(route, /if \(agentPlan\.key !== 'free'\)/);
+  assert.match(stream, /if \(plan\.key !== 'free'\)/);
+  assert.match(route, /email_confirmed_at/);
   assert.match(stream, /email_confirmed_at/);
-  assert.match(stream, /const bucketPrefix = plan\.key === 'free' \? 'braverton-free-chat'/);
-  assert.match(stream, /\$\{bucketPrefix\}-monthly/);
-  assert.match(stream, /\$\{bucketPrefix\}-daily/);
 });
 
 test('Rolling 30-day chat quota is accepted by the database limiter', async () => {
