@@ -340,8 +340,6 @@ export async function POST(req: NextRequest) {
     if (requestedModel !== undefined && (typeof requestedModel !== 'string' || requestedModel.length > 160)) {
       return NextResponse.json({ error: "Choose a valid model from the available model list." }, { status: 400 });
     }
-    const bramRoute = routeBramRequest(message);
-    traceSpecialistRole = bramRoute.specialistRole;
     const ctx = await getProfile(req).catch(() => null);
     traceUserId = ctx?.user?.id || null;
     if (!ctx) {
@@ -378,6 +376,8 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ reply: 'Bram is temporarily unavailable because the configured AI provider has reached a limit or is not responding. No project changes were made. Please try again later.', guest: true, serviceUnavailable: true }, { status: 200, headers: { 'Cache-Control': 'no-store' } });
       }
     }
+    const bramRoute = routeBramRequest(message);
+    traceSpecialistRole = bramRoute.specialistRole;
     if (ctx) {
       await startBramExecution({
         executionId,
