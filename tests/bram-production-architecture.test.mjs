@@ -30,5 +30,7 @@ test('Gemini cache, app cache and execution telemetry are present', () => {
 test('chat API uses workspace context and bounded specialist handoffs', () => {
  const route=read('app/api/chat/route.ts');
  assert.match(route,/workspace_context/);assert.match(route,/SPECIALIST HANDOFF POLICY/);assert.match(route,/recordBramTrace/);
+ const manager=read('lib/agents/manager.ts');
+ assert.match(manager,/normalizeSpecialistHandoff/);assert.match(manager,/handoff_structured/);
  assert.doesNotMatch(route,/requestedWorkMode/);
 });
