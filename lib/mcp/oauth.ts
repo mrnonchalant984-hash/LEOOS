@@ -19,14 +19,14 @@ export function pkceChallenge(verifier: string) {
 }
 
 export function getMcpBaseUrl(request: Request) {
-  const configured = process.env.MCP_PUBLIC_URL?.trim() || process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim() || process.env.MCP_PUBLIC_URL?.trim();
   const base = new URL(configured || new URL(request.url).origin);
   if (!['https:', 'http:'].includes(base.protocol) || base.username || base.password ||
       base.pathname !== '/' || base.search || base.hash) {
-    throw new Error('MCP_PUBLIC_URL must be an HTTP(S) origin without credentials, query, or fragment.');
+    throw new Error('NEXT_PUBLIC_SITE_URL (or MCP_PUBLIC_URL fallback) must be an HTTP(S) origin without credentials, query, or fragment.');
   }
   if (process.env.NODE_ENV === 'production' && base.protocol !== 'https:') {
-    throw new Error('MCP_PUBLIC_URL must use HTTPS in production.');
+    throw new Error('The configured MCP site origin must use HTTPS in production.');
   }
   return base.origin;
 }
