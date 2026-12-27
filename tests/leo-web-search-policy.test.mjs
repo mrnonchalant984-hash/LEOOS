@@ -95,6 +95,7 @@ test('Bram injects the current date and requires live sources for changing facts
 
 test('research falls back to Google Search grounding and bounds provider context', () => {
   assert.match(research, /webSearch: true/);
+  assert.match(research, /getSafeFallbackModels\(groundingModel\)\.filter\(model => model\.startsWith\('google\/'\)\)/);
   assert.match(research, /Google Search grounding/);
   assert.match(research, /researchInput = `\$\{query\}\$\{searchContext\}\$\{pageContext\}`\.slice\(0, 28_000\)/);
   assert.match(research, /maxOutputTokens: 3000/);
