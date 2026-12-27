@@ -818,7 +818,7 @@ export async function POST(req: NextRequest) {
         if (dailyLimit) return dailyLimit;
       }
     }
-    if (ctx && agentPlan && !privilegedModelAccess && agentPlan && getBramModelEntitlement(agentPlan.key, 'bram_fast', privilegedModelAccess).access === 'daily-preview' && (normalizeBramModelId(requestedModel) === 'bram_fast' || !requestedModel || requestedModel.trim().toLowerCase() === 'auto')) {
+    if (ctx && agentPlan && !privilegedModelAccess && agentPlan && getBramModelEntitlement(agentPlan.key, 'bram_fast', privilegedModelAccess).access === 'daily-preview' && (normalizeBramModelId(requestedModel) === 'bram_fast' || ((!requestedModel || requestedModel.trim().toLowerCase() === 'auto') && bramRoute.model === 'google/gemini-3.8-flash'))) {
       const now = new Date();
       const reset = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
       const dayKey = now.toISOString().slice(0, 10);
@@ -1719,6 +1719,17 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
       if (usageRow) {
         const [provider, ...modelParts] = selectedModel.split('/');
         await recordAiUsageFinancials({ aiUsageId: usageRow.id, provider: provider || 'unknown', model: modelParts.join('/') || selectedModel, inputTokens: usage.inputTokens, outputTokens: usage.outputTokens });
+      }
+      if (agentPlan?.key === 'free' && !privilegedModelAccess && selectedModel === 'google/gemini-3.8-flash') {
+        const now = new Date();
+        const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+        const reset = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
+        const { count, error } = await db.from('ai_usage').select('id', { count: 'exact', head: true })
+          .eq('user_id', ctx.user.id).eq('model', selectedModel).gte('created_at', dayStart.toISOString());
+        if (!error && (count || 0) >= 10) {
+          fastQuotaExhausted = true;
+          fastQuotaResetsAt = reset.toISOString();
+        }
       }
     }
     if (ctx && db) {
