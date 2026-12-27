@@ -1,5 +1,5 @@
 import { recordAiUsageFinancials } from '@/lib/ai/usage-financials';
-import { NextRequest, NextResponse } from 'next/server';
+import { after, NextRequest, NextResponse } from 'next/server';
 import { randomUUID } from 'node:crypto';
 import { getLeoSystemPrompt } from '@/lib/leo-system-prompt';
 import { isDesignPresetId } from '@/lib/design-presets';
@@ -239,5 +239,11 @@ export async function POST(req: NextRequest) {
     cancel() { abortController.abort(new Error('Client cancelled the stream.')); },
   });
 
+  if (process.env.CRON_SECRET?.trim()) after(async () => {
+    try {
+      await fetch(new URL('/api/cron/bram-memory', req.url), { method: 'GET', headers: { Authorization: `Bearer ${process.env.CRON_SECRET}` }, cache: 'no-store', signal: AbortSignal.timeout(55_000) });
+    } catch { console.warn('Bram stream memory worker invocation deferred to its scheduled retry.'); }
+  });
+  else console.error('Bram memory worker is not configured: CRON_SECRET is missing.');
   return new Response(stream, { headers: { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' } });
 }

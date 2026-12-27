@@ -1,7 +1,7 @@
 import { recordAiUsageFinancials } from '@/lib/ai/usage-financials';
 import { buildBramConversationContext, compactBramMessagesForFallback, getBramProviderErrorMessage, MAX_BRAM_MESSAGE_CHARS } from '@/lib/bram/context-manager';
 import { createHash, randomUUID } from 'node:crypto';
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { getLeoSystemPrompt, LEO_PLAN_TERMINOLOGY } from "@/lib/leo-system-prompt";
 import { generateText, generateTextWithTools, getDefaultTextModel, ModelProviderError } from "@/lib/ai/provider-registry";
 import { generateWithExplicitFallback, getSafeFallbackModels } from "@/lib/ai/provider-fallback";
@@ -1709,6 +1709,12 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
         ];
         const { error: queueError } = await db.from('bram_memory_jobs').upsert(queuedJobs, { onConflict: 'conversation_id,job_type,source_message_count', ignoreDuplicates: true });
         if (queueError) console.warn('Bram background memory tasks could not be queued', { errorType: queueError.code || 'queue_unavailable' });
+        else if (process.env.CRON_SECRET?.trim()) after(async () => {
+          try {
+            await fetch(new URL('/api/cron/bram-memory', req.url), { method: 'GET', headers: { Authorization: `Bearer ${process.env.CRON_SECRET}` }, cache: 'no-store', signal: AbortSignal.timeout(55_000) });
+          } catch { console.warn('Bram memory worker invocation deferred to its scheduled retry.'); }
+        });
+        else console.error('Bram memory worker is not configured: CRON_SECRET is missing.');
       }
     }
     if (checkpointId && ctx) await releaseCheckpoint(true);

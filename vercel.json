@@ -2,7 +2,7 @@
   "crons": [
     {
       "path": "/api/cron/bram-memory",
-      "schedule": "*/5 * * * *"
+      "schedule": "0 16 * * *"
     },
     {
       "path": "/api/cron/subscription-renewal-reminders",
