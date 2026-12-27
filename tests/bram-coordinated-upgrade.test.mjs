@@ -74,7 +74,7 @@ test('background memory worker summarizes old turns and extracts opt-in durable 
   assert.ok(stream.includes('after(async () =>'));
   assert.ok(voice.includes('after(async () =>'));
   assert.match(migration, /create table if not exists public\.bram_memory_jobs/);
-  assert.match(migration, /unique \\(conversation_id, job_type, source_message_count\)/);
+  assert.match(migration, /unique \(conversation_id, job_type, source_message_count\)/);
 });
 
 test('long-term memory has strict owner and project-owner RLS and preserves legacy memories', () => {
