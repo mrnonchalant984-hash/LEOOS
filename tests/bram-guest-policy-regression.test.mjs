@@ -22,6 +22,8 @@ test('guest project actions are gated and do not enter authenticated workspace e
   const ui = read('components/LEOWidget.tsx');
   const api = read('app/api/chat/route.ts');
   assert.match(ui, /guestProtectedAction/);
+  assert.match(ui, /guestInformationalRequest/);
+  assert.match(ui, /I can help you plan the work and explain the steps/);
   assert.match(ui, /Sign in free to save your chat, generate project files, and launch live previews/);
   assert.match(api, /protectedGuestAction/);
   assert.match(api, /GUEST TRIAL: Answer ordinary informational questions only/);
