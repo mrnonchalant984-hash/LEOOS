@@ -43,6 +43,7 @@ test('Free chat requires a verified email and enforces the monthly message allow
   assert.match(route, /email_confirmed_at/);
   assert.match(route, /agentPlan\.limits\.monthlyMessages/);
   assert.match(route, /agentPlan\.teamOwnerUserId \|\| ctx\.user\.id/);
+  assert.match(route, /enforceUserRateLimit\(ctx\.user\.id, `\$\{bucketPrefix\}-daily`/);
   assert.match(route, /\$\{bucketPrefix\}-monthly/);
   assert.match(route, /\$\{bucketPrefix\}-daily/);
 });
@@ -53,6 +54,7 @@ test('Free streaming chat shares verified-email checks and enforces the monthly 
   assert.match(route, /email_confirmed_at/);
   assert.match(route, /plan\.limits\.monthlyMessages/);
   assert.match(route, /plan\.teamOwnerUserId \|\| ctx\.user\.id/);
+  assert.match(route, /enforceUserRateLimit\(ctx\.user\.id, `\$\{bucketPrefix\}-daily`/);
   assert.match(route, /\$\{bucketPrefix\}-monthly/);
   assert.match(route, /\$\{bucketPrefix\}-daily/);
 });
