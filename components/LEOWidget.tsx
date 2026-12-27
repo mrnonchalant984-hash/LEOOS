@@ -1194,8 +1194,14 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
     const slashSkill = /^\/([a-z0-9]+(?:-[a-z0-9]+)*)(?:\s+([\s\S]*))?$/i.exec(rawNext);
     const next = slashSkill ? 'Use the enabled Braverton skill "' + slashSkill[1] + '" for this task. First call load_skill with name "' + slashSkill[1] + '" and follow its instructions. If the skill is unavailable, say so clearly instead of pretending it was loaded.\n\n' + (slashSkill[2]?.trim() || 'Apply this skill to the current task.') : rawNext;
     const previewElementForRequest = selectedPreviewElement;
-    const guestProtectedAction = /\b(?:build|create|start|save|deploy|publish|launch|connect|link|authorize|upload|edit|modify|write|implement|generate)\b.{0,100}\b(?:project|website|web\s?app|app|source|files?|preview|production|github|vercel|supabase|integration|code)\b/i.test(next) || /\b(?:new project|project workspace|live preview|production deployment)\b/i.test(next);
-    if (isGuest && guestProtectedAction) { setSignInPromptOpen(true); setError("Sign in free to save your chat, generate project files, and launch live previews."); return; }
+    const guestInformationalRequest = /\b(?:how do i|how can i|how to|what is|what are|explain|tell me about|steps to|can you explain)\b/i.test(next);
+    const guestProtectedAction = !guestInformationalRequest && (/\b(?:build|create|start|save|deploy|publish|launch|connect|link|authorize|upload|edit|modify|write|implement|generate)\b.{0,100}\b(?:project|website|web\s?app|app|source|files?|preview|production|github|vercel|supabase|integrations?|code)\b/i.test(next) || /\b(?:new project|project workspace|live preview|production deployment)\b/i.test(next));
+    if (isGuest && guestProtectedAction) {
+      setInput("");
+      setMessages(current => [...current, { role: "user", content: next }, { role: "assistant", content: "I can help you plan the work and explain the steps. Saving project files, creating live previews, deploying, and connecting integrations require a free Braverton account. Sign in free to unlock those workspace actions." }]);
+      setSignInPromptOpen(true);
+      return;
+    }
     if (isGuest && guestTrialRemaining <= 0) { setSignInPromptOpen(true); return; }
     const attachedDocuments = pendingDocuments;
     const attachedImages = pendingImages;
@@ -1451,7 +1457,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         const parsedResponse = await readJsonResponse(r, "Check the Braverton deployment and API logs, then retry.");
         const d = parsedResponse.data;
         if (parsedResponse.error) throw new Error(parsedResponse.error);
-        if (d.requiresAuth === true) { setGuestTrialRemaining(0); setSignInPromptOpen(true); setError(""); return; }
+        if (d.requiresAuth === true) { setGuestTrialRemaining(0); setSignInPromptOpen(true); setMessages(current => [...current, { role: "assistant", content: typeof d.reply === "string" ? d.reply : (d.message || "Sign in free to unlock project saving and live previews.") }]); setError(""); return; }
         if (!r.ok) {
           if (/github app|github integration|connect github|install.*github/i.test(String(d.error || ''))) {
             try {
