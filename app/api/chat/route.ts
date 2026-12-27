@@ -693,11 +693,14 @@ export async function POST(req: NextRequest) {
       if (agentPlan.key === 'free' && !ctx.user.email_confirmed_at) {
         return NextResponse.json({ error: 'Verify your email address before using the Free plan.' }, { status: 403 });
       }
-      const bucketPrefix = agentPlan.key === 'free' ? 'braverton-free-chat' : `braverton-${agentPlan.key}-chat`;
-      const monthlyLimit = await enforceUserRateLimit(ctx.user.id, `${bucketPrefix}-monthly`, agentPlan.limits.monthlyMessages, 30 * 24 * 60 * 60);
-      if (monthlyLimit) return monthlyLimit;
-      const dailyLimit = await enforceUserRateLimit(ctx.user.id, `${bucketPrefix}-daily`, agentPlan.limits.dailyMessages, 24 * 60 * 60);
-      if (dailyLimit) return dailyLimit;
+      // Free includes unlimited Bram AI usage; paid plans retain their existing request quotas.
+      if (agentPlan.key !== 'free') {
+        const bucketPrefix = `braverton-${agentPlan.key}-chat`;
+        const monthlyLimit = await enforceUserRateLimit(ctx.user.id, `${bucketPrefix}-monthly`, agentPlan.limits.monthlyMessages, 30 * 24 * 60 * 60);
+        if (monthlyLimit) return monthlyLimit;
+        const dailyLimit = await enforceUserRateLimit(ctx.user.id, `${bucketPrefix}-daily`, agentPlan.limits.dailyMessages, 24 * 60 * 60);
+        if (dailyLimit) return dailyLimit;
+      }
     }
     if (ctx && agentPlan && !owner && /\bdesign system\b/i.test(message) && !['business', 'unlimited'].includes(agentPlan.key)) {
       return NextResponse.json({ error: "Design system workflows are available on the Business plan." }, { status: 403 });
