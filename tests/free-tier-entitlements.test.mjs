@@ -86,7 +86,8 @@ test('Free chat routes keep email verification and apply the shared monthly quot
   const stream = await readFile(new URL('../app/api/chat/stream/route.ts', import.meta.url), 'utf8');
   assert.match(route, /agentPlan\.limits\.monthlyMessages/);
   assert.match(route, /agentPlan\.teamOwnerUserId \|\| ctx\.user\.id/);
-  assert.match(stream, /if \(plan\.key !== 'free'\)/);
+  assert.match(stream, /plan\.limits\.monthlyMessages/);
+  assert.match(stream, /plan\.teamOwnerUserId \|\| ctx\.user\.id/);
   assert.match(route, /email_confirmed_at/);
   assert.match(stream, /email_confirmed_at/);
 });
