@@ -51,7 +51,8 @@ test('save_project_files fails as a tool error unless every file is read back', 
 test('chat completion guard consumes the structured persistence verifier', () => {
   const route = fs.readFileSync(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
   assert.match(route, /isVerifiedWorkspacePersistence\(result\.tool_name, result\.result\)/);
-  assert.match(route, /requiredToolSequence: buildMode \?/);
+  assert.match(route, /requiredToolSequence: \[/);
+  assert.match(route, /'get_project_preview_status', 'run_project_operation', 'get_project_operation_status'/);
   assert.match(route, /'report_execution_plan'/);
   assert.match(route, /'save_project_files'/);
   assert.match(route, /if \(buildMode\) \{\s*const saveProjectFilesTool = available\.tools\.find/);
