@@ -3,10 +3,10 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { freePlan, planConfig, HOSTING_RENEWAL_PRICE_NGN, FREE_HOSTING_TRIAL_DAYS } from '../lib/pricing.ts';
 
-test('Free plan exposes the intended bounded entitlements', () => {
-  assert.equal(freePlan.limits.maxProjects, 1);
-  assert.equal(freePlan.limits.monthlyMessages, 30);
-  assert.equal(freePlan.limits.dailyMessages, 5);
+test('Free plan exposes unlimited Bram AI and the updated project allowance', () => {
+  assert.equal(freePlan.limits.maxProjects, 3);
+  assert.equal(freePlan.limits.monthlyMessages, 0);
+  assert.equal(freePlan.limits.dailyMessages, 0);
   assert.equal(freePlan.limits.monthlyBuilds, 3);
   assert.equal(freePlan.limits.seats, 1);
 });
@@ -21,21 +21,19 @@ test('Hosting uses the approved 90-day trial and NGN 5,000 Standard renewal pric
   assert.equal(HOSTING_RENEWAL_PRICE_NGN, 5000);
 });
 
-test('Free chat requires a verified email and consumes daily and monthly shared limits', async () => {
+test('Free chat requires a verified email and bypasses monthly and daily request caps', async () => {
   const route = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
   assert.match(route, /email_confirmed_at/);
-  assert.match(route, /const bucketPrefix = agentPlan\.key === 'free' \? 'braverton-free-chat'/);
+  assert.match(route, /if \(agentPlan\.key !== 'free'\)/);
   assert.match(route, /\$\{bucketPrefix\}-monthly/);
   assert.match(route, /\$\{bucketPrefix\}-daily/);
-  assert.match(route, /agentPlan\.limits\.monthlyMessages/);
-  assert.match(route, /agentPlan\.limits\.dailyMessages/);
 });
 
 test('Free streaming chat shares the same email and monthly/daily message gates', async () => {
   const route = await readFile(new URL('../app/api/chat/stream/route.ts', import.meta.url), 'utf8');
   assert.match(route, /getEffectiveUserPlan/);
   assert.match(route, /email_confirmed_at/);
-  assert.match(route, /const bucketPrefix = plan\.key === 'free' \? 'braverton-free-chat'/);
+  assert.match(route, /if \(plan\.key !== 'free'\)/);
   assert.match(route, /\$\{bucketPrefix\}-monthly/);
   assert.match(route, /\$\{bucketPrefix\}-daily/);
 });
@@ -43,9 +41,8 @@ test('Free streaming chat shares the same email and monthly/daily message gates'
 test('Dashboard usage meters match enforced plan request buckets and successful builds', async () => {
   const route = await readFile(new URL('../app/api/dashboard/route.ts', import.meta.url), 'utf8');
   assert.match(route, /usageLimits:/);
-  assert.match(route, /chatBucketPrefix/);
-  assert.match(route, /dailyMessages: \{ used: entitlement\.key === 'free' \? Math\.min\(entitlement\.limits\.dailyMessages, dailyRequestCount\)/);
-  assert.match(route, /messages: \{ used: entitlement\.key === 'free' \? Math\.min\(entitlement\.limits\.monthlyMessages, monthlyRequestCount\)/);
+  assert.match(route, /dailyMessages: \{ used: dailyMessagesResult\.count \|\| 0, limit: entitlement\.key === 'free' \? 0/);
+  assert.match(route, /messages: \{ used: monthlyMessagesResult\.count \|\| 0, limit: entitlement\.key === 'free' \? 0/);
   assert.match(route, /\.eq\('status', 'live'\)/);
 });
 
