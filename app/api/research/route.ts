@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { adminSupabase, getProfile } from '@/lib/auth';
 import { generateText, getDefaultTextModel } from '@/lib/ai/provider-registry';
-import { generateWithExplicitFallback, getSafeFallbackModel } from '@/lib/ai/provider-fallback';
+import { generateWithExplicitFallback, getSafeFallbackModel, getSafeFallbackModels } from '@/lib/ai/provider-fallback';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
 import { fetchPublicHtml, fetchPublicText } from '@/lib/public-site-fetch';
 import { validatePublicSiteUrl } from '@/lib/public-site-url';
-import { extractWeb, searchWeb, type WebSearchResult } from '@/lib/ai/web-search';
+import { extractWeb, searchWeb, WebSearchError, type WebSearchResult } from '@/lib/ai/web-search';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
