@@ -1658,24 +1658,6 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
       }
     }
     if (ctx && db) {
-      if (
-        /^(remember|please remember|save this|keep in mind)/i.test(
-          message.trim(),
-        )
-      ) {
-        const memory = message
-          .replace(
-            /^(remember|please remember|save this|keep in mind)[:\s-]*/i,
-            "",
-          )
-          .trim();
-        if (memory)
-          await db
-            .from("leo_memories")
-            .insert({ user_id: ctx.user.id, memory, source: project_id ? "project" : "chat", project_id });
-      }
-      await captureConversationMemories(db, ctx.user.id, message, "chat")
-        .catch(() => console.warn("Bram chat memory capture was skipped."));
       const persistedHistory = integrationCard && hasPriorIntegrationCard
         ? (history as Array<Record<string, unknown>>).map(item => item.role === 'assistant' && item.integrationCard ? { ...item, integrationCard } : item)
         : history;
