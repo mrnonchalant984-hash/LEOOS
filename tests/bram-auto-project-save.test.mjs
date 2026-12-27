@@ -55,7 +55,7 @@ test('desktop preview remains visible beside the single chat surface', () => {
   assert.match(widget, /Chat and live preview/);
   assert.doesNotMatch(widget, /aria-label="Workspace mode"/);
   assert.doesNotMatch(widget, /Collapse project preview/);
-  assert.ok(widget.includes('lg:flex lg:w-1/2 lg:flex-none'));
+  assert.ok(widget.includes('lg:flex lg:w-1/2 lg:min-w-[440px] lg:flex-none'));
   assert.ok(widget.includes('mobileWorkspaceTab === "chat"'));
   assert.ok(widget.includes('mobileWorkspaceTab === "preview"'));
   assert.ok(widget.includes('aria-label="Workspace view"'));
