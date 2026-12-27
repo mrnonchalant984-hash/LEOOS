@@ -1256,7 +1256,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
                 metadata: { tool_name: toolName },
               }).catch(() => undefined);
             };
-            const cacheableReadTools = new Set(['read_workspace_source_file','get_workspace_source_manifest','get_project_files','get_project_dependencies','get_project_package_json','audit_project_dependencies','inspect_project_dependencies','web_research']);
+            const cacheableReadTools = new Set(['read_workspace_source_file','get_workspace_source_manifest','get_project_files','review_project_source','web_research','github_repository_tree','github_read_file','github_commit_status','github_commit_history','github_branch_list','github_pull_requests','github_pull_request_details','github_pull_request_files','github_actions_runs']);
             let toolCacheKey: string | null = null;
             let toolCacheProjectId: string | null = typeof project_id === 'string' && PROJECT_ID_RE.test(project_id) ? project_id : null;
             let toolCacheRevision: number | null = null;
