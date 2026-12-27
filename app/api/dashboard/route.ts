@@ -14,8 +14,7 @@ export async function GET(req: NextRequest) {
   const entitlement = await getEffectiveUserPlan(userId, isOwner);
   const monthStart = new Date(); monthStart.setUTCDate(1); monthStart.setUTCHours(0, 0, 0, 0);
   const dayStart = new Date(); dayStart.setUTCHours(0, 0, 0, 0);
-  const chatBucketPrefix = entitlement.key === 'free' ? 'braverton-free-chat' : `braverton-${entitlement.key}-chat`;
-  const [subscriptionResult, creditResult, chatsResult, chatsCountResult, memoriesResult, projectsResult, projectsCountResult, websitesResult, websitesCountResult, notificationsResult, notificationsCountResult, usageResult, monthlyMessagesResult, dailyMessagesResult, monthlyBuildsResult, rateLimitsResult, organizationMembershipsResult, ownedOrganizationsResult] = await Promise.all([
+  const [subscriptionResult, creditResult, chatsResult, chatsCountResult, memoriesResult, projectsResult, projectsCountResult, websitesResult, websitesCountResult, notificationsResult, notificationsCountResult, usageResult, monthlyMessagesResult, dailyMessagesResult, monthlyBuildsResult, organizationMembershipsResult, ownedOrganizationsResult] = await Promise.all([
     db.from('subscriptions').select('plan,billing_period,status,ends_at,current_period_end,created_at').eq('user_id', userId).eq('status', 'active').order('created_at', { ascending: false }).limit(1).maybeSingle(),
     db.from('credits').select('credits_remaining,credits_used,feature').eq('user_id', userId),
     db.from('chats_v2').select('id,title,updated_at').eq('user_id', userId).order('updated_at', { ascending: false }).limit(5),
@@ -31,7 +30,6 @@ export async function GET(req: NextRequest) {
     db.from('ai_usage').select('id', { count: 'exact', head: true }).eq('user_id', userId).in('feature', ['chat','deep_reasoning','chat_tools','website_build']).gte('created_at', monthStart.toISOString()),
     db.from('ai_usage').select('id', { count: 'exact', head: true }).eq('user_id', userId).in('feature', ['chat','deep_reasoning','chat_tools','website_build']).gte('created_at', dayStart.toISOString()),
     db.from('project_builds').select('id', { count: 'exact', head: true }).eq('owner_user_id', userId).eq('status', 'live').gte('created_at', monthStart.toISOString()),
-    db.from('user_rate_limits').select('bucket,request_count,window_started_at').eq('user_id', userId).in('bucket', [`${chatBucketPrefix}-monthly`, `${chatBucketPrefix}-daily`]),
     db.from('organization_members').select('organization_id').eq('user_id', userId),
     db.from('organizations').select('id,owner_user_id').eq('owner_user_id', userId),
   ]);
@@ -75,12 +73,6 @@ export async function GET(req: NextRequest) {
   const endsAt = subscription?.ends_at || subscription?.current_period_end || null;
   const hasPaidAccess = entitlement.key !== 'free';
   const credits = hasPaidAccess ? (creditResult.data || []).reduce((sum, row) => sum + Number(row.credits_remaining || 0), 0) : 0;
-  const now = Date.now();
-  const rateBuckets = rateLimitsResult.data || [];
-  const monthlyBucket = rateBuckets.find(row => row.bucket === `${chatBucketPrefix}-monthly`);
-  const dailyBucket = rateBuckets.find(row => row.bucket === `${chatBucketPrefix}-daily`);
-  const monthlyRequestCount = monthlyBucket && now - new Date(monthlyBucket.window_started_at).getTime() < 30 * 24 * 60 * 60 * 1000 ? Number(monthlyBucket.request_count || 0) : 0;
-  const dailyRequestCount = dailyBucket && now - new Date(dailyBucket.window_started_at).getTime() < 24 * 60 * 60 * 1000 ? Number(dailyBucket.request_count || 0) : 0;
   const usage = usageResult.data || [];
   const usageByDay = new Map<string, number>();
   for (const row of usage) {
@@ -112,8 +104,8 @@ export async function GET(req: NextRequest) {
     conversations: chatsResult.data || [], projects: dashboardProjects, websites: websitesResult.data || [],
     notifications: notificationsResult.data || [], activity, usageTrend,
     usageLimits: {
-      messages: { used: entitlement.key === 'free' ? Math.min(entitlement.limits.monthlyMessages, monthlyRequestCount) : (monthlyMessagesResult.count || 0), limit: entitlement.limits.monthlyMessages },
-      dailyMessages: { used: entitlement.key === 'free' ? Math.min(entitlement.limits.dailyMessages, dailyRequestCount) : (dailyMessagesResult.count || 0), limit: entitlement.limits.dailyMessages },
+      messages: { used: monthlyMessagesResult.count || 0, limit: entitlement.key === 'free' ? 0 : entitlement.limits.monthlyMessages },
+      dailyMessages: { used: dailyMessagesResult.count || 0, limit: entitlement.key === 'free' ? 0 : entitlement.limits.dailyMessages },
       builds: { used: monthlyBuildsResult.count || 0, limit: entitlement.limits.monthlyBuilds },
       projects: { used: dashboardProjectCount, limit: entitlement.limits.maxProjects },
     },
