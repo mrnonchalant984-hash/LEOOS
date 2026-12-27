@@ -26,8 +26,8 @@ type DashboardData = {
   activity: { id: string; kind: string; title: string; created_at: string }[];
   usageTrend: { date: string; tokens: number }[];
   usageLimits: {
-    messages: { used: number; limit: number };
-    dailyMessages: { used: number; limit: number };
+    messages: { used: number; limit: number | null };
+    dailyMessages: { used: number; limit: number | null };
     builds: { used: number; limit: number };
     projects: { used: number; limit: number };
   };
@@ -67,16 +67,16 @@ function UsageBars({ values }: { values: DashboardData["usageTrend"] }) {
   </div>;
 }
 
-function LimitBar({ label, used, limit }: { label: string; used: number; limit: number }) {
-  const percent = limit > 0 ? Math.min(100, Math.max(0, used / limit * 100)) : 0;
+function LimitBar({ label, used, limit }: { label: string; used: number; limit: number | null }) {
+  const percent = limit && limit > 0 ? Math.min(100, Math.max(0, used / limit * 100)) : 0;
   return <div className="rounded-xl border border-white/[.07] bg-black/15 p-3">
     <div className="flex items-center justify-between gap-3 text-xs">
       <span className="text-slate-300">{label}</span>
-      <span className="tabular-nums text-slate-400">{used.toLocaleString()} / {limit > 0 ? limit.toLocaleString() : "—"}</span>
+      <span className="tabular-nums text-slate-400">{limit === null ? `${used.toLocaleString()} · Unlimited` : `${used.toLocaleString()} / ${limit > 0 ? limit.toLocaleString() : "—"}`}</span>
     </div>
-    <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/[.07]">
+    {limit !== null && <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/[.07]">
       <div className="h-full rounded-full bg-gradient-to-r from-violet-400 via-indigo-400 to-cyan-300" style={{ width: percent + "%" }}/>
-    </div>
+    </div>}
   </div>;
 }
 
