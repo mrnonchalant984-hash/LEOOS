@@ -477,6 +477,18 @@ export async function POST(req: NextRequest) {
       // Prefer an explicitly selected project, then saved chat context, then the
       // owner-scoped intake binding. This restores tools for older active-project chats.
       activeProjectId = typeof project_id === 'string' && PROJECT_ID_RE.test(project_id) ? project_id : sessionProjectId || intakeProjectId;
+      // Validate every resolved project scope, including chat metadata and recovered
+      // website-intake bindings, before reading or writing project memories.
+      if (activeProjectId) {
+        try {
+          await requireWorkspaceAccess(ctx.user.id, activeProjectId, false);
+        } catch (error) {
+          const status = typeof error === 'object' && error && 'status' in error && typeof error.status === 'number' ? error.status : 503;
+          return NextResponse.json({
+            error: status === 404 ? "Project not found." : status === 403 ? "You do not have access to this project workspace." : "Project context is temporarily unavailable.",
+          }, { status });
+        }
+      }
       if (activeProjectId && !existingSessionMetadata.projectContext) {
         existingSessionMetadata.projectContext = { projectId: activeProjectId };
       }
@@ -710,7 +722,7 @@ export async function POST(req: NextRequest) {
     let memories: Array<{ id: string; content: string; memory_type: string; project_id: string | null }> = [];
     if (ctx && db) {
       let memoryQuery = db.from('user_memories').select('id,content,memory_type,project_id')
-        .eq('user_id', ctx.user.id).order('updated_at', { ascending: false }).limit(200);
+        .eq("user_id", ctx.user.id).order('updated_at', { ascending: false }).limit(200);
       memoryQuery = activeProjectId
         ? memoryQuery.or(`project_id.is.null,project_id.eq.${activeProjectId}`)
         : memoryQuery.is('project_id', null);
@@ -728,12 +740,12 @@ export async function POST(req: NextRequest) {
         memoryCommandReply = 'I can’t save credentials, payment details, or sensitive personal information as memory.';
       } else {
         const memoryType = /\b(i prefer|i like|i usually|my preference)\b/i.test(content) ? 'preference' : activeProjectId ? 'project_fact' : 'instruction';
-        const scopedProjectId = memoryType === 'project_fact' ? activeProjectId : null;
-        const contentHash = createHash('sha256').update(memoryType + '\0' + (scopedProjectId || '') + '\0' + content.toLocaleLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()).digest('hex');
-        const { data: duplicate } = await db.from('user_memories').select('id').eq('user_id', ctx.user.id).eq('content_hash', contentHash).maybeSingle();
+        const projectId = memoryType === 'project_fact' ? activeProjectId : null;
+        const contentHash = createHash('sha256').update(memoryType + '\0' + (projectId || '') + '\0' + content.toLocaleLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()).digest('hex');
+        const { data: duplicate } = await db.from('user_memories').select('id').eq("user_id", ctx.user.id).eq("content_hash", contentHash).maybeSingle();
         if (duplicate) memoryCommandReply = 'That is already in your saved Bram memory.';
         else {
-          const { error: saveMemoryError } = await db.from('user_memories').insert({ user_id: ctx.user.id, project_id: scopedProjectId, memory_type: memoryType, content, content_hash: contentHash });
+          const { error: saveMemoryError } = await db.from('user_memories').insert({ user_id: ctx.user.id, project_id: projectId, memory_type: memoryType, content, content_hash: contentHash });
           memoryCommandReply = saveMemoryError ? 'I couldn’t save that memory just now. Your chat is still available.' : 'Saved. I’ll use that context in future chats where it is relevant.';
         }
       }
