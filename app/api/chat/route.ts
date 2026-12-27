@@ -238,6 +238,7 @@ export async function POST(req: NextRequest) {
   }
   const requestStartedAt = Date.now();
   let traceExecutionId: string | null = null;
+  let traceRequestId: string | null = null;
   let traceUserId: string | null = null;
   let traceProjectId: string | null = null;
   let traceSpecialistRole = 'bram';
@@ -299,6 +300,7 @@ export async function POST(req: NextRequest) {
     if (repairRequest && (!project_id || typeof project_id !== 'string' || !PROJECT_ID_RE.test(project_id))) return NextResponse.json({ error: "Error repair requires a valid project workspace." }, { status: 400 });
     const requestId = req.headers.get("idempotency-key") || request_id || randomUUID();
     if (!CHAT_REQUEST_ID_RE.test(requestId)) return NextResponse.json({ error: "Invalid request ID." }, { status: 400 });
+    traceRequestId = requestId;
     let executionId = randomUUID();
     traceExecutionId = executionId;
     const toolExecutionState = createToolExecutionState(requestId);
@@ -1789,8 +1791,8 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
     });
   } catch (e) {
     if (e instanceof BramCheckpointBusyError) {
-      console.warn(JSON.stringify({ event: 'bram.chat.duplicate_request_blocked', request_id: requestId, execution_id: executionId }));
-      return NextResponse.json({ error: 'This request is already being processed. Wait for the current attempt to finish before retrying.', code: e.code, request_id: requestId, retry_after_seconds: 3 }, { status: e.status, headers: { 'Retry-After': '3', 'Cache-Control': 'no-store' } });
+      console.warn(JSON.stringify({ event: 'bram.chat.duplicate_request_blocked', request_id: traceRequestId, execution_id: traceExecutionId }));
+      return NextResponse.json({ error: 'This request is already being processed. Wait for the current attempt to finish before retrying.', code: e.code, request_id: traceRequestId, retry_after_seconds: 3 }, { status: e.status, headers: { 'Retry-After': '3', 'Cache-Control': 'no-store' } });
     }
     if (traceUserId && traceExecutionId) await recordBramTrace({ trace_id: traceExecutionId, user_id: traceUserId, project_id: traceProjectId, specialist_role: traceSpecialistRole, model_used: traceModel, cache_hit_status: traceCacheStatus, input_tokens: traceInputTokens, output_tokens: traceOutputTokens, latency_ms: Date.now() - requestStartedAt, tool_calls_executed: traceToolCalls, error_codes: ['BRAM_REQUEST_FAILED'], error_details: [e instanceof Error ? e.message : 'Unknown Bram request failure'], status: 'failed' }).catch(() => undefined);
     reportFailure(e);
