@@ -31,7 +31,7 @@ import { getModelProviderStatus, isProviderConfigured, resolveModel } from '@/li
 import { requestsImageGeneration } from '@/lib/ai/chat-image-intent';
 import { generateAndPersistImage, generateMultipleAndPersistImages } from '@/lib/generation/images';
 import { inspectImageUpload, MAX_STUDIO_IMAGE_BYTES } from '@/lib/generation/image-input';
-import { getWorkspaceManifest } from '@/lib/workspace-source';
+import { ensureWorkspaceSourceIndexed, getWorkspaceManifest } from '@/lib/workspace-source';
 import { requireWorkspaceAccess } from '@/lib/workspace-access';
 import { recordBramExecutionEvent } from '@/lib/bram/execution-events';
 import { claimBramExecutionCheckpoint, loadBramExecutionCheckpoint, releaseBramExecutionCheckpoint, saveBramExecutionCheckpoint } from '@/lib/bram/execution-checkpoints';
@@ -806,6 +806,7 @@ export async function POST(req: NextRequest) {
     let toolResultCacheHits = 0;
     if (ctx && typeof project_id === 'string' && PROJECT_ID_RE.test(project_id)) {
       try {
+        await ensureWorkspaceSourceIndexed(ctx.user.id, project_id);
         const manifest = await getWorkspaceManifest(ctx.user.id, project_id);
         const retrieved = await retrieveProjectContext(ctx.user.id, project_id, manifest.revision, message, 10);
         projectRagCacheHit = retrieved.cacheHit;

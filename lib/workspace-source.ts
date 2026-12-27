@@ -286,6 +286,32 @@ export async function importWorkspaceZip(userId: string, projectId: string, byte
   return result;
 }
 
+export async function ensureWorkspaceSourceIndexed(userId: string, projectId: string) {
+  const project = await loadProject(userId, projectId);
+  const record = await ensureRecord(project.user_id, project.id);
+  // Older deployments do not have the index metadata columns until the Bram migration is applied.
+  if (typeof record.indexed_revision !== 'number') return { available: false, indexed: false, chunks: 0 };
+  const currentRevision = Number(record.revision || 0);
+  if (Number(record.indexed_revision) === currentRevision && ['ready', 'partial', 'lexical', 'empty'].includes(String(record.index_status))) {
+    return { available: true, indexed: false, chunks: 0 };
+  }
+  const zip = await readArchive(record.storage_path);
+  const files: Array<{ path: string; content: string }> = [];
+  for (const entry of Object.values(zip.files) as any[]) {
+    if (entry.dir) continue;
+    let path: string;
+    try { path = safeSourcePath(entry.name); } catch { continue; }
+    if (!TEXT_EXT.test(path) || /(?:package-lock\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb|\.map)$/i.test(path)) continue;
+    const bytes = await entry.async('nodebuffer');
+    if (bytes.includes(0) || bytes.length > 500_000) continue;
+    files.push({ path, content: bytes.toString('utf8') });
+    if (files.length >= 500) break;
+  }
+  await invalidateBramProjectCaches(project.id);
+  const result = await indexWorkspaceFiles(project.user_id, project.id, currentRevision, files);
+  return { available: true, indexed: true, chunks: result.chunks, embedded: result.embedded, truncated: result.truncated };
+}
+
 export async function readWorkspaceTextFile(userId: string, projectId: string, rawPath: unknown) {
   const path = safeSourcePath(rawPath);
   const project = await loadProject(userId, projectId);
