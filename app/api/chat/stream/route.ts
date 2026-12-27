@@ -48,7 +48,7 @@ function createSafeDeltaEmitter(controller: ReadableStreamDefaultController<Uint
 const sanitizeBramOutput = (text: string, verifiedToolUrls: string[] = []) => sanitizeBramLinks(text, verifiedToolUrls);
 
 export async function POST(req: NextRequest) {
-  const ctx = await getProfile(req);
+  const ctx = await getProfile(req).catch(() => null);
   if (!ctx) return NextResponse.json({ requiresAuth: true, code: 'AUTH_REQUIRED', message: 'Sign in free to use streamed Bram chat and unlock project work.' }, { status: 200, headers: { 'Cache-Control': 'no-store' } });
   try {
     const quota = await enforceLeoCodeDailyQuota(ctx.user.id);
