@@ -143,6 +143,8 @@ test('image generation remains in the active tool array for every model selectio
   assert.match(route, /imageGenerationTool,/);
   assert.match(route, /generateMultipleAndPersistImages/);
   assert.match(route, /Bram image generation is missing required server configuration/);
+  assert.match(route, /regardless of the selected Bram model/);
+  assert.match(route, /toolName === 'generate_image' && \/not configured/);
   assert.match(ui, /const imageIntent =/);
   assert.match(ui, /const shouldStream =[^\n]*!imageIntent/);
 });

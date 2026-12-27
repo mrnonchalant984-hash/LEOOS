@@ -1230,7 +1230,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         const blockedTeamToolNames = new Set(['create_agent', 'create_agent_profile', 'create_custom_agent', 'create_workforce_team', 'run_workforce_team', 'create_specialist_team']);
         const imageGenerationTool: AssistantTool = {
           name: 'generate_image',
-          description: 'Generate and save an image from a visual prompt. Use this whenever the user asks for an image, portrait, illustration, visual concept, diagram, or other generated visual. Do not claim image generation is unavailable.',
+          description: 'Generate and save images, banners, logos, mockups, graphics, posters, portraits, illustrations, visual concepts and diagrams. Use this tool for image creation requests regardless of the selected Bram model. Do not claim image generation is unavailable.',
           inputSchema: {
             type: 'object',
             properties: {
@@ -1399,6 +1399,9 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
                 toolResult = await available.execute(toolName, toolArgs, signal);
               }
             } catch (toolError) {
+              if (toolName === 'generate_image' && /not configured|hosted providers are disabled|LEO_IMAGE_PROVIDER must be set/i.test(toolError instanceof Error ? toolError.message : '')) {
+                console.error('Bram image generation is missing required server configuration.', { requestId, errorType: toolError instanceof Error ? toolError.name : 'unknown' });
+              }
               failedToolCallAttempts.set(retryKey, (failedToolCallAttempts.get(retryKey) || 0) + 1);
               await recordToolLifecycle('failed', 'failed');
               throw toolError;
