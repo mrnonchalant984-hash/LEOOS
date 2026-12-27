@@ -390,7 +390,7 @@ async function generateTextWithToolsUnchecked(
     parametersJsonSchema: tool.inputSchema,
   }));
   const maxCalls = Math.max(1, Math.min(8, Math.trunc(request.maxToolCalls || 6)));
-  const maxTurns = Math.max(1, Math.min(5, Math.trunc(request.maxToolTurns || 5)));
+  const maxTurns = Math.max(1, Math.min(8, Math.trunc(request.maxToolTurns || 8)));
   let callsMade = executionState.toolCallCount;
   let toolErrors = executionState.toolResults.filter(item => !item.success).length;
 
