@@ -56,9 +56,9 @@ function normalizeUsage(inputTokens?: number | null, outputTokens?: number | nul
 
 function safeProviderDiagnostic(value: unknown) {
   return (value instanceof Error ? value.message : String(value || 'Unknown provider error'))
-    .replace(/(?:Bearer\\s+)[A-Za-z0-9._~+\\/-]+=*/gi, 'Bearer [REDACTED]')
-    .replace(/(?:api[_-]?key|token|secret|password)\\s*[:=]\\s*[^\\s,;]+/gi, '[REDACTED]')
-    .replace(/[\\r\\n]+/g, ' ')
+    .replace(/(?:Bearer\s+)[A-Za-z0-9._~+\/-]+=*/gi, 'Bearer [REDACTED]')
+    .replace(/(?:api[_-]?key|token|secret|password)\s*[:=]\s*[^\s,;]+/gi, '[REDACTED]')
+    .replace(/[\r\n]+/g, ' ')
     .slice(0, 500);
 }
 
