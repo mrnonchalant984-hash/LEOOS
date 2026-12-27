@@ -54,6 +54,8 @@ test('build turns require preview status, test execution, and test status after 
   assert.match(chat, /'get_project_preview_status'/);
   assert.match(chat, /'run_project_operation'/);
   assert.match(chat, /'get_project_operation_status'/);
+  assert.match(chat, /maxToolTurns: 8/);
+  assert.match(chat, /maxToolCalls: 8/);
   assert.match(tools, /If files are omitted, the server reads the verified workspace source/);
 });
 
