@@ -100,7 +100,7 @@ test('Bram renders the integration card only after a real provider verification 
   for (const toolName of ['web_research', 'save_website_intake', 'create_project_preview', 'get_project_preview_status', 'get_project_integrations']) assert.ok(route.includes(toolName), `missing required tool ${toolName}`);
   assert.match(route, /payload\.needsConnectionCard === true/);
   assert.match(route, /integrationCard \? \{ integrationCard \} : \{\}/);
-  assert.ok(route.includes("(?:[a-zA-Z0-9-]+\\.)*"));
+  assert.match(route, /sanitizeBramLinks/);
   assert.match(tools, /name: 'get_project_integrations'/);
   assert.match(tools, /reference\.kind === 'get_project_integrations'/);
   assert.match(tools, /getChatIntegrationStatus\(userId, projectId\)/);
