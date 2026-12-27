@@ -111,8 +111,8 @@ async function persistArchive(userId: string, projectId: string, current: any, z
       indexFiles.push({ path: sourcePath, content: bytes.toString('utf8') });
       if (indexFiles.length >= 500) break;
     }
-    await indexWorkspaceFiles(storageOwnerId, projectId, nextRevision, indexFiles);
     await invalidateBramProjectCaches(projectId);
+    await indexWorkspaceFiles(storageOwnerId, projectId, nextRevision, indexFiles);
   } catch (indexError) {
     await db.from('project_workspace_sources').update({
       index_status: 'failed',
