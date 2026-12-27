@@ -26,8 +26,11 @@ test('Bram assistant renders Markdown, GFM, highlighted code and copy controls',
 test('Bram mobile chat layout constrains bubbles, feed, header and shortcut strip', () => {
   assert.match(widget, /w-fit max-w-\[85%\] ml-auto rounded-2xl break-words bg-\[#2A2A2A\]/);
   assert.match(widget, /px-4 pt-2 pb-5 md:px-8/);
-  assert.match(widget, /<header className="flex min-h-16 items-center justify-between gap-3 border-b/);
-  assert.match(widget, /<span>New chat<\/span>/);
+  assert.match(widget, /<header className="flex min-h-16 items-center justify-between gap-2 border-b/);
+  assert.match(widget, /<span className="hidden sm:inline">New chat<\/span>/);
+  assert.match(widget, /role="group" aria-label="Workspace view"/);
+  assert.match(widget, /mobileWorkspaceTab === "chat"/);
+  assert.match(widget, /mobileWorkspaceTab === "preview"/);
   assert.doesNotMatch(widget, /role="group" aria-label="Workspace mode"/);
   assert.match(widget, /Chat and live preview/);
   assert.match(widget, /aria-label="Open workspace menu"/);
@@ -56,15 +59,27 @@ test('landing page presents shared platform capabilities instead of one-off AI s
   assert.doesNotMatch(avatar, />Zz<\/text>/);
 });
 
-test('Bram preview is permanently visible beside chat on desktop and stacked on mobile', () => {
-  assert.match(widget, /flex min-h-0 flex-1 flex-col md:flex-row/);
-  assert.match(widget, /min-h-0 min-w-0 flex flex-1 flex-col border-l/);
-  assert.match(widget, /const \[previewCollapsed, setPreviewCollapsed\] = useState\(false\)/);
+test('Bram mobile workspace switches between full-height chat and preview while desktop keeps split panes', () => {
+  assert.match(widget, /h-\[100dvh\]/);
+  assert.match(widget, /flex min-h-0 flex-1 flex-col lg:flex-row/);
+  assert.match(widget, /mobileWorkspaceTab === "chat" \? "flex" : "hidden"/);
+  assert.match(widget, /mobileWorkspaceTab === "preview" \? "flex" : "hidden"/);
+  assert.match(widget, /lg:flex lg:w-1\/2/);
+  assert.match(widget, /role="group" aria-label="Workspace view"/);
+  assert.match(widget, /aria-label="Preview updated"/);
+  assert.match(widget, /setPreviewUpdateAvailable\(mobileWorkspaceTab !== "preview"\)/);
   assert.match(widget, /aria-label="Project preview"/);
   assert.match(widget, /Your preview will appear here/);
   assert.match(widget, /bg-\[#0E0E12\]/);
   assert.match(widget, /No project is connected yet · Nothing has been deployed/);
   assert.match(widget, /workProject \? <div className=/);
+  assert.match(widget, /leo-chat-composer-dock border-t/);
+  assert.doesNotMatch(widget, /flex min-h-0 flex-1 flex-col md:flex-row/);
+});
+
+test('collapsed TSX source cards show a concise expansion and action hint', () => {
+  assert.match(widget, /Source code <span className="ml-2 text-\[10px\] text-zinc-600">TSX/);
+  assert.match(widget, /Expand to inspect · Copy \/ Save/);
 });
 
 test('real project preview fills its panel without forcing a clipped 380px mobile minimum', () => {
