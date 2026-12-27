@@ -3,6 +3,15 @@ import { MAX_BRAM_CHECKPOINT_BYTES, validateBramCheckpoint } from '@/lib/bram/ch
 
 export { MAX_BRAM_CHECKPOINT_BYTES, validateBramCheckpoint };
 
+export class BramCheckpointBusyError extends Error {
+  readonly status = 409;
+  readonly code = 'BRAM_REQUEST_IN_PROGRESS';
+  constructor() {
+    super('This chat request is already being processed by another worker.');
+    this.name = 'BramCheckpointBusyError';
+  }
+}
+
 export type BramExecutionCheckpoint = {
   id: string; user_id: string; session_id: string; request_id: string; execution_id: string;
   checkpoint_key: string; checkpoint: Record<string, unknown>;
@@ -21,7 +30,14 @@ export async function saveBramExecutionCheckpoint(input: {
     p_user_id: input.userId, p_session_id: input.sessionId, p_request_id: input.requestId,
     p_execution_id: input.executionId, p_checkpoint_key: input.checkpointKey, p_checkpoint: input.checkpoint,
   });
-  if (error || typeof data !== 'string') throw new Error('Bram execution checkpoint could not be persisted.');
+  if (error) {
+    console.error(JSON.stringify({ event: 'bram.execution.checkpoint_save_failed', request_id: input.requestId, execution_id: input.executionId, error_code: error.code || null, error_message: String(error.message || 'unknown').slice(0, 500), error_details: String(error.details || '').slice(0, 500), error_hint: String(error.hint || '').slice(0, 300) }));
+    throw new Error(`Bram execution checkpoint database write failed (${error.code || 'unknown'}): ${String(error.message || 'unknown').slice(0, 300)}`);
+  }
+  if (typeof data !== 'string') {
+    console.warn(JSON.stringify({ event: 'bram.execution.checkpoint_lease_conflict', request_id: input.requestId, execution_id: input.executionId }));
+    throw new BramCheckpointBusyError();
+  }
   return data;
 }
 
