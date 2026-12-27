@@ -33,7 +33,7 @@ import { inspectImageUpload, MAX_STUDIO_IMAGE_BYTES } from '@/lib/generation/ima
 import { ensureWorkspaceSourceIndexed, getWorkspaceManifest } from '@/lib/workspace-source';
 import { requireWorkspaceAccess } from '@/lib/workspace-access';
 import { recordBramExecutionEvent } from '@/lib/bram/execution-events';
-import { claimBramExecutionCheckpoint, loadBramExecutionCheckpoint, releaseBramExecutionCheckpoint, saveBramExecutionCheckpoint } from '@/lib/bram/execution-checkpoints';
+import { BramCheckpointBusyError, claimBramExecutionCheckpoint, loadBramExecutionCheckpoint, releaseBramExecutionCheckpoint, saveBramExecutionCheckpoint } from '@/lib/bram/execution-checkpoints';
 import { restoreToolExecutionState } from '@/lib/ai/tool-execution-state';
 import { isDesignPresetId } from '@/lib/design-presets';
 import { isExplicitDeploymentRequest, isExplicitWebsiteBuildRequest, isExplicitWorkspaceWriteRequest } from '@/lib/agents/workspace-write-intent';
@@ -1776,6 +1776,10 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
       ...(generatedImages.length ? { generatedImages } : {}),
     });
   } catch (e) {
+    if (e instanceof BramCheckpointBusyError) {
+      console.warn(JSON.stringify({ event: 'bram.chat.duplicate_request_blocked', request_id: requestId, execution_id: executionId }));
+      return NextResponse.json({ error: 'This request is already being processed. Wait for the current attempt to finish before retrying.', code: e.code, request_id: requestId, retry_after_seconds: 3 }, { status: e.status, headers: { 'Retry-After': '3', 'Cache-Control': 'no-store' } });
+    }
     if (traceUserId && traceExecutionId) await recordBramTrace({ trace_id: traceExecutionId, user_id: traceUserId, project_id: traceProjectId, specialist_role: traceSpecialistRole, model_used: traceModel, cache_hit_status: traceCacheStatus, input_tokens: traceInputTokens, output_tokens: traceOutputTokens, latency_ms: Date.now() - requestStartedAt, tool_calls_executed: traceToolCalls, error_codes: ['BRAM_REQUEST_FAILED'], status: 'failed' }).catch(() => undefined);
     reportFailure(e);
     if (e instanceof ModelProviderError) {
