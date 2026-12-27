@@ -827,7 +827,7 @@ export async function POST(req: NextRequest) {
         if (dailyLimit) return dailyLimit;
       }
     }
-    if (ctx && agentPlan && !privilegedModelAccess && agentPlan && getBramModelEntitlement(agentPlan.key, 'bram_fast', privilegedModelAccess).access === 'daily-preview' && (requestedBramModelId === 'bram_fast' || ((!requestedModel || requestedModel.trim().toLowerCase() === 'auto') && bramRoute.model === 'google/gemini-3.8-flash'))) {
+    if (ctx && agentPlan && !privilegedModelAccess && agentPlan && getBramModelEntitlement(agentPlan.key, 'bram_fast', privilegedModelAccess).access === 'daily-preview' && (requestedBramModelId === 'bram_fast' || !requestedModel || requestedModel.trim().toLowerCase() === 'auto')) {
       const now = new Date();
       const reset = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
       const dayKey = now.toISOString().slice(0, 10);
@@ -1067,8 +1067,9 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
     const directImageRequest = explicitImageIntent && !buildMode;
     const requestedImageCountMatch = message.match(/\b([2-9]|1[0-9])\s+(?:images?|pictures?|variations?)\b/i);
     const requestedImageCount = requestedImageCountMatch ? Math.min(4, Number(requestedImageCountMatch[1])) : 1;
-    let selectedModel = fastQuotaExhausted ? 'bram_lite' : typeof requestedModel === 'string' && requestedModel.trim()
-      ? requestedModel.trim().replace(/-/g, '_')
+    const freeAutoRequest = Boolean(ctx && agentPlan?.key === 'free' && !privilegedModelAccess && (!requestedModel || requestedModel.trim().toLowerCase() === 'auto'));
+    let selectedModel = fastQuotaExhausted ? 'bram_lite' : freeAutoRequest ? 'bram_fast' : typeof requestedModel === 'string' && requestedModel.trim()
+      ? (requestedBramModelId || requestedModel.trim())
       : 'auto';
     const selectedModelPreference = selectedModel;
     // The client may only choose models advertised by this authenticated
