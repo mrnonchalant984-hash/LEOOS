@@ -236,7 +236,7 @@ export default function Pricing() {
           <ul className="mt-5 grid flex-1 content-start gap-3 text-sm text-zinc-300">
             <li className="flex items-start gap-2.5"><Check aria-hidden="true" size={16} className="mt-0.5 shrink-0 text-zinc-100"/><span>Unlimited Bram AI usage</span></li>
             <li className="flex items-start gap-2.5"><Check aria-hidden="true" size={16} className="mt-0.5 shrink-0 text-zinc-100"/><span>{freePlan.limits.maxProjects} projects</span></li>
-            {freePlan.features.map((feature) => <li key={feature} className="flex items-start gap-2.5"><Check aria-hidden="true" size={16} className="mt-0.5 shrink-0 text-zinc-100"/><span>{featureLabels[feature] || feature}</span></li>)}
+            {freePlan.features.filter((feature) => feature !== "chat").map((feature) => <li key={feature} className="flex items-start gap-2.5"><Check aria-hidden="true" size={16} className="mt-0.5 shrink-0 text-zinc-100"/><span>{featureLabels[feature] || feature}</span></li>)}
           </ul>
           <Link href="/auth?next=%2Fdashboard" className="mt-7 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-white/20 px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-white/[.06]">Create free account <ArrowRight aria-hidden="true" size={16}/></Link>
           <p className="mt-3 text-center text-xs text-zinc-500">No card required to get started.</p>
@@ -288,7 +288,7 @@ export default function Pricing() {
                   {period === "monthly" ? "for 1 month" : `total for ${periodMonths[period]} months`}
                 </p>
                 <p className="mt-1 text-xs text-zinc-500">{displayedPeriod}</p>
-                {period !== "monthly" && <p className="mt-2 text-xs font-medium text-emerald-200">Total {formatNairaKobo(amount)} · Save {formatAmount(savings)} compared with monthly payments.</p>}
+                {period !== "monthly" && <p className="mt-2 text-xs font-medium text-emerald-200">Total {formatAmount(amount)} · Save {formatAmount(savings)} compared with monthly payments.</p>}
                 {period !== "monthly" && <p className="mt-2 text-xs font-medium text-emerald-200">Pay {formatNairaKobo(amount)} instead of {formatAmount(expectedTotal)} · save {formatAmount(savings)}.</p>}
               </div>
 
