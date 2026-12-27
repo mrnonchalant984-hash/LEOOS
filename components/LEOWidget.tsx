@@ -221,7 +221,10 @@ function MarkdownCodeBlock({ children, onOpenPreview, onSaveCode }: { children: 
   // elements because that produces "[object Object]" instead of source text.
   const code = extractPlainText(children);
   return <details className="group relative my-3 min-w-0 max-w-full overflow-hidden rounded-xl border border-white/10 bg-[#09090d]">
-    <summary className="cursor-pointer select-none px-4 py-3 pr-24 text-xs font-medium text-zinc-300">Source code <span className="ml-2 text-[10px] text-zinc-600">TSX</span></summary>
+    <summary className="flex cursor-pointer select-none items-center justify-between gap-3 px-4 py-3 text-xs font-medium text-zinc-300">
+      <span>Source code <span className="ml-2 text-[10px] text-zinc-600">TSX</span></span>
+      <span className="shrink-0 text-[10px] font-normal text-zinc-500">Expand to inspect · Copy / Save</span>
+    </summary>
     <div className="relative border-t border-white/10">
       <div className="absolute right-2 top-2 z-10 flex items-center gap-1">
         <button type="button" onClick={() => { if (navigator.clipboard?.writeText) void navigator.clipboard.writeText(code); }} aria-label="Copy code" title="Copy code" className="rounded-lg border border-white/10 bg-[#1b1b22] px-2.5 py-1.5 text-[10px] text-zinc-300"><Copy size={12}/> Copy</button>
@@ -349,6 +352,8 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
   const [open, setOpen] = useState(full),
     [workspaceMode, setWorkspaceMode] = useState<"chat" | "work">("work"),
     [workspacePanelView, setWorkspacePanelView] = useState<"preview" | "code">("preview"),
+    [mobileWorkspaceTab, setMobileWorkspaceTab] = useState<"chat" | "preview">("chat"),
+    [previewUpdateAvailable, setPreviewUpdateAvailable] = useState(false),
     [workProject, setWorkProject] = useState<{ id: string; name: string } | null>(initialProjectId ? { id: initialProjectId, name: initialProjectName || "Current project" } : null),
     [workManifest, setWorkManifest] = useState<{ revision: number; files: Array<{ path: string; size: number; kind: string }>; totalBytes: number } | null>(null),
     [workUploading, setWorkUploading] = useState(false),
@@ -604,6 +609,20 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
   }, [loading, toolActivityEvents, workProject?.id]);
 
   useEffect(() => {
+    const latestPreviewUpdate = [...toolActivityEvents].reverse().find(event =>
+      event.id > lastPreviewUpdateEventIdRef.current &&
+      ["save_project_files", "create_project_preview", "create_project"].includes(event.tool_name) &&
+      event.event_type === "completed" &&
+      event.status === "succeeded" &&
+      !event.is_error
+    );
+    if (latestPreviewUpdate) {
+      lastPreviewUpdateEventIdRef.current = latestPreviewUpdate.id;
+      setPreviewUpdateAvailable(true);
+    }
+  }, [toolActivityEvents]);
+
+  useEffect(() => {
     const updateNetworkState = () => setNetworkOnline(navigator.onLine);
     updateNetworkState();
     window.addEventListener("online", updateNetworkState);
@@ -640,6 +659,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
   const [sharedAssetStatus, setSharedAssetStatus] = useState<{ id: string; message: string } | null>(null);
   const sidRef = useRef("");
   const lastWorkspaceSaveEventIdRef = useRef(0);
+  const lastPreviewUpdateEventIdRef = useRef(0);
   const chatAbortController = useRef<AbortController | null>(null);
   const [activeChatId, setActiveChatId] = useState("");
   const media = useRef<MediaRecorder | null>(null);
@@ -3140,13 +3160,20 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
               {remoteSessionId && <div className="mt-6 rounded-2xl border border-[var(--gold)]/20 bg-black/20 p-4"><div className="flex items-center justify-between gap-3"><div><h3 className="font-bold">Live remote message relay</h3><p className="mt-1 text-xs text-zinc-500">Messages sent here appear on the paired device when it opens this session.</p></div><span className="rounded-full border border-emerald-500/20 px-2 py-1 text-[10px] text-emerald-300">Connected</span></div><div className="mt-4 max-h-52 space-y-2 overflow-y-auto">{remoteEvents.length === 0 ? <p className="text-xs text-zinc-600">Waiting for messages or chat handoffs from either device…</p> : remoteEvents.map((item) => <article key={item.id} className="rounded-xl border border-white/10 bg-white/[.03] p-3">{item.event_type === "chat.open" && typeof item.payload.sessionId === "string" ? <><p className="text-sm font-semibold text-zinc-200">Shared chat: {String(item.payload.title || "Bram conversation")}</p><button type="button" onClick={() => { void openSavedChat({ id: String(item.payload.sessionId), title: String(item.payload.title || "Shared Bram chat"), updatedAt: Date.now() }); setRemoteOpen(false); }} className="mt-2 rounded-lg bg-[var(--gold)] px-3 py-2 text-xs font-bold text-black">Open shared chat</button></> : <p className="whitespace-pre-wrap break-words text-sm text-zinc-200">{item.event_type === "message" ? String(item.payload.text || "") : `[${item.event_type}]`}</p>}<p className="mt-1 text-[10px] text-zinc-600">{item.device_id} · {new Date(item.created_at).toLocaleTimeString()}</p></article>)}</div><div className="mt-3 flex flex-wrap gap-2"><button type="button" disabled={remoteBusy} onClick={() => void shareCurrentChat()} className="rounded-xl border border-white/10 px-3 py-2 text-xs font-semibold text-zinc-200 disabled:opacity-50">Share current chat</button></div><form onSubmit={(event) => void sendRemoteMessage(event)} className="mt-3 flex gap-2"><input value={remoteMessage} onChange={(event) => setRemoteMessage(event.target.value)} maxLength={4000} placeholder="Send a message to the paired device…" className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/40 px-3 py-3 text-sm outline-none focus:border-[var(--gold)]"/><button type="submit" disabled={remoteBusy || !remoteMessage.trim()} className="rounded-xl bg-[var(--gold)] px-4 py-3 text-sm font-bold text-black disabled:opacity-40"><Send size={16}/></button></form></div>}
               <p className="mt-5 text-[11px] leading-5 text-zinc-600">Security: pairing is limited to the same signed-in account; codes are one-time and expire after five minutes. Revoke a paired device to stop further access. This provides a live message relay, not unattended screen or mouse control.</p>
             </section></div>}
-            <header className="flex min-h-16 items-center justify-between gap-3 border-b border-[#333333] bg-[#121212] px-3 py-2.5 sm:px-4">
+            <header className="flex min-h-16 items-center justify-between gap-2 border-b border-[#333333] bg-[#121212] px-2 py-2.5 sm:gap-3 sm:px-4">
               <button type="button" onClick={() => setMobileSidebarOpen(true)} className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border border-[#333333] bg-[#1E1E1E] text-[#F2F2F0] md:hidden" aria-label="Open workspace menu" aria-haspopup="dialog"><Menu size={19}/></button>
-              <div className="flex min-w-0 items-center gap-2"><span className="text-sm font-semibold text-zinc-100">Bram</span><span className="text-xs text-zinc-500">Chat and live preview</span></div>
-              <button type="button" onClick={() => void startNewChat()} className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-[#333333] bg-[#1E1E1E] px-3 text-sm font-semibold text-[#F2F2F0] hover:bg-[#2A2A2A]"><PlusCircle size={16}/><span>New chat</span></button>
+              <div className="flex min-w-0 items-center gap-2"><span className="text-sm font-semibold text-zinc-100">Bram</span><span className="hidden text-xs text-zinc-500 xl:inline">Chat and live preview</span></div>
+              <div className="flex shrink-0 items-center rounded-xl border border-white/10 bg-black/30 p-1 lg:hidden" role="group" aria-label="Workspace view">
+                <button type="button" onClick={() => setMobileWorkspaceTab("chat")} aria-pressed={mobileWorkspaceTab === "chat"} className={`rounded-lg px-2.5 py-2 text-[11px] font-semibold transition sm:px-3 sm:text-xs ${mobileWorkspaceTab === "chat" ? "bg-white text-black" : "text-zinc-400 hover:text-white"}`}>Chat</button>
+                <button type="button" onClick={() => { setMobileWorkspaceTab("preview"); setPreviewUpdateAvailable(false); }} aria-pressed={mobileWorkspaceTab === "preview"} className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-[11px] font-semibold transition sm:px-3 sm:text-xs ${mobileWorkspaceTab === "preview" ? "bg-white text-black" : "text-zinc-400 hover:text-white"}`}>
+                  Preview
+                  {previewUpdateAvailable && <span aria-label="Preview updated" title="Preview updated" className="h-1.5 w-1.5 rounded-full bg-emerald-400"/>}
+                </button>
+              </div>
+              <button type="button" onClick={() => void startNewChat()} aria-label="New chat" className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-[#333333] bg-[#1E1E1E] px-2.5 text-sm font-semibold text-[#F2F2F0] hover:bg-[#2A2A2A] sm:min-w-0 sm:px-3"><PlusCircle size={16}/><span className="hidden sm:inline">New chat</span></button>
             </header>
-            <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-            <div className={`min-h-0 min-w-0 flex-[1_1_0%] flex flex-col lg:w-1/2 lg:flex-none`}>
+            <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+            <div className={`min-h-0 min-w-0 flex-1 flex-col lg:flex lg:w-1/2 lg:flex-none ${mobileWorkspaceTab === "chat" ? "flex" : "hidden"}`}>
             <div ref={chatScrollRef} onScroll={(event) => {
               const element = event.currentTarget;
               const distanceFromBottom = element.scrollHeight - element.scrollTop - element.clientHeight;
@@ -3183,7 +3210,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
               {composer}
             </div></div>}
             </div>
-            {workProject ? <div className={`min-h-0 min-w-0 flex flex-1 lg:w-1/2 lg:min-w-[440px] lg:flex-none`}><div className="flex h-full min-h-0 flex-col bg-[#0E0E12]">
+            {workProject ? <div className={`min-h-0 min-w-0 flex-1 flex-col lg:flex lg:w-1/2 lg:min-w-[440px] lg:flex-none ${mobileWorkspaceTab === "preview" ? "flex" : "hidden"}`}><div className="flex h-full min-h-0 flex-col bg-[#0E0E12]">
               <header className="flex shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-[#111116] px-3 py-2.5">
                 <div className="min-w-0"><p className="text-[10px] font-semibold uppercase tracking-[.14em] text-violet-400">Bram workspace</p><h2 className="truncate text-sm font-semibold text-zinc-100">{workProject.name}</h2></div>
                 <div className="flex shrink-0 items-center gap-1 rounded-lg border border-white/10 bg-black/20 p-1" role="group" aria-label="Workspace view">
@@ -3207,7 +3234,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
                   <div className="shrink-0 border-t border-white/10 px-3 py-2 text-[10px] text-zinc-500">Edits save to this project&apos;s workspace source. Preview uses the same project.</div>
                 </div>
               </section>}
-            </div></div> : <aside aria-label="Project preview" className={`min-h-0 min-w-0 flex flex-1 flex-col border-l border-white/10 bg-[#0E0E12] text-zinc-400 lg:w-1/2 lg:min-w-[440px] lg:flex-none`}><header className="flex items-center justify-between border-b border-[#333333] bg-[#1E1E1E] px-3 py-3"><span className="text-xs text-zinc-500">Live preview</span><div><p className="text-[10px] font-semibold uppercase tracking-[.14em] text-violet-400">Live workspace</p><h2 className="text-sm font-semibold text-zinc-200">Project preview</h2></div><span className="rounded-full border border-white/10 px-2.5 py-1 text-[10px] text-zinc-500">Waiting for project</span></header><div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-4"><div className="max-w-sm text-center"><div className="mx-auto grid h-11 w-11 place-items-center rounded-2xl bg-white/[.06] text-zinc-400"><Monitor size={21}/></div><h3 className="mt-3 text-sm font-semibold text-zinc-200">Your preview will appear here</h3><p className="mt-2 text-xs leading-5 text-zinc-500">Keep chatting with Bram. Once a project is created or connected, its real preview will load in this panel.</p></div></div><footer className="border-t border-white/10 bg-[#111116] px-3 py-2 text-[10px] text-zinc-500">No project is connected yet · Nothing has been deployed</footer></aside>}
+            </div></div> : <aside aria-label="Project preview" className={`min-h-0 min-w-0 flex-1 flex-col border-l border-white/10 bg-[#0E0E12] text-zinc-400 lg:flex lg:w-1/2 lg:min-w-[440px] lg:flex-none ${mobileWorkspaceTab === "preview" ? "flex" : "hidden"}`}><header className="flex items-center justify-between border-b border-[#333333] bg-[#1E1E1E] px-3 py-3"><span className="text-xs text-zinc-500">Live preview</span><div><p className="text-[10px] font-semibold uppercase tracking-[.14em] text-violet-400">Live workspace</p><h2 className="text-sm font-semibold text-zinc-200">Project preview</h2></div><span className="rounded-full border border-white/10 px-2.5 py-1 text-[10px] text-zinc-500">Waiting for project</span></header><div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-4"><div className="max-w-sm text-center"><div className="mx-auto grid h-11 w-11 place-items-center rounded-2xl bg-white/[.06] text-zinc-400"><Monitor size={21}/></div><h3 className="mt-3 text-sm font-semibold text-zinc-200">Your preview will appear here</h3><p className="mt-2 text-xs leading-5 text-zinc-500">Keep chatting with Bram. Once a project is created or connected, its real preview will load in this panel.</p></div></div><footer className="border-t border-white/10 bg-[#111116] px-3 py-2 text-[10px] text-zinc-500">No project is connected yet · Nothing has been deployed</footer></aside>}
             </div>
             {voiceOpen && (
               <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xl">
