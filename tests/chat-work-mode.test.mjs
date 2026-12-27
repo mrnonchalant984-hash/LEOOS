@@ -9,7 +9,7 @@ test('Bram has one chat surface and a persistent preview instead of a separate W
  assert.doesNotMatch(ui,/aria-label="Workspace mode"/);
  assert.doesNotMatch(shell,/aria-label="Workspace mode"/);
  assert.doesNotMatch(shell,/href="\/engineering"[^>]*>Work<\/Link>/);
- assert.ok(ui.includes('lg:flex lg:w-1/2 lg:flex-none'));
+ assert.ok(ui.includes('lg:flex lg:w-1/2 lg:min-w-[440px] lg:flex-none'));
  assert.ok(ui.includes('mobileWorkspaceTab === "chat"'));
  assert.ok(ui.includes('mobileWorkspaceTab === "preview"'));
 });
