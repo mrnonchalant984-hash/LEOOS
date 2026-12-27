@@ -45,6 +45,7 @@ import { routeBramRequest } from '@/lib/bram/routing';
 import { bramCacheKey, getBramToolCache, setBramToolCache } from '@/lib/bram/cache';
 import { recordBramTrace } from '@/lib/bram/telemetry';
 import { containsPromptInjection, detectSecretExposure, redactSensitiveText } from '@/lib/bram/guardrails';
+import { formatProjectEvidence, retrieveProjectContext } from '@/lib/bram/project-rag';
 export const runtime = "nodejs";
 export const maxDuration = 110;
 const PROJECT_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -469,7 +470,7 @@ export async function POST(req: NextRequest) {
           eventType: 'started',
           status: 'running',
           message: 'Bram accepted the authenticated chat request.',
-          metadata: { mode, project_id: typeof project_id === 'string' && PROJECT_ID_RE.test(project_id) ? project_id : null, specialist_role: bramRoute.specialistRole, model_used: selectedModel, cache_hit_status: (usage?.cachedInputTokens || 0) > 0 || projectRagCacheHit || toolResultCacheHits > 0 ? 'hit' : 'miss', input_tokens: usage?.inputTokens || 0, output_tokens: usage?.outputTokens || 0, tool_calls_executed: traceToolCalls },
+          metadata: { mode, project_id: typeof project_id === 'string' && PROJECT_ID_RE.test(project_id) ? project_id : null, specialist_role: bramRoute.specialistRole, trace_id: executionId },
         }).catch(() => console.warn('Bram execution start event could not be persisted.'));
       }
       history = (data?.messages || []) as Array<{
@@ -1642,7 +1643,7 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
         input_tokens: usage?.inputTokens || 0,
         output_tokens: usage?.outputTokens || 0,
         latency_ms: Date.now() - requestStartedAt,
-        tool_calls_executed: toolExecutionState.toolResults.map((item: any) => String(item.tool_name || 'unknown')),
+        tool_calls_executed: traceToolCalls,
         error_codes: toolExecutionState.toolResults.some((item: any) => !item.success) ? ['TOOL_EXECUTION_FAILED'] : [],
       }).catch(() => console.warn('Bram execution trace could not be persisted.'));
       await transitionBramExecution({
@@ -1662,7 +1663,7 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
         eventType: 'completed',
         status: 'succeeded',
         message: 'Execution finished. Model: ' + selectedModel + '. Tools called: ' + toolExecutionState.toolResults.length + '. Tokens: ' + (usage?.inputTokens || 0) + ' in / ' + (usage?.outputTokens || 0) + ' out. Cache: ' + ((usage?.cachedInputTokens || 0) > 0 || projectRagCacheHit || toolResultCacheHits > 0 ? 'hit' : 'miss') + '. Duration: ' + (Date.now() - requestStartedAt) + ' ms.',
-        metadata: { mode, project_id: typeof project_id === 'string' && PROJECT_ID_RE.test(project_id) ? project_id : null, trace_id: executionId, specialist_role: bramRoute.specialistRole, model_used: selectedModel, cache_hit_status: (usage?.cachedInputTokens || 0) > 0 || projectRagCacheHit || toolResultCacheHits > 0 ? 'hit' : 'miss', input_tokens: usage?.inputTokens || 0, output_tokens: usage?.outputTokens || 0, latency_ms: Date.now() - requestStartedAt, tool_calls_executed: toolExecutionState.toolResults.map((item: any) => String(item.tool_name || 'unknown')) },
+        metadata: { mode, project_id: typeof project_id === 'string' && PROJECT_ID_RE.test(project_id) ? project_id : null, trace_id: executionId, specialist_role: bramRoute.specialistRole, model_used: selectedModel, cache_hit_status: (usage?.cachedInputTokens || 0) > 0 || projectRagCacheHit || toolResultCacheHits > 0 ? 'hit' : 'miss', input_tokens: usage?.inputTokens || 0, output_tokens: usage?.outputTokens || 0, latency_ms: Date.now() - requestStartedAt, tool_calls_executed: traceToolCalls },
       }).catch(() => console.warn('Bram execution completion event could not be persisted.'));
     }
     const safeReply = redactSensitiveText(sanitizeBramOutput(

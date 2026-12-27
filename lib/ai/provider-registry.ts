@@ -707,6 +707,7 @@ async function generateTextStreamUnchecked(
       let fullText = '';
       let inputTokens: number | undefined;
       let outputTokens: number | undefined;
+      let cachedContentTokens: number | undefined;
       let finishReason: string | undefined;
       for await (const chunk of stream) {
         if (request.signal?.aborted) throw request.signal.reason ?? new Error('Request aborted');

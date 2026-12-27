@@ -33,7 +33,7 @@ export async function GET(req: NextRequest) {
     db.from('organization_members').select('organization_id').eq('user_id', userId),
     db.from('organizations').select('id,owner_user_id').eq('owner_user_id', userId),
   ]);
-  const firstError = [subscriptionResult, creditResult, chatsResult, chatsCountResult, memoriesResult, projectsResult, projectsCountResult, websitesResult, websitesCountResult, notificationsResult, notificationsCountResult, usageResult, monthlyMessagesResult, dailyMessagesResult, monthlyBuildsResult, rateLimitsResult, organizationMembershipsResult, ownedOrganizationsResult].find(r => r.error);
+  const firstError = [subscriptionResult, creditResult, chatsResult, chatsCountResult, memoriesResult, projectsResult, projectsCountResult, websitesResult, websitesCountResult, notificationsResult, notificationsCountResult, usageResult, monthlyMessagesResult, dailyMessagesResult, monthlyBuildsResult, organizationMembershipsResult, ownedOrganizationsResult].find(r => r.error);
   if (firstError?.error) return NextResponse.json({ error: 'Dashboard data could not be loaded.' }, { status: 500 });
   let sharedProjects: any[] = [];
   let sharedProjectCount = 0;
