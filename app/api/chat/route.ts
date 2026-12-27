@@ -1646,6 +1646,15 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
         failed_tool_count: toolExecutionState.toolResults.filter(result => !result.success).length,
         tool_call_count: toolExecutionState.toolCallCount,
       }));
+      if (traceUserId && traceExecutionId) await recordBramTrace({
+        trace_id: traceExecutionId, user_id: traceUserId, project_id: traceProjectId,
+        specialist_role: traceSpecialistRole, model_used: traceModel, cache_hit_status: traceCacheStatus,
+        input_tokens: traceInputTokens, output_tokens: traceOutputTokens,
+        latency_ms: Date.now() - requestStartedAt, tool_calls_executed: traceToolCalls,
+        error_codes: ['BRAM_PROVIDER_FAILURE', ...(traceToolErrors.length ? ['TOOL_EXECUTION_FAILED'] : [])],
+        error_details: [...traceToolErrors, ...toolExecutionState.toolResults.filter(result => !result.success).map(result => `${result.tool_name}: ${result.result}`), providerFailureMessage],
+        status: 'failed',
+      }).catch(() => console.warn('Bram provider failure telemetry could not be persisted.'));
       if (error instanceof ModelProviderError) {
         if (checkpointId && ctx) await releaseCheckpoint(false).catch(() => undefined);
         return NextResponse.json({
