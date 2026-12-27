@@ -818,7 +818,7 @@ export async function POST(req: NextRequest) {
         if (dailyLimit) return dailyLimit;
       }
     }
-    if (ctx && agentPlan && !privilegedModelAccess && agentPlan && getBramModelEntitlement(agentPlan.key, 'bram_fast', privilegedModelAccess).access === 'daily-preview' && normalizeBramModelId(requestedModel) === 'bram_fast') {
+    if (ctx && agentPlan && !privilegedModelAccess && agentPlan && getBramModelEntitlement(agentPlan.key, 'bram_fast', privilegedModelAccess).access === 'daily-preview' && (normalizeBramModelId(requestedModel) === 'bram_fast' || !requestedModel || requestedModel.trim().toLowerCase() === 'auto')) {
       const now = new Date();
       const reset = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
       const dayKey = now.toISOString().slice(0, 10);
