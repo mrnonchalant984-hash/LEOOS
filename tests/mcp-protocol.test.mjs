@@ -174,6 +174,7 @@ test('MCP write tools require the write scope and explicit confirmation input', 
   try {
     await writeClient.connect(writeTransport);
     const { tools } = await writeClient.listTools();
+    assert.equal(tools.some(tool => ['build_android_calculator', 'get_android_build_capabilities', 'get_android_build_status'].includes(tool.name)), false);
     const create = tools.find(tool => tool.name === 'create_project');
     const deploy = tools.find(tool => tool.name === 'build_and_deploy_project');
     const cloudBuild = tools.find(tool => tool.name === 'start_cloud_build');
@@ -193,8 +194,6 @@ test('MCP write tools require the write scope and explicit confirmation input', 
       'get_account_plan',
       'get_agent_details',
       'get_agent_execution_status',
-      'get_android_build_capabilities',
-      'get_android_build_status',
       'get_capability_alternatives',
       'get_cloud_build_logs',
       'get_cloud_build_status',
