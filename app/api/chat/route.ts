@@ -800,8 +800,11 @@ export async function POST(req: NextRequest) {
       }
       builderContext = `\nRequested project type: ${requestedProjectType}. Current builder state: ${projectBuilder.message} Never claim a project has been created, built, tested, or deployed until the corresponding operation confirms it.`;
     }
-    const agentPlan = ctx ? await getEffectiveUserPlan(ctx.user.id, owner) : null;
-    if (ctx && agentPlan && !owner) {
+    const privilegedModelAccess = Boolean(owner || isOwner || isFounder);
+    const agentPlan = ctx ? await getEffectiveUserPlan(ctx.user.id, privilegedModelAccess) : null;
+    let fastQuotaExhausted = false;
+    let fastQuotaResetsAt: string | null = null;
+    if (ctx && agentPlan && !privilegedModelAccess) {
       if (agentPlan.key === 'free' && !ctx.user.email_confirmed_at) {
         return NextResponse.json({ error: 'Verify your email address before using the Free plan.' }, { status: 403 });
       }
@@ -814,11 +817,29 @@ export async function POST(req: NextRequest) {
         if (dailyLimit) return dailyLimit;
       }
     }
+    if (ctx && agentPlan && !privilegedModelAccess && agentPlan.key === 'free' && typeof requestedModel === 'string' && ['bram_fast', 'bram-fast'].includes(requestedModel.trim().toLowerCase())) {
+      const now = new Date();
+      const reset = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
+      const dayKey = now.toISOString().slice(0, 10);
+      const fastLimit = await enforceUserRateLimit(ctx.user.id, `braverton-bram-fast-${dayKey}`, 10, 24 * 60 * 60);
+      if (fastLimit) {
+        if (fastLimit.status !== 429) return fastLimit;
+        fastQuotaExhausted = true;
+        fastQuotaResetsAt = reset.toISOString();
+      }
+    }
+    if (ctx && agentPlan && !privilegedModelAccess && agentPlan.key === 'standard' && typeof requestedModel === 'string' && ['bram_pro', 'bram-pro'].includes(requestedModel.trim().toLowerCase())) {
+      const proPreviewLimit = await enforceUserRateLimit(ctx.user.id, 'braverton-standard-bram-pro-preview-monthly', 15, 30 * 24 * 60 * 60);
+      if (proPreviewLimit) return NextResponse.json({ error: 'Your 15 Bram Pro preview messages for this month have been used. Upgrade to Pro to continue using Bram Pro.', code: 'MODEL_UPGRADE_REQUIRED', requiredPlan: 'pro' }, { status: 403 });
+    }
     if (ctx && agentPlan && !owner && /\bdesign system\b/i.test(message) && !['business', 'unlimited'].includes(agentPlan.key)) {
       return NextResponse.json({ error: "Design system workflows are available on the Business plan." }, { status: 403 });
     }
-    if (ctx && agentPlan && !owner && typeof requestedModel === 'string' && requestedModel.trim() && requestedModel.toLowerCase() !== 'auto') {
-      const selected = resolveModel(requestedModel.trim());
+    if (ctx && agentPlan && !privilegedModelAccess && typeof requestedModel === 'string' && ['bram_pro', 'bram-pro'].includes(requestedModel.trim().toLowerCase()) && !['standard', 'pro', 'business', 'team', 'unlimited'].includes(agentPlan.key)) {
+      return NextResponse.json({ error: 'Unlock Bram Pro with Standard preview or a Pro, Business, or Team plan.', code: 'MODEL_UPGRADE_REQUIRED', requiredPlan: 'pro' }, { status: 403 });
+    }
+    if (ctx && agentPlan && !privilegedModelAccess && typeof requestedModel === 'string' && requestedModel.trim() && requestedModel.toLowerCase() !== 'auto') {
+      const selected = resolveModel(requestedModel.trim().replace(/-/g, '_'));
       if (selected.provider !== 'google' && agentPlan.key === 'free') {
         return NextResponse.json({ error: "That model choice is not available for this account. Choose one of the Bram options." }, { status: 403 });
       }
@@ -1036,8 +1057,8 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
     const directImageRequest = explicitImageIntent && !buildMode;
     const requestedImageCountMatch = message.match(/\b([2-9]|1[0-9])\s+(?:images?|pictures?|variations?)\b/i);
     const requestedImageCount = requestedImageCountMatch ? Math.min(4, Number(requestedImageCountMatch[1])) : 1;
-    let selectedModel = typeof requestedModel === 'string' && requestedModel.trim()
-      ? requestedModel.trim()
+    let selectedModel = fastQuotaExhausted ? 'bram_lite' : typeof requestedModel === 'string' && requestedModel.trim()
+      ? requestedModel.trim().replace(/-/g, '_')
       : 'auto';
     const selectedModelPreference = selectedModel;
     // The client may only choose models advertised by this authenticated
@@ -1793,6 +1814,7 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
       ...(deploymentResult ? { deploymentResult } : {}),
       ...(citations.length ? { citations } : {}),
       mode,
+      ...(fastQuotaExhausted ? { fastQuotaExhausted: true, resetsAt: fastQuotaResetsAt, activeModel: 'bram_lite' } : {}),
       agentSuggestions,
       projectBuilder,
       ...(generatedImage ? {
