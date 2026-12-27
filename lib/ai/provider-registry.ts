@@ -487,7 +487,7 @@ async function generateTextWithToolsUnchecked(
     } catch (providerError) {
       if (continuationRetried || request.signal?.aborted) throw providerError;
       continuationRetried = true;
-      if (executionState.toolResults.length) {
+      if (executionState.toolResults.length && !nextRequiredToolName()) {
         const recovery = await withProviderError('google', resolved.model, () => client.models.generateContent({
           model: resolved.model,
           contents: [...contents, { role: 'user', parts: [{ text: 'Write a concise, friendly answer using only the work and results already recorded above. Do not call tools or repeat any actions.' }] }],
@@ -517,7 +517,7 @@ async function generateTextWithToolsUnchecked(
     const text = parts.filter(part => typeof part.text === 'string').map(part => part.text || '').join('').trim();
     const calls = parts.filter(part => part.functionCall).map(part => part.functionCall!).filter(call => typeof call.name === 'string');
 
-    if (candidate?.finishReason === 'MAX_TOKENS' && !calls.length) {
+    if (candidate?.finishReason === 'MAX_TOKENS' && !calls.length && !nextRequiredToolName()) {
       if (request.signal?.aborted) throw new ModelProviderError('The response was interrupted before it could continue.', 504);
       const continuationParts = [text].filter(Boolean);
       if (content) contents.push(content);
