@@ -26,9 +26,10 @@ test('Bram accepts yes only after it explicitly offered production deployment', 
 test('project preview is visible by default beside Bram chat', async () => {
   const widget = await read('components/LEOWidget.tsx');
   assert.match(widget, /Chat and live preview/);
-  assert.match(widget, /const \[previewCollapsed, setPreviewCollapsed\] = useState\(false\)/);
+  assert.ok(widget.includes('mobileWorkspaceTab, setMobileWorkspaceTab'));
   assert.doesNotMatch(widget, /Hide preview|Collapse project preview/);
-  assert.match(widget, /min-h-0 min-w-0 flex flex-1 flex-col border-l/);
+  assert.ok(widget.includes('lg:flex lg:w-1/2 lg:flex-none'));
+  assert.ok(widget.includes('mobileWorkspaceTab === "preview"'));
 });
 
 test('website engineering contract requires automatic persistence and verified Cloudflare preview links', async () => {
