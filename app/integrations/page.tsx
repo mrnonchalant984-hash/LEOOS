@@ -9,7 +9,7 @@ export default async function IntegrationsPage() {
   const origin = (process.env.NEXT_PUBLIC_SITE_URL || 'https://leoos-omega.vercel.app').replace(/\/+$/, '');
   // NEXT_PUBLIC_SITE_URL is canonical so the endpoint follows the custom domain.
   // MCP_PUBLIC_URL remains an optional fallback for dedicated MCP origins.
-  const mcpOrigin = (process.env.NEXT_PUBLIC_SITE_URL || process.env.MCP_PUBLIC_URL || origin).replace(/\\/+$/, '');
+  const mcpOrigin = (process.env.NEXT_PUBLIC_SITE_URL || process.env.MCP_PUBLIC_URL || origin).replace(/\/+$/, '');
   const mcpUrl = `${mcpOrigin}/mcp`;
   return <LEOAppShell title="Integrations" subtitle="Connect the services your projects need.">
     <div className="page-hero">
