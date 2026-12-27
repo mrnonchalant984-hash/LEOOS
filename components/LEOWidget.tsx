@@ -1478,7 +1478,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           headers: { "Content-Type": "application/json", "Idempotency-Key": chatRequestBody.request_id, ...(t ? { Authorization: `Bearer ${t}` } : {}) },
           body: JSON.stringify(chatRequestBody),
         });
-        const parsedResponse = await readJsonResponse(r, "Check the Braverton deployment and API logs, then retry.");
+        const parsedResponse = await readJsonResponse(r, "Bram is taking longer than expected. Please retry in a moment.");
         const d = parsedResponse.data;
         if (d?.fastQuotaExhausted === true) { setFastQuotaBannerVisible(true); setSelectedModel("bram_lite"); }
         if (d?.code === 'BRAM_REQUEST_ALREADY_COMPLETED' && d?.refresh_conversation === true) {
