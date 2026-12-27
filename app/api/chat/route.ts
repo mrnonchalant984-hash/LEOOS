@@ -584,7 +584,7 @@ export async function POST(req: NextRequest) {
       explicitDeploymentIntent || affirmativeBuildContinuation || projectSaveFollowUp));
     const buildMode = Boolean(ctx && explicitBuildIntent && !customAgent);
     // Explicit project builds prioritize generation and persistence; ordinary Work-mode questions may still require live research.
-    const disableWebSearchTools = buildMode;
+    const disableWebSearchTools = false;
     const reviewRequest = Boolean(ctx && !customAgent && /\b(?:code review|review (?:my |the |this )?(?:project|code|workspace|repository|app|website)|audit (?:my |the |this )?(?:project|code|workspace|repository|app|website)|security (?:review|audit))\b/i.test(message));
     const workspaceMutationIntent = !customAgent && isWorkspaceMutationIntent(message);
     const hasActiveProject = typeof activeProjectId === 'string' && PROJECT_ID_RE.test(activeProjectId);
@@ -1148,7 +1148,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         signal: AbortSignal.timeout(85_000),
         temperature: mode === "deep" ? 0.3 : 0.7,
         maxOutputTokens: buildMode || workspaceWriteRequest || explicitDeploymentIntent ? 16384 : mode === "deep" ? 4096 : 2048,
-        maxToolTurns: 5,
+        maxToolTurns: 8,
         persistCheckpoint: async (snapshot: Record<string, unknown>) => {
           if (!ctx || !db || !PROJECT_ID_RE.test(session_id)) return;
           checkpointId = await saveBramExecutionCheckpoint({
@@ -1255,8 +1255,19 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
             additionalProperties: false,
           },
         };
+        const buildToolNames = new Set([
+          'report_execution_plan', 'web_research', 'get_workspace_source_manifest', 'read_workspace_source_file',
+          'get_project_files', 'get_project_status', 'create_project_preview', 'get_project_preview_status',
+          'run_project_operation', 'get_project_operation_status', 'review_project_source',
+          'write_workspace_source_file', 'save_project_files', 'bram_computer_use', 'bram_computer_use_status',
+        ]);
+        const researchOnlyWorkflow = webResearchWorkflow && !buildMode && !websiteWriteWorkflow && !browserWorkflow && !repositoryWorkflow;
+        const taskScopedTools = selectedTool ? [selectedTool]
+          : buildMode ? agentTools.filter(tool => buildToolNames.has(tool.name))
+            : researchOnlyWorkflow ? agentTools.filter(tool => ['web_research', 'fetch_public_url'].includes(tool.name))
+              : [...agentTools];
         const selectedTools = [
-          ...(selectedTool ? [selectedTool] : [...agentTools]).filter(tool => !(needsTeamClarification && blockedTeamToolNames.has(tool.name))),
+          ...taskScopedTools.filter(tool => !(needsTeamClarification && blockedTeamToolNames.has(tool.name))),
           imageGenerationTool,
         ];
         if (buildMode) {
@@ -1295,13 +1306,13 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           executionState: toolExecutionState,
           model,
           tools: selectedTools,
-          requiredToolSequence: buildMode ? [
-            ...(workspaceContextEnabled && selectedTools.some(tool => tool.name === 'report_execution_plan') ? ['report_execution_plan'] : []),
-            'save_project_files',
-            'get_project_preview_status',
-            'run_project_operation',
-            'get_project_operation_status',
-          ] : codeSaveFollowUp ? ['save_project_files'] : undefined,
+          requiredToolSequence: [
+            ...(webResearchWorkflow && selectedTools.some(tool => tool.name === 'web_research') ? ['web_research'] : []),
+            ...(buildMode ? [
+              ...(workspaceContextEnabled && selectedTools.some(tool => tool.name === 'report_execution_plan') ? ['report_execution_plan'] : []),
+              'save_project_files', 'get_project_preview_status', 'run_project_operation', 'get_project_operation_status',
+            ] : codeSaveFollowUp ? ['save_project_files'] : []),
+          ],
           executeTool: async (toolName, toolArgs, signal) => {
             const eventSessionId = typeof session_id === 'string' && PROJECT_ID_RE.test(session_id) ? session_id : '';
             const eventRequestId = PROJECT_ID_RE.test(requestId) ? requestId : executionId;
