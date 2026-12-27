@@ -33,7 +33,7 @@ export function routeBramRequest(message: string, explicitModel?: string): BramR
   const model = getDefaultTextModel(complexity === 'high' ? 'reasoning' : 'chat');
   const resolved = resolveModel(model);
   const status = getModelProviderStatus().find(entry => entry.provider === resolved.provider && entry.model === resolved.model);
-  const reasoningFallback = complexity === 'high' && (!process.env.LEO_REASONING_MODEL?.trim() || !status?.configured);
+  const reasoningFallback = complexity === 'high' && (!(process.env.BRAM_REASONING_MODEL?.trim() || process.env.LEO_REASONING_MODEL?.trim()) || !status?.configured);
   return { intent, complexity, model: resolved.provider + '/' + resolved.model, specialistRole, reasoningFallback,
     reason: reasoningFallback ? 'No separately configured approved reasoning model is available; using the approved default.' :
       complexity === 'low' ? 'Low-complexity request routed to the fast chat model.' : 'Task routed through the configured reasoning policy.' };

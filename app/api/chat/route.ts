@@ -1251,7 +1251,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
                 metadata: { tool_name: toolName },
               }).catch(() => undefined);
             };
-            const cacheableReadTools = new Set(['read_workspace_source_file','get_workspace_source_manifest','get_project_files','get_project_dependencies','get_project_package_json']);
+            const cacheableReadTools = new Set(['read_workspace_source_file','get_workspace_source_manifest','get_project_files','get_project_dependencies','get_project_package_json','audit_project_dependencies','inspect_project_dependencies','web_research']);
             let toolCacheKey: string | null = null;
             let toolCacheProjectId: string | null = typeof project_id === 'string' && PROJECT_ID_RE.test(project_id) ? project_id : null;
             let toolCacheRevision: number | null = null;
@@ -1436,6 +1436,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         traceOutputTokens = usage?.outputTokens || 0;
         if ((usage?.cachedInputTokens || 0) > 0) traceCacheStatus = 'hit';
         selectedModel = `${response.provider}/${response.model}`;
+        traceModel = selectedModel;
       } else {
         if (customAgent) customAgentProviderStarted = true;
         const fallbackModels = customAgent && !owner

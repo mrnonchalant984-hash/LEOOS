@@ -1,7 +1,12 @@
 import { createHash } from 'node:crypto';
 import { adminSupabase } from '@/lib/auth';
+function stableSerialize(value: unknown): string {
+  if (Array.isArray(value)) return '[' + value.map(stableSerialize).join(',') + ']';
+  if (value && typeof value === 'object') return '{' + Object.entries(value as Record<string, unknown>).sort(([a],[b]) => a.localeCompare(b)).map(([key,item]) => JSON.stringify(key) + ':' + stableSerialize(item)).join(',') + '}';
+  return JSON.stringify(value) ?? 'null';
+}
 export function bramCacheKey(scope: string, input: unknown) {
-  return createHash('sha256').update(scope).update(':').update(JSON.stringify(input)).digest('hex');
+  return createHash('sha256').update(scope).update(':').update(stableSerialize(input)).digest('hex');
 }
 async function getCache<T>(key: string, scope: 'read' | 'tool', projectId?: string | null, revision?: number | null): Promise<{ value: T; hit: true } | { value: null; hit: false }> {
   const { data, error } = await adminSupabase().from('bram_cache_entries').select('payload,project_revision')

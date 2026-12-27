@@ -83,7 +83,7 @@ export function getDefaultTextModel(mode: 'chat' | 'reasoning' | 'research' = 'c
     return 'google/gemini-3.8-flash';
   }
   const configured = mode === 'reasoning'
-    ? process.env.LEO_REASONING_MODEL?.trim() || process.env.LEO_CHAT_MODEL?.trim()
+    ? process.env.BRAM_REASONING_MODEL?.trim() || process.env.LEO_REASONING_MODEL?.trim() || process.env.LEO_CHAT_MODEL?.trim()
     : process.env.LEO_CHAT_MODEL?.trim();
   if (configured) {
     try {

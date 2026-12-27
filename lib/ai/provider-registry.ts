@@ -481,7 +481,7 @@ async function generateTextWithToolsUnchecked(
         const recovery = await withProviderError('google', resolved.model, () => client.models.generateContent({
           model: resolved.model,
           contents: [...contents, { role: 'user', parts: [{ text: 'Write a concise, friendly answer using only the work and results already recorded above. Do not call tools or repeat any actions.' }] }],
-          config: { maxOutputTokens: Math.min(maxOutputTokens, 4096), temperature: 0.2, ...(request.signal ? { abortSignal: request.signal } : {}), ...(system ? { systemInstruction: system } : {}) },
+          config: { maxOutputTokens: Math.min(maxOutputTokens, 4096), temperature: 0.2, ...(request.signal ? { abortSignal: request.signal } : {}), ...systemConfig },
         }), request.signal);
         addUsage(recovery);
         finalText = (recovery.text || recovery.candidates?.[0]?.content?.parts?.filter(part => typeof part.text === 'string').map(part => part.text || '').join('') || '').trim();
@@ -494,7 +494,7 @@ async function generateTextWithToolsUnchecked(
           maxOutputTokens,
           temperature,
           ...(request.signal ? { abortSignal: request.signal } : {}),
-          ...(system ? { systemInstruction: system } : {}),
+          ...systemConfig,
           tools: [{ functionDeclarations: definitions }],
           ...(nextRequiredToolName() ? { toolConfig: { functionCallingConfig: { mode: FunctionCallingConfigMode.ANY, allowedFunctionNames: [nextRequiredToolName()!] } } } : {}),
         },
@@ -521,7 +521,7 @@ async function generateTextWithToolsUnchecked(
         const continuation = await withProviderError('google', resolved.model, () => client.models.generateContent({
           model: resolved.model,
           contents,
-          config: { maxOutputTokens: Math.min(maxOutputTokens, 4096), temperature: 0.2, ...(request.signal ? { abortSignal: request.signal } : {}), ...(system ? { systemInstruction: system } : {}) },
+          config: { maxOutputTokens: Math.min(maxOutputTokens, 4096), temperature: 0.2, ...(request.signal ? { abortSignal: request.signal } : {}), ...systemConfig },
         }), request.signal);
         addUsage(continuation);
         const continuationCandidate = continuation.candidates?.[0];
@@ -576,7 +576,7 @@ async function generateTextWithToolsUnchecked(
         maxOutputTokens,
         temperature: 0.2,
         ...(request.signal ? { abortSignal: request.signal } : {}),
-        ...(system ? { systemInstruction: system } : {}),
+        ...systemConfig,
       },
     }), request.signal);
     addUsage(response);
@@ -693,6 +693,7 @@ async function generateTextStreamUnchecked(
 
   const client = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim() || '', httpOptions: { timeout: 30_000 } });
   const system = request.messages.filter(message => message.role === 'system' || message.role === 'developer').map(message => message.content).join('\n\n');
+  const systemConfig = await getGeminiSystemInstructionConfig(resolved.model, system);
   const maxOutputTokens = Math.max(64, Math.min(20_000, Math.trunc(request.maxOutputTokens || 1200)));
   const temperature = Math.max(0, Math.min(2, request.temperature ?? 0.3));
   let emittedText = '';
@@ -701,7 +702,7 @@ async function generateTextStreamUnchecked(
       const stream = await client.models.generateContentStream({
         model: resolved.model,
         contents: providerContents(request.messages, request.images),
-        config: { maxOutputTokens, temperature, ...(request.signal ? { abortSignal: request.signal } : {}), ...(system ? { systemInstruction: system } : {}) },
+        config: { maxOutputTokens, temperature, ...(request.signal ? { abortSignal: request.signal } : {}), ...systemConfig },
       });
       let fullText = '';
       let inputTokens: number | undefined;
@@ -757,6 +758,7 @@ async function generateTextUnchecked(request: TextGenerationRequest): Promise<Te
 
   const client = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim() || '', httpOptions: { timeout: 30_000 } });
   const system = request.messages.filter(message => message.role === 'system' || message.role === 'developer').map(message => message.content).join('\n\n');
+  const systemConfig = await getGeminiSystemInstructionConfig(resolved.model, system);
   const maxOutputTokens = Math.max(64, Math.min(20_000, Math.trunc(request.maxOutputTokens || 1200)));
   const temperature = Math.max(0, Math.min(2, request.temperature ?? 0.3));
   const response = await withProviderError('google', resolved.model, () => client.models.generateContent({
@@ -766,7 +768,7 @@ async function generateTextUnchecked(request: TextGenerationRequest): Promise<Te
       maxOutputTokens,
       temperature,
       ...(request.signal ? { abortSignal: request.signal } : {}),
-      ...(system ? { systemInstruction: system } : {}),
+      ...systemConfig,
       ...(request.webSearch ? { tools: [{ googleSearch: {} }] } : {}),
     },
   }), request.signal);
