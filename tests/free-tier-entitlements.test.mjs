@@ -70,7 +70,7 @@ test('Team organization membership enforces plan seat limits server-side', async
   assert.match(migration, /current_seats \+ pending_seats >= p_seat_limit/);
 });
 
-test('Free chat routes keep email verification while bypassing request quotas', async () => {
+test('Free chat routes keep email verification and apply the shared monthly quota', async () => {
   const route = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
   const stream = await readFile(new URL('../app/api/chat/stream/route.ts', import.meta.url), 'utf8');
   assert.match(route, /agentPlan\.limits\.monthlyMessages/);
