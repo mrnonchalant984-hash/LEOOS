@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 const researchRoute = await readFile(new URL('../app/api/research/route.ts', import.meta.url), 'utf8');
 const projectSetupRoute = await readFile(new URL('../app/api/setup/projects/route.ts', import.meta.url), 'utf8');
 const fallback = await readFile(new URL('../lib/ai/provider-fallback.ts', import.meta.url), 'utf8');
+const provider = await readFile(new URL('../lib/ai/provider-registry.ts', import.meta.url), 'utf8');
 
 test('research retries transient Gemini failures through the approved Gemini-first fallback chain', () => {
   assert.match(researchRoute, /generateWithExplicitFallback/);
@@ -13,6 +14,9 @@ test('research retries transient Gemini failures through the approved Gemini-fir
   assert.match(researchRoute, /googleGroundedReport = await generateText|groundedOutcome\.result/);
   assert.match(fallback, /\['google', 'groq'\]\.includes\(fallback\.provider\)/);
   assert.match(fallback, /isRetryableProviderFailure/);
+  assert.match(provider, /bram\.provider\.request_failed/);
+  assert.match(provider, /safeProviderDiagnostic/);
+  assert.match(provider, /upstream_error/);
 });
 
 test('project workspace creation is not blocked by GitHub App or Vercel readiness', () => {
