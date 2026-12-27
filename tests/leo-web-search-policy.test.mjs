@@ -51,6 +51,8 @@ test('tool orchestration has a bounded text-only finalization and does not repla
   assert.ok(provider.includes('const maxTurns = Math.max(1, Math.min(8, Math.trunc(request.maxToolTurns || 8)))'));
   assert.match(provider, /required_tool_call_retry/);
   assert.match(provider, /requiredToolRetryCount < 2/);
+  assert.match(provider, /executionState\.toolResults\.length && !nextRequiredToolName\(\)/);
+  assert.match(provider, /finishReason === 'MAX_TOKENS' && !calls\.length && !nextRequiredToolName\(\)/);
   assert.match(provider, /If the final permitted tool turn produced no user-facing answer/);
   assert.match(provider, /cannot re-run side effects because no function declarations are supplied/);
   assert.match(provider, /Gemini returned an empty response/);
