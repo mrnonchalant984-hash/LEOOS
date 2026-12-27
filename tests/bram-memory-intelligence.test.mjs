@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-  assert.match(voice, /captureConversationMemories\(db, ctx\.user\.id, transcript, 'voice'\)/);
 
 const chat = readFileSync(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
 const voice = readFileSync(new URL('../app/api/voice/route.ts', import.meta.url), 'utf8');

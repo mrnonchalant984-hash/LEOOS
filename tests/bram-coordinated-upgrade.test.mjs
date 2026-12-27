@@ -66,15 +66,15 @@ test('background memory worker summarizes old turns and extracts opt-in durable 
   assert.match(chat, /job_type: 'memory_extraction'/);
   assert.match(chat, /job_type: 'conversation_summary'/);
   assert.match(stream, /bram_memory_jobs/);
-  assert.match(worker, /FAST_MODEL = 'google\\/gemini-3\\.5-flash-lite'/);
+  assert.match(worker, /FAST_MODEL = 'google\/gemini-3\.5-flash-lite'/);
   assert.match(worker, /generateWithExplicitFallback/);
   assert.match(worker, /memory_auto_capture_enabled/);
   assert.match(worker, /conversation_summary/);
   assert.ok(chat.includes('after(async () =>'));
   assert.ok(stream.includes('after(async () =>'));
   assert.ok(voice.includes('after(async () =>'));
-  assert.match(migration, /create table if not exists public\\.bram_memory_jobs/);
-  assert.match(migration, /unique \\(conversation_id, job_type, source_message_count\\)/);
+  assert.match(migration, /create table if not exists public\.bram_memory_jobs/);
+  assert.match(migration, /unique \\(conversation_id, job_type, source_message_count\)/);
 });
 
 test('long-term memory has strict owner and project-owner RLS and preserves legacy memories', () => {
