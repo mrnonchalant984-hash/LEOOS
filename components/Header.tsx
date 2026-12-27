@@ -6,9 +6,11 @@ import { Menu, X, ArrowRight, Search, ChevronDown } from 'lucide-react';
 import { ThemeToggle } from '@/components/ThemeToggle';
 
 const navGroups = [
-  { label: 'Products', items: [['AI & technology', '/ai'], ['Braverton AI', '/app'], ['Bram workspace', '/app'], ['Braverton Store', '/store'], ['Templates', '/templates'], ['Integrations', '/integrations']] },
+  { label: 'Products', items: [['AI & technology', '/ai'], ['Braverton AI', '/app'], ['Bram workspace', '/app'], /* Re-enable when the store launches: ['Braverton Store', '/store'], */ ['Templates', '/templates'], ['Integrations', '/integrations']] },
   { label: 'Learn', items: [['Braverton Academy', '/academy'], ['Tutorials', '/tutorials'], ['Resource centre', '/resources'], ['Documentation', '/docs']] },
+  /* Re-enable this dropdown when Research and Community launch:
   { label: 'Research & Community', items: [['Braverton Research', '/research'], ['Submit research', '/research/submit'], ['Braverton Community', '/community']] },
+  */
   { label: 'Developers', items: [['Developer platform', '/developers'], ['API keys', '/api-keys'], ['Webhooks', '/webhooks'], ['Command-line tools', '/cli']] },
   { label: 'Company', items: [['About Braverton', '/about'], ['Braverton Ventures', '/ventures'], ['Braverton Business', '/business'], ['Contact', '/contact'], ['News and insights', '/blog']] },
   { label: 'Pricing', items: [['Plans and pricing', '/pricing'], ['Student discount', '/pricing#student-discount']] },
