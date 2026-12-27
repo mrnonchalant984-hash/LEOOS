@@ -94,7 +94,8 @@ export async function POST(req: NextRequest) {
       if (dailyLimit) return dailyLimit;
     }
   }
-  let model = getDefaultTextModel();
+  let model: string;
+  try { model = getDefaultTextModel(); } catch { return NextResponse.json({ error: 'Bram is temporarily unavailable. Please try again shortly.' }, { status: 503 }); }
   try {
     if (typeof body.model === 'string' && body.model.length <= 160 && body.model.trim().toLowerCase() !== 'auto') {
       const resolved = resolveModel(body.model.trim());

@@ -180,12 +180,12 @@ as $$
       'tokens', (select coalesce(sum(total_tokens), 0) from public.ai_usage),
       'cache_hit_rate', coalesce((
         select round(
-          100.0 * count(*) filter (where lower(coalesce(metadata->>'cache_hit_status', '')) = 'hit')
-          / nullif(count(*) filter (where lower(coalesce(metadata->>'cache_hit_status', '')) in ('hit', 'miss')), 0),
+          100.0 * count(*) filter (where lower(coalesce(cache_hit_status, '')) = 'hit')
+          / nullif(count(*) filter (where lower(coalesce(cache_hit_status, '')) in ('hit', 'miss')), 0),
           2
         ) from public.bram_executions
       ), 0),
-      'errors', (select count(*) from public.bram_executions where error_code is not null or lower(status) in ('failed', 'error'))
+      'errors', (select count(*) from public.bram_executions where cardinality(error_codes) > 0 or lower(status) in ('failed', 'error'))
     )
   );
 $$;

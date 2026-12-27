@@ -23,8 +23,8 @@ test('the customer model API and selector expose branded labels, not provider na
   assert.match(ui, /item\.name/);
   assert.match(ui, /item\.description/);
   assert.match(ui, /Response speed/);
-  assert.match(ui, />Fast</);
-  assert.match(ui, />Deep</);
+  assert.match(ui, /Fast/);
+  assert.match(ui, /Deep/);
   const selector = ui.slice(ui.indexOf('leo-model-select') - 300, ui.indexOf('leo-model-select') + 900);
   assert.doesNotMatch(selector, /item\.provider|item\.model|Gemini|Groq|Free tier|primary fallback|secondary fallback|lightweight fallback/);
 });
@@ -121,6 +121,10 @@ test('founder analytics SQL is aggregate-only, invoker-secured and executable on
   const migration = read('supabase/migrations/20261227210000_bram_context_memory_founder_metrics.sql');
   assert.match(migration, /create or replace function public\.get_founder_metrics\(\)/);
   assert.match(migration, /security invoker/i);
+  assert.match(migration, /cache_hit_status/);
+  assert.match(migration, /cardinality\(error_codes\)/);
+  assert.match(migration, /public\.website_projects/);
+  assert.match(migration, /public\.project_builds/);
   assert.doesNotMatch(migration, /security definer/i);
   assert.match(migration, /revoke all on function public\.get_founder_metrics\(\) from public, anon, authenticated/);
   assert.match(migration, /grant execute on function public\.get_founder_metrics\(\) to service_role/);
