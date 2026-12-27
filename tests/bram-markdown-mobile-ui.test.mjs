@@ -25,7 +25,7 @@ test('Bram assistant renders Markdown, GFM, highlighted code and copy controls',
 
 test('Bram mobile chat layout constrains bubbles, feed, header and shortcut strip', () => {
   assert.match(widget, /w-fit max-w-\[85%\] ml-auto rounded-2xl break-words bg-\[#2A2A2A\]/);
-  assert.match(widget, /px-4 pt-4 pb-6 md:px-8/);
+  assert.match(widget, /px-4 pt-2 pb-5 md:px-8/);
   assert.match(widget, /<header className="flex min-h-16 items-center justify-between gap-3 border-b/);
   assert.match(widget, /<span>New chat<\/span>/);
   assert.doesNotMatch(widget, /role="group" aria-label="Workspace mode"/);
@@ -74,7 +74,7 @@ test('Markdown tables scroll horizontally on mobile without shrinking columns', 
   assert.match(widget, /table: \(\{ children \}\) => <div className="overflow-x-auto w-full my-4 rounded-xl border border-white\/10"><table className="min-w-\[600px\] w-full border-collapse text-left text-sm">/);
 });
 
-test('internal Markdown links render as muted non-clickable text', () => {
-  assert.match(widget, /href\?\.startsWith\("internal:"\) \? <span className="text-zinc-400">\{children\}<\/span> : <a href=\{href\}/);
+test('official internal Markdown links remain clickable and open in the same tab', () => {
+  assert.match(widget, /href\?\.startsWith\("\/"\) \? <a href=\{href\}/);
 });
 
