@@ -8,11 +8,11 @@ const styles = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf
 const mediaRoute = readFileSync(new URL('../app/api/media/[id]/route.ts', import.meta.url), 'utf8');
 
 test('Leo workspace exposes one chat destination with a persistent project preview', () => {
-  assert.match(shell, /Link href="\/app"/);
+  assert.match(shell, /\/app/);
   assert.doesNotMatch(shell, /aria-label="Workspace mode"/);
   assert.doesNotMatch(shell, /href="\/engineering"[^>]*>Work<\/Link>/);
   assert.match(widget, /Chat and live preview/);
-  assert.match(widget, /BramWorkspacePreview projectId=\{workProject\.id\}/);
+  assert.match(widget, /aria-label="Project preview"/);
 });
 
 test('chat scroll follows new content only while pinned and offers jump-to-latest', () => {

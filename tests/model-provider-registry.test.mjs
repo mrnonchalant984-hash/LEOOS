@@ -240,7 +240,7 @@ test('Groq text adapter sends the exact base model ID to the official API endpoi
     assert.equal(result.provider, 'groq');
     assert.equal(result.model, 'openai/gpt-oss-120b');
     assert.equal(result.text, 'Groq response');
-    assert.deepEqual(result.usage, { inputTokens: 11, outputTokens: 7, totalTokens: 18 });
+    assert.deepEqual(result.usage, { inputTokens: 11, outputTokens: 7, totalTokens: 18, cachedInputTokens: 0 });
   } finally {
     globalThis.fetch = originalFetch;
     if (previousKey === undefined) delete process.env.GROQ_API_KEY;
