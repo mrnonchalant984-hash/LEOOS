@@ -28,7 +28,7 @@ test('project preview is visible by default beside Bram chat', async () => {
   assert.match(widget, /Chat and live preview/);
   assert.ok(widget.includes('mobileWorkspaceTab, setMobileWorkspaceTab'));
   assert.doesNotMatch(widget, /Hide preview|Collapse project preview/);
-  assert.ok(widget.includes('lg:flex lg:w-1/2 lg:flex-none'));
+  assert.ok(widget.includes('lg:flex lg:w-1/2 lg:min-w-[440px] lg:flex-none'));
   assert.ok(widget.includes('mobileWorkspaceTab === "preview"'));
 });
 
