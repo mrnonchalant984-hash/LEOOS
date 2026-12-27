@@ -23,7 +23,7 @@ import { getBuilderAvailability } from "@/lib/builders/providers";
 import { getAccountBuilderAvailability } from "@/lib/builders/account-availability";
 import { getEffectiveUserPlan, planAllows, planAllowsCloudProject } from "@/lib/plan-access";
 import { withOperationalMonitoring } from '@/lib/monitoring';
-import { enforceUserRateLimit } from '@/lib/rate-limit';
+import { enforceUserRateLimit, enforceIpRateLimit, enforceDimensionRateLimit } from '@/lib/rate-limit';
 import { enforceLeoCodeDailyQuota } from '@/lib/leocode-entitlement';
 import { getActiveDeveloperPlan, getUserDeveloperAgent } from '@/lib/developer-agents';
 import { calculateApiCredits, type ApiModel } from '@/lib/api-plan-catalog';
@@ -44,7 +44,7 @@ import { recordBramToolInvocation, startBramExecution, transitionBramExecution }
 import { routeBramRequest } from '@/lib/bram/routing';
 import { bramCacheKey, getBramToolCache, setBramToolCache } from '@/lib/bram/cache';
 import { recordBramTrace } from '@/lib/bram/telemetry';
-import { containsPromptInjection, detectSecretExposure, redactSensitiveText } from '@/lib/bram/guardrails';
+import { containsPromptInjection, detectSecretExposure, redactSensitiveText, sanitizeBramLinks } from '@/lib/bram/guardrails';
 import { formatProjectEvidence, retrieveProjectContext } from '@/lib/bram/project-rag';
 export const runtime = "nodejs";
 export const maxDuration = 110;
@@ -267,6 +267,7 @@ export async function POST(req: NextRequest) {
       local_context: requestedLocalContext,
       selected_element: requestedSelectedElement,
       design_preset: requestedDesignPreset,
+      guest_session_id: guestSessionId,
     } = await req.json();
     const workspaceContextEnabled = requestedWorkspaceContext === true || legacyWorkMode === true;
     traceProjectId = typeof project_id === 'string' && PROJECT_ID_RE.test(project_id) ? project_id : null;
@@ -343,6 +344,40 @@ export async function POST(req: NextRequest) {
     traceSpecialistRole = bramRoute.specialistRole;
     const ctx = await getProfile(req);
     traceUserId = ctx?.user?.id || null;
+    if (!ctx) {
+      const authRequired = { requiresAuth: true, code: 'AUTH_REQUIRED', message: 'Sign in free to save your chat, generate project files, and launch live previews.' };
+      const ipLimit = await enforceIpRateLimit(req, 'bram-guest-chat', 5, 60 * 60);
+      if (ipLimit) return NextResponse.json({ error: 'Bram guest access is temporarily rate limited. Please try again later.' }, { status: 429, headers: { 'Retry-After': '3600', 'Cache-Control': 'no-store' } });
+      const guestId = typeof guestSessionId === 'string' && /^[0-9a-f-]{36}$/i.test(guestSessionId) ? guestSessionId : '';
+      if (!guestId) return NextResponse.json({ error: 'Refresh the page to start a guest session.' }, { status: 400 });
+      const sessionLimit = await enforceDimensionRateLimit(req, 'guest-session:' + guestId, 'bram-guest-session', 3, 12 * 60 * 60);
+      if (sessionLimit) return NextResponse.json(authRequired, { status: 200, headers: { 'Cache-Control': 'no-store' } });
+      const protectedGuestAction = isExplicitWebsiteBuildRequest(message) || isExplicitWorkspaceWriteRequest(message) || isExplicitDeploymentRequest(message)
+        || /\b(?:connect|link|authorize|integrate)\b.{0,60}\b(?:github|vercel|supabase|integration|account)\b/i.test(message)
+        || /\b(?:save|new project|create project|generate project files|launch live preview|upload project)\b/i.test(message);
+      if (protectedGuestAction || requestedToolName || requestedCustomAgentId || requestedWebSearch === true ||
+          (Array.isArray(requestedImageAssetIds) && requestedImageAssetIds.length) ||
+          (Array.isArray(requestedDocumentAssetIds) && requestedDocumentAssetIds.length)) {
+        return NextResponse.json({ ...authRequired, reply: authRequired.message }, { status: 200, headers: { 'Cache-Control': 'no-store' } });
+      }
+      try {
+        const guestPrimary = getDefaultTextModel('chat');
+        const guestFallbacks = getSafeFallbackModels(guestPrimary, process.env.LEO_FALLBACK_MODEL?.trim());
+        const guestOutcome = await generateWithExplicitFallback(guestPrimary, guestFallbacks, model => generateText({
+          model,
+          messages: [
+            { role: 'system', content: getLeoSystemPrompt() + '\n\nGUEST TRIAL: Answer ordinary informational questions only. Do not create, save, edit, upload, preview, deploy, connect integrations, or claim to have changed a project. For those requests, explain that signing in unlocks project work. Keep answers concise, honest, and grounded.' },
+            { role: 'user', content: message.trim() },
+          ],
+          maxOutputTokens: 1200,
+          temperature: 0.35,
+        }), undefined, { maxFallbackAttempts: 4 });
+        return NextResponse.json({ reply: redactSensitiveText(guestOutcome.result.text), guest: true, model: guestOutcome.model, fallbackUsed: guestOutcome.fallback_used }, { status: 200, headers: { 'Cache-Control': 'no-store' } });
+      } catch (guestError) {
+        console.warn('Bram guest response unavailable', { error: guestError instanceof Error ? guestError.name : 'unknown' });
+        return NextResponse.json({ reply: 'Bram is temporarily unavailable because the configured AI provider has reached a limit or is not responding. No project changes were made. Please try again later.', guest: true, serviceUnavailable: true }, { status: 200, headers: { 'Cache-Control': 'no-store' } });
+      }
+    }
     if (ctx) {
       await startBramExecution({
         executionId,
@@ -938,10 +973,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
     let deploymentResult: { status: 'deployed'; liveUrl: string } | null = null;
     const hasPriorIntegrationCard = (history as Array<Record<string, unknown>>).some(item => item.role === 'assistant' && Boolean(item.integrationCard));
     const verifiedToolUrls: string[] = [];
-    const sanitizeBramOutput = (text: string, verifiedUrls: string[] = []) =>
-      text.replace(/https?:\/\/(?:[a-zA-Z0-9-]+\.)*(?:braverton|vercel)\.app[^\s)]*/gi, url =>
-        verifiedUrls.includes(url) ? url : "[Unverified link removed — project not deployed yet]"
-      );
+    const sanitizeBramOutput = (text: string, verifiedUrls: string[] = []) => sanitizeBramLinks(text, verifiedUrls);
     let citations: Array<{ title?: string; url: string }> = [];
     let generatedImage: {
       image: string;
