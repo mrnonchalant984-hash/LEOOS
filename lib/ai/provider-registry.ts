@@ -265,12 +265,13 @@ async function generateGroqTextWithTools(
   if (system && !messages.some(message => message.role === 'system')) messages.unshift({ role: 'system', content: system });
   const maxOutputTokens = Math.max(64, Math.min(20_000, Math.trunc(request.maxOutputTokens || 1200)));
   const temperature = Math.max(0, Math.min(2, request.temperature ?? 0.3));
-  const maxTurns = Math.max(1, Math.min(5, Math.trunc(request.maxToolTurns || 5)));
+  const maxTurns = Math.max(1, Math.min(8, Math.trunc(request.maxToolTurns || 8)));
   const maxCalls = Math.max(1, Math.min(8, Math.trunc(request.maxToolCalls || 6)));
   let finalText = '';
   let usageInput = 0;
   let usageOutput = 0;
   let usageReported = false;
+  let requiredToolRetryCount = 0;
   const persist = async (phase: string) => {
     executionState.conversation = messages;
     if (request.persistCheckpoint) await request.persistCheckpoint({
@@ -294,9 +295,17 @@ async function generateGroqTextWithTools(
     const assistant = response.choices?.[0]?.message;
     const calls = assistant?.tool_calls || [];
     if (!calls.length) {
+      const requiredTool = nextRequiredToolName();
+      if (requiredTool && requiredToolRetryCount < 2) {
+        requiredToolRetryCount += 1;
+        messages.push({ role: 'user', content: `The required operation ${requiredTool} has not run yet. Call that exact registered function now with valid arguments. Do not answer or claim completion before the required tool returns.` });
+        await persist('required_tool_call_retry');
+        continue;
+      }
       finalText = (assistant?.content || '').trim();
       break;
     }
+    requiredToolRetryCount = 0;
     messages.push({ role: 'assistant', content: assistant?.content || null, tool_calls: calls.map(call => ({
       id: call.id, type: 'function' as const, function: { name: call.function?.name || '', arguments: call.function?.arguments || '{}' },
     })) } as unknown as GroqChatMessage);
@@ -458,6 +467,7 @@ async function generateTextWithToolsUnchecked(
   };
 
   let continuationRetried = false;
+  let requiredToolRetryCount = 0;
   for (let turn = 0; turn < maxTurns; turn += 1) {
     if (!consumeProviderCall(executionState, 8)) throw new ModelProviderError('Bram reached the bounded provider-continuation limit. Completed tool results were preserved; retry with a shorter request.', 503);
     let response: Awaited<ReturnType<typeof client.models.generateContent>>;
@@ -540,9 +550,17 @@ async function generateTextWithToolsUnchecked(
       break;
     }
     if (!calls.length) {
+      const requiredTool = nextRequiredToolName();
+      if (requiredTool && requiredToolRetryCount < 2) {
+        requiredToolRetryCount += 1;
+        contents.push({ role: 'user', parts: [{ text: `The required operation ${requiredTool} has not run yet. Call that exact registered function now with valid arguments. Do not answer or claim completion before the required tool returns.` }] });
+        await persistCheckpoint('required_tool_call_retry');
+        continue;
+      }
       finalText = text;
       break;
     }
+    requiredToolRetryCount = 0;
 
     // Persist the provider's function-call turn before starting any external operation.
     if (content) contents.push(content);
