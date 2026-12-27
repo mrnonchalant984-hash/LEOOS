@@ -204,7 +204,7 @@ export async function GET(req: NextRequest) {
   });
 }
 export async function POST(req: NextRequest) {
-  return withOperationalMonitoring(req, 'leo.ai.request', async ({ reportFailure }) => {
+  const responsePromise = withOperationalMonitoring(req, 'leo.ai.request', async ({ reportFailure }) => {
   let customAgentUsageId: string | null = null;
   let customAgentReservedCredits: number | null = null;
   let customAgentBillingModel: ApiModel | null = null;
@@ -1875,5 +1875,46 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
       { status: 500 },
     );
   }
+  });
+  const earlyResponse = await Promise.race([
+    responsePromise,
+    new Promise<null>(resolve => setTimeout(() => resolve(null), 750)),
+  ]);
+  if (earlyResponse) return earlyResponse;
+
+  // Commit JSON response headers and a valid JSON whitespace prefix promptly.
+  // The final JSON payload is appended once model/tool execution completes.
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(encoder.encode(' '));
+      void responsePromise.then(async response => {
+        try {
+          const rawBody = await response.text();
+          let payload: unknown;
+          try { payload = JSON.parse(rawBody); }
+          catch { payload = { error: 'Bram returned an unexpected response. Please retry.' }; }
+          if (payload && typeof payload === 'object' && !Array.isArray(payload)) {
+            payload = { ...(payload as Record<string, unknown>), _httpStatus: response.status };
+          }
+          controller.enqueue(encoder.encode(JSON.stringify(payload)));
+        } catch {
+          controller.enqueue(encoder.encode(JSON.stringify({ error: 'Bram is temporarily unavailable. Please retry in a moment.', _httpStatus: 503 })));
+        } finally {
+          controller.close();
+        }
+      }).catch(() => {
+        controller.enqueue(encoder.encode(JSON.stringify({ error: 'Bram is temporarily unavailable. Please retry in a moment.', _httpStatus: 503 })));
+        controller.close();
+      });
+    },
+  });
+  return new Response(stream, {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store, no-transform',
+      'X-Accel-Buffering': 'no',
+    },
   });
 }
