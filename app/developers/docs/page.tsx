@@ -101,7 +101,7 @@ export default function DeveloperDocsPage() {
 
 
     <Section id="mcp" title="Remote MCP server">
-      <p>Connect Braverton as a remote MCP Server from Claude, Cursor or VS Code. The server uses <strong>Streamable HTTP</strong> for transport and <strong>OAuth 2.0</strong> for authorization. Once connected, your client can discover the tools available to your account and use them to trigger supported builds, inspect browser checks and manage your Braverton projects.</p>
+      <p>Connect Braverton as a remote MCP Server from Claude, Cursor or VS Code. The server uses <strong>Streamable HTTP</strong> for transport and <strong>OAuth 2.0</strong> for authorization. Once connected, your client can discover the tools available to your account and use them to trigger supported builds, inspect build and project validation results and manage your Braverton projects.</p>
       <p><strong>Server endpoint:</strong> <code>{BASE}/mcp</code></p>
       <p><strong>OAuth resource metadata:</strong> <code>{BASE}/.well-known/oauth-protected-resource</code>. Compatible clients can use this metadata to discover the protected resource and authorization server.</p>
       <p>Request only the access you need. The supported scopes are <code>mcp:read</code> for reading project information and <code>mcp:write</code> for approved project changes and build actions. Your Braverton account permissions still apply.</p>
