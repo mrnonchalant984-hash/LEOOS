@@ -9,6 +9,9 @@ export const PLAN_CURRENCY = 'NGN' as const;
 export const FREE_HOSTING_TRIAL_DAYS = 90;
 export const HOSTING_RENEWAL_PRICE_NGN = 5_000;
 export const HOSTING_RENEWAL_PRICE_KOBO = HOSTING_RENEWAL_PRICE_NGN * 100;
+// Indicative reference rate for display only; Paystack checkout remains NGN.
+export const USD_NGN_REFERENCE_RATE = 1_395.27;
+export const USD_NGN_REFERENCE_DATE = '27 Dec 2026';
 export type PlanDefinition = {
   key: PlanKey;
   monthlyPriceNgn?: number;
@@ -28,25 +31,25 @@ export const planConfig: Record<PaidPlanKey, PlanDefinition> = {
   },
   pro: {
     key: 'pro', monthlyPriceNgn: 24_900, studentDiscountPercent: 40, name: 'PRO', description: 'Advanced web product development with higher project and build capacity.',
-    features: ['chat', 'file-review', 'image-generation', 'code-review', 'agent-access', 'video-generation', 'website-builder', 'web-app-builder', 'saas-builder', 'voice'],
+    features: ['chat', 'file-review', 'image-generation', 'code-review', 'agent-access', 'website-builder', 'web-app-builder', 'saas-builder', 'voice'],
     projectTypes: ['website', 'web_app', 'saas'], limits: { maxProjects: 10, monthlyBuilds: 30, monthlyImageCredits: 100, monthlyMessages: 1_500, dailyMessages: 200, seats: 1 },
   },
   unlimited: {
     key: 'unlimited', monthlyPriceNgn: 52_000, name: 'BUSINESS', description: 'For heavy solo builders and growing products.',
-    features: ['chat', 'file-review', 'image-generation', 'code-review', 'agent-access', 'video-generation', 'website-builder', 'web-app-builder', 'saas-builder', 'voice'],
+    features: ['chat', 'file-review', 'image-generation', 'code-review', 'agent-access', 'website-builder', 'web-app-builder', 'saas-builder', 'voice'],
     projectTypes: ['website', 'web_app', 'saas'], limits: { maxProjects: 25, monthlyBuilds: 100, monthlyImageCredits: 500, monthlyMessages: 5_000, dailyMessages: 500, seats: 1 },
   },
   team: {
-    key: 'team', monthlyPriceNgn: 49_000, name: 'TEAM', description: 'Shared team projects for up to five seats, with role-based access.',
-    features: ['chat', 'file-review', 'image-generation', 'code-review', 'agent-access', 'video-generation', 'website-builder', 'web-app-builder', 'saas-builder', 'voice', 'team-projects', 'team-roles'],
-    projectTypes: ['website', 'web_app', 'saas'], limits: { maxProjects: 10, monthlyBuilds: 30, monthlyImageCredits: 100, monthlyMessages: 300, dailyMessages: 50, seats: 5 },
+    key: 'team', monthlyPriceNgn: 55_000, name: 'TEAM', description: 'Shared team projects for up to five seats, with role-based access.',
+    features: ['chat', 'file-review', 'image-generation', 'code-review', 'agent-access', 'website-builder', 'web-app-builder', 'saas-builder', 'voice', 'team-projects', 'team-roles'],
+    projectTypes: ['website', 'web_app', 'saas'], limits: { maxProjects: 10, monthlyBuilds: 50, monthlyImageCredits: 100, monthlyMessages: 300, dailyMessages: 50, seats: 5 },
   },
 };
 
 export const freePlan: PlanDefinition = {
-  key: 'free', name: 'FREE', description: 'One free website project and three successful builds each month.',
+  key: 'free', name: 'FREE', description: 'A free starting point with unlimited Bram AI and room for three projects.',
   features: ['chat', 'image-generation', 'website-builder'], projectTypes: ['website'],
-  limits: { maxProjects: 1, monthlyBuilds: 3, monthlyImageCredits: 1, monthlyMessages: 30, dailyMessages: 5, seats: 1 },
+  limits: { maxProjects: 3, monthlyBuilds: 3, monthlyImageCredits: 1, monthlyMessages: Number.MAX_SAFE_INTEGER, dailyMessages: Number.MAX_SAFE_INTEGER, seats: 1 },
 };
 
 export function getPlan(key: string): PlanDefinition {
