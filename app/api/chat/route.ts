@@ -1152,6 +1152,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         temperature: mode === "deep" ? 0.3 : 0.7,
         maxOutputTokens: buildMode || workspaceWriteRequest || explicitDeploymentIntent ? 16384 : mode === "deep" ? 4096 : 2048,
         maxToolTurns: 8,
+        maxToolCalls: 8,
         persistCheckpoint: async (snapshot: Record<string, unknown>) => {
           if (!ctx || !db || !PROJECT_ID_RE.test(session_id)) return;
           checkpointId = await saveBramExecutionCheckpoint({
