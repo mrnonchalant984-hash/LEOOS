@@ -1,5 +1,9 @@
 const SECRET_PATTERNS: Array<[string, RegExp]> = [
   ['google_api_key', /\bAIza[0-9A-Za-z_-]{30,}\b/],
+  ['openai_api_key', /\bsk-(?:proj-)?[A-Za-z0-9_-]{20,}\b/],
+  ['github_token', /\b(?:ghp_|github_pat_)[A-Za-z0-9_]{20,}\b/],
+  ['aws_access_key', /\bAKIA[0-9A-Z]{16}\b/],
+  ['slack_token', /\bxox[baprs]-[A-Za-z0-9-]{20,}\b/],
   ['paystack_secret', /\bsk_(?:live|test)_[0-9a-zA-Z]{20,}\b/i],
   ['supabase_secret', /\bsb_secret_[A-Za-z0-9_-]{20,}\b|\beyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/],
   ['private_key', /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/],

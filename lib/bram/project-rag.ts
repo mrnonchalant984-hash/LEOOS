@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { adminSupabase } from '@/lib/auth';
 import { bramCacheKey, getBramReadCache, setBramReadCache } from '@/lib/bram/cache';
-import { isSafeRetrievedChunk } from '@/lib/bram/guardrails';
+import { detectSecretExposure, isSafeRetrievedChunk } from '@/lib/bram/guardrails';
 const EMBEDDING_MODEL = 'gemini-embedding-001';
 const DIMENSIONS = 768;
 const MAX_CHUNKS = 240;
@@ -14,7 +14,7 @@ function kind(path:string):Chunk['source_kind'] {
 export function chunkWorkspaceFiles(projectId:string,userId:string,revision:number,files:WorkspaceIndexFile[]) {
   const chunks:Chunk[]=[];
   for(const file of files) {
-    if(!file.path||!file.content||file.content.length>500000||/(?:^|\/)(?:package-lock\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb|min\.js|\.map)$/i.test(file.path)) continue;
+    if(!file.path||!file.content||file.content.length>500000||detectSecretExposure(file.content)||/(?:^|\/)(?:package-lock\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb|min\.js|\.map|\.npmrc|\.netrc|credentials?[^/]*|service[-_]?account[^/]*|secrets?[^/]*)$/i.test(file.path)) continue;
     const lines=file.content.split(/\r?\n/); let start=0; let index=0;
     while(start<lines.length&&chunks.length<MAX_CHUNKS) {
       let end=start; let text='';

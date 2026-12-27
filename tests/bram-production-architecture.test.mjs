@@ -18,6 +18,9 @@ test('project source indexing and revision-aware hybrid retrieval are connected'
 test('input, document, tool and browser guardrails are wired', () => {
  const guard=read('lib/bram/guardrails.ts'),provider=read('lib/ai/provider-registry.ts'),route=read('app/api/chat/route.ts');
  assert.match(guard,/detectSecretExposure/);assert.match(guard,/containsPromptInjection/);assert.match(guard,/validateToolInput/);
+ assert.match(guard,/github_token/);assert.match(guard,/aws_access_key/);
+ assert.match(read('lib/workspace-source.ts'),/service\[-_\]\?account/);
+ assert.match(read('lib/bram/project-rag.ts'),/detectSecretExposure\(file\.content\)/);
  assert.match(provider,/validateToolInput/);assert.match(provider,/validatePublicPreviewUrl/);
  assert.match(route,/document_prompt_injection_blocked/);assert.match(route,/document_secret_detected/);
 });
