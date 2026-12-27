@@ -146,7 +146,7 @@ on conflict do nothing;
 
 -- Aggregate-only founder metrics. SECURITY INVOKER plus explicit EXECUTE grants
 -- means this function runs with the service-role caller's privileges; it does not
--- bypass RLS through a SECURITY DEFINER owner context.
+-- and never executes with an elevated function-owner context.
 create or replace function public.get_founder_metrics()
 returns jsonb
 language sql
