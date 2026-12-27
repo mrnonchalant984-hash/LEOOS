@@ -8,7 +8,9 @@ test('Bram has one chat surface and persistent right-hand preview', () => {
  assert.match(ui,/Chat and live preview/);
  assert.doesNotMatch(ui,/aria-label="Workspace mode"/);
  assert.match(ui,/workspace_context: true/);
- assert.match(ui,/flex flex-1 flex-col border-l/);
+ assert.ok(ui.includes('lg:flex lg:w-1/2 lg:flex-none'));
+ assert.ok(ui.includes('mobileWorkspaceTab === "chat"'));
+ assert.ok(ui.includes('mobileWorkspaceTab === "preview"'));
 });
 test('project source indexing and revision-aware hybrid retrieval are connected', () => {
  const source=read('lib/workspace-source.ts'),rag=read('lib/bram/project-rag.ts');
