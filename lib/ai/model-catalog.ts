@@ -35,6 +35,16 @@ const BRAM_MODEL_PREFERENCES: Record<string, string> = {
   bram_pro: 'google/gemini-4-hydrogen',
 };
 
+const BRAM_MODEL_PREFERENCE_FALLBACKS: Record<string, string> = {
+  bram_lite: 'openai/gpt-oss-20b',
+  bram_fast: 'qwen/qwen3.8-27b',
+  bram_pro: 'openai/gpt-oss-120b',
+};
+
+export function getBramModelPreferenceFallback(value: string): string | null {
+  return BRAM_MODEL_PREFERENCE_FALLBACKS[value.trim().toLowerCase()] || null;
+}
+
 export function resolveBramModelPreference(value: string): string | null {
   const preference = value.trim().toLowerCase();
   if (preference === 'auto' || !preference) return null;

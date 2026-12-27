@@ -5,7 +5,7 @@ import { getLeoSystemPrompt } from '@/lib/leo-system-prompt';
 import { isDesignPresetId } from '@/lib/design-presets';
 import { sanitizeBramLinks } from '@/lib/bram/guardrails';
 import { generateTextStream, getDefaultTextModel, ModelProviderError, type ModelMessage } from '@/lib/ai/provider-registry';
-import { resolveModel } from '@/lib/ai/model-catalog';
+import { getBramModelPreferenceFallback, resolveModel } from '@/lib/ai/model-catalog';
 import { getBramProviderErrorMessage } from '@/lib/bram/context-manager';
 import { generateWithExplicitFallback, getSafeFallbackModels } from '@/lib/ai/provider-fallback';
 import { getProfile, adminSupabase, isPlatformOwner } from '@/lib/auth';
@@ -63,6 +63,7 @@ export async function POST(req: NextRequest) {
 
   let body: { session_id?: unknown; message?: unknown; model?: unknown; local_context?: unknown; design_preset?: unknown; image_asset_ids?: unknown };
   try { body = await req.json(); } catch { return NextResponse.json({ error: 'Invalid request body.' }, { status: 400 }); }
+  const requestedBramPreference = typeof body.model === 'string' ? body.model : 'auto';
   const requestId = req.headers.get('x-request-id') || req.headers.get('idempotency-key') || randomUUID();
   if (!/^[A-Za-z0-9._:-]{1,128}$/.test(requestId)) return NextResponse.json({ error: 'Invalid request ID.' }, { status: 400 });
   const sessionId = typeof body.session_id === 'string' ? body.session_id : '';
@@ -199,7 +200,7 @@ export async function POST(req: NextRequest) {
           responsePersisted = true;
         };
         try {
-          const fallbackModels = getSafeFallbackModels(model, process.env.LEO_FALLBACK_MODEL?.trim());
+          const fallbackModels = getSafeFallbackModels(model, process.env.LEO_FALLBACK_MODEL?.trim(), false, undefined, undefined, getBramModelPreferenceFallback(requestedBramPreference));
           const outcome = await generateWithExplicitFallback(
             model,
             fallbackModels,

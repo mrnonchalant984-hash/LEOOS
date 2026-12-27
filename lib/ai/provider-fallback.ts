@@ -38,6 +38,7 @@ export function getSafeFallbackModels(
   _customAgent = false,
   configured: (provider: ReturnType<typeof resolveModel>['provider']) => boolean = isProviderConfigured,
   requiredCapability?: string,
+  preferredFallbackModel?: string | null,
 ): string[] {
   const primary = resolveModel(primaryModel);
   if (!configured('google') && !configured('groq')) return [];
@@ -45,6 +46,7 @@ export function getSafeFallbackModels(
   const groqFallbacks = ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b'];
   const candidates: string[] = [];
   if (configuredFallback) candidates.push(configuredFallback);
+  if (preferredFallbackModel) candidates.push(preferredFallbackModel);
   // Prefer the configured cross-provider fallback immediately after the Gemini
   // primary fails or reaches quota; the Gemini free-tier model remains primary.
   if (configured('groq')) candidates.push(...groqFallbacks);

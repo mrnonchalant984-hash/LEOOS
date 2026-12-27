@@ -26,7 +26,7 @@ import { enforceUserRateLimit, enforceIpRateLimit, enforceDimensionRateLimit } f
 import { enforceLeoCodeDailyQuota } from '@/lib/leocode-entitlement';
 import { getActiveDeveloperPlan, getUserDeveloperAgent } from '@/lib/developer-agents';
 import { calculateApiCredits, type ApiModel } from '@/lib/api-plan-catalog';
-import { getModelProviderStatus, isProviderConfigured, resolveModel } from '@/lib/ai/model-catalog';
+import { getBramModelPreferenceFallback, getModelProviderStatus, isProviderConfigured, resolveModel } from '@/lib/ai/model-catalog';
 import { requestsImageGeneration } from '@/lib/ai/chat-image-intent';
 import { generateAndPersistImage, generateMultipleAndPersistImages } from '@/lib/generation/images';
 import { inspectImageUpload, MAX_STUDIO_IMAGE_BYTES } from '@/lib/generation/image-input';
@@ -1023,6 +1023,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
     let selectedModel = typeof requestedModel === 'string' && requestedModel.trim()
       ? requestedModel.trim()
       : 'auto';
+    const selectedModelPreference = selectedModel;
     // The client may only choose models advertised by this authenticated
     // deployment. "auto" delegates to the server's Gemini-first policy;
     // arbitrary provider/model IDs are rejected before any provider call.
@@ -1266,7 +1267,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         if (customAgent) customAgentProviderStarted = true;
         const fallbackModels = customAgent && !owner
           ? []
-          : getSafeFallbackModels(selectedModel, process.env.LEO_FALLBACK_MODEL?.trim());
+          : getSafeFallbackModels(selectedModel, process.env.LEO_FALLBACK_MODEL?.trim(), false, undefined, undefined, getBramModelPreferenceFallback(selectedModelPreference));
         let executionPlanReported = false;
         let failedProjectBuildAttempts = 0;
         const countedFailedProjectJobs = new Set<string>();
