@@ -47,7 +47,8 @@ import { recordBramTrace } from '@/lib/bram/telemetry';
 import { containsPromptInjection, detectSecretExposure, redactSensitiveText, sanitizeBramLinks } from '@/lib/bram/guardrails';
 import { formatProjectEvidence, retrieveProjectContext } from '@/lib/bram/project-rag';
 export const runtime = "nodejs";
-export const maxDuration = 110;
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 const PROJECT_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const CHAT_REQUEST_ID_RE = /^[A-Za-z0-9._:-]{1,128}$/;
 
@@ -441,13 +442,22 @@ export async function POST(req: NextRequest) {
     let conversationSummary = '';
     let existingSessionMetadata: Record<string, unknown> = {};
     let activeProjectId: string | null = null;
+    let memories: Array<{ id: string; content: string; memory_type: string; project_id: string | null }> = [];
+    const privilegedModelAccess = Boolean(owner || isOwner || isFounder);
+    const chatPlanPromise = ctx ? getEffectiveUserPlan(ctx.user.id, privilegedModelAccess) : Promise.resolve(null);
     if (ctx && db) {
-      const { data, error } = await db
-        .from("chats_v2")
-        .select("user_id,messages,session_metadata,conversation_summary")
-        .eq("id", session_id)
-        .maybeSingle();
+      const [chatResult, memoryResult] = await Promise.all([
+        db.from("chats_v2")
+          .select("user_id,messages,session_metadata,conversation_summary")
+          .eq("id", session_id)
+          .maybeSingle(),
+        db.from('user_memories').select('id,content,memory_type,project_id')
+          .eq("user_id", ctx.user.id).order('updated_at', { ascending: false }).limit(200),
+      ]);
+      const { data, error } = chatResult;
       if (error) throw error;
+      if (memoryResult.error) return NextResponse.json({ error: 'Saved context is temporarily unavailable.' }, { status: 503 });
+      memories = (memoryResult.data || []) as typeof memories;
       if (data && data.user_id !== ctx.user.id)
         return NextResponse.json({ error: "Chat not found" }, { status: 404 });
       existingChat = Boolean(data);
@@ -723,17 +733,7 @@ export async function POST(req: NextRequest) {
       }
     }
     const attachedImageCards = imageAssetIds.map(id => ({ assetId: id, mimeType: chatImages.find(image => image.assetId === id)?.mimeType || 'image/png', previewUrl: `/api/media/${encodeURIComponent(id)}?view=1` }));
-    let memories: Array<{ id: string; content: string; memory_type: string; project_id: string | null }> = [];
-    if (ctx && db) {
-      let memoryQuery = db.from('user_memories').select('id,content,memory_type,project_id')
-        .eq("user_id", ctx.user.id).order('updated_at', { ascending: false }).limit(200);
-      memoryQuery = activeProjectId
-        ? memoryQuery.or(`project_id.is.null,project_id.eq.${activeProjectId}`)
-        : memoryQuery.is('project_id', null);
-      const { data, error: memoryError } = await memoryQuery;
-      if (memoryError) return NextResponse.json({ error: 'Saved context is temporarily unavailable.' }, { status: 503 });
-      memories = (data || []) as typeof memories;
-    }
+    memories = memories.filter(memory => !memory.project_id || memory.project_id === activeProjectId);
     let memoryCommandReply = '';
     const rememberMatch = /^(?:please\s+)?(?:remember(?:\s+that)?|save this|keep in mind)\s+([\s\S]+)$/i.exec(message.trim());
     const forgetMatch = /^(?:please\s+)?forget\s+([\s\S]+)$/i.exec(message.trim());
@@ -810,8 +810,7 @@ export async function POST(req: NextRequest) {
         else if (resolvedRequested.model === 'gemini-4-hydrogen') requestedBramModelId = 'bram_pro';
       } catch { /* The normal model validation below returns the unsupported-model response. */ }
     }
-    const privilegedModelAccess = Boolean(owner || isOwner || isFounder);
-    const agentPlan = ctx ? await getEffectiveUserPlan(ctx.user.id, privilegedModelAccess) : null;
+    const agentPlan = await chatPlanPromise;
     let fastQuotaExhausted = false;
     let fastQuotaResetsAt: string | null = null;
     if (ctx && agentPlan && !privilegedModelAccess) {
@@ -1339,6 +1338,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
             : request;
           return generateTextWithTools({
           ...providerRequest,
+          signal: AbortSignal.any([req.signal, AbortSignal.timeout(25_000)]),
           executionState: toolExecutionState,
           model,
           tools: selectedTools,
@@ -1777,14 +1777,20 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
           { user_id: ctx.user.id, conversation_id: session_id, project_id: activeProjectId, job_type: 'memory_extraction', source_message_count: messageCount, payload: { user_message: message } },
           ...(messageCount >= 10 && Math.floor(messageCount / 10) > Math.floor(history.length / 10) ? [{ user_id: ctx.user.id, conversation_id: session_id, project_id: activeProjectId, job_type: 'conversation_summary', source_message_count: messageCount, payload: { message_count: messageCount } }] : []),
         ];
-        const { error: queueError } = await db.from('bram_memory_jobs').upsert(queuedJobs, { onConflict: 'conversation_id,job_type,source_message_count', ignoreDuplicates: true });
-        if (queueError) console.warn('Bram background memory tasks could not be queued', { errorType: queueError.code || 'queue_unavailable' });
-        else if (process.env.CRON_SECRET?.trim()) after(async () => {
+        after(async () => {
           try {
+            const { error: queueError } = await db.from('bram_memory_jobs').upsert(queuedJobs, { onConflict: 'conversation_id,job_type,source_message_count', ignoreDuplicates: true });
+            if (queueError) {
+              console.warn('Bram background memory tasks could not be queued', { errorType: queueError.code || 'queue_unavailable' });
+              return;
+            }
+            if (!process.env.CRON_SECRET?.trim()) {
+              console.error('Bram memory worker is not configured: CRON_SECRET is missing.');
+              return;
+            }
             await fetch(new URL('/api/cron/bram-memory', req.url), { method: 'GET', headers: { Authorization: `Bearer ${process.env.CRON_SECRET}` }, cache: 'no-store', signal: AbortSignal.timeout(55_000) });
           } catch { console.warn('Bram memory worker invocation deferred to its scheduled retry.'); }
         });
-        else console.error('Bram memory worker is not configured: CRON_SECRET is missing.');
       }
     }
     if (checkpointId && ctx) await releaseCheckpoint(true);
