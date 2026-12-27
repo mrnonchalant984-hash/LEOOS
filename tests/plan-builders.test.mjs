@@ -9,11 +9,11 @@ test("free and paid plans expose bounded builder and image resources", () => {
   assert.equal(freePlan.limits.maxProjects, 3);
   assert.equal(freePlan.limits.monthlyBuilds, 3);
   assert.equal(freePlan.limits.monthlyImageCredits, 1);
-  assert.equal(freePlan.limits.monthlyMessages, 0);
+  assert.equal(freePlan.limits.monthlyMessages, 100);
   assert.equal(freePlan.limits.dailyMessages, 0);
   assert.equal(freePlan.limits.seats, 1);
   assert.equal(planConfig.team.limits.seats, 5);
-  assert.equal(planConfig.team.limits.monthlyMessages, 300);
+  assert.equal(planConfig.team.limits.monthlyMessages, 3_000);
   assert.equal(planConfig.team.limits.maxProjects, 10);
   assert.equal(planConfig.team.limits.monthlyBuilds, 50);
   assert.equal(planConfig.team.limits.monthlyImageCredits, 100);
@@ -21,11 +21,14 @@ test("free and paid plans expose bounded builder and image resources", () => {
   assert.equal(FREE_HOSTING_TRIAL_DAYS, 90);
   assert.equal(HOSTING_RENEWAL_PRICE_NGN, 5_000);
   assert.equal(getPlan("free").limits.monthlyBuilds, 3);
-  assert.equal(planConfig.standard.limits.maxProjects, 3);
+  assert.equal(planConfig.standard.limits.maxProjects, 5);
+  assert.equal(planConfig.standard.limits.monthlyMessages, 500);
   assert.equal(planConfig.standard.limits.monthlyImageCredits, 30);
   assert.equal(planConfig.pro.limits.maxProjects, 10);
+  assert.equal(planConfig.pro.limits.monthlyMessages, 1_500);
   assert.equal(planConfig.pro.limits.monthlyImageCredits, 100);
   assert.equal(planConfig.unlimited.limits.maxProjects, 25);
+  assert.equal(planConfig.unlimited.limits.monthlyMessages, 5_000);
   assert.equal(planConfig.unlimited.limits.monthlyBuilds, 100);
   assert.equal(planConfig.unlimited.limits.monthlyImageCredits, 500);
   for (const plan of Object.values(planConfig)) {
