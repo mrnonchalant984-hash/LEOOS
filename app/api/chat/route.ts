@@ -247,6 +247,7 @@ export async function POST(req: NextRequest) {
   let traceOutputTokens = 0;
   let traceCacheStatus: 'hit' | 'miss' | 'partial' | 'unknown' = 'unknown';
   const traceToolCalls: string[] = [];
+  const traceToolErrors: string[] = [];
   try {
     const {
       session_id,
@@ -1426,6 +1427,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
                 toolResult = await available.execute(toolName, toolArgs, signal);
               }
             } catch (toolError) {
+              traceToolErrors.push(`${toolName}: ${toolError instanceof Error ? toolError.message : 'Unknown tool execution error'}`);
               if (toolName === 'generate_image' && /not configured|hosted providers are disabled|LEO_IMAGE_PROVIDER must be set/i.test(toolError instanceof Error ? toolError.message : '')) {
                 console.error('Bram image generation is missing required server configuration.', { requestId, errorType: toolError instanceof Error ? toolError.name : 'unknown' });
               }
@@ -1433,7 +1435,10 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
               await recordToolLifecycle('failed', 'failed');
               throw toolError;
             }
-            if (toolResult.isError) failedToolCallAttempts.set(retryKey, (failedToolCallAttempts.get(retryKey) || 0) + 1);
+            if (toolResult.isError) {
+              traceToolErrors.push(`${toolName}: ${toolResult.text}`);
+              failedToolCallAttempts.set(retryKey, (failedToolCallAttempts.get(retryKey) || 0) + 1);
+            }
             else failedToolCallAttempts.delete(retryKey);
             await recordBramToolInvocation({
               executionId,
@@ -1794,7 +1799,7 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
       console.warn(JSON.stringify({ event: 'bram.chat.duplicate_request_blocked', request_id: traceRequestId, execution_id: traceExecutionId }));
       return NextResponse.json({ error: 'This request is already being processed. Wait for the current attempt to finish before retrying.', code: e.code, request_id: traceRequestId, retry_after_seconds: 3 }, { status: e.status, headers: { 'Retry-After': '3', 'Cache-Control': 'no-store' } });
     }
-    if (traceUserId && traceExecutionId) await recordBramTrace({ trace_id: traceExecutionId, user_id: traceUserId, project_id: traceProjectId, specialist_role: traceSpecialistRole, model_used: traceModel, cache_hit_status: traceCacheStatus, input_tokens: traceInputTokens, output_tokens: traceOutputTokens, latency_ms: Date.now() - requestStartedAt, tool_calls_executed: traceToolCalls, error_codes: ['BRAM_REQUEST_FAILED'], error_details: [e instanceof Error ? e.message : 'Unknown Bram request failure'], status: 'failed' }).catch(() => undefined);
+    if (traceUserId && traceExecutionId) await recordBramTrace({ trace_id: traceExecutionId, user_id: traceUserId, project_id: traceProjectId, specialist_role: traceSpecialistRole, model_used: traceModel, cache_hit_status: traceCacheStatus, input_tokens: traceInputTokens, output_tokens: traceOutputTokens, latency_ms: Date.now() - requestStartedAt, tool_calls_executed: traceToolCalls, error_codes: ['BRAM_REQUEST_FAILED'], error_details: [...traceToolErrors, e instanceof Error ? e.message : 'Unknown Bram request failure'], status: 'failed' }).catch(() => undefined);
     reportFailure(e);
     if (e instanceof ModelProviderError) {
       return NextResponse.json({ error: getBramProviderErrorMessage(e.statusCode, e.message) }, { status: e.statusCode });
