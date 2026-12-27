@@ -1480,6 +1480,8 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         });
         const parsedResponse = await readJsonResponse(r, "Bram is taking longer than expected. Please retry in a moment.");
         const d = parsedResponse.data;
+        const effectiveStatus = typeof d?._httpStatus === 'number' ? d._httpStatus : r.status;
+        if (effectiveStatus >= 400 && typeof d?.error === 'string') throw new Error(d.error);
         if (d?.fastQuotaExhausted === true) { setFastQuotaBannerVisible(true); setSelectedModel("bram_lite"); }
         if (d?.code === 'BRAM_REQUEST_ALREADY_COMPLETED' && d?.refresh_conversation === true) {
           try { sessionStorage.removeItem(retryStorageKey); } catch { /* Ignore unavailable session storage. */ }
