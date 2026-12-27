@@ -23,11 +23,12 @@ test('Bram accepts yes only after it explicitly offered production deployment', 
   assert.match(voice, /allowDeployment: asksDeploy \|\| approvedDeploymentFollowUp/);
 });
 
-test('Work-mode preview is hidden until the user explicitly expands it', async () => {
+test('project preview is visible by default beside Bram chat', async () => {
   const widget = await read('components/LEOWidget.tsx');
-  assert.match(widget, /const \[previewCollapsed, setPreviewCollapsed\] = useState\(true\)/);
-  assert.match(widget, /workspaceMode === "work" && !previewCollapsed/);
-  assert.match(widget, /setPreviewCollapsed\(false\)/);
+  assert.match(widget, /Chat and live preview/);
+  assert.match(widget, /const \[previewCollapsed, setPreviewCollapsed\] = useState\(false\)/);
+  assert.doesNotMatch(widget, /Hide preview|Collapse project preview/);
+  assert.match(widget, /min-h-0 min-w-0 flex flex-1 flex-col border-l/);
 });
 
 test('website engineering contract requires automatic persistence and verified Cloudflare preview links', async () => {

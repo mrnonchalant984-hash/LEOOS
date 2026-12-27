@@ -28,13 +28,14 @@ test('Bram mobile chat layout constrains bubbles, feed, header and shortcut stri
   assert.match(widget, /px-4 pt-4 pb-6 md:px-8/);
   assert.match(widget, /<header className="flex min-h-16 items-center justify-between gap-3 border-b/);
   assert.match(widget, /<span>New chat<\/span>/);
-  assert.match(widget, /role="group" aria-label="Workspace mode"/);
+  assert.doesNotMatch(widget, /role="group" aria-label="Workspace mode"/);
+  assert.match(widget, /Chat and live preview/);
   assert.match(widget, /aria-label="Open workspace menu"/);
 });
 
 test('Bram composer uses a stacked expanding textarea with utility and model controls', () => {
   assert.match(widget, /id="bram-message-input"/);
-  assert.match(widget, /<textarea[\s\S]*?placeholder=\{workspaceMode/);
+  assert.match(widget, /<textarea[\s\S]*?placeholder="Message Bram..."/);
   assert.match(widget, /Math\.min\(event\.currentTarget\.scrollHeight, 180\)/);
   assert.match(widget, /aria-label="Open Bram tools"/);
   assert.match(widget, /aria-label="Voice to text"/);
@@ -51,10 +52,10 @@ test('landing page presents shared platform capabilities instead of one-off AI s
   assert.doesNotMatch(avatar, />Zz<\/text>/);
 });
 
-test('Bram preview remains available on desktop while mobile Chat/Work switches one active panel', () => {
+test('Bram preview is permanently visible beside chat on desktop and stacked on mobile', () => {
   assert.match(widget, /flex min-h-0 flex-1 flex-col md:flex-row/);
-  assert.match(widget, /workspaceMode === "work" && !previewCollapsed \? "flex" : "hidden"/);
-  assert.match(widget, /const \[previewCollapsed, setPreviewCollapsed\] = useState\(true\)/);
+  assert.match(widget, /min-h-0 min-w-0 flex flex-1 flex-col border-l/);
+  assert.match(widget, /const \[previewCollapsed, setPreviewCollapsed\] = useState\(false\)/);
   assert.match(widget, /aria-label="Project preview"/);
   assert.match(widget, /Your preview will appear here/);
   assert.match(widget, /bg-\[#0E0E12\]/);
