@@ -30,10 +30,18 @@ export function routeBramRequest(message: string, explicitModel?: string): BramR
     const resolved = resolveModel(explicitModel);
     return { intent, complexity, model: resolved.provider + '/' + resolved.model, specialistRole, reasoningFallback: false, reason: 'User-selected approved model' };
   }
-  const model = getDefaultTextModel(complexity === 'high' ? 'reasoning' : 'chat');
+  const configuredReasoningModel = process.env.BRAM_REASONING_MODEL?.trim() || process.env.LEO_REASONING_MODEL?.trim() || '';
+  let approvedReasoningModel: string | null = null;
+  if (configuredReasoningModel) {
+    try {
+      const candidate = resolveModel(configuredReasoningModel);
+      const candidateStatus = getModelProviderStatus().find(entry => entry.provider === candidate.provider && entry.model === candidate.model);
+      if (candidateStatus?.configured) approvedReasoningModel = candidate.provider + '/' + candidate.model;
+    } catch { /* An unapproved model ID is never selected. */ }
+  }
+  const model = complexity === 'high' && approvedReasoningModel ? approvedReasoningModel : getDefaultTextModel('chat');
   const resolved = resolveModel(model);
-  const status = getModelProviderStatus().find(entry => entry.provider === resolved.provider && entry.model === resolved.model);
-  const reasoningFallback = complexity === 'high' && (!(process.env.BRAM_REASONING_MODEL?.trim() || process.env.LEO_REASONING_MODEL?.trim()) || !status?.configured);
+  const reasoningFallback = complexity === 'high' && !approvedReasoningModel;
   return { intent, complexity, model: resolved.provider + '/' + resolved.model, specialistRole, reasoningFallback,
     reason: reasoningFallback ? 'No separately configured approved reasoning model is available; using the approved default.' :
       complexity === 'low' ? 'Low-complexity request routed to the fast chat model.' : 'Task routed through the configured reasoning policy.' };

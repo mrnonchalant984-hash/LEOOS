@@ -189,7 +189,7 @@ function normalizeSpecialistHandoff(raw: string, specialistRole: string) {
     };
   }) : [];
   const evidence = structured ? (parsed!.evidence as unknown[]).slice(0, 12).map(item =>
-    typeof item === 'string' ? item.slice(0, 500) : JSON.stringify(item).slice(0, 500)
+    typeof item === 'string' ? item.slice(0, 500) : (JSON.stringify(item) || String(item)).slice(0, 500)
   ) : [];
   const summary = structured ? String(parsed!.summary).slice(0, 1200) : cleaned.slice(0, 1200);
   const result = {
