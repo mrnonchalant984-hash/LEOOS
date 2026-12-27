@@ -163,10 +163,11 @@ as $$
       'last_30_days', (select count(*) from public.profiles where created_at >= now() - interval '30 days')
     ),
     'projects', jsonb_build_object(
-      'total', (select count(*) from public.projects)
+      'total', (select count(*) from public.projects) + (select count(*) from public.website_projects where source_project_id is null)
     ),
     'deployments', jsonb_build_object(
-      'triggered', (select count(*) from public.deployment_events)
+      'triggered', (select count(*) from public.deployment_events),
+      'builds_with_deployment_id', (select count(*) from public.project_builds where deployment_id is not null)
     ),
     'subscriptions', jsonb_build_object(
       'Standard', (select count(*) from public.subscriptions where lower(plan) = 'standard' and status = 'active' and (current_period_end is null or current_period_end > now())),
@@ -177,13 +178,13 @@ as $$
     'ai', jsonb_build_object(
       'requests', (select count(*) from public.ai_usage),
       'tokens', (select coalesce(sum(total_tokens), 0) from public.ai_usage),
-      'cache_hit_rate', (
+      'cache_hit_rate', coalesce((
         select round(
           100.0 * count(*) filter (where lower(coalesce(metadata->>'cache_hit_status', '')) = 'hit')
           / nullif(count(*) filter (where lower(coalesce(metadata->>'cache_hit_status', '')) in ('hit', 'miss')), 0),
           2
         ) from public.bram_executions
-      ),
+      ), 0),
       'errors', (select count(*) from public.bram_executions where error_code is not null or lower(status) in ('failed', 'error'))
     )
   );

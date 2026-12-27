@@ -710,7 +710,7 @@ export async function POST(req: NextRequest) {
     let memories: Array<{ id: string; content: string; memory_type: string; project_id: string | null }> = [];
     if (ctx && db) {
       let memoryQuery = db.from('user_memories').select('id,content,memory_type,project_id')
-        .eq('user_id', ctx.user.id).order('updated_at', { ascending: false }).limit(100);
+        .eq('user_id', ctx.user.id).order('updated_at', { ascending: false }).limit(200);
       memoryQuery = activeProjectId
         ? memoryQuery.or(`project_id.is.null,project_id.eq.${activeProjectId}`)
         : memoryQuery.is('project_id', null);
@@ -1705,7 +1705,7 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
         const messageCount = messages.length;
         const queuedJobs = [
           { user_id: ctx.user.id, conversation_id: session_id, project_id: activeProjectId, job_type: 'memory_extraction', source_message_count: messageCount, payload: { user_message: message } },
-          ...(messageCount >= 10 && messageCount % 10 === 0 ? [{ user_id: ctx.user.id, conversation_id: session_id, project_id: activeProjectId, job_type: 'conversation_summary', source_message_count: messageCount, payload: { message_count: messageCount } }] : []),
+          ...(messageCount >= 10 && Math.floor(messageCount / 10) > Math.floor(history.length / 10) ? [{ user_id: ctx.user.id, conversation_id: session_id, project_id: activeProjectId, job_type: 'conversation_summary', source_message_count: messageCount, payload: { message_count: messageCount } }] : []),
         ];
         const { error: queueError } = await db.from('bram_memory_jobs').upsert(queuedJobs, { onConflict: 'conversation_id,job_type,source_message_count', ignoreDuplicates: true });
         if (queueError) console.warn('Bram background memory tasks could not be queued', { errorType: queueError.code || 'queue_unavailable' });

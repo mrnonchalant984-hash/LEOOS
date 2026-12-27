@@ -192,7 +192,7 @@ export async function POST(req: NextRequest) {
             : await db.from('chats_v2').insert({ id: sessionId, user_id: ctx.user.id, title: message.slice(0, 60), messages: updated, updated_at: new Date().toISOString() });
           if (write.error) throw new Error('The response streamed, but chat history could not be saved.');
           const count = updated.length;
-          const jobs = [{ user_id: ctx.user.id, conversation_id: sessionId, job_type: 'memory_extraction', source_message_count: count, payload: { user_message: message } }, ...(count >= 10 && count % 10 === 0 ? [{ user_id: ctx.user.id, conversation_id: sessionId, job_type: 'conversation_summary', source_message_count: count, payload: { message_count: count } }] : [])];
+          const jobs = [{ user_id: ctx.user.id, conversation_id: sessionId, job_type: 'memory_extraction', source_message_count: count, payload: { user_message: message } }, ...(count >= 10 && Math.floor(count / 10) > Math.floor(history.length / 10) ? [{ user_id: ctx.user.id, conversation_id: sessionId, job_type: 'conversation_summary', source_message_count: count, payload: { message_count: count } }] : [])];
           const { error: queueError } = await db.from('bram_memory_jobs').upsert(jobs, { onConflict: 'conversation_id,job_type,source_message_count', ignoreDuplicates: true });
           if (queueError) console.warn('Bram background memory tasks could not be queued', { errorType: queueError.code || 'queue_unavailable' });
           responsePersisted = true;
