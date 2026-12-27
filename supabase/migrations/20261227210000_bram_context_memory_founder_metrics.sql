@@ -71,7 +71,7 @@ using (
     project_id is null
     or exists (
       select 1 from public.projects p
-      where p.id = project_id and p.user_id = (select auth.uid())
+      where p.id = user_memories.project_id and p.user_id = (select auth.uid())
     )
   )
 );
