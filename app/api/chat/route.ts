@@ -41,6 +41,10 @@ import { isExplicitDeploymentRequest, isExplicitWebsiteBuildRequest, isExplicitW
 import { isVerifiedWorkspacePersistence } from '@/lib/agents/workspace-save-verification';
 import { validateBramCompletionClaims } from '@/lib/bram/completion-validation';
 import { recordBramToolInvocation, startBramExecution, transitionBramExecution } from '@/lib/bram/execution-integrity';
+import { routeBramRequest } from '@/lib/bram/routing';
+import { bramCacheKey, getBramToolCache, setBramToolCache } from '@/lib/bram/cache';
+import { recordBramTrace } from '@/lib/bram/telemetry';
+import { containsPromptInjection, detectSecretExposure, redactSensitiveText } from '@/lib/bram/guardrails';
 export const runtime = "nodejs";
 export const maxDuration = 110;
 const PROJECT_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -465,7 +469,7 @@ export async function POST(req: NextRequest) {
           eventType: 'started',
           status: 'running',
           message: 'Bram accepted the authenticated chat request.',
-          metadata: { mode, project_id: typeof project_id === 'string' && PROJECT_ID_RE.test(project_id) ? project_id : null, specialist_role: bramRoute.specialistRole, model_used: selectedModel, cache_hit_status: (usage?.cachedInputTokens || 0) > 0 || projectRagCacheHit || toolResultCacheHits > 0 ? 'hit' : 'miss', input_tokens: usage?.inputTokens || 0, output_tokens: usage?.outputTokens || 0, tool_calls_executed: toolExecutionState.toolResults.map((item: any) => String(item.tool_name || 'unknown')) },
+          metadata: { mode, project_id: typeof project_id === 'string' && PROJECT_ID_RE.test(project_id) ? project_id : null, specialist_role: bramRoute.specialistRole, model_used: selectedModel, cache_hit_status: (usage?.cachedInputTokens || 0) > 0 || projectRagCacheHit || toolResultCacheHits > 0 ? 'hit' : 'miss', input_tokens: usage?.inputTokens || 0, output_tokens: usage?.outputTokens || 0, tool_calls_executed: traceToolCalls },
         }).catch(() => console.warn('Bram execution start event could not be persisted.'));
       }
       history = (data?.messages || []) as Array<{
