@@ -45,7 +45,6 @@ function createReader(overrides = {}) {
     async getCapabilityAlternatives() {
       return { data: { budget: 'free', requirements: [] }, error: null };
     },
-    async getAndroidBuildCapabilities() { return { data: { java: false, gradle: false, androidSdk: false, artifactStorageCredentialsPresent: false, buildable: false }, error: null }; },
     async getCloudBuildLogs(_userId, provider, jobId) { return { data: { provider, job_id: jobId, logs: 'build log' }, error: null }; },
     async leoAiChat(_userId, input) { return { data: { status: 'completed', session_id: input.session_id || 'chat-session', reply: 'Leo reply', provider: 'openai', model: 'gpt-4o-mini' }, error: null }; },
     async leoAiGetExecutionStatus(_userId, requestId) { return { data: { id: requestId, status: 'completed' }, error: null }; },
@@ -58,8 +57,6 @@ function createReader(overrides = {}) {
     async listAgentExecutions() { return { data: [{ id: 'agent-run', status: 'queued' }], error: null }; },
     async cancelAgentExecution(_userId, runId) { return { data: { run_id: runId, status: 'cancelled' }, error: null }; },
     async approveAgentExecution(_userId, approvalId) { return { data: { approval_id: approvalId, status: 'completed' }, error: null }; },
-    async buildAndroidCalculator(_userId, key) { return { data: { job_id: 'android-job', status: 'completed', idempotency_key: key, download_url: 'https://mcp.test/api/builds/android/android-job/artifact' }, error: null }; },
-    async getAndroidBuildStatus(_userId, jobId) { return { data: { id: jobId, status: 'completed' }, error: null }; },
     async planEngineeringWorkflow(_userId, input) {
       return { data: { orderedStages: ['REQUEST_RECEIVED'], projectType: input.projectType }, error: null };
     },
@@ -87,8 +84,6 @@ test('Streamable HTTP MCP server initializes, lists tools, and calls a harmless 
       'get_account_plan',
       'get_agent_details',
       'get_agent_execution_status',
-      'get_android_build_capabilities',
-      'get_android_build_status',
       'get_capability_alternatives',
       'get_cloud_build_logs',
       'get_cloud_build_status',
@@ -107,6 +102,7 @@ test('Streamable HTTP MCP server initializes, lists tools, and calls a harmless 
       'read_project_files',
     ]);
     assert.ok(tools.every(tool => tool.annotations?.readOnlyHint === true));
+    assert.equal(tools.some(tool => ['build_android_calculator', 'get_android_build_capabilities', 'get_android_build_status'].includes(tool.name)), false);
 
     const capabilities = await client.callTool({ name: 'discover_application_capabilities', arguments: {} });
     assert.equal(capabilities.isError, undefined);
@@ -178,6 +174,7 @@ test('MCP write tools require the write scope and explicit confirmation input', 
   try {
     await writeClient.connect(writeTransport);
     const { tools } = await writeClient.listTools();
+    assert.equal(tools.some(tool => ['build_android_calculator', 'get_android_build_capabilities', 'get_android_build_status'].includes(tool.name)), false);
     const create = tools.find(tool => tool.name === 'create_project');
     const deploy = tools.find(tool => tool.name === 'build_and_deploy_project');
     const cloudBuild = tools.find(tool => tool.name === 'start_cloud_build');
@@ -186,7 +183,6 @@ test('MCP write tools require the write scope and explicit confirmation input', 
       'advance_engineering_workflow',
       'approve_agent_execution',
       'build_and_deploy_project',
-      'build_android_calculator',
       'cancel_agent_execution',
       'cancel_engineering_workflow',
       'create_browser_game',
@@ -198,8 +194,6 @@ test('MCP write tools require the write scope and explicit confirmation input', 
       'get_account_plan',
       'get_agent_details',
       'get_agent_execution_status',
-      'get_android_build_capabilities',
-      'get_android_build_status',
       'get_capability_alternatives',
       'get_cloud_build_logs',
       'get_cloud_build_status',
@@ -395,30 +389,6 @@ test('MCP write tools dispatch approved project actions to their account-scoped 
   } finally {
     await client.close();
   }
-});
-
-test('MCP calculator build requires write scope and dispatches idempotently with resumable status', async () => {
-  const calls = [];
-  const reader = createReader({
-    async buildAndroidCalculator(...args) { calls.push(['build', ...args]); return { data: { job_id: 'android-job', status: 'completed', download_url: '/api/builds/android/android-job/artifact' }, error: null }; },
-    async getAndroidBuildStatus(...args) { calls.push(['status', ...args]); return { data: { id: args[1], status: 'completed' }, error: null }; },
-  });
-  const transport = new StreamableHTTPClientTransport(new URL('https://mcp.test/mcp'), {
-    fetch: async (input, init) => handleUserMcpRequest(new Request(input, init), 'authenticated-user', [MCP_READ_SCOPE, MCP_WRITE_SCOPE], reader),
-  });
-  const client = new Client({ name: 'android-mcp-test', version: '1.0.0' }, { capabilities: {} });
-  try {
-    await client.connect(transport);
-    const result = await client.callTool({ name: 'build_android_calculator', arguments: { idempotency_key: '33333333-3333-4333-8333-333333333333', confirm: true } });
-    assert.equal(result.isError, undefined);
-    assert.equal(JSON.parse(result.content[0].text).job_id, 'android-job');
-    const status = await client.callTool({ name: 'get_android_build_status', arguments: { job_id: '44444444-4444-4444-8444-444444444444' } });
-    assert.equal(JSON.parse(status.content[0].text).status, 'completed');
-    assert.deepEqual(calls, [
-      ['build', 'authenticated-user', '33333333-3333-4333-8333-333333333333'],
-      ['status', 'authenticated-user', '44444444-4444-4444-8444-444444444444'],
-    ]);
-  } finally { await client.close(); }
 });
 
 test('OAuth scope parser accepts only read and optional write permissions', () => {

@@ -21,6 +21,7 @@ import type { ProjectType } from "@/lib/pricing";
 import { getBuilderAvailability } from "@/lib/builders/providers";
 import { getAccountBuilderAvailability } from "@/lib/builders/account-availability";
 import { getEffectiveUserPlan, planAllows, planAllowsCloudProject } from "@/lib/plan-access";
+import { getBramModelEntitlement, normalizeBramModelId } from '@/lib/bram/model-entitlements';
 import { withOperationalMonitoring } from '@/lib/monitoring';
 import { enforceUserRateLimit, enforceIpRateLimit, enforceDimensionRateLimit } from '@/lib/rate-limit';
 import { enforceLeoCodeDailyQuota } from '@/lib/leocode-entitlement';
@@ -46,7 +47,8 @@ import { recordBramTrace } from '@/lib/bram/telemetry';
 import { containsPromptInjection, detectSecretExposure, redactSensitiveText, sanitizeBramLinks } from '@/lib/bram/guardrails';
 import { formatProjectEvidence, retrieveProjectContext } from '@/lib/bram/project-rag';
 export const runtime = "nodejs";
-export const maxDuration = 110;
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 const PROJECT_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const CHAT_REQUEST_ID_RE = /^[A-Za-z0-9._:-]{1,128}$/;
 
@@ -202,7 +204,7 @@ export async function GET(req: NextRequest) {
   });
 }
 export async function POST(req: NextRequest) {
-  return withOperationalMonitoring(req, 'leo.ai.request', async ({ reportFailure }) => {
+  const responsePromise = withOperationalMonitoring(req, 'leo.ai.request', async ({ reportFailure }) => {
   let customAgentUsageId: string | null = null;
   let customAgentReservedCredits: number | null = null;
   let customAgentBillingModel: ApiModel | null = null;
@@ -440,13 +442,24 @@ export async function POST(req: NextRequest) {
     let conversationSummary = '';
     let existingSessionMetadata: Record<string, unknown> = {};
     let activeProjectId: string | null = null;
+    let memories: Array<{ id: string; content: string; memory_type: string; project_id: string | null }> = [];
+    const privilegedModelAccess = Boolean(owner || isOwner || isFounder);
+    let agentPlan: Awaited<ReturnType<typeof getEffectiveUserPlan>> | null = null;
     if (ctx && db) {
-      const { data, error } = await db
-        .from("chats_v2")
-        .select("user_id,messages,session_metadata,conversation_summary")
-        .eq("id", session_id)
-        .maybeSingle();
+      const [chatResult, memoryResult, resolvedPlan] = await Promise.all([
+        db.from("chats_v2")
+          .select("user_id,messages,session_metadata,conversation_summary")
+          .eq("id", session_id)
+          .maybeSingle(),
+        db.from('user_memories').select('id,content,memory_type,project_id')
+          .eq("user_id", ctx.user.id).order('updated_at', { ascending: false }).limit(200),
+        getEffectiveUserPlan(ctx.user.id, privilegedModelAccess),
+      ]);
+      agentPlan = resolvedPlan;
+      const { data, error } = chatResult;
       if (error) throw error;
+      if (memoryResult.error) return NextResponse.json({ error: 'Saved context is temporarily unavailable.' }, { status: 503 });
+      memories = (memoryResult.data || []) as typeof memories;
       if (data && data.user_id !== ctx.user.id)
         return NextResponse.json({ error: "Chat not found" }, { status: 404 });
       existingChat = Boolean(data);
@@ -722,17 +735,7 @@ export async function POST(req: NextRequest) {
       }
     }
     const attachedImageCards = imageAssetIds.map(id => ({ assetId: id, mimeType: chatImages.find(image => image.assetId === id)?.mimeType || 'image/png', previewUrl: `/api/media/${encodeURIComponent(id)}?view=1` }));
-    let memories: Array<{ id: string; content: string; memory_type: string; project_id: string | null }> = [];
-    if (ctx && db) {
-      let memoryQuery = db.from('user_memories').select('id,content,memory_type,project_id')
-        .eq("user_id", ctx.user.id).order('updated_at', { ascending: false }).limit(200);
-      memoryQuery = activeProjectId
-        ? memoryQuery.or(`project_id.is.null,project_id.eq.${activeProjectId}`)
-        : memoryQuery.is('project_id', null);
-      const { data, error: memoryError } = await memoryQuery;
-      if (memoryError) return NextResponse.json({ error: 'Saved context is temporarily unavailable.' }, { status: 503 });
-      memories = (data || []) as typeof memories;
-    }
+    memories = memories.filter(memory => !memory.project_id || memory.project_id === activeProjectId);
     let memoryCommandReply = '';
     const rememberMatch = /^(?:please\s+)?(?:remember(?:\s+that)?|save this|keep in mind)\s+([\s\S]+)$/i.exec(message.trim());
     const forgetMatch = /^(?:please\s+)?forget\s+([\s\S]+)$/i.exec(message.trim());
@@ -800,8 +803,19 @@ export async function POST(req: NextRequest) {
       }
       builderContext = `\nRequested project type: ${requestedProjectType}. Current builder state: ${projectBuilder.message} Never claim a project has been created, built, tested, or deployed until the corresponding operation confirms it.`;
     }
-    const agentPlan = ctx ? await getEffectiveUserPlan(ctx.user.id, owner) : null;
-    if (ctx && agentPlan && !owner) {
+    let requestedBramModelId = normalizeBramModelId(requestedModel);
+    if (!requestedBramModelId && typeof requestedModel === 'string' && requestedModel.trim() && requestedModel.trim().toLowerCase() !== 'auto') {
+      try {
+        const resolvedRequested = resolveModel(requestedModel.trim());
+        if (resolvedRequested.model === 'gemini-3.5-flash-lite') requestedBramModelId = 'bram_lite';
+        else if (resolvedRequested.model === 'gemini-3.8-flash') requestedBramModelId = 'bram_fast';
+        else if (resolvedRequested.model === 'gemini-4-hydrogen') requestedBramModelId = 'bram_pro';
+      } catch { /* The normal model validation below returns the unsupported-model response. */ }
+    }
+
+    let fastQuotaExhausted = false;
+    let fastQuotaResetsAt: string | null = null;
+    if (ctx && agentPlan && !privilegedModelAccess) {
       if (agentPlan.key === 'free' && !ctx.user.email_confirmed_at) {
         return NextResponse.json({ error: 'Verify your email address before using the Free plan.' }, { status: 403 });
       }
@@ -814,11 +828,29 @@ export async function POST(req: NextRequest) {
         if (dailyLimit) return dailyLimit;
       }
     }
+    if (ctx && agentPlan && !privilegedModelAccess && agentPlan && getBramModelEntitlement(agentPlan.key, 'bram_fast', privilegedModelAccess).access === 'daily-preview' && (requestedBramModelId === 'bram_fast' || !requestedModel || requestedModel.trim().toLowerCase() === 'auto')) {
+      const now = new Date();
+      const reset = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
+      const dayKey = now.toISOString().slice(0, 10);
+      const fastLimit = await enforceUserRateLimit(ctx.user.id, `braverton-bram-fast-${dayKey}`, 10, 24 * 60 * 60);
+      if (fastLimit) {
+        if (fastLimit.status !== 429) return fastLimit;
+        fastQuotaExhausted = true;
+        fastQuotaResetsAt = reset.toISOString();
+      }
+    }
+    if (ctx && agentPlan && !privilegedModelAccess && getBramModelEntitlement(agentPlan.key, 'bram_pro', privilegedModelAccess).access === 'monthly-preview' && requestedBramModelId === 'bram_pro') {
+      const proPreviewLimit = await enforceUserRateLimit(ctx.user.id, 'braverton-standard-bram-pro-preview-monthly', 15, 30 * 24 * 60 * 60);
+      if (proPreviewLimit) return NextResponse.json({ error: 'Your 15 Bram Pro preview messages for this month have been used. Upgrade to Pro to continue using Bram Pro.', code: 'MODEL_UPGRADE_REQUIRED', requiredPlan: 'pro' }, { status: 403 });
+    }
     if (ctx && agentPlan && !owner && /\bdesign system\b/i.test(message) && !['business', 'unlimited'].includes(agentPlan.key)) {
       return NextResponse.json({ error: "Design system workflows are available on the Business plan." }, { status: 403 });
     }
-    if (ctx && agentPlan && !owner && typeof requestedModel === 'string' && requestedModel.trim() && requestedModel.toLowerCase() !== 'auto') {
-      const selected = resolveModel(requestedModel.trim());
+    if (ctx && agentPlan && !privilegedModelAccess && normalizeBramModelId(requestedModel) === 'bram_pro' && getBramModelEntitlement(agentPlan.key, 'bram_pro', privilegedModelAccess).access === 'locked') {
+      return NextResponse.json({ error: 'Unlock Bram Pro with Standard preview or a Pro, Business, or Team plan.', code: 'MODEL_UPGRADE_REQUIRED', requiredPlan: 'pro' }, { status: 403 });
+    }
+    if (ctx && agentPlan && !privilegedModelAccess && typeof requestedModel === 'string' && requestedModel.trim() && requestedModel.toLowerCase() !== 'auto') {
+      const selected = resolveModel((requestedBramModelId || requestedModel.trim()));
       if (selected.provider !== 'google' && agentPlan.key === 'free') {
         return NextResponse.json({ error: "That model choice is not available for this account. Choose one of the Bram options." }, { status: 403 });
       }
@@ -1036,8 +1068,9 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
     const directImageRequest = explicitImageIntent && !buildMode;
     const requestedImageCountMatch = message.match(/\b([2-9]|1[0-9])\s+(?:images?|pictures?|variations?)\b/i);
     const requestedImageCount = requestedImageCountMatch ? Math.min(4, Number(requestedImageCountMatch[1])) : 1;
-    let selectedModel = typeof requestedModel === 'string' && requestedModel.trim()
-      ? requestedModel.trim()
+    const freeAutoRequest = Boolean(ctx && agentPlan?.key === 'free' && !privilegedModelAccess && (!requestedModel || requestedModel.trim().toLowerCase() === 'auto'));
+    let selectedModel = fastQuotaExhausted ? 'bram_lite' : freeAutoRequest ? 'bram_fast' : typeof requestedModel === 'string' && requestedModel.trim()
+      ? (requestedBramModelId || requestedModel.trim())
       : 'auto';
     const selectedModelPreference = selectedModel;
     // The client may only choose models advertised by this authenticated
@@ -1307,6 +1340,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
             : request;
           return generateTextWithTools({
           ...providerRequest,
+          signal: AbortSignal.any([req.signal, AbortSignal.timeout(25_000)]),
           executionState: toolExecutionState,
           model,
           tools: selectedTools,
@@ -1698,6 +1732,17 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
         const [provider, ...modelParts] = selectedModel.split('/');
         await recordAiUsageFinancials({ aiUsageId: usageRow.id, provider: provider || 'unknown', model: modelParts.join('/') || selectedModel, inputTokens: usage.inputTokens, outputTokens: usage.outputTokens });
       }
+      if (agentPlan?.key === 'free' && !privilegedModelAccess && selectedModel === 'google/gemini-3.8-flash') {
+        const now = new Date();
+        const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+        const reset = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
+        const { count, error } = await db.from('ai_usage').select('id', { count: 'exact', head: true })
+          .eq('user_id', ctx.user.id).eq('model', selectedModel).gte('created_at', dayStart.toISOString());
+        if (!error && (count || 0) >= 10) {
+          fastQuotaExhausted = true;
+          fastQuotaResetsAt = reset.toISOString();
+        }
+      }
     }
     if (ctx && db) {
       const persistedHistory = integrationCard && hasPriorIntegrationCard
@@ -1734,14 +1779,20 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
           { user_id: ctx.user.id, conversation_id: session_id, project_id: activeProjectId, job_type: 'memory_extraction', source_message_count: messageCount, payload: { user_message: message } },
           ...(messageCount >= 10 && Math.floor(messageCount / 10) > Math.floor(history.length / 10) ? [{ user_id: ctx.user.id, conversation_id: session_id, project_id: activeProjectId, job_type: 'conversation_summary', source_message_count: messageCount, payload: { message_count: messageCount } }] : []),
         ];
-        const { error: queueError } = await db.from('bram_memory_jobs').upsert(queuedJobs, { onConflict: 'conversation_id,job_type,source_message_count', ignoreDuplicates: true });
-        if (queueError) console.warn('Bram background memory tasks could not be queued', { errorType: queueError.code || 'queue_unavailable' });
-        else if (process.env.CRON_SECRET?.trim()) after(async () => {
+        after(async () => {
           try {
+            const { error: queueError } = await db.from('bram_memory_jobs').upsert(queuedJobs, { onConflict: 'conversation_id,job_type,source_message_count', ignoreDuplicates: true });
+            if (queueError) {
+              console.warn('Bram background memory tasks could not be queued', { errorType: queueError.code || 'queue_unavailable' });
+              return;
+            }
+            if (!process.env.CRON_SECRET?.trim()) {
+              console.error('Bram memory worker is not configured: CRON_SECRET is missing.');
+              return;
+            }
             await fetch(new URL('/api/cron/bram-memory', req.url), { method: 'GET', headers: { Authorization: `Bearer ${process.env.CRON_SECRET}` }, cache: 'no-store', signal: AbortSignal.timeout(55_000) });
           } catch { console.warn('Bram memory worker invocation deferred to its scheduled retry.'); }
         });
-        else console.error('Bram memory worker is not configured: CRON_SECRET is missing.');
       }
     }
     if (checkpointId && ctx) await releaseCheckpoint(true);
@@ -1793,6 +1844,7 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
       ...(deploymentResult ? { deploymentResult } : {}),
       ...(citations.length ? { citations } : {}),
       mode,
+      ...(fastQuotaExhausted ? { fastQuotaExhausted: true, resetsAt: fastQuotaResetsAt, activeModel: 'bram_lite' } : {}),
       agentSuggestions,
       projectBuilder,
       ...(generatedImage ? {
@@ -1823,5 +1875,47 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
       { status: 500 },
     );
   }
+  });
+  if (req.headers.get('x-braverton-stream') !== '1') return responsePromise;
+  const earlyResponse = await Promise.race([
+    responsePromise,
+    new Promise<null>(resolve => setTimeout(() => resolve(null), 750)),
+  ]);
+  if (earlyResponse) return earlyResponse;
+
+  // Commit JSON response headers and a valid JSON whitespace prefix promptly.
+  // The final JSON payload is appended once model/tool execution completes.
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(encoder.encode(' '));
+      void responsePromise.then(async response => {
+        try {
+          const rawBody = await response.text();
+          let payload: unknown;
+          try { payload = JSON.parse(rawBody); }
+          catch { payload = { error: 'Bram returned an unexpected response. Please retry.' }; }
+          if (payload && typeof payload === 'object' && !Array.isArray(payload)) {
+            payload = { ...(payload as Record<string, unknown>), _httpStatus: response.status };
+          }
+          controller.enqueue(encoder.encode(JSON.stringify(payload)));
+        } catch {
+          controller.enqueue(encoder.encode(JSON.stringify({ error: 'Bram is temporarily unavailable. Please retry in a moment.', _httpStatus: 503 })));
+        } finally {
+          controller.close();
+        }
+      }).catch(() => {
+        controller.enqueue(encoder.encode(JSON.stringify({ error: 'Bram is temporarily unavailable. Please retry in a moment.', _httpStatus: 503 })));
+        controller.close();
+      });
+    },
+  });
+  return new Response(stream, {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store, no-transform',
+      'X-Accel-Buffering': 'no',
+    },
   });
 }

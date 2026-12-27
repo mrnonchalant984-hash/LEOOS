@@ -32,9 +32,9 @@ const packageJson = JSON.parse(readFileSync('package.json', 'utf8'));
 const lockExists = existsSync('package-lock.json');
 const issues = [];
 if (missing.length) issues.push(`Missing or unsafe deployment settings: ${missing.join(', ')}`);
-const mcpPublicUrl = process.env.MCP_PUBLIC_URL?.trim() || process.env.NEXT_PUBLIC_SITE_URL?.trim();
+const mcpPublicUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim() || process.env.MCP_PUBLIC_URL?.trim();
 if (!mcpPublicUrl) {
-  issues.push('Set MCP_PUBLIC_URL to the deployed HTTPS origin.');
+  issues.push('Set NEXT_PUBLIC_SITE_URL to the deployed HTTPS origin (MCP_PUBLIC_URL is an optional fallback).');
 } else {
   try {
     const parsed = new URL(mcpPublicUrl);

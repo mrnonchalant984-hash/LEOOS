@@ -4,7 +4,7 @@ import { ArrowUpRight, BrainCircuit, Code2, GraduationCap } from 'lucide-react';
 const divisions = [
   { name: 'Braverton AI', eyebrow: 'Intelligent products', description: 'Build, plan and improve digital products with Bram and the Braverton software workspace.', href: '/app', action: 'Explore Braverton AI', icon: BrainCircuit },
   { name: 'Braverton Academy', eyebrow: 'Education and learning', description: 'Develop practical skills in artificial intelligence, software engineering and modern product development.', href: '/academy', action: 'Explore learning paths', icon: GraduationCap },
-  { name: 'Braverton Developers', eyebrow: 'Developer infrastructure', description: 'Integrate with Braverton through scoped APIs, webhooks, SDKs and developer resources.', href: '/developers', action: 'Explore developer tools', icon: Code2 },
+  { name: 'Braverton Developers', eyebrow: 'Developer infrastructure', description: 'Connect Braverton as a remote MCP Server from Claude, Cursor or VS Code. Use Streamable HTTP and OAuth to trigger supported builds, inspect project validation results and manage projects, alongside scoped APIs and SDKs.', href: '/developers', action: 'Explore developer tools', icon: Code2 },
   /* Re-enable when the divisions launch:
   { name: 'Braverton Research', eyebrow: 'Technology research', description: 'Explore applied AI, software systems, reproducible methods and research collaborations.', href: '/research', action: 'Explore research', icon: FlaskConical },
   { name: 'Braverton Community', eyebrow: 'Builders and contributors', description: 'Share projects, contribute practical work and collaborate with developers and learners.', href: '/community', action: 'Join the community', icon: Users },

@@ -7,9 +7,9 @@ export default async function IntegrationsPage() {
   const access = await getUserAccess();
   const showTechnicalDetails = Boolean(access && (isPlatformOwner(access.profile) || access.profile?.role === 'support_admin'));
   const origin = (process.env.NEXT_PUBLIC_SITE_URL || 'https://leoos-omega.vercel.app').replace(/\/+$/, '');
-  // MCP_PUBLIC_URL is configured as an origin, not a path. The Streamable HTTP
-  // handler is mounted at /mcp, so always expose the complete endpoint URL.
-  const mcpOrigin = (process.env.MCP_PUBLIC_URL || origin).replace(/\/+$/, '');
+  // NEXT_PUBLIC_SITE_URL is canonical so the endpoint follows the custom domain.
+  // MCP_PUBLIC_URL remains an optional fallback for dedicated MCP origins.
+  const mcpOrigin = (process.env.NEXT_PUBLIC_SITE_URL || process.env.MCP_PUBLIC_URL || origin).replace(/\/+$/, '');
   const mcpUrl = `${mcpOrigin}/mcp`;
   return <LEOAppShell title="Integrations" subtitle="Connect the services your projects need.">
     <div className="page-hero">

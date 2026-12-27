@@ -3,12 +3,12 @@ import Link from 'next/link';
 
 export const metadata = createPublicMetadata({
   title: "Developer Documentation",
-  description: "Explore Braverton API endpoints, authentication scopes, request identifiers, SDK usage, webhook events and agent boundaries.",
+  description: "Explore Braverton APIs, SDKs, webhooks and the remote MCP server for Claude, Cursor and VS Code.",
   path: "/developers/docs",
   type: "website",
 });
 
-const BASE = 'https://leoos-omega.vercel.app';
+const BASE = (process.env.NEXT_PUBLIC_SITE_URL || 'https://leoos-omega.vercel.app').replace(/\/+$/, '');
 
 function Code({ children }: { children: string }) {
   return <pre className="mt-3 overflow-x-auto rounded-xl bg-black p-4 text-xs leading-6 text-zinc-300"><code>{children}</code></pre>;
@@ -97,6 +97,30 @@ export default function DeveloperDocsPage() {
 
     <Section id="developer-workspaces" title="Workspace and extension guides">
       <p><Link href="/developers/agents" className="text-yellow-300">Agent &amp; Tool Studio</Link> is available to paid Developer API plans and the platform owner. It stores private agent instructions and permits only existing account-approved read-only MCP tools. <Link href="/ide" className="text-yellow-300">Web IDE guide</Link> describes the separate authenticated editor and non-executing console. <Link href="/plugins" className="text-yellow-300">Plugin registry guide</Link> documents the metadata-only manifest model and its current persistence/runtime limits.</p>
+    </Section>
+
+
+    <Section id="mcp" title="Remote MCP server">
+      <p>Connect Braverton as a remote MCP Server from Claude, Cursor or VS Code. The server uses <strong>Streamable HTTP</strong> for transport and <strong>OAuth 2.0</strong> for authorization. Once connected, your client can discover the tools available to your account and use them to trigger supported builds, inspect build and project validation results and manage your Braverton projects.</p>
+      <p><strong>Server endpoint:</strong> <code>{BASE}/mcp</code></p>
+      <p><strong>OAuth resource metadata:</strong> <code>{BASE}/.well-known/oauth-protected-resource</code>. Compatible clients can use this metadata to discover the protected resource and authorization server.</p>
+      <p>Request only the access you need. The supported scopes are <code>mcp:read</code> for reading project information and <code>mcp:write</code> for approved project changes and build actions. Your Braverton account permissions still apply.</p>
+      <h3 className="pt-3 text-lg font-bold">Claude</h3>
+      <ol className="list-decimal space-y-2 pl-5">
+        <li>Open Claude settings and go to Connectors.</li>
+        <li>Add a custom remote connector named <strong>Braverton</strong>.</li>
+        <li>Set its server URL to <code>{BASE}/mcp</code>, continue to OAuth sign-in and review the requested permissions.</li>
+        <li>Enable Braverton for the conversation and try a read-only project action first.</li>
+      </ol>
+      <h3 className="pt-3 text-lg font-bold">Cursor</h3>
+      <p>Add Braverton to your project or user MCP configuration. The endpoint is generated from <code>NEXT_PUBLIC_SITE_URL</code> at runtime/build time:</p>
+      <Code>{JSON.stringify({ mcpServers: { braverton: { url: BASE + '/mcp' } } }, null, 2)}</Code>
+      <p>Restart or reload Cursor, connect to Braverton and complete the OAuth flow when prompted.</p>
+      <h3 className="pt-3 text-lg font-bold">VS Code</h3>
+      <p>Add this server entry to <code>.vscode/mcp.json</code>:</p>
+      <Code>{JSON.stringify({ servers: { braverton: { type: 'http', url: BASE + '/mcp' } } }, null, 2)}</Code>
+      <p>Start the MCP server from the VS Code MCP view and complete OAuth authorization in your browser.</p>
+      <p>Use the same endpoint in each client. Because it is derived from <code>NEXT_PUBLIC_SITE_URL</code>, changing that environment variable to the verified Braverton custom-domain origin updates the documented endpoint without editing these instructions.</p>
     </Section>
 
     <Section id="versions" title="Versions">
