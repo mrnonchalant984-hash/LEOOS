@@ -68,30 +68,6 @@ async function invokeCloudBuildRoute(
     : { data: null, error: typeof data?.error === 'string' ? data.error : `Cloud build request failed (${response.status}).` };
 }
 
-async function invokeAndroidBuildRoute(request: NextRequest, method: 'GET' | 'POST', jobId?: string, idempotencyKey?: string) {
-  const authorization = request.headers.get('authorization');
-  if (!authorization) return { data: null, error: 'MCP authorization is missing.' };
-  const target = new URL(`/api/builds/android${jobId ? `/${encodeURIComponent(jobId)}` : ''}`, request.url);
-  const apiRequest = new NextRequest(target, {
-    method,
-    headers: { Authorization: authorization, ...(method === 'POST' ? { 'Content-Type': 'application/json' } : {}) },
-    ...(method === 'POST' ? { body: JSON.stringify({ idempotency_key: idempotencyKey }) } : {}),
-  });
-  const response = method === 'POST'
-    ? await (await import('@/app/api/builds/android/route')).POST(apiRequest)
-    : await (await import('@/app/api/builds/android/[id]/route')).GET(apiRequest, { params: Promise.resolve({ id: jobId || '' }) });
-  const data = await response.json().catch(() => null);
-  if (data && typeof data === 'object') {
-    const payload = data as Record<string, unknown>;
-    for (const key of ['download_url', 'status_url', 'artifact_url']) {
-      if (typeof payload[key] === 'string' && payload[key].startsWith('/')) payload[key] = new URL(payload[key], request.url).toString();
-    }
-  }
-  return response.ok || response.status === 202
-    ? { data, error: null }
-    : { data: null, error: typeof data?.error === 'string' ? data.error : `Android build request failed (${response.status}).` };
-}
-
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
@@ -1279,16 +1255,6 @@ export async function POST(request: NextRequest) {
           },
           error: null,
         };
-      },
-      async getAndroidBuildCapabilities() {
-        const { getAndroidBuildCapabilities } = await import('@/lib/android-build');
-        return { data: getAndroidBuildCapabilities(), error: null };
-      },
-      async buildAndroidCalculator(_userId: string, idempotencyKey: string) {
-        return invokeAndroidBuildRoute(request, 'POST', undefined, idempotencyKey);
-      },
-      async getAndroidBuildStatus(_userId: string, jobId: string) {
-        return invokeAndroidBuildRoute(request, 'GET', jobId);
       },
       async getEngineeringWorkflowStatus(userId: string, workflowId?: string) {
         const { listEngineeringWorkflows, getEngineeringWorkflow, serializeWorkflow, listWorkflowEvents } = await import('@/lib/engineering-workflow-store');
