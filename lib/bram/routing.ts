@@ -43,6 +43,6 @@ export function routeBramRequest(message: string, explicitModel?: string): BramR
   const resolved = resolveModel(model);
   const reasoningFallback = complexity === 'high' && !approvedReasoningModel;
   return { intent, complexity, model: resolved.provider + '/' + resolved.model, specialistRole, reasoningFallback,
-    reason: reasoningFallback ? 'No separately configured approved reasoning model is available; using the approved default.' :
+    reason: reasoningFallback ? 'No separately configured approved reasoning model is available; using the approved free-tier chat model.' :
       complexity === 'low' ? 'Low-complexity request routed to the fast chat model.' : 'Task routed through the configured reasoning policy.' };
 }
