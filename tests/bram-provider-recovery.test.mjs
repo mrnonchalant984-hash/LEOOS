@@ -9,7 +9,8 @@ const fallback = await readFile(new URL('../lib/ai/provider-fallback.ts', import
 test('research retries transient Gemini failures through the approved Gemini-first fallback chain', () => {
   assert.match(researchRoute, /generateWithExplicitFallback/);
   assert.match(researchRoute, /getSafeFallbackModel/);
-  assert.match(researchRoute, /const result = outcome\.result/);
+  assert.match(researchRoute, /result = outcome\.result/);
+  assert.match(researchRoute, /googleGroundedReport = await generateText|groundedOutcome\.result/);
   assert.match(fallback, /\['google', 'groq'\]\.includes\(fallback\.provider\)/);
   assert.match(fallback, /isRetryableProviderFailure/);
 });
