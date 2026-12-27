@@ -92,7 +92,7 @@ export async function POST(req: NextRequest) {
     const monthlyLimit = await enforceUserRateLimit(quotaUserId, `${bucketPrefix}-monthly`, plan.limits.monthlyMessages, 30 * 24 * 60 * 60);
     if (monthlyLimit) return monthlyLimit;
     if (plan.limits.dailyMessages > 0) {
-      const dailyLimit = await enforceUserRateLimit(quotaUserId, `${bucketPrefix}-daily`, plan.limits.dailyMessages, 24 * 60 * 60);
+      const dailyLimit = await enforceUserRateLimit(ctx.user.id, `${bucketPrefix}-daily`, plan.limits.dailyMessages, 24 * 60 * 60);
       if (dailyLimit) return dailyLimit;
     }
   }
