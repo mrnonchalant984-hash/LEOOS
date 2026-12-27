@@ -121,7 +121,7 @@ type VoiceStatus =
   | "Bram Voice ready · speak naturally";
 type ToolOption = { name: string; description: string };
 type CustomAgentOption = { id: string; name: string; description: string; allowed_tools: string[] };
-type ModelOption = { id: string; name: string; description: string; recommended?: boolean };
+type ModelOption = { id: string; name: string; description: string; recommended?: boolean; locked?: boolean; badge?: string; requiredPlan?: string; previewLimit?: number };
 type OfflineDraft = { text: string; mode: "normal" | "deep" | "tools"; selectedToolName?: string; selectedAgentId?: string; savedAt: string };
 type GeminiLiveSession = Awaited<ReturnType<GoogleGenAI["live"]["connect"]>>;
 const OFFLINE_DRAFT_KEY = "leo_offline_chat_draft_v1";
@@ -409,6 +409,8 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
   const [selectedModel, setSelectedModel] = useState("auto");
   const [modelLoadError, setModelLoadError] = useState("");
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
+  const [modelUpgradeOpen, setModelUpgradeOpen] = useState(false);
+  const [fastQuotaBannerVisible, setFastQuotaBannerVisible] = useState(false);
   const [effort, setEffort] = useState<"standard" | "deep">("standard");
   const [chatSearch, setChatSearch] = useState("");
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
@@ -1478,6 +1480,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         });
         const parsedResponse = await readJsonResponse(r, "Check the Braverton deployment and API logs, then retry.");
         const d = parsedResponse.data;
+        if (d?.fastQuotaExhausted === true) { setFastQuotaBannerVisible(true); setSelectedModel("bram_lite"); }
         if (d?.code === 'BRAM_REQUEST_ALREADY_COMPLETED' && d?.refresh_conversation === true) {
           try { sessionStorage.removeItem(retryStorageKey); } catch { /* Ignore unavailable session storage. */ }
           const refreshed = await fetch(`/api/chat?session_id=${encodeURIComponent(sidRef.current)}`, { headers: t ? { Authorization: `Bearer ${t}` } : {}, cache: 'no-store' });
@@ -2628,6 +2631,12 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       }} />}
 
       <div className="flex flex-col gap-2 rounded-2xl border border-white/[.13] bg-[#151515] p-2 sm:p-3 shadow-[0_12px_35px_rgba(0,0,0,.22)]">
+        {fastQuotaBannerVisible && <div className="flex items-start gap-3 rounded-xl border border-amber-300/20 bg-[#201b24]/90 px-3 py-2.5 shadow-sm backdrop-blur-xl">
+          <div className="min-w-0 flex-1 text-[11px] leading-5 text-zinc-300">You've used your 10 free Bram Fast messages today. Responses now use Bram Lite until tomorrow.
+            <div className="mt-1"><Link href="/pricing" className="font-semibold text-amber-200 hover:text-amber-100">Upgrade to Standard or Pro <span aria-hidden="true">→</span></Link></div>
+          </div>
+          <button type="button" aria-label="Dismiss Bram Fast limit notice" onClick={() => setFastQuotaBannerVisible(false)} className="shrink-0 rounded-md px-1 text-base leading-5 text-zinc-500 hover:text-zinc-200">×</button>
+        </div>}
         <label className="sr-only" htmlFor="bram-message-input">Message Bram</label>
         {skillSlashOpen && <SkillSlashPicker query={skillSlashQuery} onSelect={(skill) => {
           const nextValue = input.replace(/(?:^|\s)\/[a-z0-9-]*$/i, (match) => (match.startsWith(" ") ? " " : "") + "/" + skill.name + " ");
@@ -2680,9 +2689,19 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
               <button type="button" onClick={() => setModelMenuOpen(value => !value)} aria-expanded={modelMenuOpen} className="inline-flex min-h-11 items-center justify-center rounded-full border border-[#333333] bg-[#1E1E1E] px-3 text-xs font-semibold text-[#F2F2F0]">{modelOptions.find(item => item.id === selectedModel)?.name || 'Auto'} · {effort === "standard" ? "Fast" : "Deep"}</button>
               {modelMenuOpen && <div className="absolute bottom-[calc(100%+8px)] right-0 z-50 w-64 rounded-2xl border border-[#333333] bg-[#1E1E1E] p-3 shadow-2xl">
                 <label htmlFor="leo-model-select" className="mb-2 block text-xs font-semibold text-[#A8A8A8]">Model</label>
-                <select id="leo-model-select" value={selectedModel} onChange={(event) => setSelectedModel(event.target.value)} className="min-h-11 w-full rounded-xl border border-[#333333] bg-[#121212] px-3 text-sm text-[#F2F2F0]">
-                  {modelOptions.map((item) => <option key={item.id} value={item.id}>{item.name}{item.recommended ? ' — Recommended' : ''}</option>)}
+                <select id="leo-model-select" value={selectedModel} onChange={(event) => {
+                  const next = modelOptions.find(item => item.id === event.target.value);
+                  if (next?.locked) { setModelUpgradeOpen(true); return; }
+                  setSelectedModel(event.target.value);
+                  setModelUpgradeOpen(false);
+                }} className="min-h-11 w-full rounded-xl border border-[#333333] bg-[#121212] px-3 text-sm text-[#F2F2F0]">
+                  {modelOptions.map((item) => <option key={item.id} value={item.id}>{item.name}{item.recommended ? ' — Recommended' : ''}{item.badge ? ' · ' + item.badge : ''}</option>)}
                 </select>
+                {modelUpgradeOpen && <div className="mt-2 rounded-xl border border-violet-400/20 bg-violet-400/[.06] p-3">
+                  <p className="text-xs font-semibold text-zinc-100">Unlock Bram Pro for deeper multi-file reasoning &amp; architecture</p>
+                  <p className="mt-1 text-[11px] leading-5 text-zinc-400">Upgrade to Standard for a limited preview, or Pro for full access.</p>
+                  <div className="mt-2 flex items-center justify-between"><Link href="/pricing" className="text-xs font-semibold text-violet-300 hover:text-violet-200">View plans <span aria-hidden="true">→</span></Link><button type="button" onClick={() => setModelUpgradeOpen(false)} className="text-xs text-zinc-500">Close</button></div>
+                </div>}
                 <p className="mt-2 text-[11px] leading-5 text-zinc-500">{modelOptions.find(item => item.id === selectedModel)?.description || 'Best model for your task.'}</p>
                 <p className="mb-2 mt-3 text-xs font-semibold text-[#A8A8A8]">Response speed</p>
                 <div className="grid grid-cols-2 gap-2">
