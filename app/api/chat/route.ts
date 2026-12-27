@@ -802,11 +802,12 @@ export async function POST(req: NextRequest) {
       if (agentPlan.key === 'free' && !ctx.user.email_confirmed_at) {
         return NextResponse.json({ error: 'Verify your email address before using the Free plan.' }, { status: 403 });
       }
-      if (agentPlan.key !== 'free') {
-        const bucketPrefix = `braverton-${agentPlan.key}-chat`;
-        const monthlyLimit = await enforceUserRateLimit(ctx.user.id, `${bucketPrefix}-monthly`, agentPlan.limits.monthlyMessages, 30 * 24 * 60 * 60);
-        if (monthlyLimit) return monthlyLimit;
-        const dailyLimit = await enforceUserRateLimit(ctx.user.id, `${bucketPrefix}-daily`, agentPlan.limits.dailyMessages, 24 * 60 * 60);
+      const quotaUserId = agentPlan.teamOwnerUserId || ctx.user.id;
+      const bucketPrefix = `braverton-${agentPlan.key}-chat`;
+      const monthlyLimit = await enforceUserRateLimit(quotaUserId, `${bucketPrefix}-monthly`, agentPlan.limits.monthlyMessages, 30 * 24 * 60 * 60);
+      if (monthlyLimit) return monthlyLimit;
+      if (agentPlan.limits.dailyMessages > 0) {
+        const dailyLimit = await enforceUserRateLimit(quotaUserId, `${bucketPrefix}-daily`, agentPlan.limits.dailyMessages, 24 * 60 * 60);
         if (dailyLimit) return dailyLimit;
       }
     }
