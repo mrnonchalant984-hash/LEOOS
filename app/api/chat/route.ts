@@ -801,6 +801,15 @@ export async function POST(req: NextRequest) {
       }
       builderContext = `\nRequested project type: ${requestedProjectType}. Current builder state: ${projectBuilder.message} Never claim a project has been created, built, tested, or deployed until the corresponding operation confirms it.`;
     }
+    let requestedBramModelId = normalizeBramModelId(requestedModel);
+    if (!requestedBramModelId && typeof requestedModel === 'string' && requestedModel.trim() && requestedModel.trim().toLowerCase() !== 'auto') {
+      try {
+        const resolvedRequested = resolveModel(requestedModel.trim());
+        if (resolvedRequested.model === 'gemini-3.5-flash-lite') requestedBramModelId = 'bram_lite';
+        else if (resolvedRequested.model === 'gemini-3.8-flash') requestedBramModelId = 'bram_fast';
+        else if (resolvedRequested.model === 'gemini-4-hydrogen') requestedBramModelId = 'bram_pro';
+      } catch { /* The normal model validation below returns the unsupported-model response. */ }
+    }
     const privilegedModelAccess = Boolean(owner || isOwner || isFounder);
     const agentPlan = ctx ? await getEffectiveUserPlan(ctx.user.id, privilegedModelAccess) : null;
     let fastQuotaExhausted = false;
@@ -818,7 +827,7 @@ export async function POST(req: NextRequest) {
         if (dailyLimit) return dailyLimit;
       }
     }
-    if (ctx && agentPlan && !privilegedModelAccess && agentPlan && getBramModelEntitlement(agentPlan.key, 'bram_fast', privilegedModelAccess).access === 'daily-preview' && (normalizeBramModelId(requestedModel) === 'bram_fast' || ((!requestedModel || requestedModel.trim().toLowerCase() === 'auto') && bramRoute.model === 'google/gemini-3.8-flash'))) {
+    if (ctx && agentPlan && !privilegedModelAccess && agentPlan && getBramModelEntitlement(agentPlan.key, 'bram_fast', privilegedModelAccess).access === 'daily-preview' && (requestedBramModelId === 'bram_fast' || ((!requestedModel || requestedModel.trim().toLowerCase() === 'auto') && bramRoute.model === 'google/gemini-3.8-flash'))) {
       const now = new Date();
       const reset = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
       const dayKey = now.toISOString().slice(0, 10);
@@ -829,7 +838,7 @@ export async function POST(req: NextRequest) {
         fastQuotaResetsAt = reset.toISOString();
       }
     }
-    if (ctx && agentPlan && !privilegedModelAccess && getBramModelEntitlement(agentPlan.key, 'bram_pro', privilegedModelAccess).access === 'monthly-preview' && normalizeBramModelId(requestedModel) === 'bram_pro') {
+    if (ctx && agentPlan && !privilegedModelAccess && getBramModelEntitlement(agentPlan.key, 'bram_pro', privilegedModelAccess).access === 'monthly-preview' && requestedBramModelId === 'bram_pro') {
       const proPreviewLimit = await enforceUserRateLimit(ctx.user.id, 'braverton-standard-bram-pro-preview-monthly', 15, 30 * 24 * 60 * 60);
       if (proPreviewLimit) return NextResponse.json({ error: 'Your 15 Bram Pro preview messages for this month have been used. Upgrade to Pro to continue using Bram Pro.', code: 'MODEL_UPGRADE_REQUIRED', requiredPlan: 'pro' }, { status: 403 });
     }
@@ -840,7 +849,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Unlock Bram Pro with Standard preview or a Pro, Business, or Team plan.', code: 'MODEL_UPGRADE_REQUIRED', requiredPlan: 'pro' }, { status: 403 });
     }
     if (ctx && agentPlan && !privilegedModelAccess && typeof requestedModel === 'string' && requestedModel.trim() && requestedModel.toLowerCase() !== 'auto') {
-      const selected = resolveModel(requestedModel.trim().replace(/-/g, '_'));
+      const selected = resolveModel((requestedBramModelId || requestedModel.trim()));
       if (selected.provider !== 'google' && agentPlan.key === 'free') {
         return NextResponse.json({ error: "That model choice is not available for this account. Choose one of the Bram options." }, { status: 403 });
       }
