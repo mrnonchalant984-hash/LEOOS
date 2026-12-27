@@ -11,7 +11,8 @@ test('standalone research uses authenticated Gemini synthesis and an independent
   assert.match(route, /enforceUserRateLimit/);
   assert.match(route, /searchWeb\(query\)/);
   assert.match(route, /getDefaultTextModel\('research'\)/);
-  assert.doesNotMatch(route, /webSearch:\s*true/);
+  assert.match(route, /webSearch:\s*true/);
+  assert.match(route, /getSafeFallbackModels\(groundingModel\)\.filter\(model => model\.startsWith\('google\/'\)\)/);
   assert.match(route, /fetchPublicHtml/);
   assert.match(route, /slice\(0, 5\)/);
   assert.match(route, /validatePublicSiteUrl/);
