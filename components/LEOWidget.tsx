@@ -343,7 +343,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
     }
   }, [initialPrompt]);
   const [open, setOpen] = useState(full),
-    [workspaceMode, setWorkspaceMode] = useState<"chat" | "work">("work"),
+    [workspaceMode, setWorkspaceMode] = useState<"chat" | "work">(initialProjectId ? "work" : "chat"),
     [workspacePanelView, setWorkspacePanelView] = useState<"preview" | "code">("preview"),
     [workProject, setWorkProject] = useState<{ id: string; name: string } | null>(initialProjectId ? { id: initialProjectId, name: initialProjectName || "Current project" } : null),
     [workManifest, setWorkManifest] = useState<{ revision: number; files: Array<{ path: string; size: number; kind: string }>; totalBytes: number } | null>(null),
@@ -422,7 +422,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
   const [editingMemoryDraft, setEditingMemoryDraft] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
-  const [previewCollapsed, setPreviewCollapsed] = useState(false);
+  const [previewCollapsed, setPreviewCollapsed] = useState(true);
   const sidebarExpanded = sidebarOpen && !(workspaceMode === "work" && !previewCollapsed);
   const [networkOnline, setNetworkOnline] = useState(true);
   const [offlineDraft, setOfflineDraft] = useState<OfflineDraft | null>(null);
@@ -1421,7 +1421,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           }
           return;
         }
-        const chatRequestBody = { session_id: sidRef.current, message: next, design_preset: designPreset, work_mode: true, ...(workProject ? { project_id: workProject.id } : {}), ...(previewElementForRequest && workProject ? { selected_element: previewElementForRequest } : {}), mode: effectiveMode, request_id: retryRequestId, ...(attachedTool ? { tool_name: attachedTool.name } : {}), ...(attachedAgent ? { custom_agent_id: attachedAgent.id } : {}), ...(selectedModel !== 'auto' && selectedModel !== 'unavailable' ? { model: selectedModel } : {}), ...(forceWebSearch ? { web_search: true } : {}), ...(attachedDocuments.length ? { document_asset_ids: attachedDocuments.map(document => document.assetId) } : {}), ...(attachedImages.length ? { image_asset_ids: attachedImages.map(image => image.assetId) } : {}), local_context: { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", local_datetime: new Date().toString(), ...(localContextEnabled && localLocation ? { location: localLocation } : {}) } };
+        const chatRequestBody = { session_id: sidRef.current, message: next, design_preset: designPreset, work_mode: workspaceMode === "work", ...(workspaceMode === "work" && workProject ? { project_id: workProject.id } : {}), ...(previewElementForRequest && workProject ? { selected_element: previewElementForRequest } : {}), mode: effectiveMode, request_id: retryRequestId, ...(attachedTool ? { tool_name: attachedTool.name } : {}), ...(attachedAgent ? { custom_agent_id: attachedAgent.id } : {}), ...(selectedModel !== 'auto' && selectedModel !== 'unavailable' ? { model: selectedModel } : {}), ...(forceWebSearch ? { web_search: true } : {}), ...(attachedDocuments.length ? { document_asset_ids: attachedDocuments.map(document => document.assetId) } : {}), ...(attachedImages.length ? { image_asset_ids: attachedImages.map(image => image.assetId) } : {}), local_context: { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", local_datetime: new Date().toString(), ...(localContextEnabled && localLocation ? { location: localLocation } : {}) } };
         const r = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json", "Idempotency-Key": chatRequestBody.request_id, ...(t ? { Authorization: `Bearer ${t}` } : {}) },
@@ -2594,12 +2594,12 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             }
           }}
           className="min-h-[44px] max-h-[180px] w-full resize-none overflow-y-auto bg-transparent px-2 py-2 text-sm leading-6 outline-none placeholder:text-zinc-500 transition-[height] duration-150 ease-out"
-          placeholder="Message Bram..."
+          placeholder={workspaceMode === "work" ? "Describe what you want Bram to do with your files…" : "Message Bram..."}
         />
         {(selectedTool || selectedAgent || workspaceMode === "work") && (
           <div className="mb-2 flex flex-wrap items-center gap-2 px-1">
             {(selectedTool || selectedAgent) && <button type="button" onClick={() => { setSelectedTool(null); setSelectedAgent(null); }} aria-label="Remove selected tool or agent" className="inline-flex max-w-[60%] items-center gap-1 rounded-full border border-white/10 px-2 py-1 text-[10px] text-zinc-300"><Wrench size={11}/><span className="truncate">{selectedAgent ? "Agent: " + selectedAgent.name : selectedTool?.name}</span><X size={11}/></button>}
-            
+            {workspaceMode === "work" && <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-blue-500/10 px-2.5 py-1.5 text-[10px] font-semibold text-blue-300"><Wrench size={11}/> Work</span>}
           </div>
         )}
         <div className="flex w-full flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-2">
@@ -3107,11 +3107,14 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             </section></div>}
             <header className="flex min-h-16 items-center justify-between gap-3 border-b border-[#333333] bg-[#121212] px-3 py-2.5 sm:px-4">
               <button type="button" onClick={() => setMobileSidebarOpen(true)} className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border border-[#333333] bg-[#1E1E1E] text-[#F2F2F0] md:hidden" aria-label="Open workspace menu" aria-haspopup="dialog"><Menu size={19}/></button>
-              <div className="flex min-w-0 items-center gap-2"><span className="text-sm font-semibold text-zinc-100">Bram</span><span className="text-xs text-zinc-500">Chat and live preview</span></div>
+              <div className="flex items-center gap-1 rounded-full border border-[#333333] bg-[#1E1E1E] p-1" role="group" aria-label="Workspace mode">
+                <button type="button" onClick={() => { setWorkspaceMode("chat"); setSettingsOpen(false); }} aria-pressed={workspaceMode === "chat"} className={`min-h-11 min-w-16 rounded-full px-4 text-xs font-semibold transition ${workspaceMode === "chat" ? "bg-[#3FD0A8] text-[#121212]" : "text-[#A8A8A8] hover:text-white"}`}>Chat</button>
+                <button type="button" onClick={() => { setWorkspaceMode("work"); setPreviewCollapsed(false); setSettingsOpen(false); setMemoryOpen(false); if (!workProject) void (async () => { try { const response = await fetch("/api/workspaces", { cache: "no-store" }); const result = await response.json(); if (response.ok && result.data?.[0]) { const project = result.data[0]; setWorkProject({ id: project.id, name: project.project_name }); const manifestResponse = await fetch(`/api/workspaces/${encodeURIComponent(project.id)}/source`, { cache: "no-store" }); const manifest = await manifestResponse.json(); if (manifestResponse.ok) setWorkManifest(manifest.data); } } catch {} })(); }} aria-pressed={workspaceMode === "work"} className={`min-h-11 min-w-16 rounded-full px-4 text-xs font-semibold transition ${workspaceMode === "work" ? "bg-[#3FD0A8] text-[#121212]" : "text-[#A8A8A8] hover:text-white"}`}>Work</button>
+              </div>
               <button type="button" onClick={() => void startNewChat()} className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-[#333333] bg-[#1E1E1E] px-3 text-sm font-semibold text-[#F2F2F0] hover:bg-[#2A2A2A]"><PlusCircle size={16}/><span>New chat</span></button>
             </header>
             <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-            <div className={`min-h-0 min-w-0 flex-[1_1_0%] flex flex-col lg:w-1/2 lg:flex-none`}>
+            <div className={`min-h-0 min-w-0 flex-[1_1_0%] flex-col ${workspaceMode === "work" && !previewCollapsed ? "lg:w-1/2 lg:flex-none" : "lg:w-full lg:flex-1"} ${workspaceMode === "chat" ? "flex" : "hidden"} md:flex`}>
             <div ref={chatScrollRef} onScroll={(event) => {
               const element = event.currentTarget;
               const distanceFromBottom = element.scrollHeight - element.scrollTop - element.clientHeight;
@@ -3148,7 +3151,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
               {composer}
             </div></div>}
             </div>
-            {workProject ? <div className={`min-h-0 min-w-0 flex flex-1 lg:w-1/2 lg:min-w-[440px] lg:flex-none`}><div className="flex h-full min-h-0 flex-col bg-[#0E0E12]">
+            {workProject ? <div className={`min-h-0 min-w-0 flex-1 ${workspaceMode === "work" && !previewCollapsed ? "flex" : "hidden"} lg:w-1/2 lg:min-w-[440px] lg:flex-none`}><div className="flex h-full min-h-0 flex-col bg-[#0E0E12]">
               <header className="flex shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-[#111116] px-3 py-2.5">
                 <div className="min-w-0"><p className="text-[10px] font-semibold uppercase tracking-[.14em] text-violet-400">Bram workspace</p><h2 className="truncate text-sm font-semibold text-zinc-100">{workProject.name}</h2></div>
                 <div className="flex shrink-0 items-center gap-1 rounded-lg border border-white/10 bg-black/20 p-1" role="group" aria-label="Workspace view">
@@ -3172,7 +3175,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
                   <div className="shrink-0 border-t border-white/10 px-3 py-2 text-[10px] text-zinc-500">Edits save to this project&apos;s workspace source. Preview uses the same project.</div>
                 </div>
               </section>}
-            </div></div> : <aside aria-label="Project preview" className={`min-h-0 min-w-0 flex flex-1 flex-col border-l border-white/10 bg-[#0E0E12] text-zinc-400 lg:w-1/2 lg:min-w-[440px] lg:flex-none`}><header className="flex items-center justify-between border-b border-[#333333] bg-[#1E1E1E] px-3 py-3"><span className="text-xs text-zinc-500">Live preview</span><div><p className="text-[10px] font-semibold uppercase tracking-[.14em] text-violet-400">Live workspace</p><h2 className="text-sm font-semibold text-zinc-200">Project preview</h2></div><span className="rounded-full border border-white/10 px-2.5 py-1 text-[10px] text-zinc-500">Waiting for project</span></header><div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-4"><div className="max-w-sm text-center"><div className="mx-auto grid h-11 w-11 place-items-center rounded-2xl bg-white/[.06] text-zinc-400"><Monitor size={21}/></div><h3 className="mt-3 text-sm font-semibold text-zinc-200">Your preview will appear here</h3><p className="mt-2 text-xs leading-5 text-zinc-500">Keep chatting with Bram. Once a project is created or connected, its real preview will load in this panel.</p></div></div><footer className="border-t border-white/10 bg-[#111116] px-3 py-2 text-[10px] text-zinc-500">No project is connected yet · Nothing has been deployed</footer></aside>}
+            </div></div> : <aside aria-label="Project preview" className={`min-h-0 min-w-0 flex-1 flex-col border-l border-white/10 bg-[#0E0E12] text-zinc-400 ${workspaceMode === "work" && !previewCollapsed ? "flex" : "hidden"} lg:w-1/2 lg:min-w-[440px] lg:flex-none`}><header className="flex items-center justify-between border-b border-[#333333] bg-[#1E1E1E] px-3 py-3"><button type="button" onClick={() => setPreviewCollapsed(true)} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[#333333] px-3 text-xs text-[#A8A8A8] hover:text-white" aria-label="Collapse project preview"><ChevronRight size={15}/> Hide preview</button><div><p className="text-[10px] font-semibold uppercase tracking-[.14em] text-violet-400">Live workspace</p><h2 className="text-sm font-semibold text-zinc-200">Project preview</h2></div><span className="rounded-full border border-white/10 px-2.5 py-1 text-[10px] text-zinc-500">Waiting for project</span></header><div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-4"><div className="max-w-sm text-center"><div className="mx-auto grid h-11 w-11 place-items-center rounded-2xl bg-white/[.06] text-zinc-400"><Monitor size={21}/></div><h3 className="mt-3 text-sm font-semibold text-zinc-200">Your preview will appear here</h3><p className="mt-2 text-xs leading-5 text-zinc-500">Keep chatting with Bram. Once a project is created or connected, its real preview will load in this panel.</p></div></div><footer className="border-t border-white/10 bg-[#111116] px-3 py-2 text-[10px] text-zinc-500">No project is connected yet · Nothing has been deployed</footer></aside>}
             </div>
             {voiceOpen && (
               <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xl">

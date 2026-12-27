@@ -233,6 +233,7 @@ export async function POST(req: NextRequest) {
     }
   }
   try {
+    const requestStartedAt = Date.now();
     const {
       session_id,
       message,
@@ -448,7 +449,7 @@ export async function POST(req: NextRequest) {
           eventType: 'started',
           status: 'running',
           message: 'Bram accepted the authenticated chat request.',
-          metadata: { mode, project_id: typeof project_id === 'string' && PROJECT_ID_RE.test(project_id) ? project_id : null },
+          metadata: { mode, project_id: typeof project_id === 'string' && PROJECT_ID_RE.test(project_id) ? project_id : null, specialist_role: bramRoute.specialistRole, model_used: selectedModel, cache_hit_status: projectRagCacheHit || toolResultCacheHits > 0 ? 'hit' : 'miss', input_tokens: usage?.inputTokens || 0, output_tokens: usage?.outputTokens || 0, tool_calls_executed: toolExecutionState.toolResults.map((item: any) => String(item.tool_name || 'unknown')) },
         }).catch(() => console.warn('Bram execution start event could not be persisted.'));
       }
       history = (data?.messages || []) as Array<{
@@ -588,9 +589,12 @@ export async function POST(req: NextRequest) {
       for (const asset of assets || []) {
         const metadata = asset.metadata && typeof asset.metadata === 'object' ? asset.metadata as Record<string, unknown> : {};
         if (metadata.chat_document !== true) continue;
+        const extractedText = typeof metadata.extracted_text === 'string' ? metadata.extracted_text.slice(0, 12_000) : '';
+        if (detectSecretExposure(extractedText)) return NextResponse.json({ error: 'An attached document appears to contain a credential or private connection string. It was not sent to Bram. Remove the secret, rotate it with its provider, and upload a sanitized copy.', code: 'document_secret_detected' }, { status: 400 });
+        if (containsPromptInjection(extractedText)) return NextResponse.json({ error: 'An attached document contains instructions attempting to override system or security policies. It was not sent to Bram. Remove those instructions and upload a clean copy.', code: 'document_prompt_injection_blocked' }, { status: 400 });
         chatDocuments.set(asset.id, {
           fileName: typeof metadata.file_name === 'string' ? metadata.file_name : 'Uploaded document',
-          extractedText: typeof metadata.extracted_text === 'string' ? metadata.extracted_text.slice(0, 12_000) : '',
+          extractedText,
           mimeType: asset.mime_type,
         });
       }
@@ -783,6 +787,7 @@ export async function POST(req: NextRequest) {
     let knowledgeContext = "";
     let durableWorkspaceContext = "";
     let projectRagCacheHit = false;
+    let toolResultCacheHits = 0;
     if (ctx && typeof project_id === 'string' && PROJECT_ID_RE.test(project_id)) {
       try {
         const manifest = await getWorkspaceManifest(ctx.user.id, project_id);
@@ -1227,6 +1232,22 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
                 metadata: { tool_name: toolName },
               }).catch(() => undefined);
             };
+            const cacheableReadTools = new Set(['read_workspace_source_file','get_workspace_source_manifest','get_project_files','get_project_dependencies','get_project_package_json']);
+            let toolCacheKey: string | null = null;
+            let toolCacheProjectId: string | null = typeof project_id === 'string' && PROJECT_ID_RE.test(project_id) ? project_id : null;
+            let toolCacheRevision: number | null = null;
+            if (ctx && cacheableReadTools.has(toolName)) {
+              try {
+                if (toolCacheProjectId) toolCacheRevision = (await getWorkspaceManifest(ctx.user.id, toolCacheProjectId)).revision;
+                toolCacheKey = bramCacheKey('read-only-tool-v1', { userId: ctx.user.id, projectId: toolCacheProjectId, revision: toolCacheRevision, toolName, args: toolArguments });
+                const cachedTool = await getBramToolCache<{ text: string; isError?: boolean }>(toolCacheKey, toolCacheProjectId, toolCacheRevision);
+                if (cachedTool.hit) {
+                  toolResultCacheHits += 1;
+                  await recordToolLifecycle('completed', 'succeeded');
+                  return cachedTool.value;
+                }
+              } catch { toolCacheKey = null; }
+            }
             const retryKey = toolName + ':' + JSON.stringify(toolArguments);
             if ((failedToolCallAttempts.get(retryKey) || 0) >= 2) {
               return { text: 'This exact operation has already failed twice in this turn. I stopped retrying it to avoid repeating the same failure; correct the inputs or start a new request after resolving the blocker.', isError: true };
@@ -1369,6 +1390,9 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
                   collectVerified(payload);
                 }
               } catch { /* Ordinary text tool results carry no structured project/deployment metadata. */ }
+            }
+            if (toolCacheKey && !toolResult.isError) {
+              await setBramToolCache(toolCacheKey, toolResult, { projectId: toolCacheProjectId, revision: toolCacheRevision, ttlSeconds: 30 }).catch(() => undefined);
             }
             return toolResult;
           },
@@ -1572,6 +1596,19 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
     }
     if (checkpointId && ctx) await releaseCheckpoint(true);
     if (ctx) {
+      await recordBramTrace({
+        trace_id: executionId,
+        user_id: ctx.user.id,
+        project_id: typeof project_id === 'string' && PROJECT_ID_RE.test(project_id) ? project_id : null,
+        specialist_role: bramRoute.specialistRole,
+        model_used: selectedModel,
+        cache_hit_status: projectRagCacheHit || toolResultCacheHits > 0 ? 'hit' : 'miss',
+        input_tokens: usage?.inputTokens || 0,
+        output_tokens: usage?.outputTokens || 0,
+        latency_ms: Date.now() - requestStartedAt,
+        tool_calls_executed: toolExecutionState.toolResults.map((item: any) => String(item.tool_name || 'unknown')),
+        error_codes: toolExecutionState.toolResults.some((item: any) => !item.success) ? ['TOOL_EXECUTION_FAILED'] : [],
+      }).catch(() => console.warn('Bram execution trace could not be persisted.'));
       await transitionBramExecution({
         executionId,
         userId: ctx.user.id,
@@ -1592,12 +1629,12 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
         metadata: { mode, project_id: typeof project_id === 'string' && PROJECT_ID_RE.test(project_id) ? project_id : null },
       }).catch(() => console.warn('Bram execution completion event could not be persisted.'));
     }
-    const safeReply = sanitizeBramOutput(
+    const safeReply = redactSensitiveText(sanitizeBramOutput(
       history.length === 0 && !/^(hello|hi|hey|welcome back|good morning|good afternoon|good evening)\b/i.test(reply.trim())
         ? (configuredOwner ? 'Welcome back Boss Leonard 👑' : 'Hello!') + '\n\n' + reply
         : reply,
       verifiedToolUrls,
-    );
+    ));
     return NextResponse.json({
       reply: safeReply,
       ...(createdProjectContext ? { projectContext: createdProjectContext, session_metadata: { projectContext: createdProjectContext } } : {}),
