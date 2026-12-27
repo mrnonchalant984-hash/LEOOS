@@ -43,7 +43,7 @@ test('Bram policy knowledge and internal route sanitizer match current policy ro
   assert.match(prompt, /Supabase/);
   for (const route of ['/pricing', '/privacy', '/terms', '/refund-policy', '/docs', '/about', '/contact']) assert.ok(guardrails.includes(route));
   assert.match(guardrails, /sanitizeBramLinks/);
-  assert.doesNotMatch(guardrails, /Unverified link removed/);
+  assert.match(guardrails, /replace\(\/\\\[Unverified link removed/);
 });
 
 test('mobile chat layout keeps the latest-message control elevated and reduces top spacing', () => {
