@@ -1,7 +1,7 @@
 import { adminSupabase } from '@/lib/auth';
 import { getPlan, type PlanKey, type PlanDefinition } from '@/lib/pricing';
 
-type EffectiveUserPlan = PlanDefinition & { owner: boolean; subscription: any | null; teamSeat?: boolean; entitlementOverride?: any };
+type EffectiveUserPlan = PlanDefinition & { owner: boolean; subscription: any | null; teamSeat?: boolean; teamOwnerUserId?: string; entitlementOverride?: any };
 
 export async function getEffectiveUserPlan(userId: string, isOwner = false, includeTeamSeat = true): Promise<EffectiveUserPlan> {
   if (isOwner) {
@@ -67,7 +67,7 @@ export async function getEffectiveUserPlan(userId: string, isOwner = false, incl
   if (ownerIds.length) {
     const ownerPlans = await Promise.all(ownerIds.map(id => getEffectiveUserPlan(id, false, false)));
     const teamOwnerPlan = ownerPlans.find(plan => plan.key === 'team');
-    if (teamOwnerPlan) return { ...getPlan('team'), owner: false, subscription: teamOwnerPlan.subscription, teamSeat: true };
+    if (teamOwnerPlan) return { ...getPlan('team'), owner: false, subscription: teamOwnerPlan.subscription, teamSeat: true, teamOwnerUserId: id };
   }
 
   return { ...getPlan('free'), owner: false, subscription: null };
