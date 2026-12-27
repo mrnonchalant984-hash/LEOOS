@@ -290,7 +290,7 @@ export async function ensureWorkspaceSourceIndexed(userId: string, projectId: st
   const project = await loadProject(userId, projectId);
   const record = await ensureRecord(project.user_id, project.id);
   // Older deployments do not have the index metadata columns until the Bram migration is applied.
-  if (typeof record.indexed_revision !== 'number') return { available: false, indexed: false, chunks: 0 };
+  if (record.indexed_revision === null || record.indexed_revision === undefined) return { available: false, indexed: false, chunks: 0 };
   const currentRevision = Number(record.revision || 0);
   if (Number(record.indexed_revision) === currentRevision && ['ready', 'partial', 'lexical', 'empty'].includes(String(record.index_status))) {
     return { available: true, indexed: false, chunks: 0 };
@@ -308,8 +308,15 @@ export async function ensureWorkspaceSourceIndexed(userId: string, projectId: st
     if (files.length >= 500) break;
   }
   await invalidateBramProjectCaches(project.id);
-  const result = await indexWorkspaceFiles(project.user_id, project.id, currentRevision, files);
-  return { available: true, indexed: true, chunks: result.chunks, embedded: result.embedded, truncated: result.truncated };
+  try {
+    const result = await indexWorkspaceFiles(project.user_id, project.id, currentRevision, files);
+    return { available: true, indexed: true, chunks: result.chunks, embedded: result.embedded, truncated: result.truncated };
+  } catch (error) {
+    await adminSupabase().from('project_workspace_sources').update({
+      index_status: 'failed', index_error: (error instanceof Error ? error.message : 'index_failed').slice(0, 500),
+    }).eq('project_id', project.id).eq('user_id', project.user_id);
+    throw new WorkspaceSourceError('The existing project could not be indexed for Bram retrieval.', 503);
+  }
 }
 
 export async function readWorkspaceTextFile(userId: string, projectId: string, rawPath: unknown) {
