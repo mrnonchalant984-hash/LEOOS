@@ -8,7 +8,7 @@ test('Bram has one chat surface and persistent right-hand preview', () => {
  assert.match(ui,/Chat and live preview/);
  assert.doesNotMatch(ui,/aria-label="Workspace mode"/);
  assert.match(ui,/workspace_context: true/);
- assert.ok(ui.includes('lg:flex lg:w-1/2 lg:flex-none'));
+ assert.ok(ui.includes('lg:flex lg:w-1/2 lg:min-w-[440px] lg:flex-none'));
  assert.ok(ui.includes('mobileWorkspaceTab === "chat"'));
  assert.ok(ui.includes('mobileWorkspaceTab === "preview"'));
 });
