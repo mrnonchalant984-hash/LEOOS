@@ -60,7 +60,8 @@ test('Bram chat uses the new mobile layout and keeps location opt-in in settings
   assert.match(widget, /const localContextSettings =/);
   assert.match(widget, /const \[localContextEnabled, setLocalContextEnabled\] = useState\(false\)/);
   assert.match(widget, /setSettingsOpen\(true\)/);
-  assert.match(widget, /modelOptions\\.find\\(item => item\\.id === selectedModel\\)\\?\\.name/);
+  assert.ok(widget.includes('modelOptions.find(item => item.id === selectedModel)?.name'));
+  assert.ok(widget.includes('Response speed'));
   assert.match(widget, /Response speed/);
   for (const token of ['#121212', '#1E1E1E', '#333333', '#F2F2F0', '#A8A8A8', '#3FD0A8', 'Space Grotesk']) {
     assert.ok(styles.includes(token), 'missing chat design token ' + token);
