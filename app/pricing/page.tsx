@@ -31,6 +31,7 @@ const featureLabels: Record<string, string> = {
   "advertising-studio": "Advertising Studio",
   "team-projects": "Shared team projects",
   "team-roles": "Role-based access",
+  "white-label-hosting": "White-label hosting (no Braverton badge)",
 };
 
 const periodLabels: Record<BillingPeriod, string> = {
@@ -234,7 +235,7 @@ export default function Pricing() {
             <div><p className="text-lg font-bold text-white">{freePlan.limits.seats}</p><p className="mt-1 text-[11px] text-zinc-500">Seats</p></div>
           </div>
           <ul className="mt-5 grid flex-1 content-start gap-3 text-sm text-zinc-300">
-            <li className="flex items-start gap-2.5"><Check aria-hidden="true" size={16} className="mt-0.5 shrink-0 text-zinc-100"/><span>Unlimited Bram AI usage</span></li>
+            <li className="flex items-start gap-2.5"><Check aria-hidden="true" size={16} className="mt-0.5 shrink-0 text-zinc-100"/><span>{freePlan.limits.monthlyMessages.toLocaleString()} Bram AI messages / mo</span></li>
             <li className="flex items-start gap-2.5"><Check aria-hidden="true" size={16} className="mt-0.5 shrink-0 text-zinc-100"/><span>{freePlan.limits.maxProjects} projects</span></li>
             {freePlan.features.filter((feature) => feature !== "chat").map((feature) => <li key={feature} className="flex items-start gap-2.5"><Check aria-hidden="true" size={16} className="mt-0.5 shrink-0 text-zinc-100"/><span>{featureLabels[feature] || feature}</span></li>)}
           </ul>
@@ -385,7 +386,7 @@ export default function Pricing() {
           <table className="w-full min-w-[620px] text-left text-sm">
             <thead className="bg-white/[.04] text-zinc-300"><tr>{["Plan","Monthly","Bram AI usage","Projects","Builds / month","Image credits / month","Seats"].map(x=><th key={x} className="px-4 py-3 font-semibold">{x}</th>)}</tr></thead>
             <tbody>
-              <tr className="border-t border-white/10"><td className="px-4 py-3 font-semibold">Free</td><td className="px-4 py-3">{formatAmount(0)}</td><td className="px-4 py-3">Unlimited</td><td className="px-4 py-3">{freePlan.limits.maxProjects}</td><td className="px-4 py-3">{freePlan.limits.monthlyBuilds}</td><td className="px-4 py-3">{freePlan.limits.monthlyImageCredits}</td><td className="px-4 py-3">{freePlan.limits.seats}</td></tr>
+              <tr className="border-t border-white/10"><td className="px-4 py-3 font-semibold">Free</td><td className="px-4 py-3">{formatAmount(0)}</td><td className="px-4 py-3">{freePlan.limits.monthlyMessages.toLocaleString()}/mo</td><td className="px-4 py-3">{freePlan.limits.maxProjects}</td><td className="px-4 py-3">{freePlan.limits.monthlyBuilds}</td><td className="px-4 py-3">{freePlan.limits.monthlyImageCredits}</td><td className="px-4 py-3">{freePlan.limits.seats}</td></tr>
               {PUBLIC_PAID_PLAN_KEYS.map((key) => { const plan=planConfig[publicPlanToInternal[key]]; return <tr key={key} className="border-t border-white/10"><td className="px-4 py-3 font-semibold">{plan.name}</td><td className="px-4 py-3">{formatAmount(getPlanPrice(publicPlanToInternal[key],"monthly"))}/mo</td><td className="px-4 py-3">{plan.limits.monthlyMessages.toLocaleString()}/mo</td><td className="px-4 py-3">{plan.limits.maxProjects}</td><td className="px-4 py-3">{plan.limits.monthlyBuilds}</td><td className="px-4 py-3">{plan.limits.monthlyImageCredits}</td><td className="px-4 py-3">{plan.limits.seats}</td></tr> })}
             </tbody>
           </table>
