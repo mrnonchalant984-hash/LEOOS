@@ -45,10 +45,10 @@ export function getSafeFallbackModels(
   const groqFallbacks = ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b'];
   const candidates: string[] = [];
   if (configuredFallback) candidates.push(configuredFallback);
-  // Prefer the cross-provider fallback immediately: another slow Gemini
-  // attempt can consume the entire serverless request window.
+  // Keep the approved Gemini free-tier models first. Groq is optional and
+  // considered only after Gemini alternatives; it is never a required dependency.
+  candidates.push(...canonical.map(model => 'google/' + model));
   if (configured('groq')) candidates.push(...groqFallbacks);
-  candidates.push(...canonical.map(model => `google/${model}`));
   const seen = new Set([primary.model, `${primary.provider}/${primary.model}`]);
   return candidates.flatMap(candidate => {
     try {
