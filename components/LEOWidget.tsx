@@ -2689,14 +2689,17 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
               <button type="button" onClick={() => setModelMenuOpen(value => !value)} aria-expanded={modelMenuOpen} className="inline-flex min-h-11 items-center justify-center rounded-full border border-[#333333] bg-[#1E1E1E] px-3 text-xs font-semibold text-[#F2F2F0]">{modelOptions.find(item => item.id === selectedModel)?.name || 'Auto'} · {effort === "standard" ? "Fast" : "Deep"}</button>
               {modelMenuOpen && <div className="absolute bottom-[calc(100%+8px)] right-0 z-50 w-64 rounded-2xl border border-[#333333] bg-[#1E1E1E] p-3 shadow-2xl">
                 <label htmlFor="leo-model-select" className="mb-2 block text-xs font-semibold text-[#A8A8A8]">Model</label>
-                <select id="leo-model-select" value={selectedModel} onChange={(event) => {
-                  const next = modelOptions.find(item => item.id === event.target.value);
-                  if (next?.locked) { setModelUpgradeOpen(true); return; }
-                  setSelectedModel(event.target.value);
-                  setModelUpgradeOpen(false);
-                }} className="min-h-11 w-full rounded-xl border border-[#333333] bg-[#121212] px-3 text-sm text-[#F2F2F0]">
-                  {modelOptions.map((item) => <option key={item.id} value={item.id}>{item.name}{item.recommended ? ' — Recommended' : ''}{item.badge ? ' · ' + item.badge : ''}</option>)}
-                </select>
+                <div className="space-y-1" role="listbox" aria-label="Bram models">
+                  {modelOptions.map((item) => <button key={item.id} type="button" role="option" aria-selected={selectedModel === item.id} onClick={() => {
+                    if (item.locked) { setModelUpgradeOpen(true); return; }
+                    setSelectedModel(item.id);
+                    setModelUpgradeOpen(false);
+                  }} className={`flex min-h-10 w-full items-center gap-2 rounded-lg px-3 text-left text-xs transition-colors ${selectedModel === item.id ? "bg-white/[.09] text-white" : "text-zinc-300 hover:bg-white/[.05]"}`}>
+                    <span className="min-w-0 flex-1">{item.name}{item.recommended ? ' · Recommended' : ''}</span>
+                    {item.badge && <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[9px] font-semibold tracking-wide ${item.locked ? "border-violet-300/20 bg-violet-300/10 text-violet-200" : "border-white/10 bg-white/[.04] text-zinc-400"}`}>{item.badge}</span>}
+                    {selectedModel === item.id && <span className="text-emerald-300">✓</span>}
+                  </button>)}
+                </div>
                 {modelUpgradeOpen && <div className="mt-2 rounded-xl border border-violet-400/20 bg-violet-400/[.06] p-3">
                   <p className="text-xs font-semibold text-zinc-100">Unlock Bram Pro for deeper multi-file reasoning &amp; architecture</p>
                   <p className="mt-1 text-[11px] leading-5 text-zinc-400">Upgrade to Standard for a limited preview, or Pro for full access.</p>
