@@ -251,7 +251,7 @@ export const LEONARDX_ENV_CATALOG: EnvVariableDefinition[] = [
   },
   {
     name: 'MCP_PUBLIC_URL',
-    purpose: 'Public HTTPS origin for the LeonardX MCP OAuth resource.',
+    purpose: 'Optional dedicated MCP HTTPS origin; NEXT_PUBLIC_SITE_URL is canonical when configured.',
     required: false,
     service: 'mcp',
     public: false,
