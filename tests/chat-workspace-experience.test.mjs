@@ -66,3 +66,10 @@ test('Team project source permissions distinguish editors from viewers', async (
   assert.match(access, /role === 'ADMIN' \|\| role === 'DEVELOPER'/);
   assert.match(access, /read-only for this project/);
 });
+
+
+test('chat refreshes completed idempotent requests instead of replaying them', () => {
+  assert.match(widget, /BRAM_REQUEST_ALREADY_COMPLETED/);
+  assert.match(widget, /refresh_conversation === true/);
+  assert.match(widget, /sessionStorage\.removeItem\(retryStorageKey\)/);
+});
