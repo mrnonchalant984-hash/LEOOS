@@ -719,7 +719,7 @@ export async function POST(req: NextRequest) {
       memories = (data || []) as typeof memories;
     }
     let memoryCommandReply = '';
-    const rememberMatch = /^(?:please\s+)?remember(?:\s+that)?\s+([\s\S]+)$/i.exec(message.trim());
+    const rememberMatch = /^(?:please\s+)?(?:remember(?:\s+that)?|save this|keep in mind)\s+([\s\S]+)$/i.exec(message.trim());
     const forgetMatch = /^(?:please\s+)?forget\s+([\s\S]+)$/i.exec(message.trim());
     const asksMemory = /^(?:what do you remember|what have you saved|show my saved memories|list my memories)\??$/i.test(message.trim());
     if (ctx && db && rememberMatch) {
