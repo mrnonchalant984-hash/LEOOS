@@ -9,7 +9,7 @@ import {
 } from '../lib/bram/context-manager.ts';
 
 test('long current project briefs remain intact while older conversation is summarized', () => {
-  const history = Array.from({ length: 20 }, (_, index) => ({
+  const history = Array.from({ length: 40 }, (_, index) => ({
     role: index % 2 ? 'assistant' : 'user',
     content: index % 2
       ? `Earlier assistant result ${index}. The project remains in progress.`
@@ -18,7 +18,7 @@ test('long current project briefs remain intact while older conversation is summ
   const current = '# Complete application brief\n'.repeat(1200);
   const result = buildBramConversationContext(history, current);
   assert.equal(result.currentMessage, current);
-  assert.equal(result.recent.length, 8);
+  assert.equal(result.recent.length, 20);
   assert.match(result.summary, /Earlier user requirement/);
   assert.match(result.summary, /preserve account permissions/);
 });
@@ -72,4 +72,16 @@ test('fallback compaction preserves mandatory system policy and current instruct
   assert.equal(compacted[0].content, system);
   assert.equal(compacted.at(-1).content, current);
   assert.ok(compacted.reduce((sum, item) => sum + item.content.length, 0) <= MAX_BRAM_FALLBACK_CONTEXT_CHARS);
+});
+
+test('persistent summary is prepended while the last twenty turns remain verbatim', () => {
+  const history = Array.from({ length: 30 }, (_, index) => ({
+    role: index % 2 ? 'assistant' : 'user',
+    content: `turn ${index}`,
+  }));
+  const result = buildBramConversationContext(history, 'current instruction', 'Previously decided: keep the same project architecture.');
+  assert.equal(result.recent.length, 20);
+  assert.match(result.summary, /^Previously decided: keep the same project architecture\./);
+  assert.match(result.recent[0].content, /turn 10/);
+  assert.equal(result.currentMessage, 'current instruction');
 });

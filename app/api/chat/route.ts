@@ -1033,8 +1033,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
       try {
         selectedModel = mode === 'deep' ? getDefaultTextModel('reasoning') : bramRoute.model;
       } catch (error) {
-        const message = error instanceof ModelProviderError ? error.message : 'Gemini is not configured. Set GEMINI_API_KEY on the server before using Bram.';
-        return NextResponse.json({ error: message }, { status: 503 });
+        return NextResponse.json({ error: getBramProviderErrorMessage(error instanceof ModelProviderError ? error.statusCode : 503) }, { status: 503 });
       }
     } else {
       // Normalize stale client selections (for example Gemini 2.5 Flash-Lite)
@@ -1048,7 +1047,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
       const advertised = getModelProviderStatus().find(item => item.id === selectedModel);
       if (!advertised) return NextResponse.json({ error: "Choose a model from the available model list." }, { status: 400 });
       if (!advertised.configured || !isProviderConfigured(advertised.provider)) {
-        return NextResponse.json({ error: `${advertised.provider} is not available in this deployment. Configure GEMINI_API_KEY and choose a Gemini model.` }, { status: 503 });
+        return NextResponse.json({ error: 'That Bram model is temporarily unavailable. Choose Auto or try another Bram option.' }, { status: 503 });
       }
       // Keep model resolution server-side and fail clearly if a catalog entry
       // was made stale by configuration changes.

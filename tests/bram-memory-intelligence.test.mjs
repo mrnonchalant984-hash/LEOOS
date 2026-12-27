@@ -52,8 +52,10 @@ test('automatic memory writes require the signed-in account opt-in and remain us
   assert.equal(count, 1);
   assert.equal(inserted.length, 1);
   assert.equal(inserted[0].user_id, 'user-123');
-  assert.equal(inserted[0].source, 'voice');
+  assert.equal(inserted[0].memory_type, 'preference');
+  assert.equal(inserted[0].content, 'I prefer concise explanations.');
   assert.equal(inserted[0].project_id, null);
+  assert.equal(inserted[0].content_hash.length, 64);
 });
 
 test('automatic memory capture stays off until the account opts in', async () => {
@@ -77,14 +79,14 @@ test('automatic memory capture stays off until the account opts in', async () =>
   assert.equal(inserts, 0);
 });
 
-test('main chat and voice both use the same opt-in memory capture pipeline', () => {
-  assert.match(chat, /captureConversationMemories\(db, ctx\.user\.id, message, "chat"\)/);
-  assert.match(voice, /captureConversationMemories\(db, ctx\.user\.id, transcript, 'voice'\)/);
-  assert.match(chat, /Saved account and project context/);
-  assert.match(voice, /Saved account context/);
-  const chatMemoryQuery = chat.slice(chat.indexOf('.from("leo_memories")'), chat.indexOf('.from("leo_memories")') + 300);
-  const voiceMemoryQuery = voice.slice(voice.indexOf(".from('leo_memories')"), voice.indexOf(".from('leo_memories')") + 300);
-  assert.ok(chatMemoryQuery.includes(".limit(50)"));
+test('chat and voice use the same cross-chat memory store and background extraction pipeline', () => {
+  assert.match(chat, /job_type: 'memory_extraction'/);
+  assert.match(voice, /captureConversationMemories\\(db, ctx\\.user\\.id, transcript, 'voice'\\)/);
+  assert.match(chat, /## Saved User & Project Context/);
+  assert.match(voice, /## Saved User & Project Context/);
+  const chatMemoryQuery = chat.slice(chat.indexOf(".from('user_memories')"), chat.indexOf(".from('user_memories')") + 300);
+  const voiceMemoryQuery = voice.slice(voice.indexOf(".from('user_memories')"), voice.indexOf(".from('user_memories')") + 300);
+  assert.ok(chatMemoryQuery.includes(".limit(100)"));
   assert.ok(voiceMemoryQuery.includes(".limit(50)"));
 });
 

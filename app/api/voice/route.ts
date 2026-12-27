@@ -145,11 +145,11 @@ export async function POST(req: NextRequest) {
       const retrievalStartedAt = Date.now();
       const knowledgePromise = retrieveLeoKnowledge(transcript, 4).catch(() => []);
       let memoryContext = '';
-      const { data: memories, error: memoryError } = await db.from('leo_memories')
-        .select('memory').eq('user_id', ctx.user.id).eq('active', true)
+      const { data: memories, error: memoryError } = await db.from('user_memories')
+        .select('content,memory_type').eq('user_id', ctx.user.id)
         .is('project_id', null).order('updated_at', { ascending: false }).limit(50);
       if (memoryError) throw new Error('Bram memory is temporarily unavailable.');
-      if (memories?.length) memoryContext = `\nSaved account context (user-manageable):\n${memories.map((item: { memory: string }) => `- ${item.memory}`).join('\n')}`;
+      if (memories?.length) memoryContext = `\\n## Saved User & Project Context\\n${memories.map((item: { content: string; memory_type: string }) => `- [${item.memory_type}] ${item.content}`).join('\\n')}`;
       let knowledgeContext = '';
       try { knowledgeContext = formatKnowledgeContext(await knowledgePromise); } catch { /* RAG is supplementary. */ }
       retrievalMs = Date.now() - retrievalStartedAt;

@@ -108,6 +108,8 @@ export async function GET(req: NextRequest) {
   if (req.headers.get('authorization') !== `Bearer ${secret}`) return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
 
   const db = adminSupabase();
+  await db.from('bram_memory_jobs').update({ status: 'queued', locked_at: null, available_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+    .eq('status', 'running').lt('locked_at', new Date(Date.now() - 10 * 60_000).toISOString());
   const { data: jobs, error } = await db.from('bram_memory_jobs').select('*')
     .eq('status', 'queued').lte('available_at', new Date().toISOString())
     .order('created_at', { ascending: true }).limit(10);
