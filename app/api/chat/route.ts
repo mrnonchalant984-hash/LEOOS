@@ -21,6 +21,7 @@ import type { ProjectType } from "@/lib/pricing";
 import { getBuilderAvailability } from "@/lib/builders/providers";
 import { getAccountBuilderAvailability } from "@/lib/builders/account-availability";
 import { getEffectiveUserPlan, planAllows, planAllowsCloudProject } from "@/lib/plan-access";
+import { getBramModelEntitlement, normalizeBramModelId } from '@/lib/bram/model-entitlements';
 import { withOperationalMonitoring } from '@/lib/monitoring';
 import { enforceUserRateLimit, enforceIpRateLimit, enforceDimensionRateLimit } from '@/lib/rate-limit';
 import { enforceLeoCodeDailyQuota } from '@/lib/leocode-entitlement';
@@ -817,7 +818,7 @@ export async function POST(req: NextRequest) {
         if (dailyLimit) return dailyLimit;
       }
     }
-    if (ctx && agentPlan && !privilegedModelAccess && agentPlan.key === 'free' && typeof requestedModel === 'string' && ['bram_fast', 'bram-fast'].includes(requestedModel.trim().toLowerCase())) {
+    if (ctx && agentPlan && !privilegedModelAccess && agentPlan && getBramModelEntitlement(agentPlan.key, 'bram_fast', privilegedModelAccess).access === 'daily-preview' && normalizeBramModelId(requestedModel) === 'bram_fast') {
       const now = new Date();
       const reset = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
       const dayKey = now.toISOString().slice(0, 10);
@@ -828,14 +829,14 @@ export async function POST(req: NextRequest) {
         fastQuotaResetsAt = reset.toISOString();
       }
     }
-    if (ctx && agentPlan && !privilegedModelAccess && agentPlan.key === 'standard' && typeof requestedModel === 'string' && ['bram_pro', 'bram-pro'].includes(requestedModel.trim().toLowerCase())) {
+    if (ctx && agentPlan && !privilegedModelAccess && getBramModelEntitlement(agentPlan.key, 'bram_pro', privilegedModelAccess).access === 'monthly-preview' && normalizeBramModelId(requestedModel) === 'bram_pro') {
       const proPreviewLimit = await enforceUserRateLimit(ctx.user.id, 'braverton-standard-bram-pro-preview-monthly', 15, 30 * 24 * 60 * 60);
       if (proPreviewLimit) return NextResponse.json({ error: 'Your 15 Bram Pro preview messages for this month have been used. Upgrade to Pro to continue using Bram Pro.', code: 'MODEL_UPGRADE_REQUIRED', requiredPlan: 'pro' }, { status: 403 });
     }
     if (ctx && agentPlan && !owner && /\bdesign system\b/i.test(message) && !['business', 'unlimited'].includes(agentPlan.key)) {
       return NextResponse.json({ error: "Design system workflows are available on the Business plan." }, { status: 403 });
     }
-    if (ctx && agentPlan && !privilegedModelAccess && typeof requestedModel === 'string' && ['bram_pro', 'bram-pro'].includes(requestedModel.trim().toLowerCase()) && !['standard', 'pro', 'business', 'team', 'unlimited'].includes(agentPlan.key)) {
+    if (ctx && agentPlan && !privilegedModelAccess && normalizeBramModelId(requestedModel) === 'bram_pro' && getBramModelEntitlement(agentPlan.key, 'bram_pro', privilegedModelAccess).access === 'locked') {
       return NextResponse.json({ error: 'Unlock Bram Pro with Standard preview or a Pro, Business, or Team plan.', code: 'MODEL_UPGRADE_REQUIRED', requiredPlan: 'pro' }, { status: 403 });
     }
     if (ctx && agentPlan && !privilegedModelAccess && typeof requestedModel === 'string' && requestedModel.trim() && requestedModel.toLowerCase() !== 'auto') {
