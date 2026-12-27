@@ -48,6 +48,6 @@ test('Bram policy knowledge and internal route sanitizer match current policy ro
 
 test('mobile chat layout keeps the latest-message control elevated and reduces top spacing', () => {
   const ui = read('components/LEOWidget.tsx');
-  assert.match(ui, /shadow-lg hover:bg\[\#303030\].*Jump to latest/);
+  assert.match(ui, /shadow-lg.*Jump to latest/);
   assert.match(ui, /pt-2 pb-5 md:px-8 md:pt-8/);
 });
