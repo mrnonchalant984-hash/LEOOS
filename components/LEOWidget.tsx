@@ -1295,7 +1295,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       });
       const teamMembershipAction = Boolean(activeWorkforce && (addSpecialistIntent || specialistToRemove));
       const inspectionIntent = /\b(?:check|inspect|review|audit|test|verify|diagnose|debug|investigate|examine)\b/i.test(next);
-       const shouldStream = !isGuest && workspaceMode !== "work" && !workProject && !selectedPreviewElement && effectiveMode === "normal" && !attachedTool && !attachedAgent && !buildIntent && !imageIntent && !memoryIntent && !metricsIntent && !repositoryIntent && !inspectionIntent && !forceWebSearch && !attachedDocuments.length && !isCurrentResearchRequest(next) && !teamCreationIntent && !teamRunIntent && !teamMembershipAction;
+       const shouldStream = selectedModel === "auto" && !isGuest && workspaceMode !== "work" && !workProject && !selectedPreviewElement && effectiveMode === "normal" && !attachedTool && !attachedAgent && !buildIntent && !imageIntent && !memoryIntent && !metricsIntent && !repositoryIntent && !inspectionIntent && !forceWebSearch && !attachedDocuments.length && !isCurrentResearchRequest(next) && !teamCreationIntent && !teamRunIntent && !teamMembershipAction;
       if (shouldStream) {
         const aborter = new AbortController();
         chatAbortController.current = aborter;
