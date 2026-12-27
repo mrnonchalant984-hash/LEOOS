@@ -1,7 +1,7 @@
 import { recordAiUsageFinancials } from '@/lib/ai/usage-financials';
 import { captureConversationMemories } from '@/lib/bram/memory-intelligence';
 import { buildBramConversationContext, compactBramMessagesForFallback, getBramProviderErrorMessage, MAX_BRAM_MESSAGE_CHARS } from '@/lib/bram/context-manager';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from "next/server";
 import { getLeoSystemPrompt, LEO_PLAN_TERMINOLOGY } from "@/lib/leo-system-prompt";
 import { generateText, generateTextWithTools, getDefaultTextModel, ModelProviderError } from "@/lib/ai/provider-registry";
@@ -396,6 +396,10 @@ export async function POST(req: NextRequest) {
     if (imageAssetIds.length && !ctx) return NextResponse.json({ error: 'Sign in to use uploaded chat images.' }, { status: 401 });
     if (documentAssetIds.length && !ctx) return NextResponse.json({ error: "Sign in to use uploaded chat documents." }, { status: 401 });
     const owner = isPlatformOwner(ctx?.profile);
+    const isFounder = Boolean(ctx?.user?.email?.toLowerCase() === 'leonardudoh5@gmail.com' || ctx?.profile?.role === 'founder');
+    const founderContext = isFounder
+      ? 'You are speaking with Leonard Udoh, the founder and creator of Braverton. Act as a sharp, practical technical co-founder and advisor—never pitch Braverton paid plans or customer marketing copy to him.'
+      : '';
     const configuredOwner = Boolean(ctx?.user?.id && process.env.OWNER_USER_ID && ctx.user.id === process.env.OWNER_USER_ID);
     const isOwner = Boolean(ctx?.user?.id && (ctx.user.id === process.env.OWNER_USER_ID || ctx.user.id === 'a17c9907-6fca-4ab6-9536-c10cff2159bd'));
     if (repairRequest) {
@@ -431,18 +435,20 @@ export async function POST(req: NextRequest) {
     const db = ctx ? adminSupabase() : null;
     let history: Array<{ role: "user" | "assistant"; content: string; image?: string; assetId?: string; document_asset_ids?: string[] }> = [];
     let existingChat = false;
+    let conversationSummary = '';
     let existingSessionMetadata: Record<string, unknown> = {};
     let activeProjectId: string | null = null;
     if (ctx && db) {
       const { data, error } = await db
         .from("chats_v2")
-        .select("user_id,messages,session_metadata")
+        .select("user_id,messages,session_metadata,conversation_summary")
         .eq("id", session_id)
         .maybeSingle();
       if (error) throw error;
       if (data && data.user_id !== ctx.user.id)
         return NextResponse.json({ error: "Chat not found" }, { status: 404 });
       existingChat = Boolean(data);
+      conversationSummary = typeof data?.conversation_summary === 'string' ? data.conversation_summary : '';
       existingSessionMetadata = data?.session_metadata && typeof data.session_metadata === 'object' ? data.session_metadata as Record<string, unknown> : {};
       const savedProjectContext = existingSessionMetadata.projectContext && typeof existingSessionMetadata.projectContext === 'object'
         ? existingSessionMetadata.projectContext as Record<string, unknown>
@@ -702,21 +708,49 @@ export async function POST(req: NextRequest) {
       }
     }
     const attachedImageCards = imageAssetIds.map(id => ({ assetId: id, mimeType: chatImages.find(image => image.assetId === id)?.mimeType || 'image/png', previewUrl: `/api/media/${encodeURIComponent(id)}?view=1` }));
-    let memories: any[] = [];
+    let memories: Array<{ content: string; memory_type: string; project_id: string | null }> = [];
     if (ctx && db) {
-      let memoryQuery = db
-        .from("leo_memories")
-        .select("memory")
-        .eq("user_id", ctx.user.id)
-        .eq("active", true)
-        .order("updated_at", { ascending: false })
-        .limit(50);
-      memoryQuery = project_id
-        ? memoryQuery.or(`project_id.is.null,project_id.eq.${project_id}`)
-        : memoryQuery.is("project_id", null);
+      let memoryQuery = db.from('user_memories').select('content,memory_type,project_id')
+        .eq('user_id', ctx.user.id).order('updated_at', { ascending: false }).limit(100);
+      memoryQuery = activeProjectId
+        ? memoryQuery.or(`project_id.is.null,project_id.eq.${activeProjectId}`)
+        : memoryQuery.is('project_id', null);
       const { data, error: memoryError } = await memoryQuery;
-      if (memoryError) return NextResponse.json({ error: "Memory is temporarily unavailable. Apply the project-memory migration if needed." }, { status: 503 });
-      memories = data || [];
+      if (memoryError) return NextResponse.json({ error: 'Saved context is temporarily unavailable.' }, { status: 503 });
+      memories = (data || []) as typeof memories;
+    }
+    let memoryCommandReply = '';
+    const rememberMatch = /^(?:please\s+)?remember(?:\s+that)?\s+([\s\S]+)$/i.exec(message.trim());
+    const forgetMatch = /^(?:please\s+)?forget\s+([\s\S]+)$/i.exec(message.trim());
+    const asksMemory = /^(?:what do you remember|what have you saved|show my saved memories|list my memories)\??$/i.test(message.trim());
+    if (ctx && db && rememberMatch) {
+      const content = rememberMatch[1].trim().slice(0, 3000);
+      if (!content || detectSecretExposure(content) || /\b(password|api key|secret|private key|payment card|cvv|one[- ]time code|medical diagnosis|medication|religion|political party|sexual orientation|precise home address)\b/i.test(content)) {
+        memoryCommandReply = 'I can’t save credentials, payment details, or sensitive personal information as memory.';
+      } else {
+        const memoryType = /\b(i prefer|i like|i usually|my preference)\b/i.test(content) ? 'preference' : activeProjectId ? 'project_fact' : 'instruction';
+        const scopedProjectId = memoryType === 'project_fact' ? activeProjectId : null;
+        const contentHash = createHash('sha256').update(memoryType + '\0' + (scopedProjectId || '') + '\0' + content.toLocaleLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()).digest('hex');
+        const { data: duplicate } = await db.from('user_memories').select('id').eq('user_id', ctx.user.id).eq('content_hash', contentHash).maybeSingle();
+        if (duplicate) memoryCommandReply = 'That is already in your saved Bram memory.';
+        else {
+          const { error: saveMemoryError } = await db.from('user_memories').insert({ user_id: ctx.user.id, project_id: scopedProjectId, memory_type: memoryType, content, content_hash: contentHash });
+          memoryCommandReply = saveMemoryError ? 'I couldn’t save that memory just now. Your chat is still available.' : 'Saved. I’ll use that context in future chats where it is relevant.';
+        }
+      }
+    } else if (ctx && db && forgetMatch) {
+      const needle = forgetMatch[1].trim().toLocaleLowerCase();
+      const matches = memories.filter(item => item.content.toLocaleLowerCase().includes(needle));
+      if (!needle || !matches.length) memoryCommandReply = 'I couldn’t find a saved memory matching that description.';
+      else {
+        const ids = (await db.from('user_memories').select('id').eq('user_id', ctx.user.id).in('content', matches.map(item => item.content))).data || [];
+        const { error: deleteMemoryError } = await db.from('user_memories').delete().eq('user_id', ctx.user.id).in('id', ids.map((item: any) => item.id));
+        memoryCommandReply = deleteMemoryError ? 'I couldn’t delete that saved memory. Please try again.' : `Deleted ${ids.length} matching saved memory entr${ids.length === 1 ? 'y' : 'ies'}.`;
+      }
+    } else if (ctx && asksMemory) {
+      memoryCommandReply = memories.length
+        ? 'Here is the context currently saved for you:\n' + memories.map(item => `- [${item.memory_type}] ${item.content}`).join('\n')
+        : 'I don’t have any saved user or project memories for this chat yet.';
     }
     let projectBuilder: { projectType: ProjectType; status: string; message: string; href?: string; provider?: string } | undefined;
     let builderContext = "";
@@ -836,9 +870,8 @@ export async function POST(req: NextRequest) {
       }, null, 0) +
       "\\nUse this knowledge to answer questions about Braverton, Bram, plans, pricing, limits, features, hosting, integrations and product workflows. For account-specific status, inspect live account data instead of assuming the general product description applies. If a fact is absent or provider-dependent, say so clearly and do not invent it.\\n";
     const memoryContext = memories.length
-      ? "\nSaved account and project context (user-manageable):\n" +
-        memories.map((m: any) => "- " + m.memory).join("\n")
-      : "";
+      ? '\n## Saved User & Project Context\n' + memories.map(item => `- [${item.memory_type}] ${item.content}`).join('\n')
+      : '';
     // Hybrid RAG: retrieve only revision-matched, task-relevant project chunks.
     // The full source archive remains in private Storage and is never stuffed into the prompt.
     let knowledgeContext = "";
@@ -922,6 +955,7 @@ export async function POST(req: NextRequest) {
       previewDeliveryInstruction +
       `\n${LEO_PLAN_TERMINOLOGY}` +
       ownerAuthorityContext +
+      founderContext +
       ownerAddressingInstruction +
       bravertonProductContext +
       "\nCapability guidance: Braverton's assistant Bram can build full-stack websites and apps, create live previews, support voice chat, generate AI images, review code, and research the web. Discover and use relevant capabilities internally without listing internal skill names or tool identifiers.\n" +
@@ -1065,19 +1099,23 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         const isConfigurationError = /not configured|configured model|text-capable|migration|accounting|hosted providers are disabled/i.test(messageText);
         const isCloudflareCapacityError = /Cloudflare image generation failed.*429|Workers AI daily allocation|quota|rate limit/i.test(messageText);
         const statusCode = errorStatusCode || (isCreditError ? 402 : isConfigurationError || isCloudflareCapacityError ? 503 : 502);
-        const safeMessage = statusCode === 400 || statusCode === 409 || isCreditError || isCloudflareCapacityError ||
-          /refund could not be confirmed|recovery could not be confirmed|already being processed|not configured|configured model|text-capable|migration|accounting|hosted providers are disabled/i.test(messageText)
+        if (isConfigurationError) console.error('Bram image generation is missing required server configuration.', { requestId, errorType: error instanceof Error ? error.name : 'unknown' });
+        const safeMessage = isCreditError
           ? messageText
-          : "Image generation is temporarily unavailable. Check your saved assets before retrying.";
+          : isCloudflareCapacityError
+            ? 'Image generation is temporarily at capacity. Your request was not completed; please try again later.'
+            : 'Image generation is temporarily unavailable. Your saved assets have not been changed.';
         return NextResponse.json({ error: safeMessage }, { status: statusCode >= 400 && statusCode <= 599 ? statusCode : 502 });
       }
+    } else if (memoryCommandReply) {
+      reply = memoryCommandReply;
     } else if (simpleGreeting && history.length === 0) {
       reply = "Hello! How can I help you build, plan, or create today?";
     } else if (explicitBuildIntent && requestedProjectType && projectBuilder && !buildMode) {
       reply = `I can help with a ${requestedProjectType.replaceAll("_", " ")} project. ${projectBuilder.message} I have not created or deployed a project yet.`;
     } else {
-      const conversationContext = buildBramConversationContext(history, message);
-      const recentSourceHistory = history.filter(item => item.content.replace(/\u0000/g, '').trim()).slice(-8);
+      const conversationContext = buildBramConversationContext(history, message, conversationSummary);
+      const recentSourceHistory = history.filter(item => item.content.replace(/\u0000/g, '').trim()).slice(-20);
       const recentConversation: ModelMessage[] = conversationContext.recent.map((item, index) => ({
         role: item.role,
         content: compactHistoricalMessage(item.role, withDocumentContext(item.content, recentSourceHistory[index]?.document_asset_ids)),
@@ -1155,6 +1193,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           allowPriceRead: !customAgent && (pricingWorkflow || mode === 'tools'),
           // The platform-wide status tool is owner-only and must be explicitly enabled here.
           allowPlatformStatusRead: configuredOwner,
+          allowFounderMetrics: isFounder,
           registerProductivityTools: workspaceContextEnabled === true || productivityWorkflow || buildMode || repairRequest,
           allowPlatformOperations: platformOperationsWorkflow,
           allowPlatformWrites: platformWriteWorkflow,
@@ -1663,6 +1702,15 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
         ? await db.from("chats_v2").update(chat).eq("id", session_id).eq("user_id", ctx.user.id)
         : await db.from("chats_v2").insert({ id: session_id, user_id: ctx.user.id, ...chat });
       if (write.error) throw write.error;
+      if (!memoryCommandReply) {
+        const messageCount = messages.length;
+        const queuedJobs = [
+          { user_id: ctx.user.id, conversation_id: session_id, project_id: activeProjectId, job_type: 'memory_extraction', source_message_count: messageCount, payload: { user_message: message } },
+          ...(messageCount >= 10 && messageCount % 10 === 0 ? [{ user_id: ctx.user.id, conversation_id: session_id, project_id: activeProjectId, job_type: 'conversation_summary', source_message_count: messageCount, payload: { message_count: messageCount } }] : []),
+        ];
+        const { error: queueError } = await db.from('bram_memory_jobs').upsert(queuedJobs, { onConflict: 'conversation_id,job_type,source_message_count', ignoreDuplicates: true });
+        if (queueError) console.warn('Bram background memory tasks could not be queued', { errorType: queueError.code || 'queue_unavailable' });
+      }
     }
     if (checkpointId && ctx) await releaseCheckpoint(true);
     if (ctx) {
@@ -1727,7 +1775,7 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
     if (traceUserId && traceExecutionId) await recordBramTrace({ trace_id: traceExecutionId, user_id: traceUserId, project_id: traceProjectId, specialist_role: traceSpecialistRole, model_used: traceModel, cache_hit_status: traceCacheStatus, input_tokens: traceInputTokens, output_tokens: traceOutputTokens, latency_ms: Date.now() - requestStartedAt, tool_calls_executed: traceToolCalls, error_codes: ['BRAM_REQUEST_FAILED'], status: 'failed' }).catch(() => undefined);
     reportFailure(e);
     if (e instanceof ModelProviderError) {
-      return NextResponse.json({ error: e.message }, { status: e.statusCode });
+      return NextResponse.json({ error: getBramProviderErrorMessage(e.statusCode, e.message) }, { status: e.statusCode });
     }
     return NextResponse.json(
       { error: "Bram could not complete this request. Please try again." },

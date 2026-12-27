@@ -5,6 +5,8 @@ import { getLeoSystemPrompt } from '@/lib/leo-system-prompt';
 import { isDesignPresetId } from '@/lib/design-presets';
 import { sanitizeBramLinks } from '@/lib/bram/guardrails';
 import { generateTextStream, getDefaultTextModel, ModelProviderError, type ModelMessage } from '@/lib/ai/provider-registry';
+import { resolveModel } from '@/lib/ai/model-catalog';
+import { getBramProviderErrorMessage } from '@/lib/bram/context-manager';
 import { generateWithExplicitFallback, getSafeFallbackModels } from '@/lib/ai/provider-fallback';
 import { getProfile, adminSupabase, isPlatformOwner } from '@/lib/auth';
 import { getEffectiveUserPlan } from '@/lib/plan-access';
@@ -92,9 +94,17 @@ export async function POST(req: NextRequest) {
       if (dailyLimit) return dailyLimit;
     }
   }
-  const model = typeof body.model === 'string' && body.model.length <= 160 ? body.model : getDefaultTextModel();
+  let model = getDefaultTextModel();
+  try {
+    if (typeof body.model === 'string' && body.model.length <= 160 && body.model.trim().toLowerCase() !== 'auto') {
+      const resolved = resolveModel(body.model.trim());
+      model = `${resolved.provider}/${resolved.model}`;
+    }
+  } catch {
+    return NextResponse.json({ error: 'That Bram model preference is not available. Choose one of the branded Bram options.' }, { status: 400 });
+  }
   const db = adminSupabase();
-  const { data: chat, error: chatError } = await db.from('chats_v2').select('messages,user_id').eq('id', sessionId).maybeSingle();
+  const { data: chat, error: chatError } = await db.from('chats_v2').select('messages,user_id,conversation_summary').eq('id', sessionId).maybeSingle();
   if (chatError) return NextResponse.json({ error: 'Chat history is temporarily unavailable.' }, { status: 503 });
   if (chat && chat.user_id !== ctx.user.id) return NextResponse.json({ error: 'Chat not found.' }, { status: 404 });
   const imageAssetIds = body.image_asset_ids === undefined ? [] : body.image_asset_ids;
@@ -138,6 +148,13 @@ export async function POST(req: NextRequest) {
     boundedHistory.unshift({ role: item.role, content });
     historyBudget -= content.length;
   }
+  const { data: savedMemories, error: memoryError } = await db.from('user_memories').select('content,memory_type,project_id')
+    .eq('user_id', ctx.user.id).is('project_id', null).order('updated_at', { ascending: false }).limit(50);
+  if (memoryError) return NextResponse.json({ error: 'Saved Bram context is temporarily unavailable.' }, { status: 503 });
+  const isFounder = ctx.user.email?.toLowerCase() === 'leonardudoh5@gmail.com' || ctx.profile?.role === 'founder';
+  const savedContext = savedMemories?.length ? '\n## Saved User & Project Context\n' + savedMemories.map(item => `- [${item.memory_type}] ${item.content}`).join('\n') : '';
+  const founderContext = isFounder ? '\nYou are speaking with Leonard Udoh, the founder and creator of Braverton. Act as a sharp, practical technical co-founder and advisor—never pitch Braverton paid plans or customer marketing copy to him.' : '';
+  const persistedSummary = typeof chat?.conversation_summary === 'string' ? chat.conversation_summary : '';
   const localContext = body.local_context && typeof body.local_context === 'object' && !Array.isArray(body.local_context) ? body.local_context as Record<string, unknown> : {};
   const timezone = typeof localContext.timezone === 'string' && localContext.timezone.length <= 80 ? localContext.timezone : 'UTC';
   const localDateTime = typeof localContext.local_datetime === 'string' && localContext.local_datetime.length <= 80 ? localContext.local_datetime : '';
@@ -151,7 +168,7 @@ export async function POST(req: NextRequest) {
     latitude !== null && longitude !== null ? `User-approved browser location (accuracy approximately ${accuracy ?? 'unknown'} metres): latitude ${latitude}, longitude ${longitude}. Use only when relevant. Do not infer a street address or track the user.` : '',
   ].filter(Boolean).join('\n');
   const messages: ModelMessage[] = [
-    { role: 'system', content: getLeoSystemPrompt(designPreset) + (localContextInstruction ? `\nUSER-APPROVED LOCAL CONTEXT:\n${localContextInstruction}` : '') },
+    { role: 'system', content: getLeoSystemPrompt(designPreset) + founderContext + savedContext + (persistedSummary ? `\nEARLIER CONVERSATION SUMMARY (preserve the user's goals and decisions):\n${persistedSummary}` : '') + (localContextInstruction ? `\nUSER-APPROVED LOCAL CONTEXT:\n${localContextInstruction}` : '') },
     ...boundedHistory,
     { role: 'user', content: message },
   ];
@@ -174,6 +191,10 @@ export async function POST(req: NextRequest) {
             ? await db.from('chats_v2').update({ messages: updated, updated_at: new Date().toISOString() }).eq('id', sessionId).eq('user_id', ctx.user.id)
             : await db.from('chats_v2').insert({ id: sessionId, user_id: ctx.user.id, title: message.slice(0, 60), messages: updated, updated_at: new Date().toISOString() });
           if (write.error) throw new Error('The response streamed, but chat history could not be saved.');
+          const count = updated.length;
+          const jobs = [{ user_id: ctx.user.id, conversation_id: sessionId, job_type: 'memory_extraction', source_message_count: count, payload: { user_message: message } }, ...(count >= 10 && count % 10 === 0 ? [{ user_id: ctx.user.id, conversation_id: sessionId, job_type: 'conversation_summary', source_message_count: count, payload: { message_count: count } }] : [])];
+          const { error: queueError } = await db.from('bram_memory_jobs').upsert(jobs, { onConflict: 'conversation_id,job_type,source_message_count', ignoreDuplicates: true });
+          if (queueError) console.warn('Bram background memory tasks could not be queued', { errorType: queueError.code || 'queue_unavailable' });
           responsePersisted = true;
         };
         try {
@@ -206,7 +227,7 @@ export async function POST(req: NextRequest) {
               try { await persistAssistant(partialText); partialSaved = true; }
               catch { console.error(JSON.stringify({ event: 'bram.chat.stream_partial_persist_failure', request_id: requestId })); }
             }
-            const message = error instanceof ModelProviderError ? error.message : 'Bram could not complete the streamed response.';
+            const message = error instanceof ModelProviderError ? getBramProviderErrorMessage(error.statusCode, error.message) : 'Bram could not complete the streamed response. Your conversation is still saved.';
             console.error(JSON.stringify({ event: 'bram.chat.stream_failure', request_id: requestId, error_type: error instanceof Error ? error.name : 'unknown', status_code: error instanceof ModelProviderError ? error.statusCode : 500, partial_text_preserved: partialSaved }));
             event(controller, { type: 'error', error: message, request_id: requestId, partial_text_preserved: partialSaved });
           }
