@@ -48,7 +48,8 @@ test('website engineering contract requires automatic persistence and verified C
 test('build turns require preview status, test execution, and test status after source persistence', async () => {
   const chat = await read('app/api/chat/route.ts');
   const tools = await read('lib/ai/tool-orchestrator.ts');
-  assert.match(chat, /requiredToolSequence: buildMode/);
+  assert.match(chat, /requiredToolSequence: \[/);
+  assert.match(chat, /webResearchWorkflow && selectedTools\.some\(tool => tool\.name === 'web_research'\)/);
   assert.match(chat, /'save_project_files'/);
   assert.match(chat, /'get_project_preview_status'/);
   assert.match(chat, /'run_project_operation'/);
