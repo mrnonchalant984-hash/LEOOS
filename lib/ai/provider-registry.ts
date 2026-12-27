@@ -54,6 +54,14 @@ function normalizeUsage(inputTokens?: number | null, outputTokens?: number | nul
   return { inputTokens: input, outputTokens: output, totalTokens: input + output, cachedInputTokens: Math.max(0, Math.trunc(cachedInputTokens || 0)) };
 }
 
+function safeProviderDiagnostic(value: unknown) {
+  return (value instanceof Error ? value.message : String(value || 'Unknown provider error'))
+    .replace(/(?:Bearer\\s+)[A-Za-z0-9._~+\\/-]+=*/gi, 'Bearer [REDACTED]')
+    .replace(/(?:api[_-]?key|token|secret|password)\\s*[:=]\\s*[^\\s,;]+/gi, '[REDACTED]')
+    .replace(/[\\r\\n]+/g, ' ')
+    .slice(0, 500);
+}
+
 async function withProviderError<T>(provider: ModelProvider, model: string, request: () => Promise<T>, signal?: AbortSignal): Promise<T> {
   try {
     const result = await retryProviderRequest(request, { signal, maxAttempts: 1, baseDelayMs: 400, maxDelayMs: 1_800 });
@@ -75,7 +83,9 @@ async function withProviderError<T>(provider: ModelProvider, model: string, requ
             : safeStatus >= 500 ? 'is temporarily unavailable'
               : 'rejected the generation request';
     const fallbackEligible = isGoogleProviderFallbackEligible(provider, safeStatus);
-    throw new ModelProviderError(`Gemini model ${model} ${safeStatus === 504 ? 'timed out before completing the request' : cause} (HTTP ${safeStatus}). ${safeStatus === 504 ? 'Retry once; if it repeats, reduce the request size.' : safeStatus === 400 ? 'Trying another approved model may recover this request.' : 'Check the model ID, provider key, and quota.'}`, safeStatus, fallbackEligible);
+    const diagnostic = safeProviderDiagnostic(error);
+    console.error(JSON.stringify({ event: 'bram.provider.request_failed', provider, model, status_code: safeStatus, error_type: error instanceof Error ? error.name : 'unknown', upstream_error: diagnostic }));
+    throw new ModelProviderError(`Gemini model ${model} ${safeStatus === 504 ? 'timed out before completing the request' : cause} (HTTP ${safeStatus}). ${safeStatus === 504 ? 'Retry once; if it repeats, reduce the request size.' : safeStatus === 400 ? 'Trying another approved model may recover this request.' : 'Check the model ID, provider key, and quota.'} Upstream detail: ${diagnostic}`, safeStatus, fallbackEligible);
   }
 }
 
@@ -210,7 +220,9 @@ async function groqChatCompletion(
       });
       const payload = await result.json().catch(() => ({})) as GroqChatResponse & { error?: { message?: string } };
       if (!result.ok) {
-        throw new ModelProviderError(`Groq model ${model} request failed (HTTP ${result.status}).`, result.status);
+        const upstreamError = safeProviderDiagnostic(payload.error?.message || `HTTP ${result.status}`);
+        console.error(JSON.stringify({ event: 'bram.provider.request_failed', provider: 'groq', model, status_code: result.status, upstream_error: upstreamError }));
+        throw new ModelProviderError(`Groq model ${model} request failed (HTTP ${result.status}): ${upstreamError}`, result.status);
       }
       return payload;
     }, { signal, maxAttempts: 1, baseDelayMs: 400, maxDelayMs: 1_800 });
