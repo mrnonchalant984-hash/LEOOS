@@ -1451,7 +1451,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         const parsedResponse = await readJsonResponse(r, "Check the Braverton deployment and API logs, then retry.");
         const d = parsedResponse.data;
         if (parsedResponse.error) throw new Error(parsedResponse.error);
-        if (d.requiresAuth === true) { setSignInPromptOpen(true); setError(""); return; }
+        if (d.requiresAuth === true) { setGuestTrialRemaining(0); setSignInPromptOpen(true); setError(""); return; }
         if (!r.ok) {
           if (/github app|github integration|connect github|install.*github/i.test(String(d.error || ''))) {
             try {
