@@ -1265,7 +1265,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       });
       const teamMembershipAction = Boolean(activeWorkforce && (addSpecialistIntent || specialistToRemove));
       const inspectionIntent = /\b(?:check|inspect|review|audit|test|verify|diagnose|debug|investigate|examine)\b/i.test(next);
-      const shouldStream = workspaceMode !== "work" && !workProject && !selectedPreviewElement && effectiveMode === "normal" && !attachedTool && !attachedAgent && !buildIntent && !imageIntent && !repositoryIntent && !inspectionIntent && !forceWebSearch && !attachedDocuments.length && !isCurrentResearchRequest(next) && !teamCreationIntent && !teamRunIntent && !teamMembershipAction;
+      const shouldStream = !isGuest && workspaceMode !== "work" && !workProject && !selectedPreviewElement && effectiveMode === "normal" && !attachedTool && !attachedAgent && !buildIntent && !imageIntent && !repositoryIntent && !inspectionIntent && !forceWebSearch && !attachedDocuments.length && !isCurrentResearchRequest(next) && !teamCreationIntent && !teamRunIntent && !teamMembershipAction;
       if (shouldStream) {
         const aborter = new AbortController();
         chatAbortController.current = aborter;
@@ -1440,7 +1440,9 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           }
           return;
         }
-        const chatRequestBody = { session_id: sidRef.current, message: next, design_preset: designPreset, workspace_context: !isGuest, ...(isGuest && guestSessionId ? { guest_session_id: guestSessionId } : {}), ...(!isGuest && workProject ? { project_id: workProject.id } : {}), ...(previewElementForRequest && workProject ? { selected_element: previewElementForRequest } : {}), mode: effectiveMode, request_id: retryRequestId, ...(attachedTool ? { tool_name: attachedTool.name } : {}), ...(attachedAgent ? { custom_agent_id: attachedAgent.id } : {}), ...(selectedModel !== 'auto' && selectedModel !== 'unavailable' ? { model: selectedModel } : {}), ...(forceWebSearch ? { web_search: true } : {}), ...(attachedDocuments.length ? { document_asset_ids: attachedDocuments.map(document => document.assetId) } : {}), ...(attachedImages.length ? { image_asset_ids: attachedImages.map(image => image.assetId) } : {}), local_context: { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", local_datetime: new Date().toString(), ...(localContextEnabled && localLocation ? { location: localLocation } : {}) } };
+        const activeGuestSessionId = isGuest ? (guestSessionId || crypto.randomUUID()) : "";
+        if (isGuest && !guestSessionId) { setGuestSessionId(activeGuestSessionId); try { sessionStorage.setItem("braverton:guest-session", activeGuestSessionId); } catch {} }
+        const chatRequestBody = { session_id: sidRef.current, message: next, design_preset: designPreset, workspace_context: !isGuest, ...(isGuest ? { guest_session_id: activeGuestSessionId } : {}), ...(!isGuest && workProject ? { project_id: workProject.id } : {}), ...(previewElementForRequest && workProject ? { selected_element: previewElementForRequest } : {}), mode: effectiveMode, request_id: retryRequestId, ...(attachedTool ? { tool_name: attachedTool.name } : {}), ...(attachedAgent ? { custom_agent_id: attachedAgent.id } : {}), ...(selectedModel !== 'auto' && selectedModel !== 'unavailable' ? { model: selectedModel } : {}), ...(forceWebSearch ? { web_search: true } : {}), ...(attachedDocuments.length ? { document_asset_ids: attachedDocuments.map(document => document.assetId) } : {}), ...(attachedImages.length ? { image_asset_ids: attachedImages.map(image => image.assetId) } : {}), local_context: { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", local_datetime: new Date().toString(), ...(localContextEnabled && localLocation ? { location: localLocation } : {}) } };
         const r = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json", "Idempotency-Key": chatRequestBody.request_id, ...(t ? { Authorization: `Bearer ${t}` } : {}) },
@@ -1467,7 +1469,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           throw new Error(d.error || "Bram could not respond just now. Your message remains in this conversation; try again shortly.");
         }
         if (isGuest && guestSessionId) {
-          try { const key = "braverton:guest-trial:" + guestSessionId; const used = Math.min(3, Math.max(0, Number(localStorage.getItem(key) || 0) || 0) + 1); localStorage.setItem(key, String(used)); setGuestTrialRemaining(Math.max(0, 3 - used)); if (used >= 3) setSignInPromptOpen(true); } catch { setGuestTrialRemaining(value => Math.max(0, value - 1)); }
+          try { const key = "braverton:guest-trial:" + activeGuestSessionId; const used = Math.min(3, Math.max(0, Number(localStorage.getItem(key) || 0) || 0) + 1); localStorage.setItem(key, String(used)); setGuestTrialRemaining(Math.max(0, 3 - used)); if (used >= 3) setSignInPromptOpen(true); } catch { setGuestTrialRemaining(value => Math.max(0, value - 1)); }
         }
         try { sessionStorage.removeItem(retryStorageKey); } catch { /* Ignore unavailable session storage. */ }
         const citations = Array.isArray(d.citations) ? d.citations.filter((item: unknown): item is ChatCitation => {
@@ -2528,7 +2530,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
   const tools: Array<[LucideIcon, string, () => void]> = [
     [Camera, "Camera", () => cameraRef.current?.click()],
     [ImageIcon, "Photos", () => photoRef.current?.click()],
-    [Paperclip, "Files", () => fileRef.current?.click()],
+    [Paperclip, "Files", () => { if (isGuest) { setSignInPromptOpen(true); return; } fileRef.current?.click(); }],
     [
       Search,
       "Web research",
