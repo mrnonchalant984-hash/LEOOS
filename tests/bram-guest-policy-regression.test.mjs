@@ -12,6 +12,9 @@ test('guest chat is bounded by browser session and server IP limits', () => {
   assert.match(ui, /guestTrialRemaining <= 0/);
   assert.match(api, /enforceIpRateLimit\(req, 'bram-guest-chat', 5, 60 \* 60\)/);
   assert.match(api, /enforceDimensionRateLimit\(req, 'guest-session:'/);
+  const limiter = read('lib/rate-limit.ts');
+  assert.match(limiter, /cf-connecting-ip/);
+  assert.match(limiter, /x-vercel-forwarded-for/);
   assert.match(api, /requiresAuth: true/);
 });
 
