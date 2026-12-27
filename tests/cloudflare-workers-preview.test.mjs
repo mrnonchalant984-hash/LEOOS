@@ -218,7 +218,7 @@ test('instant React preview declines server-only, async, CSS-module, and existin
 test('Cloudflare preview worker deploys the generated React entry as static assets without OpenNext', () => {
   assert.match(workerScript, /previewRuntime\?\.framework === 'react'/);
   assert.match(workerScript, /delete staticFiles\['braverton-preview-runtime\.json'\]/);
-  assert.match(previewRoute, /createInstantReactPreviewFiles\(previewSource\)/);
+  assert.match(previewRoute, /recoverHtmlPreviewEntry\(previewSource\) \|\| previewSource/);\n  assert.match(previewRoute, /createInstantReactPreviewFiles\(compatiblePreviewSource\)/);
   assert.match(previewRoute, /!instantReactFiles && Object\.keys\(scaffold\.addedFiles\)\.length/);
 });
 
