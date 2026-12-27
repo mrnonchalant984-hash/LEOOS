@@ -213,8 +213,8 @@ test('admin observability tools and owner greeting require the configured owner 
   }
 });
 
-test('calendar, reminders and engineering workflow tools are registered only for Work or explicit productivity requests', () => {
-  assert.ok(route.includes('registerProductivityTools: requestedWorkMode === true || productivityWorkflow'));
+test('calendar, reminders and engineering workflow tools are registered in the unified chat workspace or for explicit productivity requests', () => {
+  assert.ok(route.includes('registerProductivityTools: workspaceContextEnabled === true || productivityWorkflow'));
   assert.ok(orchestrator.includes('productivityToolNames'));
   assert.ok(orchestrator.includes("options?.registerProductivityTools === true"));
   assert.ok(orchestrator.includes("productivityWorkflowToolNames.has(tool.name) && options?.registerProductivityTools !== true"));

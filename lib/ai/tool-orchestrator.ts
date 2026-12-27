@@ -30,7 +30,7 @@ type RemoteToolReference = {
   accessLevel: 'read' | 'write';
 };
 
-type LocalToolReference = { kind: 'fetch_public_url' } | { kind: 'report_execution_plan' } | { kind: 'run_agent' } | { kind: 'run_specialist_team' } | { kind: 'gmail_list_messages' } | { kind: 'gmail_get_message' } | { kind: 'gmail_send_message' } | { kind: 'list_projects' } | { kind: 'get_project_status' } | { kind: 'get_project_files' } | { kind: 'get_workspace_source_manifest' } | { kind: 'read_workspace_source_file' } | { kind: 'write_workspace_source_file' } | { kind: 'load_skill' } | { kind: 'read_skill_file' } | { kind: 'get_observability_events' } | { kind: 'get_provider_readiness' } | { kind: 'get_model_router_status' } | { kind: 'get_knowledge_cache_status' } | { kind: 'get_build_status' } | { kind: 'create_project_preview' } | { kind: 'get_project_preview_status' } | { kind: 'run_project_operation' } | { kind: 'get_project_operation_status' } | { kind: 'review_project_source' } | { kind: 'list_engineering_workflows' } | { kind: 'create_engineering_workflow' } | { kind: 'get_engineering_workflow' } | { kind: 'advance_engineering_workflow' } | { kind: 'cancel_engineering_workflow' } | { kind: 'create_project' } | { kind: 'save_website_intake' } | { kind: 'create_website_from_intake' } | { kind: 'save_project_files' } | { kind: 'build_and_deploy_project' } | { kind: 'github_repository_tree' } | { kind: 'github_read_file' } | { kind: 'github_commit_status' } | { kind: 'github_commit_files' } | { kind: 'github_create_repository' } | { kind: 'github_create_branch' } | { kind: 'github_create_file' } | { kind: 'github_compare_refs' } | { kind: 'github_pull_request_details' } | { kind: 'github_pull_request_files' } | { kind: 'github_actions_runs' } | { kind: 'web_research' } | { kind: 'publish_browser_game' } | { kind: 'bram_website_insights' } | { kind: 'bram_computer_use' } | { kind: 'bram_computer_use_status' } | { kind: 'bram_computer_use_history' } | { kind: 'bram_computer_use_approve' } | { kind: 'get_my_account_billing' } | { kind: 'list_braverton_prices' } | { kind: 'get_platform_status' } | { kind: 'vercel_deployment_status' } | { kind: 'vercel_deployment_logs' } | { kind: 'vercel_project_settings' } | { kind: 'vercel_project_domains' } | { kind: 'vercel_domain_readiness' } | { kind: 'vercel_dns_records' } | { kind: 'vercel_add_project_domain' } | { kind: 'vercel_verify_project_domain' } | { kind: 'vercel_create_dns_record' } | { kind: 'vercel_update_project_settings' } | { kind: 'vercel_promote_deployment' } | { kind: 'vercel_rollback_deployment' } | { kind: 'vercel_create_project' } | { kind: 'vercel_deploy_git_repo' } | { kind: 'vercel_delete_deployment' } | { kind: 'supabase_inspect_schema' } | { kind: 'supabase_list_migrations' } | { kind: 'supabase_apply_migration' } | { kind: 'bram_calendar_list_events' } | { kind: 'bram_calendar_create_event' } | { kind: 'bram_calendar_update_event' } | { kind: 'bram_calendar_delete_event' } | { kind: 'bram_reminder_list' } | { kind: 'bram_reminder_create' } | { kind: 'bram_reminder_cancel' } | { kind: 'get_project_integrations' };
+type LocalToolReference = { kind: 'fetch_public_url' } | { kind: 'report_execution_plan' } | { kind: 'run_agent' } | { kind: 'run_specialist_team' } | { kind: 'gmail_list_messages' } | { kind: 'gmail_get_message' } | { kind: 'gmail_send_message' } | { kind: 'list_projects' } | { kind: 'get_project_status' } | { kind: 'get_project_files' } | { kind: 'get_workspace_source_manifest' } | { kind: 'read_workspace_source_file' } | { kind: 'write_workspace_source_file' } | { kind: 'load_skill' } | { kind: 'read_skill_file' } | { kind: 'get_observability_events' } | { kind: 'get_provider_readiness' } | { kind: 'get_model_router_status' } | { kind: 'get_knowledge_cache_status' } | { kind: 'get_build_status' } | { kind: 'create_project_preview' } | { kind: 'get_project_preview_status' } | { kind: 'run_project_operation' } | { kind: 'get_project_operation_status' } | { kind: 'review_project_source' } | { kind: 'list_engineering_workflows' } | { kind: 'create_engineering_workflow' } | { kind: 'get_engineering_workflow' } | { kind: 'advance_engineering_workflow' } | { kind: 'cancel_engineering_workflow' } | { kind: 'create_project' } | { kind: 'save_website_intake' } | { kind: 'create_website_from_intake' } | { kind: 'save_project_files' } | { kind: 'build_and_deploy_project' } | { kind: 'github_repository_tree' } | { kind: 'github_read_file' } | { kind: 'github_commit_status' } | { kind: 'github_commit_files' } | { kind: 'github_create_repository' } | { kind: 'github_create_branch' } | { kind: 'github_create_file' } | { kind: 'github_compare_refs' } | { kind: 'github_pull_request_details' } | { kind: 'github_pull_request_files' } | { kind: 'github_actions_runs' } | { kind: 'web_research' } | { kind: 'publish_browser_game' } | { kind: 'bram_website_insights' } | { kind: 'bram_computer_use' } | { kind: 'bram_computer_use_status' } | { kind: 'bram_computer_use_history' } | { kind: 'bram_computer_use_approve' } | { kind: 'get_my_account_billing' } | { kind: 'list_braverton_prices' } | { kind: 'get_founder_metrics' } | { kind: 'get_platform_status' } | { kind: 'vercel_deployment_status' } | { kind: 'vercel_deployment_logs' } | { kind: 'vercel_project_settings' } | { kind: 'vercel_project_domains' } | { kind: 'vercel_domain_readiness' } | { kind: 'vercel_dns_records' } | { kind: 'vercel_add_project_domain' } | { kind: 'vercel_verify_project_domain' } | { kind: 'vercel_create_dns_record' } | { kind: 'vercel_update_project_settings' } | { kind: 'vercel_promote_deployment' } | { kind: 'vercel_rollback_deployment' } | { kind: 'vercel_create_project' } | { kind: 'vercel_deploy_git_repo' } | { kind: 'vercel_delete_deployment' } | { kind: 'supabase_inspect_schema' } | { kind: 'supabase_list_migrations' } | { kind: 'supabase_apply_migration' } | { kind: 'bram_calendar_list_events' } | { kind: 'bram_calendar_create_event' } | { kind: 'bram_calendar_update_event' } | { kind: 'bram_calendar_delete_event' } | { kind: 'bram_reminder_list' } | { kind: 'bram_reminder_create' } | { kind: 'bram_reminder_cancel' } | { kind: 'get_project_integrations' };
 type ToolReference = RemoteToolReference | LocalToolReference;
 
 function schemaObject(input: unknown, depth = 0): Record<string, unknown> | null {
@@ -341,6 +341,7 @@ type LeoBuildToolOptions = {
   allowAccountRead?: boolean;
   allowPriceRead?: boolean;
   allowPlatformStatusRead?: boolean;
+  allowFounderMetrics?: boolean;
   registerProductivityTools?: boolean;
   allowPlatformOperations?: boolean;
   allowPlatformWrites?: boolean;
@@ -393,6 +394,15 @@ export async function createUserAssistantTools(
     const tool = { name: 'get_my_account_billing', description: 'Read only the signed-in user’s own Braverton profile summary, subscription status and recent payment history. The server derives the user ID from the authenticated session; this tool cannot look up another account. It never returns card details, provider credentials, full payment references, or performs changes.', inputSchema: { type: 'object', properties: {}, additionalProperties: false } };
     tools.push(tool as AssistantTool);
     references.set('get_my_account_billing', { kind: 'get_my_account_billing' } as LocalToolReference);
+  }
+  if (options?.allowFounderMetrics === true) {
+    const founderMetricsTool = {
+      name: 'get_founder_metrics',
+      description: 'Founder-only, read-only aggregate Braverton telemetry: total users and recent sign-ups, projects, deployments, active paid subscriptions by tier, AI requests, token totals, cache hit rate and execution errors. Never returns user-level records or personally identifying information. Use when the authenticated founder asks for platform-wide growth or usage metrics.',
+      inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    };
+    tools.push(founderMetricsTool as AssistantTool);
+    references.set('get_founder_metrics', { kind: 'get_founder_metrics' });
   }
   if (options?.allowPriceRead) {
     const tool = { name: 'list_braverton_prices', description: 'Read the canonical Braverton plan prices in NGN for monthly, quarterly and yearly prepaid access. AI mockups, code review and other platform capabilities are included within each plan usage limits, not separate one-time service purchases. Plans are prepaid and do not automatically renew.', inputSchema: { type: 'object', properties: {}, additionalProperties: false } };
@@ -1557,6 +1567,23 @@ export async function createUserAssistantTools(
     }
     if (['get_observability_events','get_provider_readiness','get_model_router_status','get_knowledge_cache_status'].includes(reference.kind)) {
       if (!configuredOwner || !options?.allowPlatformStatusRead || agentPolicy?.agentId && agentPolicy.agentId !== 'bram') return { text: 'Braverton operational diagnostics are restricted to the configured platform owner.', isError: true };
+    }
+    if (reference.kind === 'get_founder_metrics') {
+      if (options?.allowFounderMetrics !== true || agentPolicy?.agentId && agentPolicy.agentId !== 'bram') {
+        return { text: 'Platform-wide metrics are available only to the verified Braverton founder.', isError: true };
+      }
+      const [{ data: authResult, error: authError }, { data: profile, error: profileError }] = await Promise.all([
+        db.auth.admin.getUserById(userId),
+        db.from('profiles').select('role').eq('id', userId).maybeSingle(),
+      ]);
+      const verifiedFounder = !authError && (
+        authResult.user?.email?.toLowerCase() === 'leonardudoh5@gmail.com' ||
+        (!profileError && profile?.role === 'founder')
+      );
+      if (!verifiedFounder) return { text: 'Platform-wide metrics are available only to the verified Braverton founder.', isError: true };
+      const { data: metrics, error: metricsError } = await db.rpc('get_founder_metrics');
+      if (metricsError || !metrics) return { text: 'Founder analytics are temporarily unavailable. No account-level records were exposed.', isError: true };
+      return { text: JSON.stringify(metrics) };
     }
     if (reference.kind === 'get_platform_status') {
       if (!configuredOwner || !options?.allowPlatformStatusRead || agentPolicy?.agentId && agentPolicy.agentId !== 'bram') return { text: 'Platform-wide status is restricted to the configured Braverton owner.', isError: true };

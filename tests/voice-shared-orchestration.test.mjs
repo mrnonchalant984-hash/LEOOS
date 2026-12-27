@@ -9,7 +9,9 @@ const widget = readFileSync(new URL('../components/LEOWidget.tsx', import.meta.u
 
 test('voice uses the shared Leo system prompt, memory and curated knowledge retrieval', () => {
   assert.match(voice, /getLeoSystemPrompt\(\)/);
-  assert.match(voice, /from\('leo_memories'\)/);
+  assert.match(voice, /from\('user_memories'\)/);
+  assert.match(voice, /conversation_summary/);
+  assert.match(voice, /recentHistory = history.slice\(-20\)/);
   assert.match(voice, /retrieveLeoKnowledge\(transcript, 4\)/);
   assert.match(voice, /captureConversationMemories\(db, ctx\.user\.id, transcript, 'voice'\)/);
   assert.match(voice, /chats_v2/);

@@ -52,7 +52,9 @@ test('assistant raw JSX and TSX is converted to a collapsible code card with cop
 
 test('mobile composer keeps the speed control compact and allows its toolbar to shrink', async () => {
   const widget = await read('components/LEOWidget.tsx');
-  assert.match(widget, /Auto · \{effort/);
+  assert.ok(widget.includes('modelOptions.find(item => item.id === selectedModel)?.name'));
+  assert.ok(widget.includes('Response speed'));
+  assert.match(widget, /Response speed/);
   assert.match(widget, /aria-label="Send message"/);
   assert.doesNotMatch(widget, /<span className="sr-only">Speed<\/span>/);
 });

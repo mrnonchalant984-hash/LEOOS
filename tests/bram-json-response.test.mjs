@@ -36,6 +36,7 @@ test('Bram response parser rejects malformed and empty response bodies safely', 
 test('Bram chat route retains JSON error responses for provider and unexpected failures', async () => {
   const route = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
   assert.match(route, /return NextResponse\.json\(\{\s*error: getBramProviderErrorMessage/);
-  assert.match(route, /return NextResponse\.json\(\{ error: e\.message \}, \{ status: e\.statusCode \}\)/);
+  assert.match(route, /return NextResponse\.json\(\{ error: getBramProviderErrorMessage\(e\.statusCode, e\.message\) \}, \{ status: e\.statusCode \}\)/);
+  assert.doesNotMatch(route, /return NextResponse\.json\(\{ error: e\.message \}/);
   assert.match(route, /\{ error: "Bram could not complete this request\. Please try again\." \}/);
 });

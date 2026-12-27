@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { adminSupabase, isPlatformOwner } from '@/lib/auth';
 import { isSafeZipEntryPath, normalizeIdePath, validateIdeFiles } from '@/lib/ide-files';
 import { requireWorkspaceAccess, WorkspaceAccessError } from '@/lib/workspace-access';
+import { indexWorkspaceFiles } from '@/lib/bram/project-rag';
+import { invalidateBramProjectCaches } from '@/lib/bram/cache';
 
 export const WORKSPACE_SOURCE_BUCKET = 'leo-files';
 export const WORKSPACE_SOURCE_MAX_ARCHIVE_BYTES = 25 * 1024 * 1024;
@@ -10,7 +12,7 @@ export const WORKSPACE_SOURCE_MAX_TOTAL_BYTES = 50 * 1024 * 1024;
 export const WORKSPACE_SOURCE_MAX_FILE_BYTES = 5 * 1024 * 1024;
 export const WORKSPACE_SOURCE_MAX_FILES = 1500;
 const EXCLUDED = new Set(['.git', 'node_modules', '.next', 'dist', 'build', 'coverage', '.turbo', '.vercel']);
-const SENSITIVE = /(^|\/)(\.env(?!\.example$|\.sample$)(?:\..*)?|id_rsa|id_ed25519|.*\.(pem|key|p12|pfx|keystore))$/i;
+const SENSITIVE = /(^|\/)(\.env(?!\.example$|\.sample$)(?:\..*)?|\.npmrc|\.netrc|id_rsa|id_ed25519|credentials?(?:[._-].*)?|service[-_]?account(?:[._-].*)?|secrets?(?:[._-].*)?|.*\.(pem|key|p12|pfx|keystore))$/i;
 const TEXT_EXT = /(^|\/)(\.env\.example|Dockerfile|Makefile|Procfile|\.gitignore|\.gitattributes|\.editorconfig)$|\.(txt|md|mdx|json|jsonc|jsonl|ya?ml|toml|ini|conf|config|js|jsx|ts|tsx|mjs|cjs|css|scss|sass|less|html?|svg|xml|sh|bash|zsh|py|ipynb|go|rs|java|kt|kts|swift|c|h|cc|cpp|hpp|cs|fs|php|rb|sql|graphql|gql|prisma|dockerfile|gitignore|gitattributes|editorconfig|lock)$/i;
 
 export type SourceEntry = { path: string; size: number; kind: 'text' | 'binary'; updatedAt?: string };
@@ -96,6 +98,27 @@ async function persistArchive(userId: string, projectId: string, current: any, z
   if (error || !data) {
     await db.storage.from(WORKSPACE_SOURCE_BUCKET).remove([path]);
     throw new WorkspaceSourceError('Another workspace change was saved first. Reload the workspace and retry your edit.', 409);
+  }
+  // Index source only after the archive revision is committed. Index failure never
+  // rolls back a verified save or changes the save result into a false success.
+  try {
+    const indexFiles: Array<{ path: string; content: string }> = [];
+    for (const file of files as any[]) {
+      const sourcePath = safeSourcePath(file.name);
+      if (!TEXT_EXT.test(sourcePath) || /(?:package-lock\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb|\.map)$/i.test(sourcePath)) continue;
+      const bytes = await file.async('nodebuffer');
+      if (bytes.includes(0) || bytes.length > 500_000) continue;
+      indexFiles.push({ path: sourcePath, content: bytes.toString('utf8') });
+      if (indexFiles.length >= 500) break;
+    }
+    await invalidateBramProjectCaches(projectId);
+    await indexWorkspaceFiles(storageOwnerId, projectId, nextRevision, indexFiles);
+  } catch (indexError) {
+    await db.from('project_workspace_sources').update({
+      index_status: 'failed',
+      index_error: (indexError instanceof Error ? indexError.message : 'index_failed').slice(0, 500),
+    }).eq('project_id', projectId).eq('user_id', storageOwnerId).eq('revision', nextRevision);
+    console.warn('Bram source indexing failed after verified save', { projectId, revision: nextRevision });
   }
   const { data: staleRevisions } = await db.from('project_workspace_revisions')
     .select('id,storage_path').eq('project_id', projectId).order('revision', { ascending: false }).range(30, 1000);
@@ -261,6 +284,39 @@ export async function importWorkspaceZip(userId: string, projectId: string, byte
   }
   const result = await persistArchive(project.user_id, project.id, current, clean);
   return result;
+}
+
+export async function ensureWorkspaceSourceIndexed(userId: string, projectId: string) {
+  const project = await loadProject(userId, projectId);
+  const record = await ensureRecord(project.user_id, project.id);
+  // Older deployments do not have the index metadata columns until the Bram migration is applied.
+  if (record.indexed_revision === null || record.indexed_revision === undefined) return { available: false, indexed: false, chunks: 0 };
+  const currentRevision = Number(record.revision || 0);
+  if (Number(record.indexed_revision) === currentRevision && ['ready', 'partial', 'lexical', 'empty'].includes(String(record.index_status))) {
+    return { available: true, indexed: false, chunks: 0 };
+  }
+  const zip = await readArchive(record.storage_path);
+  const files: Array<{ path: string; content: string }> = [];
+  for (const entry of Object.values(zip.files) as any[]) {
+    if (entry.dir) continue;
+    let path: string;
+    try { path = safeSourcePath(entry.name); } catch { continue; }
+    if (!TEXT_EXT.test(path) || /(?:package-lock\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb|\.map)$/i.test(path)) continue;
+    const bytes = await entry.async('nodebuffer');
+    if (bytes.includes(0) || bytes.length > 500_000) continue;
+    files.push({ path, content: bytes.toString('utf8') });
+    if (files.length >= 500) break;
+  }
+  await invalidateBramProjectCaches(project.id);
+  try {
+    const result = await indexWorkspaceFiles(project.user_id, project.id, currentRevision, files);
+    return { available: true, indexed: true, chunks: result.chunks, embedded: result.embedded, truncated: result.truncated };
+  } catch (error) {
+    await adminSupabase().from('project_workspace_sources').update({
+      index_status: 'failed', index_error: (error instanceof Error ? error.message : 'index_failed').slice(0, 500),
+    }).eq('project_id', project.id).eq('user_id', project.user_id);
+    throw new WorkspaceSourceError('The existing project could not be indexed for Bram retrieval.', 503);
+  }
 }
 
 export async function readWorkspaceTextFile(userId: string, projectId: string, rawPath: unknown) {

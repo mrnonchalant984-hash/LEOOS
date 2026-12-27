@@ -4,11 +4,28 @@ import { readFile } from 'node:fs/promises';
 
 const read = path => readFile(new URL('../' + path, import.meta.url), 'utf8');
 
-test('empty footer destinations are labelled coming soon', async () => {
+test('unlaunched footer destinations stay commented out while live Explore links remain visible', async () => {
   const footer = await read('components/Footer.tsx');
-  for (const label of ['Braverton Store', 'Braverton Research', 'Braverton Community']) {
-    assert.match(footer, new RegExp(label + '[\\s\\S]{0,220}Coming soon'));
-  }
+  for (const path of ['/research', '/community', '/store']) assert.match(footer, new RegExp('Re-enable[^\\n]*' + path));
+  for (const path of ['/about', '/academy', '/pricing', '/services', '/resources', '/blog']) assert.match(footer, new RegExp('href="' + path + '"'));
+  assert.doesNotMatch(footer, /Coming soon/);
+});
+
+test('public navigation hides unlaunched Research, Community and Store destinations', async () => {
+  const header = await read('components/Header.tsx');
+  assert.match(header, /Re-enable this dropdown when Research and Community launch/);
+  assert.match(header, /Re-enable when the store launches/);
+  assert.doesNotMatch(header, /Coming soon/);
+});
+
+test('homepage ecosystem only renders the live AI, Academy and Developer cards', async () => {
+  const ecosystem = await read('components/BravertonEcosystemOverview.tsx');
+  assert.match(ecosystem, /name: 'Braverton AI'/);
+  assert.match(ecosystem, /name: 'Braverton Academy'/);
+  assert.match(ecosystem, /name: 'Braverton Developers'/);
+  assert.match(ecosystem, /Re-enable when the divisions launch/);
+  assert.doesNotMatch(ecosystem, /Coming soon/);
+  assert.match(ecosystem, /lg:grid-cols-3/);
 });
 
 test('status page does not infer provider health from configured credentials', async () => {
@@ -43,7 +60,9 @@ test('Bram chat uses the new mobile layout and keeps location opt-in in settings
   assert.match(widget, /const localContextSettings =/);
   assert.match(widget, /const \[localContextEnabled, setLocalContextEnabled\] = useState\(false\)/);
   assert.match(widget, /setSettingsOpen\(true\)/);
-  assert.match(widget, /Auto · \{effort/);
+  assert.ok(widget.includes('modelOptions.find(item => item.id === selectedModel)?.name'));
+  assert.ok(widget.includes('Response speed'));
+  assert.match(widget, /Response speed/);
   for (const token of ['#121212', '#1E1E1E', '#333333', '#F2F2F0', '#A8A8A8', '#3FD0A8', 'Space Grotesk']) {
     assert.ok(styles.includes(token), 'missing chat design token ' + token);
   }

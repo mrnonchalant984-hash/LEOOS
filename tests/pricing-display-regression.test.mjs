@@ -12,7 +12,7 @@ const voiceRoute = await readFile(new URL('../app/api/voice/route.ts', import.me
 
 test('public pricing renders synchronously from the canonical pricing module', () => {
   assert.match(pricingPage, /getPlanPrice\(publicPlanToInternal\[publicKey\], period\)/);
-  assert.match(pricingPage, /formatNairaKobo\(amount\)/);
+  assert.match(pricingPage, /formatAmount\(amount\)/);
   assert.doesNotMatch(pricingPage, /fetch\(["']\/api\/pricing/);
   assert.doesNotMatch(pricingPage, /priceState/);
   assert.match(pricingSource, /planPricingNgn/);
@@ -32,7 +32,7 @@ test('every AI specialist can read canonical Braverton pricing without write per
 });
 
 test('public pricing advertises the five-seat Team plan and post-trial hosting rate', () => {
-  assert.match(pricingSource, /monthlyPriceNgn: 49_000/);
+  assert.match(pricingSource, /monthlyPriceNgn: 55_000/);
   assert.match(pricingSource, /quarterly: Math\.round\(monthly \* 3 \* 0\.95\)/);
   assert.match(pricingSource, /yearly: monthly \* 10/);
   assert.match(pricingSource, /seats: 5/);

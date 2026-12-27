@@ -33,7 +33,7 @@ test('provider status advertises Gemini primaries and Groq fallbacks without exp
 });
 
 test('model defaults ignore local and alternative-provider settings', () => {
-  const names = ['LEO_LOCAL_MODEL_URL', 'LEO_LOCAL_MODEL_NAME', 'LEO_CHAT_MODEL', 'GEMINI_API_KEY', 'GOOGLE_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY'];
+  const names = ['LEO_LOCAL_MODEL_URL', 'LEO_LOCAL_MODEL_NAME', 'LEO_CHAT_MODEL', 'GEMINI_API_KEY', 'GOOGLE_API_KEY', 'GROQ_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY'];
   const previous = Object.fromEntries(names.map(name => [name, process.env[name]]));
   try {
     process.env.LEO_LOCAL_MODEL_URL = 'http://127.0.0.1:11434/v1';
@@ -44,6 +44,9 @@ test('model defaults ignore local and alternative-provider settings', () => {
     process.env.LEO_CHAT_MODEL = 'google/gemini-3.5-flash-lite';
     assert.equal(getDefaultTextModel(), 'google/gemini-3.5-flash-lite');
     process.env.LEO_CHAT_MODEL = 'openai/gpt-4o-mini';
+    assert.equal(getDefaultTextModel(), 'google/gemini-3.8-flash');
+    process.env.GROQ_API_KEY = 'test-groq-key';
+    process.env.LEO_CHAT_MODEL = 'groq/openai/gpt-oss-120b';
     assert.equal(getDefaultTextModel(), 'google/gemini-3.8-flash');
   } finally {
     for (const name of names) previous[name] === undefined ? delete process.env[name] : process.env[name] = previous[name];

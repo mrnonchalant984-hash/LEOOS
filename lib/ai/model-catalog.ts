@@ -29,6 +29,39 @@ function configuredProvider(provider: ModelProvider): boolean {
   return false;
 }
 
+const BRAM_MODEL_PREFERENCES: Record<string, string> = {
+  bram_lite: 'google/gemini-3.5-flash-lite',
+  bram_fast: 'google/gemini-3.8-flash',
+  bram_pro: 'google/gemini-4-hydrogen',
+};
+
+const BRAM_MODEL_PREFERENCE_FALLBACKS: Record<string, string> = {
+  bram_lite: 'openai/gpt-oss-20b',
+  bram_fast: 'qwen/qwen3.8-27b',
+  bram_pro: 'openai/gpt-oss-120b',
+};
+
+export function getBramModelPreferenceFallback(value: string): string | null {
+  return BRAM_MODEL_PREFERENCE_FALLBACKS[value.trim().toLowerCase()] || null;
+}
+
+export function resolveBramModelPreference(value: string): string | null {
+  const preference = value.trim().toLowerCase();
+  if (preference === 'auto' || !preference) return null;
+  const mapped = BRAM_MODEL_PREFERENCES[preference];
+  if (!mapped) throw new ModelProviderError('Choose Auto, Bram Lite, Bram Fast, or Bram Pro.', 400);
+  return mapped;
+}
+
+export function getBramModelOptions() {
+  return [
+    { id: 'auto', name: 'Auto', description: 'Best model for your task (Recommended)', recommended: true },
+    { id: 'bram_lite', name: 'Bram Lite', description: 'Quick answers and lightweight edits' },
+    { id: 'bram_fast', name: 'Bram Fast', description: 'High-speed building and everyday coding' },
+    { id: 'bram_pro', name: 'Bram Pro', description: 'Deep reasoning, complex architecture, and debugging' },
+  ];
+}
+
 const modelHealth = new Map<string, { status: 'healthy' | 'unavailable'; checkedAt: string; statusCode?: number }>();
 
 export function recordModelHealth(modelName: string, healthy: boolean, statusCode?: number) {
@@ -60,6 +93,8 @@ export function getModelProviderStatus() {
 const SUPPORTED_GEMINI_TEXT_MODELS = new Set(['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-4-hydrogen']);
 
 export function resolveModel(modelName: string): { provider: ModelProvider; model: string } {
+  const preference = modelName.trim().toLowerCase();
+  if (BRAM_MODEL_PREFERENCES[preference]) return resolveModel(BRAM_MODEL_PREFERENCES[preference]);
   const normalized = modelName.trim();
   const preset = MODEL_PRESETS[normalized];
   if (preset) return { provider: preset.provider, model: preset.model };
@@ -83,13 +118,13 @@ export function getDefaultTextModel(mode: 'chat' | 'reasoning' | 'research' = 'c
     return 'google/gemini-3.8-flash';
   }
   const configured = mode === 'reasoning'
-    ? process.env.LEO_REASONING_MODEL?.trim() || process.env.LEO_CHAT_MODEL?.trim()
+    ? process.env.BRAM_REASONING_MODEL?.trim() || process.env.LEO_REASONING_MODEL?.trim() || process.env.LEO_CHAT_MODEL?.trim()
     : process.env.LEO_CHAT_MODEL?.trim();
   if (configured) {
     try {
       const configuredId = configured.includes('/') ? configured : `google/${configured}`;
       const resolved = resolveModel(configuredId);
-      if (configuredProvider(resolved.provider)) return `${resolved.provider}/${resolved.model}`;
+      if (configuredProvider(resolved.provider) && (mode !== 'chat' || resolved.provider === 'google')) return `${resolved.provider}/${resolved.model}`;
     } catch { /* Ignore paid, retired, or invalid overrides and use the free default. */ }
   }
   if (!configuredProvider('google')) throw new ModelProviderError('Gemini is not configured. Set GEMINI_API_KEY or GOOGLE_API_KEY before using Bram chat.', 503);

@@ -69,7 +69,7 @@ test('natural-language website requests and short follow-ups stay in the same Br
 test('affirmative approval of Bram workspace changes activates the write workflow', () => {
   assert.match(route, /affirmativeBuildContinuation/);
   assert.match(route, /assistantOfferedWorkspaceChange/);
-  assert.match(route, /EXISTING WORKSPACE EDIT MODE/);
+  assert.match(route, /ACTIVE PROJECT WORKSPACE/);
   assert.match(route, /affirmativeBuildContinuation/);
   assert.doesNotMatch(widget, /do all/);
 });

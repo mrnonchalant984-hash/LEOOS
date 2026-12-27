@@ -2,7 +2,7 @@ export type BramHistoryTurn = { role: 'user' | 'assistant'; content: string };
 
 export const MAX_BRAM_MESSAGE_CHARS = 80_000;
 export const MAX_BRAM_HISTORY_CONTEXT_CHARS = 24_000;
-const RECENT_TURNS = 8;
+const RECENT_TURNS = 20;
 
 function normalizeTurn(turn: BramHistoryTurn): BramHistoryTurn | null {
   if ((turn.role !== 'user' && turn.role !== 'assistant') || typeof turn.content !== 'string') return null;
@@ -31,6 +31,7 @@ function compactOlderTurn(turn: BramHistoryTurn, maxChars: number): string {
 export function buildBramConversationContext(
   rawHistory: BramHistoryTurn[],
   currentMessage: string,
+  persistedSummary = '',
 ): { summary: string; recent: BramHistoryTurn[]; currentMessage: string } {
   if (typeof currentMessage !== 'string' || !currentMessage.trim()) {
     throw new TypeError('A non-empty current message is required.');
@@ -57,7 +58,8 @@ export function buildBramConversationContext(
     const label = turn.role === 'user' ? 'Earlier user requirement' : 'Earlier assistant outcome';
     return `[${index + 1}] ${label}:\n${compactOlderTurn(turn, perTurnBudget)}`;
   });
-  let summary = summaryParts.join('\n\n');
+  const deterministicSummary = summaryParts.join('\n\n');
+  let summary = [persistedSummary.trim(), deterministicSummary].filter(Boolean).join('\n\n');
   if (summary.length > MAX_BRAM_HISTORY_CONTEXT_CHARS) {
     summary = summary.slice(-MAX_BRAM_HISTORY_CONTEXT_CHARS);
   }

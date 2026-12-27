@@ -1,4 +1,5 @@
 import { adminSupabase } from '@/lib/auth';
+import { redactSensitiveText } from '../bram/guardrails.ts';
 import { generateTextWithTools } from '@/lib/ai/provider-registry';
 import { generateWithExplicitFallback, getSafeFallbackModel } from '@/lib/ai/provider-fallback';
 import { selectAgentModel } from '@/lib/ai/agent-model-selection';
@@ -164,6 +165,50 @@ export function classifyAgents(message: string, owner: boolean, allowedAgentIds?
   return [...new Set(picks)].map(id => getAgent(id)).filter((agent): agent is AgentDefinition => Boolean(agent));
 }
 
+function normalizeSpecialistHandoff(raw: string, specialistRole: string) {
+  const cleaned = redactSensitiveText(raw).slice(0, 8000).trim();
+  const start = cleaned.indexOf('{');
+  const end = cleaned.lastIndexOf('}');
+  const candidates = [cleaned, start >= 0 && end > start ? cleaned.slice(start, end + 1) : ''].filter(Boolean);
+  let parsed: Record<string, unknown> | null = null;
+  for (const candidate of candidates) {
+    try {
+      const value = JSON.parse(candidate);
+      if (value && typeof value === 'object' && !Array.isArray(value)) { parsed = value as Record<string, unknown>; break; }
+    } catch { /* Try the next bounded JSON candidate. */ }
+  }
+  const structured = Boolean(parsed && typeof parsed.summary === 'string' && Array.isArray(parsed.findings) && Array.isArray(parsed.evidence));
+  const allowedStatuses = ['completed', 'partial', 'blocked'];
+  const status = structured && allowedStatuses.includes(String(parsed?.status)) ? String(parsed?.status) : 'unverified';
+  const findings = structured ? (parsed!.findings as unknown[]).slice(0, 8).map(item => {
+    const row = item && typeof item === 'object' ? item as Record<string, unknown> : {};
+    return {
+      finding: String(row.finding || row.title || '').slice(0, 500),
+      severity: ['critical', 'high', 'medium', 'low', 'info'].includes(String(row.severity)) ? String(row.severity) : 'info',
+      evidence: Array.isArray(row.evidence) ? row.evidence.slice(0, 4).map(value => String(value).slice(0, 400)) : [],
+    };
+  }) : [];
+  const evidence = structured ? (parsed!.evidence as unknown[]).slice(0, 12).map(item =>
+    typeof item === 'string' ? item.slice(0, 500) : (JSON.stringify(item) || String(item)).slice(0, 500)
+  ) : [];
+  const summary = structured ? String(parsed!.summary).slice(0, 1200) : cleaned.slice(0, 1200);
+  const result = {
+    specialist_role: specialistRole, status, structured, summary, findings, evidence,
+    affected_paths: structured && Array.isArray(parsed!.affected_paths) ? parsed!.affected_paths.slice(0, 20).map(value => String(value).slice(0, 300)) : [],
+    uncertainties: structured && Array.isArray(parsed!.uncertainties) ? parsed!.uncertainties.slice(0, 8).map(value => String(value).slice(0, 400)) : structured ? [] : ['Specialist response did not satisfy the required structured handoff schema; treat its summary as unverified.'],
+    recommended_next_steps: structured && Array.isArray(parsed!.recommended_next_steps) ? parsed!.recommended_next_steps.slice(0, 8).map(value => String(value).slice(0, 400)) : [],
+    blockers: structured && Array.isArray(parsed!.blockers) ? parsed!.blockers.slice(0, 8).map(value => String(value).slice(0, 400)) : [],
+  };
+  let serialized = JSON.stringify(result);
+  if (serialized.length > 8000) {
+    result.findings = result.findings.slice(0, 4);
+    result.evidence = result.evidence.slice(0, 6);
+    result.summary = result.summary.slice(0, 700);
+    serialized = JSON.stringify(result);
+  }
+  return { json: serialized, structured, status };
+}
+
 export async function executeBramSpecialistTeam(
   task: string,
   requestedAgentIds: string[] | undefined,
@@ -233,18 +278,21 @@ export async function executeBramSpecialistTeam(
         allowedTools: specialist.allowedTools.filter(capability => READ_ONLY_CAPABILITIES.has(capability)),
         permissions: ['read'],
         approvalRequired: false,
-        instructions: `${specialist.instructions} This is a read-only delegated analysis from Bram. Do not modify files, write to databases, send messages, submit forms, make purchases, or deploy. Return findings, evidence, uncertainties, and recommended next steps to Bram.`,
+        instructions: `${specialist.instructions} This is a read-only delegated analysis from Bram. Do not modify files, write to databases, send messages, submit forms, make purchases, or deploy. Return ONLY valid JSON with keys: status (completed|partial|blocked), summary, findings (array of {finding,severity,evidence}), evidence (array of source paths, line ranges, revisions or tool result references), affected_paths, uncertainties, recommended_next_steps, blockers. Never claim a check ran without tool evidence.`,
       };
-      const raw = await runAgent(readOnlyAgent, task, `[Bram delegation: read-only specialist task]\n${context.slice(0, 12000)}`, owner, {
+      const raw = await runAgent(readOnlyAgent, task + '\n\nHANDOFF REQUIREMENT: Return only the required structured JSON. Maximum 8,000 characters. Mark missing evidence as uncertain; do not invent paths or completed checks.', `[Bram delegation: read-only specialist task]\n${context.slice(0, 8000)}`, owner, {
         runId: activeChildId, userId: meta.userId, request: meta.request, persistAgentRun: true, delegatedBy: 'bram', sessionId: meta.sessionId,
       });
       const parsed = parseAgentExecutionResult(raw);
       const output = parsed?.result || raw;
+      const handoff = normalizeSpecialistHandoff(String(output), specialist.id);
+      const childStatus = handoff.structured ? 'completed' : 'failed';
       const { error: finishError } = await childDb.from('agent_runs').update({
-        status: 'completed', result: String(output).slice(0, 12000), completed_at: new Date().toISOString(),
+        status: childStatus, result: handoff.json, error: handoff.structured ? null : 'Specialist output did not satisfy the structured handoff schema.',
+        completed_at: new Date().toISOString(), metadata: { parent_run_id: parentRunId, parent_session_id: meta.sessionId || null, delegated_by: 'bram', execution_mode: 'read_only_specialist_handoff', handoff_structured: handoff.structured, handoff_status: handoff.status },
       }).eq('id', activeChildId).eq('user_id', meta.userId);
       if (finishError) throw new Error('Could not persist the specialist result.');
-      return { agent_id: specialist.id, agent_name: specialist.name, run_id: childId, status: 'completed', result: String(output).slice(0, 8000) };
+      return { agent_id: specialist.id, agent_name: specialist.name, run_id: childId, status: childStatus, handoff_status: handoff.status, result: handoff.json };
     } catch (error) {
       if (childId) {
         await childDb.from('agent_runs').update({

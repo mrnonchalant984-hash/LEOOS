@@ -58,11 +58,11 @@ test('the former standalone Studio route redirects into Bram Main Chat', () => {
   assert.doesNotMatch(studio, /StudioWorkspace|<Studio/i);
 });
 
-test('Bram model picker exposes live provider health without treating configured keys as verified', () => {
-  assert.match(widget, /health_status\?: "healthy" \| "unavailable" \| "unknown"/);
-  assert.match(widget, /health_status\?: "healthy" \| "unavailable" \| "unknown"/);
-  assert.match(widget, /health_checked_at\?: string \| null/);
-  assert.match(widget, /health_status_code\?: number \| null/);
+test('Bram model picker exposes branded options without provider identifiers', () => {
+  assert.ok(widget.includes('type ModelOption = { id: string; name: string; description: string'));
+  assert.ok(widget.includes('modelOptions.find(item => item.id === selectedModel)?.name'));
+  const selector = widget.slice(widget.indexOf('leo-model-select') - 300, widget.indexOf('leo-model-select') + 900);
+  assert.doesNotMatch(selector, /health_status|item\.provider|item\.model|Gemini|Groq/);
 });
 
 test('large project source saves publish successive verified workspace revisions', () => {

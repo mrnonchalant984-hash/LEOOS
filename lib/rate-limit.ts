@@ -60,8 +60,13 @@ export async function enforceUserRateLimit(
 }
 
 function clientAddress(req: NextRequest) {
-  const forwarded = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
-  return forwarded || req.headers.get('x-real-ip')?.trim() || 'unknown';
+  // Prefer edge-provided client IP headers; do not trust the leftmost
+  // user-supplied x-forwarded-for value when it can be spoofed.
+  const edgeAddress = req.headers.get('cf-connecting-ip')?.trim()
+    || req.headers.get('x-vercel-forwarded-for')?.split(',').at(-1)?.trim()
+    || req.headers.get('x-real-ip')?.trim();
+  const forwardedChain = req.headers.get('x-forwarded-for')?.split(',').map(value => value.trim()).filter(Boolean) || [];
+  return edgeAddress || forwardedChain.at(-1) || 'unknown';
 }
 
 /** Shared serverless limiter for IP, organization, plan, provider, or API-key dimensions. */

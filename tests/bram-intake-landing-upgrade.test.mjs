@@ -33,7 +33,8 @@ test('chat response forwards created project context and removes unverified Brav
   assert.match(chat, /verifiedToolUrls/);
   assert.match(chat, /sanitizeBramOutput/);
   assert.match(chat, /projectContext: createdProjectContext/);
-  assert.match(chat, /Unverified link removed/);
+  assert.match(chat, /sanitizeBramLinks/);
+  assert.match(read('../lib/bram/guardrails.ts'), /replace\(\/\\\[Unverified link removed/);
 });
 
 test('workspace client binds created project into state and URL, and persists the initial checklist', () => {
