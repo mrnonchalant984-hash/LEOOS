@@ -11,7 +11,7 @@ export default function Developers() {
     <div className="page-hero">
       <span className="mini-label">Braverton API</span>
       <h2>Build your own layer on top of Braverton.</h2>
-      <p>Connect Braverton as a remote MCP Server using Streamable HTTP and OAuth, or build with scoped APIs, webhooks and SDKs. Compatible clients can trigger supported builds, inspect browser checks and manage your projects.</p>
+      <p>Connect Braverton as a remote MCP Server using Streamable HTTP and OAuth, or build with scoped APIs, webhooks and SDKs. Compatible clients can trigger supported builds, inspect project validation results and manage your projects.</p>
       <div className="hero-actions">
         <Link href="/docs/api" className="primary-button">Read API docs <ArrowRight size={13}/></Link>
         <Link href="/api-keys" className="secondary-button"><KeyRound size={13}/> Manage API keys</Link>
