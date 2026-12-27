@@ -3,6 +3,15 @@ import { MAX_BRAM_CHECKPOINT_BYTES, validateBramCheckpoint } from '@/lib/bram/ch
 
 export { MAX_BRAM_CHECKPOINT_BYTES, validateBramCheckpoint };
 
+export class BramCheckpointCompletedError extends Error {
+  readonly status = 409;
+  readonly code = 'BRAM_REQUEST_ALREADY_COMPLETED';
+  constructor() {
+    super('This chat request has already completed. Refresh the conversation instead of replaying it.');
+    this.name = 'BramCheckpointCompletedError';
+  }
+}
+
 export class BramCheckpointBusyError extends Error {
   readonly status = 409;
   readonly code = 'BRAM_REQUEST_IN_PROGRESS';
@@ -35,6 +44,13 @@ export async function saveBramExecutionCheckpoint(input: {
     throw new Error(`Bram execution checkpoint database write failed (${error.code || 'unknown'}): ${String(error.message || 'unknown').slice(0, 300)}`);
   }
   if (typeof data !== 'string') {
+    const { data: existing } = await adminSupabase().from('bram_execution_checkpoints')
+      .select('status').eq('user_id', input.userId).eq('request_id', input.requestId)
+      .eq('checkpoint_key', input.checkpointKey).maybeSingle();
+    if (existing?.status === 'consumed') {
+      console.info(JSON.stringify({ event: 'bram.execution.checkpoint_already_consumed', request_id: input.requestId }));
+      throw new BramCheckpointCompletedError();
+    }
     console.warn(JSON.stringify({ event: 'bram.execution.checkpoint_lease_conflict', request_id: input.requestId, execution_id: input.executionId }));
     throw new BramCheckpointBusyError();
   }
