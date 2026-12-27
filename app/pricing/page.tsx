@@ -27,7 +27,6 @@ const featureLabels: Record<string, string> = {
   "saas-builder": "SaaS builder",
   voice: "Voice interaction",
   "agent-access": "AI agent access",
-  "video-generation": "AI video generation",
   "browser-automation": "Browser automation",
   "advertising-studio": "Advertising Studio",
   "team-projects": "Shared team projects",
@@ -40,6 +39,9 @@ const periodLabels: Record<BillingPeriod, string> = {
   yearly: "Yearly",
 };
 
+const USD_PER_NGN = 0.00071766;
+const USD_RATE_DATE = "27 Dec 2026";
+
 const periodMonths: Record<BillingPeriod, number> = {
   monthly: 1,
   quarterly: 3,
@@ -49,6 +51,10 @@ const periodMonths: Record<BillingPeriod, number> = {
 export default function Pricing() {
   const router = useRouter();
   const [period, setPeriod] = useState<BillingPeriod>("monthly");
+  const [currency, setCurrency] = useState<"NGN" | "USD">("NGN");
+  const formatAmount = (amountKobo: number) => currency === "NGN"
+    ? formatNairaKobo(amountKobo)
+    : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format((amountKobo / 100) * USD_PER_NGN);
   const [authenticated, setAuthenticated] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
   const [loading, setLoading] = useState<PublicPaidPlanKey | "free" | "">("");
@@ -172,8 +178,9 @@ export default function Pricing() {
           Secure checkout with Paystack. One payment covers the selected period; access follows verified payment.
         </div>
 
+        <div className="mx-auto mt-8 flex w-full max-w-2xl flex-col items-center justify-center gap-3 sm:flex-row">
         <div
-          className="pricing-toggle mx-auto mt-8 inline-flex w-full max-w-md rounded-xl border border-white/10 bg-white/[.03] p-1"
+          className="pricing-toggle inline-flex w-full max-w-md rounded-xl border border-white/10 bg-white/[.03] p-1"
           role="group"
           aria-label="Billing period"
         >
@@ -193,8 +200,17 @@ export default function Pricing() {
             </button>
           ))}
         </div>
+        <div className="inline-flex shrink-0 rounded-xl border border-white/10 bg-white/[.03] p-1" role="group" aria-label="Display currency">
+          {(["NGN", "USD"] as const).map((value) => (
+            <button key={value} type="button" onClick={() => setCurrency(value)} aria-pressed={currency === value}
+              className={`min-h-11 rounded-lg px-4 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${currency === value ? "active" : "text-zinc-400 hover:text-white"}`}>
+              {value === "NGN" ? "₦ NGN" : "$ USD"}
+            </button>
+          ))}
+        </div>
+        </div>
         <p className="mt-3 text-xs text-zinc-500" aria-live="polite">
-          {displayedPeriod}. The full selected-period amount is charged at checkout.
+          {displayedPeriod}. The full selected-period amount is charged at checkout. {currency === "USD" ? `USD prices are indicative at ₦1 = ${USD_PER_NGN}; reference rate dated ${USD_RATE_DATE}. Paystack checkout remains in NGN.` : "Checkout is in NGN via Paystack."}
         </p>
       </header>
 
@@ -205,6 +221,26 @@ export default function Pricing() {
       )}
 
       <div className="pricing-grid mx-auto mt-9 grid max-w-6xl gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <article className="pricing-card flex flex-col rounded-2xl border p-6 sm:p-7">
+          <div className="pricing-card-top flex items-center justify-between gap-3"><span>START FREE</span><span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1 text-[10px] font-bold text-emerald-200">No payment required</span></div>
+          <h2 className="mt-3 text-2xl font-bold tracking-tight">{freePlan.name}</h2>
+          <p className="mt-2 min-h-14 text-sm leading-6 text-zinc-400">{freePlan.description}</p>
+          <p className="mt-2 text-xs leading-5 text-zinc-500">Start building with Bram at no cost. No automatic charges.</p>
+          <div className="mt-6"><p className="text-4xl font-black tracking-tight text-white">{formatAmount(0)}</p><p className="mt-2 text-sm text-zinc-400">Free forever</p></div>
+          <div className="mt-5 grid grid-cols-4 gap-2 border-y border-white/10 py-4 text-center">
+            <div><p className="text-lg font-bold text-white">{freePlan.limits.maxProjects}</p><p className="mt-1 text-[11px] text-zinc-500">Projects</p></div>
+            <div><p className="text-lg font-bold text-white">{freePlan.limits.monthlyBuilds}</p><p className="mt-1 text-[11px] text-zinc-500">Builds / mo</p></div>
+            <div><p className="text-lg font-bold text-white">{freePlan.limits.monthlyImageCredits}</p><p className="mt-1 text-[11px] text-zinc-500">Image credits / mo</p></div>
+            <div><p className="text-lg font-bold text-white">{freePlan.limits.seats}</p><p className="mt-1 text-[11px] text-zinc-500">Seats</p></div>
+          </div>
+          <ul className="mt-5 grid flex-1 content-start gap-3 text-sm text-zinc-300">
+            <li className="flex items-start gap-2.5"><Check aria-hidden="true" size={16} className="mt-0.5 shrink-0 text-zinc-100"/><span>Unlimited Bram AI usage</span></li>
+            <li className="flex items-start gap-2.5"><Check aria-hidden="true" size={16} className="mt-0.5 shrink-0 text-zinc-100"/><span>{freePlan.limits.maxProjects} projects</span></li>
+            {freePlan.features.map((feature) => <li key={feature} className="flex items-start gap-2.5"><Check aria-hidden="true" size={16} className="mt-0.5 shrink-0 text-zinc-100"/><span>{featureLabels[feature] || feature}</span></li>)}
+          </ul>
+          <Link href="/auth?next=%2Fdashboard" className="mt-7 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-white/20 px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-white/[.06]">Create free account <ArrowRight aria-hidden="true" size={16}/></Link>
+          <p className="mt-3 text-center text-xs text-zinc-500">No card required to get started.</p>
+        </article>
         {PUBLIC_PAID_PLAN_KEYS.map((publicKey) => {
           const plan = planConfig[publicPlanToInternal[publicKey]];
           // Render from the shared, version-controlled pricing source. Public pricing never
@@ -240,20 +276,20 @@ export default function Pricing() {
               <p className="mt-2 min-h-14 text-sm leading-6 text-zinc-400">{plan.description}</p>
               <p className="mt-2 text-xs leading-5 text-zinc-500">
                 {publicKey === "standard"
-                  ? "₦12,500/month + ₦5,000/month hosting after the 90-day trial."
+                  ? "Includes 90 days of free Braverton hosting. Afterward, export/host externally for free or continue Braverton hosting for ₦5,000/mo."
                   : "Hosting is included with this plan."}
               </p>
 
               <div className="mt-6">
                 <p className="text-4xl font-black tracking-tight text-white">
-                  {priceAvailable ? formatNairaKobo(amount) : "Price unavailable"}
+                  {priceAvailable ? formatAmount(amount) : "Price unavailable"}
                 </p>
                 <p className="mt-2 text-sm text-zinc-400">
                   {period === "monthly" ? "for 1 month" : `total for ${periodMonths[period]} months`}
                 </p>
                 <p className="mt-1 text-xs text-zinc-500">{displayedPeriod}</p>
-                {period !== "monthly" && <p className="mt-2 text-xs font-medium text-emerald-200">Total {formatNairaKobo(amount)} · Save {formatNairaKobo(savings)} compared with monthly payments.</p>}
-                {period !== "monthly" && <p className="mt-2 text-xs font-medium text-emerald-200">Pay {formatNairaKobo(amount)} instead of {formatNairaKobo(expectedTotal)} · save {formatNairaKobo(savings)}.</p>}
+                {period !== "monthly" && <p className="mt-2 text-xs font-medium text-emerald-200">Total {formatNairaKobo(amount)} · Save {formatAmount(savings)} compared with monthly payments.</p>}
+                {period !== "monthly" && <p className="mt-2 text-xs font-medium text-emerald-200">Pay {formatNairaKobo(amount)} instead of {formatAmount(expectedTotal)} · save {formatAmount(savings)}.</p>}
               </div>
 
               <div className="mt-5 grid grid-cols-4 gap-2 border-y border-white/10 py-4 text-center">
@@ -327,22 +363,6 @@ export default function Pricing() {
         </button>
       </section>
 
-      <section className="mx-auto mt-8 max-w-6xl rounded-2xl border border-white/10 bg-white/[.025] p-5 sm:flex sm:items-center sm:justify-between sm:gap-8 sm:p-6">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[.16em] text-zinc-400">Start free</p>
-          <h2 className="mt-2 text-xl font-bold">{freePlan.name} plan</h2>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-400">
-            {freePlan.description} Includes {freePlan.limits.maxProjects} project, {freePlan.limits.monthlyMessages} messages per month (up to {freePlan.limits.dailyMessages} per day), {freePlan.limits.monthlyBuilds} successful builds per month, and {freePlan.limits.monthlyImageCredits} image credit per month.
-          </p>
-        </div>
-        <Link
-          href="/auth?next=%2Fdashboard"
-          className="mt-5 inline-flex min-h-12 w-full shrink-0 items-center justify-center gap-2 rounded-xl border border-white/20 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-white/[.06] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:mt-0 sm:w-auto"
-        >
-          Create free account <ArrowRight aria-hidden="true" size={16} />
-        </Link>
-      </section>
-
       <div className="mx-auto mt-7 flex max-w-6xl flex-col gap-4 rounded-2xl border border-white/10 bg-white/[.02] p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div>
           <p className="text-sm font-semibold text-white">Developer API billing is separate</p>
@@ -363,10 +383,10 @@ export default function Pricing() {
         <p className="mt-2 text-sm text-zinc-400">Compare project capacity and monthly allowances across Braverton plans.</p>
         <div className="mt-4 overflow-x-auto rounded-2xl border border-white/10">
           <table className="w-full min-w-[620px] text-left text-sm">
-            <thead className="bg-white/[.04] text-zinc-300"><tr>{["Plan","Monthly","Projects","Builds / month","Image credits / month","Seats"].map(x=><th key={x} className="px-4 py-3 font-semibold">{x}</th>)}</tr></thead>
+            <thead className="bg-white/[.04] text-zinc-300"><tr>{["Plan","Monthly","Bram AI usage","Projects","Builds / month","Image credits / month","Seats"].map(x=><th key={x} className="px-4 py-3 font-semibold">{x}</th>)}</tr></thead>
             <tbody>
-              <tr className="border-t border-white/10"><td className="px-4 py-3 font-semibold">Free</td><td className="px-4 py-3">₦0</td><td className="px-4 py-3">{freePlan.limits.maxProjects}</td><td className="px-4 py-3">{freePlan.limits.monthlyBuilds}</td><td className="px-4 py-3">{freePlan.limits.monthlyImageCredits}</td><td className="px-4 py-3">{freePlan.limits.seats}</td></tr>
-              {PUBLIC_PAID_PLAN_KEYS.map((key) => { const plan=planConfig[publicPlanToInternal[key]]; return <tr key={key} className="border-t border-white/10"><td className="px-4 py-3 font-semibold">{plan.name}</td><td className="px-4 py-3">{formatNairaKobo(getPlanPrice(publicPlanToInternal[key],"monthly"))}/mo</td><td className="px-4 py-3">{plan.limits.maxProjects}</td><td className="px-4 py-3">{plan.limits.monthlyBuilds}</td><td className="px-4 py-3">{plan.limits.monthlyImageCredits}</td><td className="px-4 py-3">{plan.limits.seats}</td></tr> })}
+              <tr className="border-t border-white/10"><td className="px-4 py-3 font-semibold">Free</td><td className="px-4 py-3">{formatAmount(0)}</td><td className="px-4 py-3">Unlimited</td><td className="px-4 py-3">{freePlan.limits.maxProjects}</td><td className="px-4 py-3">{freePlan.limits.monthlyBuilds}</td><td className="px-4 py-3">{freePlan.limits.monthlyImageCredits}</td><td className="px-4 py-3">{freePlan.limits.seats}</td></tr>
+              {PUBLIC_PAID_PLAN_KEYS.map((key) => { const plan=planConfig[publicPlanToInternal[key]]; return <tr key={key} className="border-t border-white/10"><td className="px-4 py-3 font-semibold">{plan.name}</td><td className="px-4 py-3">{formatAmount(getPlanPrice(publicPlanToInternal[key],"monthly"))}/mo</td><td className="px-4 py-3">{plan.limits.monthlyMessages.toLocaleString()}/mo</td><td className="px-4 py-3">{plan.limits.maxProjects}</td><td className="px-4 py-3">{plan.limits.monthlyBuilds}</td><td className="px-4 py-3">{plan.limits.monthlyImageCredits}</td><td className="px-4 py-3">{plan.limits.seats}</td></tr> })}
             </tbody>
           </table>
         </div>
@@ -375,7 +395,7 @@ export default function Pricing() {
         <p className="text-sm text-zinc-400">Refund terms are available in the <Link href="/refund-policy" className="text-white underline underline-offset-4">Braverton refund policy</Link>.</p>
       </section>
       <p className="mx-auto mt-5 max-w-6xl text-xs leading-5 text-zinc-500">
-        Save 5% when you pay quarterly and get 2 months free when you pay yearly. These are prepaid, time-limited plan purchases—not automatic recurring Paystack subscriptions. Prepaid in naira, with no automatic charges. You can choose another period and pay again when you want to extend access. Plan access unlocks only after Paystack confirms payment. Eligible projects include a 90-day hosting trial. After the trial, hosting is included with Pro, Business and Team; Standard hosting is ₦5,000 per month.
+        Save 5% when you pay quarterly and get 2 months free when you pay yearly. These are prepaid, time-limited plan purchases—not automatic recurring Paystack subscriptions. Prepaid in naira, with no automatic charges. You can choose another period and pay again when you want to extend access. Plan access unlocks only after Paystack confirms payment. Eligible projects include a 90-day hosting trial. After the trial, hosting is included with Pro, Business and Team; Standard hosting is ₦5,000 per month. USD prices are indicative estimates only; Paystack checkout remains in NGN.
       </p>
     </main>
   );
