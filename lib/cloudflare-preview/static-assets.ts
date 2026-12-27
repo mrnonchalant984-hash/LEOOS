@@ -212,6 +212,26 @@ export function ensureNextJsPreviewScaffold(value: unknown): { files: Record<str
   add('next.config.mjs', '/** @type {import(\'next\').NextConfig} */\nconst nextConfig = {};\nexport default nextConfig;\n');
   return { files, addedFiles };
 }
+/**
+ * Recover legacy Bram saves that stored a complete HTML document in a .tsx/.ts
+ * artifact. This only creates a preview input; it never rewrites workspace source.
+ */
+export function recoverHtmlPreviewEntry(value: unknown): Record<string, string> | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const files = Object.fromEntries(Object.entries(value).filter((entry): entry is [string, string] => typeof entry[1] === 'string'));
+  if (Object.hasOwn(files, 'index.html')) return files;
+  const candidates = Object.entries(files)
+    .filter(([path, content]) => /\.(?:tsx?|jsx?)$/i.test(path)
+      && /^(?:\uFEFF?\s*<!doctype\s+html\b|\uFEFF?\s*<html\b)/i.test(content.trim()))
+    .sort(([left], [right]) => {
+      const revision = (path: string) => Number(path.match(/bram-response-(\d+)/i)?.[1] || 0);
+      return revision(right) - revision(left);
+    });
+  if (!candidates.length) return files;
+  files['index.html'] = candidates[0][1];
+  return files;
+}
+
 export function validateCloudflareWorkerPreviewFiles(value: unknown): CloudflareWorkerPreviewValidation {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return { ok: false, code: 'invalid_files' };
   const prototype = Object.getPrototypeOf(value);
