@@ -4,8 +4,8 @@ import { FunctionCallingConfigMode, type Content, type Part } from '@google/gena
 import { retryProviderRequest, retryStreamBeforeFirstChunk } from './provider-retry.ts';
 import { createToolExecutionState, consumeProviderCall, executeToolOnce, type PendingToolCall, type ToolExecutionState } from './tool-execution-state.ts';
 import { createToolExecutionBatches, isParallelSafeTool } from './tool-execution-batch.ts';
-import { getGeminiSystemInstructionConfig } from '@/lib/bram/gemini-context-cache';
-import { validateToolInput, validatePublicPreviewUrl, validateBrowserCheckIntent } from '@/lib/bram/guardrails';
+import { getGeminiSystemInstructionConfig } from '../bram/gemini-context-cache.ts';
+import { validateToolInput, validatePublicPreviewUrl, validateBrowserCheckIntent } from '../bram/guardrails.ts';
 
 export { getDefaultTextModel, getModelProviderStatus, ModelProviderError, resolveModel } from './model-catalog.ts';
 export type { ModelMessage, ModelProvider } from './model-catalog.ts';

@@ -94,7 +94,8 @@ test('Leo chat wires transient provider fallback and defaults to Gemini when con
 });
 
 test('Gemini provider forwards system instructions and maps assistant history to model turns', () => {
-  assert.match(provider, /systemInstruction: system/);
+  assert.match(provider, /getGeminiSystemInstructionConfig/);
+  assert.match(provider, /...systemConfig/);
   assert.match(provider, /message\.role === 'assistant' \? 'model' : 'user'/);
   assert.match(provider, /GEMINI_API_KEY/);
   assert.match(provider, /GOOGLE_API_KEY/);
@@ -118,7 +119,7 @@ test('Leo chat includes retrieved knowledge context without trusting retrieved c
 
 test('main Bram build and repair turns can run detected framework operations and evidence-backed browser QA', () => {
   assert.match(route, /allowProjectExecution: buildMode \|\| repairRequest/);
-  assert.match(route, /registerProductivityTools: requestedWorkMode === true \|\| productivityWorkflow \|\| buildMode \|\| repairRequest/);
+  assert.match(route, /registerProductivityTools: workspaceContextEnabled === true \|\| productivityWorkflow \|\| buildMode \|\| repairRequest/);
   assert.match(route, /allowEngineeringWorkflowUpdates: buildMode \|\| repairRequest/);
   assert.match(toolOrchestrator, /allowBuildActions \|\| options\.allowEngineeringWorkflowUpdates/);
   assert.match(route, /allowComputerUse: browserWorkflow \|\| recoveredProjectBrowserWorkflow \|\| buildMode \|\| repairRequest/);

@@ -11,7 +11,7 @@ test('Gemini streaming uses provider chunks and captures final usage without fak
   assert.match(provider, /for await \(const chunk of stream\)/);
   assert.match(provider, /retryStreamBeforeFirstChunk/);
   assert.match(provider, /emit\(text\)/);
-  assert.match(provider, /normalizeUsage\(inputTokens, outputTokens\)/);
+  assert.match(provider, /normalizeUsage(inputTokens, outputTokens, cachedContentTokens)/);
 });
 
 test('stream endpoint authenticates, rate limits, checks chat ownership, persists only completed output, and emits SSE events', () => {
