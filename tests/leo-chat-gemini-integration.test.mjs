@@ -78,7 +78,7 @@ test('Leo chat validates caller-selected models against the authenticated model 
   assert.match(route, /Design system workflows are available on the Business plan/);
 });
 
-test('Leo chat uses Gemini-first fallback chains and enforces the strict Groq payload threshold', () => {
+test('Leo chat uses Gemini-first fallback chains and enforces the strict Groq payload threshold', async () => {
   assert.match(route, /generateWithExplicitFallback/);
   assert.match(route, /getSafeFallbackModels/);
   assert.match(route, /estimatedInputTokens/);
