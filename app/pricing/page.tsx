@@ -291,7 +291,7 @@ export default function Pricing() {
                 </p>
                 <p className="mt-1 text-xs text-zinc-500">{displayedPeriod}</p>
                 <p className="mt-2 text-xs text-zinc-400">Effective monthly: {formatAmount(Math.round(amount / periodMonths[period]))}</p>
-                {period !== "monthly" && <p className="mt-2 text-xs font-medium text-emerald-200">Pay {formatAmount(amount)} instead of {formatAmount(expectedTotal)} · save {formatAmount(savings)} ({savingsPercent}%).</p>}
+                {period !== "monthly" && <p className="mt-2 text-xs font-medium text-emerald-200">Pay {formatAmount(amount)} instead of {formatAmount(expectedTotal)} · save {formatAmount(savings)}.</p>}
               </div>
 
               <div className="mt-5 grid grid-cols-2 gap-2 border-y border-white/10 py-4 text-center sm:grid-cols-5">
