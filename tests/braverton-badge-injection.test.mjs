@@ -20,7 +20,7 @@ test('badge injection creates a deployment-only runtime asset without mutating s
   assert.match(result.find(file => file.path === 'app/layout.tsx').content, /braverton-badge\.js/);
   const script = result.find(file => file.path === 'public/braverton-badge.js').content;
   assert.match(script, /Built with Braverton/);
-  assert.match(script, /https:\/\/braverton\.com\.ng\/?ref=badge/);
+  assert.match(script, /https:\/\/braverton\.com\.ng\/\?ref=badge/);
   assert.match(script, /position: 'fixed'/);
   assert.match(script, /bottom: '1rem'/);
   assert.match(script, /right: '1rem'/);
