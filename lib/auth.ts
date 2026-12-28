@@ -143,7 +143,7 @@ export async function getUserAccess() {
   const db = adminSupabase();
   const [{ data: profile }, { data: subscription }, { data: features }] = await Promise.all([
     db.from('profiles').select('*').eq('id', userData.user.id).maybeSingle(),
-    db.from('subscriptions').select('*').eq('user_id', userData.user.id).eq('status', 'active').or('starts_at.is.null,starts_at.lte.' + new Date().toISOString()).order('created_at', { ascending: false }).limit(1).maybeSingle(),
+    db.from('subscriptions').select('*').eq('user_id', userData.user.id).eq('status', 'active').or('starts_at.is.null,starts_at.lte.' + new Date().toISOString()).or('current_period_start.is.null,current_period_start.lte.' + new Date().toISOString()).order('created_at', { ascending: false }).limit(1).maybeSingle(),
     db.from('feature_access').select('*').eq('user_id', userData.user.id).eq('has_access', true)
   ]);
   const subscriptionEnd = subscription?.ends_at || subscription?.current_period_end;
