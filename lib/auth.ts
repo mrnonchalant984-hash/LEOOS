@@ -143,11 +143,13 @@ export async function getUserAccess() {
   const db = adminSupabase();
   const [{ data: profile }, { data: subscription }, { data: features }] = await Promise.all([
     db.from('profiles').select('*').eq('id', userData.user.id).maybeSingle(),
-    db.from('subscriptions').select('*').eq('user_id', userData.user.id).eq('status', 'active').order('created_at', { ascending: false }).limit(1).maybeSingle(),
+    db.from('subscriptions').select('*').eq('user_id', userData.user.id).eq('status', 'active').or('starts_at.is.null,starts_at.lte.' + new Date().toISOString()).order('created_at', { ascending: false }).limit(1).maybeSingle(),
     db.from('feature_access').select('*').eq('user_id', userData.user.id).eq('has_access', true)
   ]);
   const subscriptionEnd = subscription?.ends_at || subscription?.current_period_end;
-  const activeSubscription = subscription && (!subscriptionEnd || new Date(subscriptionEnd) > new Date()) ? subscription : null;
+  const now = new Date();
+  const subscriptionStart = subscription?.starts_at || subscription?.current_period_start;
+  const activeSubscription = subscription && (!subscriptionStart || new Date(subscriptionStart) <= now) && (!subscriptionEnd || new Date(subscriptionEnd) > now) ? subscription : null;
   const activeFeatures = (features || []).filter(feature => !feature.expires_at || new Date(feature.expires_at) > new Date());
   return { user: userData.user, profile, subscription: activeSubscription, features: activeFeatures };
 }
