@@ -29,6 +29,8 @@ test('every AI specialist can read canonical Braverton pricing without write per
   assert.match(chatRoute, /allowPriceRead: !customAgent/);
   assert.match(voiceRoute, /asksPricing/);
   assert.match(voiceRoute, /allowPriceRead: asksPricing/);
+  assert.match(voiceRoute, /planAllows\(voicePlan, 'voice'\)/);
+  assert.match(voiceRoute, /Voice interaction is available on Pro, Business and Team plans/);
   assert.match(tools, /if \(!options\?\.allowPriceRead\)/);
   assert.match(tools, /auto_renew: false/);
   assert.match(tools, /prepaid_plan_access/);
