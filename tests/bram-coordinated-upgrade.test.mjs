@@ -36,8 +36,8 @@ test('chat and stream routes resolve branded preferences server-side and preserv
   const fallback = read('lib/ai/provider-fallback.ts');
   assert.match(chat, /resolveModel\(selectedModel\)/);
   assert.match(stream, /resolveModel\(body\.model\.trim\(\)\)/);
-  assert.match(catalog, /bram_lite: 'google\/gemini-3\.5-flash-lite'/);
-  assert.match(catalog, /bram_fast: 'google\/gemini-3\.8-flash'/);
+  assert.match(catalog, /bram_lite: 'google\/gemini-2\.5-flash-lite'/);
+  assert.match(catalog, /bram_fast: 'google\/gemini-2\.5-flash'/);
   assert.match(catalog, /bram_pro: 'google\/gemini-2.5-pro'/);
   assert.match(fallback, /getSafeFallbackModels/);
   assert.match(chat, /getSafeFallbackModels\(selectedModel/);
