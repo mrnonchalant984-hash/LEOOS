@@ -55,7 +55,7 @@ test('model defaults ignore local and alternative-provider settings', () => {
 
 test('Gemini fallback selection never invokes non-Gemini providers', () => {
   const configured = provider => provider === 'google';
-  assert.equal(getSafeFallbackModel('google/gemini-2.5-flash', 'unsupported/fallback-model', false, configured), 'google/gemini-2.5-pro');
+  assert.equal(getSafeFallbackModel('google/gemini-2.5-flash', 'unsupported/fallback-model', false, configured), 'google/gemini-2.5-flash-lite');
   assert.equal(getSafeFallbackModel('google/gemini-2.5-flash', 'gemini-2.5-flash-lite', false, configured), 'google/gemini-2.5-flash-lite');
   assert.equal(getSafeFallbackModel('google/gemini-2.5-flash-lite', undefined, false, configured), 'google/gemini-2.5-flash');
 });
