@@ -2665,6 +2665,12 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       }} />}
 
       <div className="flex flex-col gap-2 rounded-2xl border border-white/[.13] bg-[#151515] p-2 sm:p-3 shadow-[0_12px_35px_rgba(0,0,0,.22)]">
+        {fastQuotaBannerVisible && <div className="flex items-start gap-3 rounded-xl border border-amber-300/20 bg-[#201b24]/90 px-3 py-2.5 shadow-sm backdrop-blur-xl">
+          <div className="min-w-0 flex-1 text-[11px] leading-5 text-zinc-300">You&apos;ve used your 10 free Bram Fast messages today. Your daily Free allowance is exhausted across all models; switching models will not add more messages.
+            <div className="mt-1"><Link href="/pricing" className="text-purple-400 hover:text-purple-300 font-semibold underline underline-offset-2">Upgrade to Standard or Pro <span aria-hidden="true">→</span></Link></div>
+          </div>
+          <button type="button" aria-label="Dismiss Bram Fast limit notice" onClick={() => setFastQuotaBannerVisible(false)} className="shrink-0 rounded-md px-1 text-base leading-5 text-zinc-500 hover:text-zinc-200">×</button>
+        </div>}
         {planQuotaLock?.reached && <div role="alert" aria-live="assertive" className="rounded-xl border border-red-500/35 bg-red-950/35 px-3 py-3 text-xs leading-5 text-red-100 shadow-sm">
           <p className="font-semibold">
             {planQuotaLock.plan === 'free'
@@ -2681,12 +2687,6 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           <div className="mt-2"><Link href="/pricing" className="inline-flex min-h-10 items-center font-semibold text-red-100 underline underline-offset-2 hover:text-white">
             {planQuotaLock.plan === 'free' ? 'Upgrade Plan →' : planQuotaLock.plan === 'standard' ? 'Upgrade to Pro →' : planQuotaLock.plan === 'pro' ? 'Upgrade to Business →' : planQuotaLock.plan === 'business' ? 'Upgrade to Team →' : 'Review plans →'}
           </Link></div>
-        </div>}
-        {fastQuotaBannerVisible && <div className="flex items-start gap-3 rounded-xl border border-amber-300/20 bg-[#201b24]/90 px-3 py-2.5 shadow-sm backdrop-blur-xl">
-          <div className="min-w-0 flex-1 text-[11px] leading-5 text-zinc-300">You&apos;ve used your 10 free Bram Fast messages today. Your daily Free allowance is exhausted across all models; switching models will not add more messages.
-            <div className="mt-1"><Link href="/pricing" className="text-purple-400 hover:text-purple-300 font-semibold underline underline-offset-2">Upgrade to Standard or Pro <span aria-hidden="true">→</span></Link></div>
-          </div>
-          <button type="button" aria-label="Dismiss Bram Fast limit notice" onClick={() => setFastQuotaBannerVisible(false)} className="shrink-0 rounded-md px-1 text-base leading-5 text-zinc-500 hover:text-zinc-200">×</button>
         </div>}
         <label className="sr-only" htmlFor="bram-message-input">Message Bram</label>
         {skillSlashOpen && <SkillSlashPicker query={skillSlashQuery} onSelect={(skill) => {
