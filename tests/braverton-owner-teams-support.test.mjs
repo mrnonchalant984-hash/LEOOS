@@ -174,4 +174,5 @@ test('admin entitlement controls support the Team plan and ignore future subscri
   const api = read('../app/api/admin/entitlements/route.ts');
   assert.match(api, /'team'/);
   assert.match(api, /starts_at\.is\.null,starts_at\.lte\./);
+  assert.match(api, /current_period_start\.is\.null,current_period_start\.lte\./);
 });
