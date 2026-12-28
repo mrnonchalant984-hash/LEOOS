@@ -9,7 +9,7 @@ import { getBramModelPreferenceFallback, resolveModel } from '@/lib/ai/model-cat
 import { getBramProviderErrorMessage } from '@/lib/bram/context-manager';
 import { generateWithExplicitFallback, getSafeFallbackModels } from '@/lib/ai/provider-fallback';
 import { getProfile, adminSupabase, isPlatformOwner } from '@/lib/auth';
-import { getEffectiveUserPlan } from '@/lib/plan-access';
+import { getEffectiveUserPlan, getPlanMonthlyUsageWindow } from '@/lib/plan-access';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
 import { enforceLeoCodeDailyQuota } from '@/lib/leocode-entitlement';
 import { isExplicitDeploymentRequest, isExplicitWebsiteBuildRequest, isExplicitWorkspaceWriteRequest } from '@/lib/agents/workspace-write-intent';
@@ -89,7 +89,8 @@ export async function POST(req: NextRequest) {
     if (plan.key === 'free' && !ctx.user.email_confirmed_at) return NextResponse.json({ error: 'Verify your email address before using the Free plan.' }, { status: 403 });
     const quotaUserId = plan.teamOwnerUserId || ctx.user.id;
     const bucketPrefix = `braverton-${plan.key}-chat`;
-    const monthlyLimit = await enforceUserRateLimit(quotaUserId, `${bucketPrefix}-monthly`, plan.limits.monthlyMessages, 30 * 24 * 60 * 60);
+    const monthlyWindow = getPlanMonthlyUsageWindow(plan.subscription);
+    const monthlyLimit = await enforceUserRateLimit(quotaUserId, `${bucketPrefix}-monthly-${monthlyWindow.key}`, plan.limits.monthlyMessages, monthlyWindow.ttlSeconds);
     if (monthlyLimit) return monthlyLimit;
     if (plan.limits.dailyMessages > 0) {
       const dailyLimit = await enforceUserRateLimit(ctx.user.id, `${bucketPrefix}-daily`, plan.limits.dailyMessages, 24 * 60 * 60);
