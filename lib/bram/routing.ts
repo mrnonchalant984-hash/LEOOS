@@ -33,7 +33,7 @@ export function routeBramRequest(message: string, explicitModel?: string): BramR
   const model = complexity === 'high'
     ? 'google/gemini-2.5-pro'
     : complexity === 'medium'
-      ? getDefaultTextModel('chat')
+      ? 'google/gemini-2.5-flash'
       : 'google/gemini-2.5-flash-lite';
   const resolved = resolveModel(model);
   const reasoningFallback = false;
