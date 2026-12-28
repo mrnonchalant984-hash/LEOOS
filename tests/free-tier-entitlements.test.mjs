@@ -3,10 +3,10 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { freePlan, planConfig, HOSTING_RENEWAL_PRICE_NGN, FREE_HOSTING_TRIAL_DAYS, getPlanMonthlyUsageWindow } from '../lib/pricing.ts';
 
-test('Free plan is capped at 100 monthly Bram AI messages and three projects', () => {
+test('Free plan is capped at 10 daily Bram AI messages and three projects', () => {
   assert.equal(freePlan.limits.maxProjects, 3);
-  assert.equal(freePlan.limits.monthlyMessages, 100);
-  assert.equal(freePlan.limits.dailyMessages, 0);
+  assert.equal(freePlan.limits.monthlyMessages, 0);
+  assert.equal(freePlan.limits.dailyMessages, 10);
   assert.equal(freePlan.limits.monthlyBuilds, 3);
   assert.equal(freePlan.limits.seats, 1);
 });
@@ -26,7 +26,7 @@ test('Team plan is priced and capped for five total seats', () => {
 
 test('Pricing cards and comparison table display the configured Bram allowances', async () => {
   const page = await readFile(new URL('../app/pricing/page.tsx', import.meta.url), 'utf8');
-  assert.match(page, /freePlan\.limits\.monthlyMessages\.toLocaleString\(\)/);
+  assert.match(page, /freePlan\.limits\.dailyMessages\.toLocaleString\(\)/);
   assert.match(page, /plan\.limits\.monthlyMessages\.toLocaleString\(\)/);
   assert.match(page, /Shared across 5 seats/);
   assert.match(page, /White-label hosting \(no Braverton badge\)/);
@@ -38,27 +38,21 @@ test('Hosting uses the approved 90-day trial and NGN 5,000 Standard renewal pric
   assert.equal(HOSTING_RENEWAL_PRICE_NGN, 5000);
 });
 
-test('Free chat requires a verified email and enforces the monthly message allowance', async () => {
+test('Free chat requires a verified email and enforces the database-backed plan-wide allowance', async () => {
   const route = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
   assert.match(route, /email_confirmed_at/);
-  assert.match(route, /agentPlan\.limits\.monthlyMessages/);
-  assert.match(route, /agentPlan\.teamOwnerUserId \|\| ctx\.user\.id/);
-  assert.match(route, /enforceUserRateLimit\(ctx\.user\.id, `\$\{bucketPrefix\}-daily`/);
-  assert.match(route, /getPlanMonthlyUsageWindow\(agentPlan\.subscription\)/);
-  assert.match(route, /monthlyWindow\.ttlSeconds/);
-  assert.match(route, /\$\{bucketPrefix\}-monthly/);
-  assert.match(route, /\$\{bucketPrefix\}-daily/);
+  assert.match(route, /reserveBramMessageQuota\(ctx\.user\.id, agentPlan\)/);
+  assert.match(route, /code: 'PLAN_LIMIT_REACHED'/);
+  assert.match(route, /status: 429/);
 });
 
-test('Free streaming chat shares verified-email checks and enforces the monthly message allowance', async () => {
+test('Free streaming chat shares verified-email checks and reserves the same database-backed plan allowance', async () => {
   const route = await readFile(new URL('../app/api/chat/stream/route.ts', import.meta.url), 'utf8');
   assert.match(route, /getEffectiveUserPlan/);
   assert.match(route, /email_confirmed_at/);
-  assert.match(route, /plan\.limits\.monthlyMessages/);
-  assert.match(route, /plan\.teamOwnerUserId \|\| ctx\.user\.id/);
-  assert.match(route, /enforceUserRateLimit\(ctx\.user\.id, `\$\{bucketPrefix\}-daily`/);
-  assert.match(route, /\$\{bucketPrefix\}-monthly/);
-  assert.match(route, /\$\{bucketPrefix\}-daily/);
+  assert.match(route, /reserveBramMessageQuota\(ctx\.user\.id, plan\)/);
+  assert.match(route, /code: 'PLAN_LIMIT_REACHED'/);
+  assert.match(route, /setInterval\([\s\S]*5000/);
 });
 
 test('Dashboard usage meters match enforced plan request buckets and successful builds', async () => {
@@ -67,8 +61,9 @@ test('Dashboard usage meters match enforced plan request buckets and successful 
   assert.match(route, /getPlanMonthlyUsageWindow\(entitlement\.subscription\)/);
   assert.match(route, /monthlyUsageWindow\.startAt/);
   assert.match(route, /monthlyUsageWindow\.endAt/);
-  assert.match(route, /dailyMessages: \{ used: dailyMessagesResult\.data\?\.request_count \|\| 0, limit: entitlement\.key === 'free' \? 0/);
-  assert.match(route, /messages: \{ used: monthlyMessagesResult\.data\?\.request_count \|\| 0, limit: entitlement\.limits\.monthlyMessages/);
+  assert.match(route, /getBramMessageQuotaStatus\(userId, entitlement, isOwner\)/);
+  assert.match(route, /messageQuota\.resetWindow === 'daily'/);
+  assert.match(route, /messageQuota\.resetWindow === 'monthly'/);
   assert.match(route, /\.in\('status', \['building', 'testing', 'deploying', 'live'\]\)/);
 });
 
@@ -87,15 +82,11 @@ test('Team organization membership enforces plan seat limits server-side', async
   assert.match(migration, /current_seats \+ pending_seats >= p_seat_limit/);
 });
 
-test('Free chat routes keep email verification and apply the shared monthly quota', async () => {
+test('Both chat routes use one shared quota service across every model', async () => {
   const route = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
   const stream = await readFile(new URL('../app/api/chat/stream/route.ts', import.meta.url), 'utf8');
-  assert.match(route, /agentPlan\.limits\.monthlyMessages/);
-  assert.match(route, /agentPlan\.teamOwnerUserId \|\| ctx\.user\.id/);
-  assert.match(stream, /plan\.limits\.monthlyMessages/);
-  assert.match(stream, /plan\.teamOwnerUserId \|\| ctx\.user\.id/);
-  assert.match(stream, /getPlanMonthlyUsageWindow\(plan\.subscription\)/);
-  assert.match(stream, /monthlyWindow\.ttlSeconds/);
+  assert.match(route, /reserveBramMessageQuota/);
+  assert.match(stream, /reserveBramMessageQuota/);
   assert.match(route, /email_confirmed_at/);
   assert.match(stream, /email_confirmed_at/);
 });

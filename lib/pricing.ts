@@ -24,30 +24,30 @@ export const planConfig: Record<PaidPlanKey, PlanDefinition> = {
   standard: {
     key: 'standard', monthlyPriceNgn: 12_500, studentDiscountPercent: 40, name: 'STANDARD', description: 'For individuals building websites, web apps and SaaS products.',
     features: ['chat', 'file-review', 'image-generation', 'code-review', 'website-builder', 'web-app-builder', 'saas-builder'],
-    projectTypes: ['website', 'web_app', 'saas'], limits: { maxProjects: 5, monthlyBuilds: 10, monthlyImageCredits: 30, monthlyMessages: 500, dailyMessages: 100, seats: 1 },
+    projectTypes: ['website', 'web_app', 'saas'], limits: { maxProjects: 5, monthlyBuilds: 10, monthlyImageCredits: 30, monthlyMessages: 500, dailyMessages: 0, seats: 1 },
   },
   pro: {
     key: 'pro', monthlyPriceNgn: 31_500, studentDiscountPercent: 40, name: 'PRO', description: 'Advanced web product development with higher project and build capacity.',
     features: ['chat', 'file-review', 'image-generation', 'code-review', 'agent-access', 'website-builder', 'web-app-builder', 'saas-builder', 'voice', 'white-label-hosting'],
-    projectTypes: ['website', 'web_app', 'saas'], limits: { maxProjects: 10, monthlyBuilds: 30, monthlyImageCredits: 100, monthlyMessages: 1_500, dailyMessages: 200, seats: 1 },
+    projectTypes: ['website', 'web_app', 'saas'], limits: { maxProjects: 10, monthlyBuilds: 30, monthlyImageCredits: 100, monthlyMessages: 1_500, dailyMessages: 0, seats: 1 },
   },
   unlimited: {
     key: 'unlimited', monthlyPriceNgn: 63_000, name: 'BUSINESS', description: 'For heavy solo builders and growing products.',
     features: ['chat', 'file-review', 'image-generation', 'code-review', 'agent-access', 'website-builder', 'web-app-builder', 'saas-builder', 'voice', 'white-label-hosting'],
-    projectTypes: ['website', 'web_app', 'saas'], limits: { maxProjects: 25, monthlyBuilds: 100, monthlyImageCredits: 500, monthlyMessages: 5_000, dailyMessages: 500, seats: 1 },
+    projectTypes: ['website', 'web_app', 'saas'], limits: { maxProjects: 25, monthlyBuilds: 100, monthlyImageCredits: 500, monthlyMessages: 5_000, dailyMessages: 0, seats: 1 },
   },
   team: {
     key: 'team', monthlyPriceNgn: 49_000, name: 'TEAM', description: 'Shared team projects for up to five seats, with role-based access.',
     features: ['chat', 'file-review', 'image-generation', 'code-review', 'agent-access', 'website-builder', 'web-app-builder', 'saas-builder', 'voice', 'team-projects', 'team-roles', 'white-label-hosting'],
-    projectTypes: ['website', 'web_app', 'saas'], limits: { maxProjects: 10, monthlyBuilds: 50, monthlyImageCredits: 100, monthlyMessages: 3_000, dailyMessages: 50, seats: 5 },
+    projectTypes: ['website', 'web_app', 'saas'], limits: { maxProjects: 10, monthlyBuilds: 50, monthlyImageCredits: 100, monthlyMessages: 3_000, dailyMessages: 0, seats: 5 },
   },
 };
 
 // A zero daily message limit means no separate daily cap; monthly allowances still apply.
 export const freePlan: PlanDefinition = {
-  key: 'free', name: 'FREE', description: '100 Bram AI messages, three projects and three successful builds each month.',
+  key: 'free', name: 'FREE', description: '10 Bram AI messages per day, three projects and three successful builds each month.',
   features: ['chat', 'image-generation', 'website-builder'], projectTypes: ['website'],
-  limits: { maxProjects: 3, monthlyBuilds: 3, monthlyImageCredits: 1, monthlyMessages: 100, dailyMessages: 0, seats: 1 },
+  limits: { maxProjects: 3, monthlyBuilds: 3, monthlyImageCredits: 1, monthlyMessages: 0, dailyMessages: 10, seats: 1 },
 };
 
 export function getPlan(key: string): PlanDefinition {

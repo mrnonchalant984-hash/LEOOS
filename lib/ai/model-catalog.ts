@@ -36,7 +36,7 @@ const BRAM_MODEL_PREFERENCES: Record<string, string> = {
 };
 
 const BRAM_MODEL_PREFERENCE_FALLBACKS: Record<string, string> = {
-  bram_lite: 'openai/gpt-oss-20b',
+  bram_lite: 'google/gemini-3.5-flash',
   bram_fast: 'qwen/qwen3-32b',
   bram_pro: 'openai/gpt-oss-120b',
 };
