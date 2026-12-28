@@ -13,6 +13,7 @@ const planMigration = await readFile(new URL('../supabase/migrations/20261228130
 const hostingMigration = await readFile(new URL('../supabase/migrations/20261228150000_align_hosting_entitlements_with_paid_plans.sql', import.meta.url), 'utf8');
 const subscriptionMigration = await readFile(new URL('../supabase/migrations/20261228160000_preserve_prepaid_access_and_sync_hosting.sql', import.meta.url), 'utf8');
 const planAccess = await readFile(new URL('../lib/plan-access.ts', import.meta.url), 'utf8');
+const creditMigration = await readFile(new URL('../supabase/migrations/20261228180000_align_feature_credit_resets_to_billing_cycle.sql', import.meta.url), 'utf8');
 const accessSource = await readFile(new URL('../lib/access.ts', import.meta.url), 'utf8');
 
 test('public pricing renders synchronously from the canonical pricing module', () => {
@@ -56,6 +57,8 @@ test('public pricing advertises the five-seat Team plan and post-trial hosting r
   assert.match(subscriptionMigration, /coalesce\(s\.ends_at, s\.current_period_end\) <= p_paid_at/);
   assert.match(subscriptionMigration, /update public\.hosting_subscriptions/);
   assert.match(planAccess, /starts_at\.is\.null,starts_at\.lte\./);
+  assert.match(creditMigration, /credit_row\.last_reset < window_start/);
+  assert.match(creditMigration, /consume_user_credit\(uuid, text, integer, boolean, integer, timestamptz\)/);
 });
 
 test('pricing makes AI mockups and code review included plan capabilities, not one-time service purchases', async () => {
