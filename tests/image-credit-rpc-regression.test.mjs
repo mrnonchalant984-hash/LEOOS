@@ -18,7 +18,7 @@ test('image generation routes exhausted included monthly credits to the pricing 
   assert.match(images, /else if \(\(access\.monthlyAllowance \?\? 0\) > 0\)/);
   assert.match(images, /MONTHLY_LIMIT_REACHED/);
   assert.match(access, /\[View plans\]\(\/pricing\)/);
-  assert.match(images, /Credit service is temporarily unavailable/);
+  assert.match(access, /Credit service is temporarily unavailable/);
 });
 
 test('credit migration enforces a locked monthly allowance and reloads the PostgREST schema', () => {
