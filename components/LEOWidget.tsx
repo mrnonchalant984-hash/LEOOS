@@ -1624,7 +1624,9 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       }
     } catch (e) {
       const hasUsefulPartial = Boolean(partialResponseRef.current.trim());
-      setMessages((current) => current.filter((item, index) => !(index === current.length - 1 && item.role === "assistant" && !item.content)));
+      setMessages((current) => current.filter((item, index) =>
+        !(index === current.length - 1 && item.role === "assistant" && !item.content.trim())
+      ));
       if (!(e instanceof DOMException && e.name === "AbortError")) {
         if (hasUsefulPartial) setError("");
         else {
