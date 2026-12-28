@@ -1123,7 +1123,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         const quota = await reserveBramMessageQuota(ctx.user.id, agentPlan);
         if (!quota.allowed) return NextResponse.json({
           code: 'PLAN_LIMIT_REACHED',
-          error: 'Your Bram message allowance has been reached.',
+          error: 'PLAN_LIMIT_REACHED',
           message: 'Your plan message allowance has been reached. Upgrade your plan or wait for the allowance to reset.',
           plan: quota.plan, limit: quota.limit, used: quota.used,
           resetWindow: quota.resetWindow, resetsAt: quota.resetsAt,
