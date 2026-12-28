@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { freePlan, planConfig, HOSTING_RENEWAL_PRICE_NGN, FREE_HOSTING_TRIAL_DAYS } from '../lib/pricing.ts';
-import { getPlanMonthlyUsageWindow } from '../lib/plan-access.ts';
+import { freePlan, planConfig, HOSTING_RENEWAL_PRICE_NGN, FREE_HOSTING_TRIAL_DAYS, getPlanMonthlyUsageWindow } from '../lib/pricing.ts';
 
 test('Free plan is capped at 100 monthly Bram AI messages and three projects', () => {
   assert.equal(freePlan.limits.maxProjects, 3);

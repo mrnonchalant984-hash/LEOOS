@@ -1,3 +1,4 @@
+export { getPlanMonthlyUsageWindow } from '@/lib/pricing';
 import { adminSupabase } from '@/lib/auth';
 import { getPlan, type PlanKey, type PlanDefinition } from '@/lib/pricing';
 
@@ -80,29 +81,6 @@ export async function getEffectiveUserPlan(userId: string, isOwner = false, incl
   return { ...getPlan('free'), owner: false, subscription: null };
 }
 
-
-export function getPlanMonthlyUsageWindow(subscription: { current_period_start?: string | null } | null | undefined, now = new Date()) {
-  const anchorValue = subscription?.current_period_start;
-  if (!anchorValue) {
-    const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-    const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
-    return { key: start.toISOString().slice(0, 10), startAt: start.toISOString(), endAt: end.toISOString(), ttlSeconds: Math.max(60, Math.ceil((end.getTime() - now.getTime()) / 1000)) };
-  }
-  const anchor = new Date(anchorValue);
-  if (!Number.isFinite(anchor.getTime())) return getPlanMonthlyUsageWindow(null, now);
-  const addMonths = (offset: number) => {
-    const month = anchor.getUTCMonth() + offset;
-    const year = anchor.getUTCFullYear() + Math.floor(month / 12);
-    const targetMonth = ((month % 12) + 12) % 12;
-    const days = new Date(Date.UTC(year, targetMonth + 1, 0)).getUTCDate();
-    return new Date(Date.UTC(year, targetMonth, Math.min(anchor.getUTCDate(), days), anchor.getUTCHours(), anchor.getUTCMinutes(), anchor.getUTCSeconds(), anchor.getUTCMilliseconds()));
-  };
-  let offset = (now.getUTCFullYear() - anchor.getUTCFullYear()) * 12 + now.getUTCMonth() - anchor.getUTCMonth();
-  let start = addMonths(offset);
-  if (start > now) { offset -= 1; start = addMonths(offset); }
-  const end = addMonths(offset + 1);
-  return { key: start.toISOString().slice(0, 10), startAt: start.toISOString(), endAt: end.toISOString(), ttlSeconds: Math.max(60, Math.ceil((end.getTime() - now.getTime()) / 1000)) };
-}
 
 export function planAllows(plan: ReturnType<typeof getPlan>, feature: string) {
   return plan.features.includes(feature) || plan.features.includes('advanced-coding') && feature === 'coding';
