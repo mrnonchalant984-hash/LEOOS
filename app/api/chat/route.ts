@@ -671,7 +671,7 @@ export async function POST(req: NextRequest) {
     }
     const referencedDocumentIds = [...new Set([
       ...documentAssetIds,
-      ...history.slice(-20).flatMap(item => Array.isArray(item.document_asset_ids) ? item.document_asset_ids.filter(id => typeof id === 'string') : []),
+      ...history.slice(-15).flatMap(item => Array.isArray(item.document_asset_ids) ? item.document_asset_ids.filter(id => typeof id === 'string') : []),
     ])].slice(0, 12);
     const chatDocuments = new Map<string, { fileName: string; extractedText: string; mimeType: string }>();
     if (referencedDocumentIds.length && ctx && db) {
