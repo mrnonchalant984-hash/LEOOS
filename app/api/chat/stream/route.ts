@@ -205,7 +205,6 @@ export async function POST(req: NextRequest) {
   const abortController = new AbortController();
   if (req.signal.aborted) abortController.abort(req.signal.reason);
   else req.signal.addEventListener('abort', () => abortController.abort(req.signal.reason), { once: true });
-  const generationSignal = AbortSignal.any([abortController.signal, AbortSignal.timeout(100_000)]);
 
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
@@ -240,7 +239,7 @@ export async function POST(req: NextRequest) {
             async selectedModel => {
               let modelStreamText = '';
               const result = await generateTextStream(
-                { model: selectedModel, messages, ...(chatImages.length ? { images: chatImages.map(({ mimeType, data }) => ({ mimeType, data })) } : {}), signal: generationSignal, temperature: 0.7, maxOutputTokens: 8192, thinkingBudget },
+                { model: selectedModel, messages, ...(chatImages.length ? { images: chatImages.map(({ mimeType, data }) => ({ mimeType, data })) } : {}), signal: AbortSignal.any([abortController.signal, AbortSignal.timeout(selectedModel.includes('flash-lite') ? 30_000 : 75_000)]), temperature: 0.7, maxOutputTokens: 8192, thinkingBudget },
                 chunk => {
                   modelStreamText += chunk;
                   if (chunk.trim()) receivedAnyChunk = true;
@@ -251,7 +250,7 @@ export async function POST(req: NextRequest) {
               return result;
             },
             undefined,
-            { shouldFallbackOnError: () => !generationSignal.aborted && !receivedAnyChunk },
+            { shouldFallbackOnError: () => !abortController.signal.aborted && !receivedAnyChunk },
           );
           const result = outcome.result;
           if (abortController.signal.aborted) return;
