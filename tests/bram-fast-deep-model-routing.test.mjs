@@ -33,7 +33,7 @@ test('Fast and Deep thinking levels are forwarded to all Gemini text and tool co
   const route = await read('app/api/chat/route.ts');
   const provider = await read('lib/ai/provider-registry.ts');
   assert.match(route, /thinkingLevel/);
-  assert.match(route, /thinkingLevel = 'MEDIUM'/);
+  assert.match(route, /\? 'MEDIUM'/);
   assert.match(provider, /thinkingConfig: \{ thinkingLevel \}/);
   assert.ok((provider.match(/getGeminiThinkingConfig\(request, resolved\.model\)/g) || []).length >= 6);
 });
