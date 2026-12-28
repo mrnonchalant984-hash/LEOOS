@@ -1319,7 +1319,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         const consumeFrame = (frame: string) => {
           const line = frame.split(/\r?\n/).find((part) => part.startsWith("data: "));
           if (!line) return;
-          const event = JSON.parse(line.slice(6)) as { type?: string; text?: string; error?: string };
+          const event = JSON.parse(line.slice(6)) as { type?: string; text?: string; error?: string; message?: string };
           if (event.type === "delta" && typeof event.text === "string") {
             streamedText += event.text;
             partialResponseRef.current = streamedText;
