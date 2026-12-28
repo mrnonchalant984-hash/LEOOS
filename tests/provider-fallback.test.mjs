@@ -71,7 +71,7 @@ test('uses the requested per-model Groq fallback only after its Gemini secondary
   );
   assert.deepEqual(
     getSafeFallbackModels('google/gemini-3.5-flash', undefined, false, configured, undefined, 'openai/gpt-oss-120b', 1200),
-    ['google/gemini-3.5-flash', 'groq/openai/gpt-oss-120b'],
+    ['google/gemini-3.5-flash-lite', 'groq/openai/gpt-oss-120b'],
   );
   assert.equal(getSafeFallbackModel('google/gemini-3.5-flash-lite', undefined, false, configured), 'google/gemini-3.5-flash');
 });

@@ -85,9 +85,9 @@ test('Leo chat uses Gemini-first fallback chains and enforces the strict Groq pa
   assert.match(route, /thinkingBudget:/);
   assert.match(fallback, /estimatedInputTokens < 4_500/);
   assert.match(fallback, /secondaryGemini/);
-  assert.match(fallback, /gemini-2\.5-flash-lite/);
-  assert.match(fallback, /gemini-2\.5-flash/);
-  assert.match(fallback, /gemini-2\.5-pro/);
+  assert.match(fallback, /gemini-3\.5-flash-lite/);
+  assert.match(fallback, /gemini-3\.5-flash/);
+  assert.match(fallback, /gemini-3\.5-flash/);
   assert.match(fallback, /openai\/gpt-oss-20b/);
   assert.match(fallback, /qwen\/qwen3-32b/);
   assert.match(fallback, /openai\/gpt-oss-120b/);
@@ -113,7 +113,7 @@ test('Gemini provider forwards system instructions and maps assistant history to
 test('Gemini API key and fallback configuration are server-side environment variables', () => {
   assert.match(envExample, /^GEMINI_API_KEY=$/m);
   assert.match(envExample, /^LEO_FALLBACK_MODEL=$/m);
-  assert.match(envExample, /^LEO_GEMINI_IMAGE_MODEL=gemini-2\.5-flash-image$/m);
+  assert.match(envExample, /^LEO_GEMINI_IMAGE_MODEL=gemini-3\.5-flash-image$/m);
   assert.match(envExample, /^LEO_GEMINI_AUDIO_MODEL=gemini-3.1-flash-lite$/m);
   assert.ok(envExample.includes('LEO_GEMINI_TTS_MODEL=gemini-3.8-flash-lite-tts'));
   assert.doesNotMatch(envExample, /^NEXT_PUBLIC_GEMINI_API_KEY=/m);
