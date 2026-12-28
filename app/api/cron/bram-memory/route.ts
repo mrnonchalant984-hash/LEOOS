@@ -20,7 +20,7 @@ type MemoryJob = {
   attempts: number;
 };
 
-const FAST_MODEL = 'google/gemini-2.5-flash-lite';
+const FAST_MODEL = 'google/gemini-3.5-flash-lite';
 const normalize = (value: string) => value.toLocaleLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
 function parseJson(text: string): unknown {
