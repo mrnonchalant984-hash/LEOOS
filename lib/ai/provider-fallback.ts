@@ -61,9 +61,6 @@ export function getSafeFallbackModels(
       ? [preferredFallbackModel || groqByPrimary[primaryGemini] || configuredFallback || 'openai/gpt-oss-20b']
       : []),
   ];
-  if (Number.isFinite(estimatedInputTokens) && estimatedInputTokens < 4_500 && configured('groq')) {
-    candidates.push(...['openai/gpt-oss-120b', 'qwen/qwen3-32b', 'openai/gpt-oss-20b']);
-  }
   const seen = new Set([primary.model, `${primary.provider}/${primary.model}`]);
   return candidates.flatMap(candidate => {
     try {
