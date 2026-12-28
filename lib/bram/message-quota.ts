@@ -32,7 +32,7 @@ export function getBramMessageQuotaSpec(plan: QuotaPlan, now = new Date()) {
     return { plan: planKey, limit, resetWindow: 'daily' as const, windowStart, windowEnd, quotaUserId: plan.teamOwnerUserId || '' };
   }
   const window = getPlanMonthlyUsageWindow(plan.subscription, now);
-  return { plan: planKey, limit, resetWindow: 'monthly' as const, windowStart: window.start, windowEnd: window.end, quotaUserId: plan.teamOwnerUserId || '' };
+  return { plan: planKey, limit, resetWindow: 'monthly' as const, windowStart: window.startAt, windowEnd: window.endAt, quotaUserId: plan.teamOwnerUserId || '' };
 }
 
 export async function reserveBramMessageQuota(userId: string, plan: QuotaPlan) {

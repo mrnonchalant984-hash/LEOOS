@@ -27,6 +27,7 @@ test('chat and streaming endpoints reserve one model-independent plan quota befo
   assert.match(stream, /code: 'PLAN_LIMIT_REACHED'/);
   assert.match(helper, /teamOwnerUserId \|\| userId/);
   assert.match(helper, /getPlanMonthlyUsageWindow/);
+  assert.match(helper, /windowStart: window\.startAt, windowEnd: window\.endAt/);
   assert.match(helper, /60 \* 60 \* 1000/);
 });
 
