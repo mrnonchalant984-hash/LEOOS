@@ -1342,10 +1342,21 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
             : researchOnlyWorkflow ? agentTools.filter(tool => ['web_research', 'fetch_public_url'].includes(tool.name))
               : workspaceToolsRequested ? [...agentTools]
                 : agentTools.filter(tool => !/(?:workspace|project|deployment|deploy|github|vercel|computer_use|browser_check|file_tree|source_manifest)/i.test(tool.name));
-        const selectedTools = [
-          ...taskScopedTools.filter(tool => !(needsTeamClarification && blockedTeamToolNames.has(tool.name))),
-          imageGenerationTool,
-        ];
+        const buildToolAllowlist = new Set([
+          'report_execution_plan',
+          'save_project_files',
+          'get_project_preview_status',
+          'run_project_operation',
+          'get_project_operation_status',
+          'write_workspace_source_file',
+          'create_project_preview',
+        ]);
+        const selectedTools = buildMode
+          ? taskScopedTools.filter(tool => buildToolAllowlist.has(tool.name))
+          : [
+              ...taskScopedTools.filter(tool => !(needsTeamClarification && blockedTeamToolNames.has(tool.name))),
+              imageGenerationTool,
+            ];
         if (buildMode) {
           const saveProjectFilesTool = available.tools.find(tool => tool.name === 'save_project_files');
           if (saveProjectFilesTool && !selectedTools.some(tool => tool.name === 'save_project_files')) selectedTools.unshift(saveProjectFilesTool);
@@ -1371,7 +1382,16 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
             request.messages.reduce((total, item) => total + new TextEncoder().encode(item.content).byteLength, 0) +
             selectedTools.reduce((total, tool) => total + new TextEncoder().encode(JSON.stringify({ name: tool.name, description: tool.description, inputSchema: tool.inputSchema })).byteLength, 0)
           ) / 3.5);
-        const fallbackModels = customAgent && !owner
+        const highContextBuildRequest = buildMode || estimatedInputTokens > 4500;
+        const configuredGeminiBuildModel = resolveBramModelPreference(
+          selectedModelPreference === 'bram_pro' || mode === 'deep' ? 'bram_pro' : 'bram_fast'
+        );
+        const buildPrimaryModel = highContextBuildRequest &&
+          resolveModel(selectedModel).provider !== 'google' &&
+          configuredGeminiBuildModel
+            ? configuredGeminiBuildModel
+            : selectedModel;
+        const fallbackModels = highContextBuildRequest || (customAgent && !owner)
           ? []
           : getSafeFallbackModels(selectedModel, process.env.LEO_FALLBACK_MODEL?.trim(), false, undefined, undefined, getBramModelPreferenceFallback(selectedModelPreference), estimatedInputTokens);
         let executionPlanReported = false;
@@ -1379,7 +1399,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         const countedFailedProjectJobs = new Set<string>();
         const projectOperationByJob = new Map<string, string>();
         const failedToolCallAttempts = new Map<string, number>();
-        const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels, model => {
+        const outcome = await generateWithExplicitFallback(buildPrimaryModel, fallbackModels, model => {
           const providerRequest = resolveModel(model).provider === 'groq'
             ? { ...request, messages: compactBramMessagesForFallback(request.messages) }
             : request;
@@ -1932,34 +1952,69 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
   // The final JSON payload is appended once model/tool execution completes.
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
-    start(controller) {
-      controller.enqueue(encoder.encode(' '));
-      void responsePromise.then(async response => {
-        try {
-          const rawBody = await response.text();
-          let payload: unknown;
-          try { payload = JSON.parse(rawBody); }
-          catch { payload = { error: 'Bram returned an unexpected response. Please retry.' }; }
-          if (payload && typeof payload === 'object' && !Array.isArray(payload)) {
-            payload = { ...(payload as Record<string, unknown>), _httpStatus: response.status };
+    async start(controller) {
+      let keepalive: ReturnType<typeof setInterval> | undefined;
+      const send = (payload: Record<string, unknown>) => {
+        controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\\n\\n`));
+      };
+      try {
+        keepalive = setInterval(() => {
+          try {
+            controller.enqueue(encoder.encode(': keepalive\\n\\n'));
+          } catch {
+            if (keepalive) clearInterval(keepalive);
           }
-          controller.enqueue(encoder.encode(JSON.stringify(payload)));
+        }, 5_000);
+        const response = await responsePromise;
+        const rawBody = await response.text();
+        let payload: unknown;
+        try {
+          payload = JSON.parse(rawBody);
         } catch {
-          controller.enqueue(encoder.encode(JSON.stringify({ error: 'Bram is temporarily unavailable. Please retry in a moment.', _httpStatus: 503 })));
-        } finally {
-          controller.close();
+          payload = { error: 'Bram returned an unexpected response. Please retry.' };
         }
-      }).catch(() => {
-        controller.enqueue(encoder.encode(JSON.stringify({ error: 'Bram is temporarily unavailable. Please retry in a moment.', _httpStatus: 503 })));
-        controller.close();
-      });
+        if (!response.ok || (payload && typeof payload === 'object' &&
+            !Array.isArray(payload) && typeof (payload as Record<string, unknown>).error === 'string')) {
+          const errorPayload = payload && typeof payload === 'object' && !Array.isArray(payload)
+            ? payload as Record<string, unknown>
+            : {};
+          send({
+            type: 'error',
+            message: typeof errorPayload.error === 'string'
+              ? errorPayload.error
+              : 'Bram could not complete this request.',
+            _httpStatus: response.status,
+          });
+        } else {
+          send({
+            type: 'done',
+            data: payload && typeof payload === 'object' && !Array.isArray(payload)
+              ? { ...(payload as Record<string, unknown>), _httpStatus: response.status }
+              : payload,
+          });
+        }
+      } catch {
+        send({
+          type: 'error',
+          message: 'Bram is temporarily unavailable. Please retry in a moment.',
+          _httpStatus: 503,
+        });
+      } finally {
+        if (keepalive) clearInterval(keepalive);
+        try {
+          controller.close();
+        } catch {
+          // The client may already have disconnected.
+        }
+      }
     },
   });
   return new Response(stream, {
     status: 200,
     headers: {
-      'Content-Type': 'application/json; charset=utf-8',
+      'Content-Type': 'text/event-stream; charset=utf-8',
       'Cache-Control': 'no-store, no-transform',
+      'Connection': 'keep-alive',
       'X-Accel-Buffering': 'no',
     },
   });
