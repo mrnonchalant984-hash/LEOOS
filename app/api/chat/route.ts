@@ -3,7 +3,7 @@ import { buildBramConversationContext, compactBramMessagesForFallback, getBramPr
 import { createHash, randomUUID } from 'node:crypto';
 import { after, NextRequest, NextResponse } from "next/server";
 import { getLeoSystemPrompt, LEO_PLAN_TERMINOLOGY } from "@/lib/leo-system-prompt";
-import { generateText, generateTextWithTools, getDefaultTextModel, ModelProviderError } from "@/lib/ai/provider-registry";
+import { generateText, generateTextWithTools, ModelProviderError } from "@/lib/ai/provider-registry";
 import { generateWithExplicitFallback, getSafeFallbackModels } from "@/lib/ai/provider-fallback";
 import type { AssistantTool, ModelMessage } from "@/lib/ai/provider-registry";
 import { createUserAssistantTools } from "@/lib/ai/tool-orchestrator";
@@ -364,16 +364,21 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ ...authRequired, reply: authRequired.message }, { status: 200, headers: { 'Cache-Control': 'no-store' } });
       }
       try {
-        const guestPrimary = getDefaultTextModel('chat');
-        const guestFallbacks = getSafeFallbackModels(guestPrimary, process.env.LEO_FALLBACK_MODEL?.trim());
+        const guestRoute = routeBramRequest(message);
+        const guestPrimary = guestRoute.complexity === 'high' ? 'google/gemini-2.5-flash' : guestRoute.model;
+        const guestMessages: ModelMessage[] = [
+          { role: 'system', content: getLeoSystemPrompt() + '\n\nGUEST TRIAL: Answer ordinary informational questions only. Do not create, save, edit, upload, preview, deploy, connect integrations, or claim to have changed a project. For those requests, explain that signing in unlocks project work. Keep answers concise, honest, and grounded.' },
+          { role: 'user', content: message.trim() },
+        ];
+        const guestEstimatedTokens = Math.ceil(guestMessages.reduce((total, item) => total + new TextEncoder().encode(item.content).byteLength, 0) / 3.5);
+        const guestPreference = guestRoute.complexity === 'low' ? 'bram_lite' : 'bram_fast';
+        const guestFallbacks = getSafeFallbackModels(guestPrimary, process.env.LEO_FALLBACK_MODEL?.trim(), false, undefined, undefined, getBramModelPreferenceFallback(guestPreference), guestEstimatedTokens);
         const guestOutcome = await generateWithExplicitFallback(guestPrimary, guestFallbacks, model => generateText({
           model,
-          messages: [
-            { role: 'system', content: getLeoSystemPrompt() + '\n\nGUEST TRIAL: Answer ordinary informational questions only. Do not create, save, edit, upload, preview, deploy, connect integrations, or claim to have changed a project. For those requests, explain that signing in unlocks project work. Keep answers concise, honest, and grounded.' },
-            { role: 'user', content: message.trim() },
-          ],
+          messages: guestMessages,
           maxOutputTokens: 1200,
           temperature: 0.35,
+          thinkingBudget: 0,
         }), undefined, { maxFallbackAttempts: 4 });
         return NextResponse.json({ reply: redactSensitiveText(guestOutcome.result.text), guest: true, model: guestOutcome.model, fallbackUsed: guestOutcome.fallback_used }, { status: 200, headers: { 'Cache-Control': 'no-store' } });
       } catch (guestError) {
