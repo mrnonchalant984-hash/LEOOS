@@ -297,7 +297,11 @@ async function groqChatCompletion(
     const safeStatus = status >= 400 && status <= 599 ? status : 502;
     recordModelHealth(model, false, safeStatus);
     if (error instanceof ModelProviderError) throw error;
-    throw new ModelProviderError(`Groq model ${model} could not complete the request (HTTP ${safeStatus}).`, safeStatus);
+    const diagnostic = safeProviderDiagnostic(error);
+    const providerDiagnostic = { provider: 'groq' as const, modelId: model, httpStatus: safeStatus, errorMessage: diagnostic };
+    try { await onProviderError?.(providerDiagnostic); }
+    catch (telemetryError) { console.warn('Bram provider error telemetry callback failed.', { provider: 'groq', model, reason: safeProviderDiagnostic(telemetryError) }); }
+    throw new ModelProviderError(`Groq model ${model} could not complete the request (HTTP ${safeStatus}): ${diagnostic}`, safeStatus, false, providerDiagnostic);
   }
 }
 
