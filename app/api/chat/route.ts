@@ -366,7 +366,7 @@ export async function POST(req: NextRequest) {
       }
       try {
         const guestRoute = routeBramRequest(message);
-        const guestPrimary = guestRoute.complexity === 'high' ? 'google/gemini-2.5-flash' : guestRoute.model;
+        const guestPrimary = guestRoute.complexity === 'high' ? 'google/gemini-3.5-flash' : guestRoute.model;
         const guestMessages: ModelMessage[] = [
           { role: 'system', content: getLeoSystemPrompt() + '\n\nGUEST TRIAL: Answer ordinary informational questions only. Do not create, save, edit, upload, preview, deploy, connect integrations, or claim to have changed a project. For those requests, explain that signing in unlocks project work. Keep answers concise, honest, and grounded.' },
           { role: 'user', content: message.trim() },
@@ -833,9 +833,8 @@ export async function POST(req: NextRequest) {
     if (!requestedBramModelId && typeof requestedModel === 'string' && requestedModel.trim() && requestedModel.trim().toLowerCase() !== 'auto') {
       try {
         const resolvedRequested = resolveModel(requestedModel.trim());
-        if (resolvedRequested.model === 'gemini-2.5-flash-lite') requestedBramModelId = 'bram_lite';
-        else if (resolvedRequested.model === 'gemini-2.5-flash') requestedBramModelId = 'bram_fast';
-        else if (resolvedRequested.model === 'gemini-2.5-pro') requestedBramModelId = 'bram_pro';
+        if (resolvedRequested.model === 'gemini-3.5-flash-lite') requestedBramModelId = 'bram_lite';
+        else if (resolvedRequested.model === 'gemini-3.5-flash') requestedBramModelId = 'bram_fast';
       } catch { /* The normal model validation below returns the unsupported-model response. */ }
     }
 
@@ -1108,7 +1107,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
     } else if (selectedModel.toLowerCase() === 'auto') {
       try {
         selectedModel = mode === 'deep'
-          ? (bramRoute.complexity === 'high' ? 'google/gemini-2.5-pro' : 'google/gemini-2.5-flash')
+          ? (bramRoute.complexity === 'high' ? 'google/gemini-3.5-flash' : 'google/gemini-3.5-flash')
           : bramRoute.model;
       } catch (error) {
         return NextResponse.json({ error: getBramProviderErrorMessage(error instanceof ModelProviderError ? error.statusCode : 503) }, { status: 503 });
@@ -1131,9 +1130,9 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
       // was made stale by configuration changes.
       try { resolveModel(selectedModel); } catch { return NextResponse.json({ error: "That model is no longer supported. Refresh the model list and try again." }, { status: 400 }); }
     }
-    if (selectedModelPreference === 'auto' && ctx && agentPlan && !privilegedModelAccess && selectedModel.includes('gemini-2.5-pro')) {
+    if (selectedModelPreference === 'auto' && ctx && agentPlan && !privilegedModelAccess && bramRoute.complexity === 'high') {
       const proAccess = getBramModelEntitlement(agentPlan.key, 'bram_pro', privilegedModelAccess).access;
-      if (proAccess === 'locked') selectedModel = fastQuotaExhausted ? 'google/gemini-2.5-flash-lite' : 'google/gemini-2.5-flash';
+      if (proAccess === 'locked') selectedModel = fastQuotaExhausted ? 'google/gemini-3.5-flash-lite' : 'google/gemini-3.5-flash';
     }
     traceModel = selectedModel;
     if (customAgent && !owner) {
@@ -1215,7 +1214,9 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         signal: AbortSignal.timeout(85_000),
         temperature: mode === "deep" ? 0.3 : 0.7,
         maxOutputTokens: buildMode || workspaceWriteRequest || explicitDeploymentIntent ? 16384 : mode === "deep" ? 4096 : 2048,
-        thinkingBudget: mode === 'deep' ? (selectedModel.includes('gemini-2.5-pro') ? 8192 : 4096) : selectedModel.includes('gemini-2.5-pro') ? 512 : 0,
+        thinkingBudget: mode === 'deep'
+          ? (selectedModel.includes('gemini-3.5-flash') && !selectedModel.includes('flash-lite') ? 8192 : 4096)
+          : selectedModel.includes('gemini-3.5-flash') && !selectedModel.includes('flash-lite') ? 512 : 0,
         maxToolTurns: 8,
         maxToolCalls: 8,
         persistCheckpoint: async (snapshot: Record<string, unknown>) => {
@@ -1771,7 +1772,7 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
         const [provider, ...modelParts] = selectedModel.split('/');
         await recordAiUsageFinancials({ aiUsageId: usageRow.id, provider: provider || 'unknown', model: modelParts.join('/') || selectedModel, inputTokens: usage.inputTokens, outputTokens: usage.outputTokens });
       }
-      if (agentPlan?.key === 'free' && !privilegedModelAccess && selectedModel === 'google/gemini-2.5-flash') {
+      if (agentPlan?.key === 'free' && !privilegedModelAccess && bramRoute.complexity === 'medium' && selectedModel === 'google/gemini-3.5-flash') {
         const now = new Date();
         const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
         const reset = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));

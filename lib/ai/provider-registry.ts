@@ -14,7 +14,7 @@ export type TextGenerationRequest = {
   messages: ModelMessage[];
   signal?: AbortSignal;
   maxOutputTokens?: number;
-  /** Gemini 2.5 thinking budget: zero for Fast, model-appropriate positive budget for Deep. */
+  /** Legacy internal reasoning budget, translated to Gemini 3 thinking levels. */
   thinkingBudget?: number;
   /** Bound multi-turn tool execution so a single chat request can finish inside the hosting request window. */
   maxToolTurns?: number;
@@ -51,8 +51,12 @@ export function isGoogleProviderFallbackEligible(provider: ModelProvider, status
 
 function getGeminiThinkingConfig(request: TextGenerationRequest, model: string) {
   if (request.thinkingBudget === undefined) return {};
-  const budget = Math.max(0, Math.min(model === 'gemini-2.5-pro' ? 32_768 : 24_576, Math.trunc(request.thinkingBudget)));
-  return { thinkingConfig: { thinkingBudget: budget } };
+  const budget = Math.max(0, Math.trunc(request.thinkingBudget));
+  const thinkingLevel = budget <= 0 ? 'MINIMAL'
+    : budget <= 1_024 ? 'LOW'
+      : budget <= 4_096 || model === 'gemini-3.5-flash-lite' ? 'MEDIUM'
+        : 'HIGH';
+  return { thinkingConfig: { thinkingLevel } };
 }
 
 function normalizeUsage(inputTokens?: number | null, outputTokens?: number | null, cachedInputTokens?: number | null) {

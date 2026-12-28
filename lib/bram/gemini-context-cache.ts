@@ -7,7 +7,7 @@ async function readPersistentCache(fingerprint:string){const credentials=supabas
 async function persistCache(fingerprint:string,model:string,resourceName:string,expiresAt:number){const credentials=supabaseCredentials();if(!credentials)return;try{await fetch(credentials.url+'/rest/v1/bram_gemini_context_cache',{method:'POST',headers:{apikey:credentials.key,Authorization:'Bearer '+credentials.key,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({fingerprint,model,resource_name:resourceName,expires_at:new Date(expiresAt).toISOString()}),signal:AbortSignal.timeout(2000)});}catch{}}
 const MIN_CACHE_CHARS=18000;
 const TTL=3600;
-const supported=(model:string)=>/^(?:gemini-3\.8-flash|gemini-3\.5-flash-lite|gemini-2\.5-(?:flash|pro))$/i.test(model);
+const supported=(model:string)=>/^(?:gemini-3\.5-flash|gemini-3\.5-flash-lite)$/i.test(model);
 export async function getGeminiSystemInstructionConfig(model:string,systemInstruction:string) {
   if(!systemInstruction||systemInstruction.length<MIN_CACHE_CHARS||!supported(model))return systemInstruction?{systemInstruction}:{};
   const apiKey=process.env.GEMINI_API_KEY?.trim()||process.env.GOOGLE_API_KEY?.trim();

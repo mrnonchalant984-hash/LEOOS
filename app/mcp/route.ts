@@ -732,7 +732,7 @@ export async function POST(request: NextRequest) {
           const chars = customAgent.instructions.length + input.task.length + (input.context || '').length;
           if (chars > 40_000) return { data: null, error: 'Custom-agent requests are limited to 40,000 input characters.' };
           const model = getDefaultTextModel('chat');
-          const modelId = model.split('/').pop() || 'gemini-2.5-flash-lite';
+          const modelId = model.split('/').pop() || 'gemini-3.5-flash-lite';
           const billable = !platformOwner;
           if (!isProviderConfigured('google')) return { data: null, error: 'No supported AI provider is configured for Developer Agent execution.' };
           const { tools, execute } = await createUserAssistantTools(userId);
