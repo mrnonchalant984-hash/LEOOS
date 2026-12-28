@@ -94,6 +94,7 @@ test('Leo chat uses Gemini-first fallback chains and enforces the strict Groq pa
   assert.doesNotMatch(fallback, /qwen\/qwen3\.8-27b/);
   assert.match(route, /messages\.slice\(-15\)/);
   assert.match(route, /injectedMemories.*slice\(0, 5\)/s);
+  assert.match(route, /message_too_long.*status: 400/);
   assert.doesNotMatch(route, /message_too_large.*status: 413/);
   assert.doesNotMatch(route, /getSafeFallbackModel\([^;]*Boolean\(customAgent\)/);
 });
