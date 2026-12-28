@@ -11,6 +11,7 @@ type StrategyAudit = {
   scores: { performance: number | null; accessibility: number | null; bestPractices: number | null; seo: number | null };
   metrics: AuditMetric[];
   recommendations: Recommendation[];
+  error?: string;
 };
 type AuditResult = {
   error?: string;
@@ -120,11 +121,11 @@ export default function AuditPage() {
       />
       <button disabled={loading} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-yellow-400 px-6 py-3 font-bold text-black disabled:cursor-wait disabled:opacity-60">
         {loading ? <LoaderCircle size={16} className="animate-spin"/> : <Gauge size={16}/>}
-        {loading ? 'Running mobile and desktop audits…' : 'Run Lighthouse audit'}
+        {loading ? 'Running Lighthouse audit…' : 'Run Lighthouse audit'}
       </button>
     </form>
 
-    {loading && <p role="status" aria-live="polite" className="mt-4 text-sm text-zinc-400">Google is loading and measuring both versions of the public page. This may take up to a minute.</p>}
+    {loading && <p role="status" aria-live="polite" className="mt-4 text-sm text-zinc-400">Running Lighthouse audit (takes ~15–30s)... Mobile, desktop and response-header checks are being processed.</p>}
     {result?.error && <p role="alert" className="mt-6 rounded-xl border border-red-300/20 bg-red-300/[.05] p-4 text-sm text-red-100">{result.error}</p>}
 
     {result?.lighthouse && <div className="mt-8 space-y-5">
