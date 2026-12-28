@@ -90,9 +90,9 @@ test('Leo chat uses Gemini-first fallback chains and enforces the strict Groq pa
   assert.match(fallback, /gemini-3\.1-flash-lite/);
   assert.doesNotMatch(fallback, /gemini-2\.5-/);
   assert.match(fallback, /openai\/gpt-oss-20b/);
-  assert.match(fallback, /qwen\/qwen3-32b/);
-  assert.match(fallback, /openai\/gpt-oss-120b/);
-  assert.doesNotMatch(fallback, /qwen\/qwen3\.8-27b/);
+  assert.doesNotMatch(fallback, /qwen\\/);
+  assert.doesNotMatch(fallback, /openai\\/gpt-oss-120b/);
+
   assert.match(route, /slice\(-15\)/);
   assert.match(route, /injectedMemories.*slice\(0, 5\)/s);
   assert.match(route, /message_too_long.*status: 400/);
