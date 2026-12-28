@@ -8,6 +8,7 @@ import { generateWithExplicitFallback, getSafeFallbackModel } from '@/lib/ai/pro
 import { FREE_HOSTING_TRIAL_DAYS } from '@/lib/pricing';
 import { injectBravertonBadgeIntoDeployment } from '@/lib/braverton-badge-injection';
 import { getEffectiveUserPlan, getPlanMonthlyUsageWindow, planAllows } from '@/lib/plan-access';
+import { reserveBramMessageQuota, isBramQuotaFounder } from '@/lib/bram/message-quota';
 import type { ProjectType } from '@/lib/pricing';
 import { getBuilderAvailability, getExternalModelBuilderAvailability } from '@/lib/builders/providers';
 import { getAccountBuilderAvailability } from '@/lib/builders/account-availability';
@@ -291,6 +292,34 @@ export async function POST(req: NextRequest) {
 
     const owner = isPlatformOwner(ctx.profile);
     const plan = await getEffectiveUserPlan(ctx.user.id, owner);
+    // Every independently submitted build request consumes the same plan-wide Bram
+    // message allowance. Background workers do not reserve again: their originating
+    // request already passed this gate before the job was queued.
+    const founderQuotaBypass = owner || isBramQuotaFounder(ctx.profile, ctx.user.email, ctx.user.id);
+    if (!internalBuildWorker && !founderQuotaBypass) {
+      try {
+        const quota = await reserveBramMessageQuota(ctx.user.id, plan);
+        if (!quota.allowed) {
+          return NextResponse.json({
+            code: 'PLAN_LIMIT_REACHED',
+            error: 'PLAN_LIMIT_REACHED',
+            message: 'Your plan message allowance has been reached. Upgrade your plan or wait for the allowance to reset.',
+            plan: quota.plan,
+            limit: quota.limit,
+            used: quota.used,
+            resetWindow: quota.resetWindow,
+            resetsAt: quota.resetsAt,
+            recommendedUpgrade: quota.recommendedUpgrade,
+          }, { status: 429, headers: { 'Cache-Control': 'no-store', 'X-Request-ID': requestId } });
+        }
+      } catch {
+        return NextResponse.json({
+          error: 'Bram message allowance could not be verified. Please try again shortly.',
+          code: 'PLAN_QUOTA_UNAVAILABLE',
+          retryable: true,
+        }, { status: 503, headers: { 'Cache-Control': 'no-store', 'X-Request-ID': requestId } });
+      }
+    }
     const { data: existingHosting, error: hostingLookupError } = await db.from('hosting_subscriptions')
       .select('plan,status')
       .eq('website_project_id', customerProjectId)
