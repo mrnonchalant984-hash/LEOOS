@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { freePlan, planConfig, HOSTING_RENEWAL_PRICE_NGN, FREE_HOSTING_TRIAL_DAYS } from '../lib/pricing.ts';
+import { getPlanMonthlyUsageWindow } from '../lib/plan-access.ts';
 
 test('Free plan is capped at 100 monthly Bram AI messages and three projects', () => {
   assert.equal(freePlan.limits.maxProjects, 3);
@@ -97,6 +98,17 @@ test('Rolling 30-day chat quota is accepted by the database limiter', async () =
   const migration = await readFile(new URL('../supabase/migrations/20261130110000_team_workspace_history_github.sql', import.meta.url), 'utf8');
   assert.match(migration, /p_window_seconds > 2678400/);
   assert.match(migration, /sync_branch text/);
+});
+
+
+test('Paid monthly Bram allowances reset on the subscription monthly anniversary', () => {
+  const beforeRenewal = getPlanMonthlyUsageWindow({ current_period_start: '2026-11-15T12:00:00.000Z' }, new Date('2026-12-14T23:59:00.000Z'));
+  const afterRenewal = getPlanMonthlyUsageWindow({ current_period_start: '2026-11-15T12:00:00.000Z' }, new Date('2026-12-15T12:00:00.000Z'));
+  const freeWindow = getPlanMonthlyUsageWindow(null, new Date('2026-12-15T12:00:00.000Z'));
+  assert.equal(beforeRenewal.key, '2026-11-15');
+  assert.equal(afterRenewal.key, '2026-12-15');
+  assert.equal(freeWindow.key, '2026-12-01');
+  assert.ok(beforeRenewal.ttlSeconds > 0 && beforeRenewal.ttlSeconds < 60);
 });
 
 test('GitHub sync creates and verifies a feature branch instead of updating the default branch', async () => {
