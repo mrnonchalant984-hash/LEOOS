@@ -252,6 +252,7 @@ async function groqChatCompletion(
   messages: GroqChatMessage[],
   options: { maxOutputTokens: number; temperature: number; reasoning?: TextGenerationRequest['reasoning']; tools?: AssistantTool[]; requiredToolName?: string },
   signal?: AbortSignal,
+  onProviderError?: TextGenerationRequest['onProviderError'],
 ): Promise<GroqChatResponse> {
   const apiKey = process.env.GROQ_API_KEY?.trim();
   if (!apiKey) throw new ModelProviderError('Groq fallback is not configured. Set GROQ_API_KEY on the server.', 503);
@@ -278,8 +279,11 @@ async function groqChatCompletion(
       const payload = await result.json().catch(() => ({})) as GroqChatResponse & { error?: { message?: string } };
       if (!result.ok) {
         const upstreamError = safeProviderDiagnostic(payload.error?.message || `HTTP ${result.status}`);
+        const providerDiagnostic = { provider: 'groq' as const, modelId: model, httpStatus: result.status, errorMessage: upstreamError };
         console.error(JSON.stringify({ event: 'bram.provider.request_failed', provider: 'groq', model, status_code: result.status, upstream_error: upstreamError }));
-        throw new ModelProviderError(`Groq model ${model} request failed (HTTP ${result.status}): ${upstreamError}`, result.status, false, { provider: 'groq', modelId: model, httpStatus: result.status, errorMessage: upstreamError });
+        try { await onProviderError?.(providerDiagnostic); }
+        catch (telemetryError) { console.warn('Bram provider error telemetry callback failed.', { provider: 'groq', model, reason: safeProviderDiagnostic(telemetryError) }); }
+        throw new ModelProviderError(`Groq model ${model} request failed (HTTP ${result.status}): ${upstreamError}`, result.status, false, providerDiagnostic);
       }
       return payload;
     }, { signal, maxAttempts: 1, baseDelayMs: 400, maxDelayMs: 1_800 });
@@ -309,7 +313,7 @@ async function generateGroqText(request: TextGenerationRequest, model: string): 
   const system = request.messages.filter(message => message.role === 'system' || message.role === 'developer').map(message => message.content).join('\\n\\n');
   const messages = groqMessages(request.messages);
   if (system && !messages.some(message => message.role === 'system')) messages.unshift({ role: 'system', content: system });
-  const response = await groqChatCompletion(model, messages, { maxOutputTokens, temperature, reasoning: request.reasoning }, request.signal);
+  const response = await groqChatCompletion(model, messages, { maxOutputTokens, temperature, reasoning: request.reasoning }, request.signal, request.onProviderError);
   const text = (response.choices?.[0]?.message?.content || '').trim();
   if (!text) throw new ModelProviderError(`Groq model ${model} returned an empty response.`, 502);
   return { text, model, provider: 'groq', usage: groqUsage(response), toolCalls: [] };
@@ -355,7 +359,7 @@ async function generateGroqTextWithTools(
       maxOutputTokens, temperature, reasoning: request.reasoning,
       tools: request.tools,
       requiredToolName: nextRequiredToolName(),
-    }, request.signal);
+    }, request.signal, request.onProviderError);
     if (response.usage) {
       usageReported = true;
       usageInput += response.usage.prompt_tokens || 0;
@@ -410,7 +414,7 @@ async function generateGroqTextWithTools(
   }
   if (!finalText && executionState.toolResults.length) {
     if (!consumeProviderCall(executionState, 8)) throw new ModelProviderError('Bram preserved completed tool results but reached its provider-continuation limit.', 503);
-    const response = await groqChatCompletion(model, messages, { maxOutputTokens, temperature: 0.2, reasoning: request.reasoning }, request.signal);
+    const response = await groqChatCompletion(model, messages, { maxOutputTokens, temperature: 0.2, reasoning: request.reasoning }, request.signal, request.onProviderError);
     finalText = (response.choices?.[0]?.message?.content || '').trim();
     if (response.usage) {
       usageReported = true;
