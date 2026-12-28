@@ -169,3 +169,9 @@ test('private runtime accepts only the new bounded browser healthcheck operation
   assert.match(probe, /operation:'healthcheck'/);
   assert.match(probe, /runtime_job_id/);
 });
+
+test('admin entitlement controls support the Team plan and ignore future subscriptions', () => {
+  const api = read('../app/api/admin/entitlements/route.ts');
+  assert.match(api, /'team'/);
+  assert.match(api, /starts_at\.is\.null,starts_at\.lte\./);
+});
