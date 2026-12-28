@@ -67,8 +67,8 @@ test('Dashboard usage meters match enforced plan request buckets and successful 
   assert.match(route, /getPlanMonthlyUsageWindow\(entitlement\.subscription\)/);
   assert.match(route, /monthlyUsageWindow\.startAt/);
   assert.match(route, /monthlyUsageWindow\.endAt/);
-  assert.match(route, /dailyMessages: \{ used: dailyMessagesResult\.count \|\| 0, limit: entitlement\.key === 'free' \? 0/);
-  assert.match(route, /messages: \{ used: monthlyMessagesResult\.count \|\| 0, limit: entitlement\.limits\.monthlyMessages/);
+  assert.match(route, /dailyMessages: \{ used: dailyMessagesResult\.data\?\.request_count \|\| 0, limit: entitlement\.key === 'free' \? 0/);
+  assert.match(route, /messages: \{ used: monthlyMessagesResult\.data\?\.request_count \|\| 0, limit: entitlement\.limits\.monthlyMessages/);
   assert.match(route, /\.eq\('status', 'live'\)/);
 });
 
