@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getProfile, adminSupabase, isPlatformOwner } from '@/lib/auth';
 import { getPlanDisplayName } from '@/lib/pricing';
-import { getEffectiveUserPlan } from '@/lib/plan-access';
+import { getEffectiveUserPlan, getPlanMonthlyUsageWindow } from '@/lib/plan-access';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,7 +12,7 @@ export async function GET(req: NextRequest) {
   const userId = ctx.user.id;
   const isOwner = isPlatformOwner(ctx.profile);
   const entitlement = await getEffectiveUserPlan(userId, isOwner);
-  const monthStart = new Date(); monthStart.setUTCDate(1); monthStart.setUTCHours(0, 0, 0, 0);
+  const monthlyUsageWindow = getPlanMonthlyUsageWindow(entitlement.subscription);
   const dayStart = new Date(); dayStart.setUTCHours(0, 0, 0, 0);
   const [subscriptionResult, creditResult, chatsResult, chatsCountResult, memoriesResult, projectsResult, projectsCountResult, websitesResult, websitesCountResult, notificationsResult, notificationsCountResult, usageResult, monthlyMessagesResult, dailyMessagesResult, monthlyBuildsResult, organizationMembershipsResult, ownedOrganizationsResult] = await Promise.all([
     db.from('subscriptions').select('plan,billing_period,status,ends_at,current_period_end,created_at').eq('user_id', userId).eq('status', 'active').order('created_at', { ascending: false }).limit(1).maybeSingle(),
@@ -27,7 +27,7 @@ export async function GET(req: NextRequest) {
     db.from('notifications').select('id,title,body,created_at,read').eq('user_id', userId).order('created_at', { ascending: false }).limit(5),
     db.from('notifications').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('read', false),
     db.from('ai_usage').select('feature,model,total_tokens,credits_used,created_at,metadata').eq('user_id', userId).order('created_at', { ascending: false }).limit(90),
-    db.from('ai_usage').select('id', { count: 'exact', head: true }).eq('user_id', userId).in('feature', ['chat','deep_reasoning','chat_tools','website_build']).gte('created_at', monthStart.toISOString()),
+    db.from('ai_usage').select('id', { count: 'exact', head: true }).eq('user_id', userId).in('feature', ['chat','deep_reasoning','chat_tools','website_build']).gte('created_at', monthlyUsageWindow.startAt).lt('created_at', monthlyUsageWindow.endAt),
     db.from('ai_usage').select('id', { count: 'exact', head: true }).eq('user_id', userId).in('feature', ['chat','deep_reasoning','chat_tools','website_build']).gte('created_at', dayStart.toISOString()),
     db.from('project_builds').select('id', { count: 'exact', head: true }).eq('owner_user_id', userId).eq('status', 'live').gte('created_at', monthStart.toISOString()),
     db.from('organization_members').select('organization_id').eq('user_id', userId),
