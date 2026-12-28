@@ -43,50 +43,10 @@ export type AssistantTool = { name: string; description: string; inputSchema: Re
 export type AssistantToolExecutor = (name: string, args: Record<string, unknown>, signal?: AbortSignal) => Promise<{ text: string; isError?: boolean }>;
 
 export function isGoogleProviderFallbackEligible(provider: ModelProvider, status: number | null) {
-  // INVALID_ARGUMENT (400) is a request/schema/model configuration defect, not a transient outage.
-  // Do not hide it by switching models; only retry transient provider failures.
-  return provider === 'google' && (status === 408 || status === 429 || (status !== null && status >= 500));
-}
-
-const GEMINI_SCHEMA_KEYS = new Set([
-  'type', 'format', 'description', 'nullable', 'enum', 'items', 'properties', 'required',
-  'minimum', 'maximum', 'minItems', 'maxItems', 'minLength', 'maxLength', 'pattern', 'propertyOrdering',
-]);
-
-/** Convert arbitrary tool JSON Schema into Gemini's supported function-declaration subset. */
-export function sanitizeGeminiFunctionSchema(input: unknown): Record<string, unknown> {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) return { type: 'object' };
-  const source = input as Record<string, unknown>;
-  const output: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(source)) {
-    if (!GEMINI_SCHEMA_KEYS.has(key)) continue;
-    if (key === 'type' && Array.isArray(value)) {
-      const types = value.filter((item): item is string => typeof item === 'string');
-      const nonNull = types.find(type => type !== 'null');
-      if (nonNull) output.type = nonNull;
-      if (types.includes('null')) output.nullable = true;
-      continue;
-    }
-    if (key === 'properties' && value && typeof value === 'object' && !Array.isArray(value)) {
-      output.properties = Object.fromEntries(Object.entries(value as Record<string, unknown>)
-        .map(([name, child]) => [name, sanitizeGeminiFunctionSchema(child)]));
-      continue;
-    }
-    if (key === 'items' && value && typeof value === 'object' && !Array.isArray(value)) {
-      output.items = sanitizeGeminiFunctionSchema(value);
-      continue;
-    }
-    if (key === 'required' && Array.isArray(value)) {
-      output.required = value.filter((item): item is string => typeof item === 'string');
-      continue;
-    }
-    output[key] = value;
-  }
-  if (Array.isArray(output.required) && output.properties && typeof output.properties === 'object') {
-    const names = new Set(Object.keys(output.properties as Record<string, unknown>));
-    output.required = (output.required as string[]).filter(name => names.has(name));
-  }
-  return output;
+  // A Gemini HTTP 400 can be model-specific (unsupported request feature or
+  // model rollout mismatch). Try the next approved model before failing the
+  // whole chat request; authentication and authorization errors stay fatal.
+  return provider === 'google' && status === 400;
 }
 
 function getGeminiThinkingConfig(request: TextGenerationRequest, model: string) {
@@ -137,7 +97,7 @@ async function withProviderError<T>(provider: ModelProvider, model: string, requ
     const fallbackEligible = isGoogleProviderFallbackEligible(provider, safeStatus);
     const diagnostic = safeProviderDiagnostic(error);
     console.error(JSON.stringify({ event: 'bram.provider.request_failed', provider, model, status_code: safeStatus, error_type: error instanceof Error ? error.name : 'unknown', upstream_error: diagnostic }));
-    throw new ModelProviderError(`Gemini model ${model} ${safeStatus === 504 ? 'timed out before completing the request' : cause} (HTTP ${safeStatus}). ${safeStatus === 504 ? 'Retry once; if it repeats, reduce the request size.' : safeStatus === 400 ? 'The request parameters or function schema must be corrected.' : 'Check the model ID, provider key, and quota.'} Upstream detail: ${diagnostic}`, safeStatus, fallbackEligible, { provider, modelId: model, httpStatus: safeStatus, errorMessage: diagnostic });
+    throw new ModelProviderError(`Gemini model ${model} ${safeStatus === 504 ? 'timed out before completing the request' : cause} (HTTP ${safeStatus}). ${safeStatus === 504 ? 'Retry once; if it repeats, reduce the request size.' : safeStatus === 400 ? 'Trying another approved model may recover this request.' : 'Check the model ID, provider key, and quota.'} Upstream detail: ${diagnostic}`, safeStatus, fallbackEligible);
   }
 }
 
@@ -274,7 +234,7 @@ async function groqChatCompletion(
       if (!result.ok) {
         const upstreamError = safeProviderDiagnostic(payload.error?.message || `HTTP ${result.status}`);
         console.error(JSON.stringify({ event: 'bram.provider.request_failed', provider: 'groq', model, status_code: result.status, upstream_error: upstreamError }));
-        throw new ModelProviderError(`Groq model ${model} request failed (HTTP ${result.status}): ${upstreamError}`, result.status, false, { provider: 'groq', modelId: model, httpStatus: result.status, errorMessage: upstreamError });
+        throw new ModelProviderError(`Groq model ${model} request failed (HTTP ${result.status}): ${upstreamError}`, result.status);
       }
       return payload;
     }, { signal, maxAttempts: 1, baseDelayMs: 400, maxDelayMs: 1_800 });
@@ -451,7 +411,7 @@ async function generateTextWithToolsUnchecked(
   const definitions = request.tools.map(tool => ({
     name: tool.name,
     description: tool.description,
-    parametersJsonSchema: sanitizeGeminiFunctionSchema(tool.inputSchema),
+    parametersJsonSchema: tool.inputSchema,
   }));
   const maxCalls = Math.max(1, Math.min(8, Math.trunc(request.maxToolCalls || 6)));
   const maxTurns = Math.max(1, Math.min(8, Math.trunc(request.maxToolTurns || 8)));

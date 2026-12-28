@@ -1361,9 +1361,14 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
             request.messages.reduce((total, item) => total + new TextEncoder().encode(item.content).byteLength, 0) +
             selectedTools.reduce((total, tool) => total + new TextEncoder().encode(JSON.stringify({ name: tool.name, description: tool.description, inputSchema: tool.inputSchema })).byteLength, 0)
           ) / 3.5);
-        const fallbackModels = customAgent && !owner
-          ? []
-          : getSafeFallbackModels(selectedModel, process.env.LEO_FALLBACK_MODEL?.trim(), false, undefined, undefined, getBramModelPreferenceFallback(selectedModelPreference), estimatedInputTokens);
+        const fallbackModels = buildMode
+          ? getSafeFallbackModels(selectedModel, undefined, false, undefined, undefined, undefined, estimatedInputTokens).filter(candidate => {
+              try { return resolveModel(candidate).provider === 'google'; }
+              catch { return false; }
+            })
+          : customAgent && !owner
+            ? []
+            : getSafeFallbackModels(selectedModel, process.env.LEO_FALLBACK_MODEL?.trim(), false, undefined, undefined, getBramModelPreferenceFallback(selectedModelPreference), estimatedInputTokens);
         let executionPlanReported = false;
         let failedProjectBuildAttempts = 0;
         const countedFailedProjectJobs = new Set<string>();
@@ -1602,7 +1607,10 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           maxToolCalls: selectedTool ? 1 : buildMode ? 10 : 8,
           ...((selectedTool?.name || explicitDeploymentIntent && (project_id || activeProjectId) || buildMode || webResearchWorkflow || previewCreateWorkflow || previewStatusWorkflow || integrationStatusWorkflow) ? { requiredToolName: selectedTool?.name || (explicitDeploymentIntent && (project_id || activeProjectId) ? 'deploy_project' : buildMode && requestedProjectType === 'game' && !project_id ? 'create_project' : buildMode ? 'save_project_files' : browserWorkflow ? 'bram_computer_use' : webResearchWorkflow ? 'web_research' : previewCreateWorkflow ? 'create_project_preview' : previewStatusWorkflow ? 'get_project_preview_status' : 'get_project_integrations') } : {}),
         });
-        }, undefined, { shouldFallbackOnError: () => !request.signal?.aborted && toolExecutionState.toolCallCount === 0 });
+        }, undefined, {
+          shouldFallbackOnError: () => !request.signal?.aborted && toolExecutionState.toolCallCount === 0,
+          allowedFallbackProviders: buildMode ? ['google'] : ['google', 'groq'],
+        });
         const response = outcome.result;
         citations = (response.sources || []).flatMap(source => {
           try {
@@ -1722,6 +1730,7 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
         latency_ms: Date.now() - requestStartedAt, tool_calls_executed: traceToolCalls,
         error_codes: ['BRAM_PROVIDER_FAILURE', ...(traceToolErrors.length ? ['TOOL_EXECUTION_FAILED'] : [])],
         error_details: [...traceToolErrors, ...toolExecutionState.toolResults.filter(result => !result.success).map(result => `${result.tool_name}: ${result.result}`), providerFailureMessage],
+        provider_error: error instanceof ModelProviderError ? error.providerDiagnostic : undefined,
         status: 'failed',
       }).catch(() => console.warn('Bram provider failure telemetry could not be persisted.'));
       if (error instanceof ModelProviderError) {
@@ -1900,7 +1909,7 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
       console.warn(JSON.stringify({ event: 'bram.chat.duplicate_request_blocked', request_id: traceRequestId, execution_id: traceExecutionId }));
       return NextResponse.json({ error: 'This request is already being processed. Wait for the current attempt to finish before retrying.', code: e.code, request_id: traceRequestId, retry_after_seconds: 3 }, { status: e.status, headers: { 'Retry-After': '3', 'Cache-Control': 'no-store' } });
     }
-    if (traceUserId && traceExecutionId) await recordBramTrace({ trace_id: traceExecutionId, user_id: traceUserId, project_id: traceProjectId, specialist_role: traceSpecialistRole, model_used: traceModel, cache_hit_status: traceCacheStatus, input_tokens: traceInputTokens, output_tokens: traceOutputTokens, latency_ms: Date.now() - requestStartedAt, tool_calls_executed: traceToolCalls, error_codes: ['BRAM_REQUEST_FAILED'], error_details: [...traceToolErrors, e instanceof Error ? e.message : 'Unknown Bram request failure'], status: 'failed' }).catch(() => undefined);
+    if (traceUserId && traceExecutionId) await recordBramTrace({ trace_id: traceExecutionId, user_id: traceUserId, project_id: traceProjectId, specialist_role: traceSpecialistRole, model_used: traceModel, cache_hit_status: traceCacheStatus, input_tokens: traceInputTokens, output_tokens: traceOutputTokens, latency_ms: Date.now() - requestStartedAt, tool_calls_executed: traceToolCalls, error_codes: ['BRAM_REQUEST_FAILED'], error_details: [...traceToolErrors, e instanceof Error ? e.message : 'Unknown Bram request failure'], provider_error: e instanceof ModelProviderError ? e.providerDiagnostic : undefined, status: 'failed' }).catch(() => undefined);
     reportFailure(e);
     if (e instanceof ModelProviderError) {
       return NextResponse.json({ error: getBramProviderErrorMessage(e.statusCode, e.message) }, { status: e.statusCode });

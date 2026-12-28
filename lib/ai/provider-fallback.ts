@@ -101,14 +101,11 @@ export async function generateWithExplicitFallback<T>(
   options: {
     maxFallbackAttempts?: number;
     shouldFallbackOnError?: (error: unknown) => boolean;
-    /** Hard allow-list for fallback providers; builder runs must stay on Google. */
-    allowedFallbackProviders?: Array<ReturnType<typeof resolveModel>['provider']>;
   } = {},
 ) {
   const primary = resolveModel(primaryModel);
   const primaryId = `${primary.provider}/${primary.model}`;
   const shouldFallbackOnError = options.shouldFallbackOnError || (() => true);
-  const allowedFallbackProviders = new Set(options.allowedFallbackProviders || ['google', 'groq']);
   const rawCandidates = Array.isArray(fallbackModel) ? fallbackModel : fallbackModel ? [fallbackModel] : [];
   const candidates: string[] = [];
   const seen = new Set([primaryId]);
@@ -116,7 +113,7 @@ export async function generateWithExplicitFallback<T>(
     try {
       const resolved = resolveModel(candidate);
       const id = `${resolved.provider}/${resolved.model}`;
-      if (allowedFallbackProviders.has(resolved.provider) && !seen.has(id) && configured(resolved.provider)) {
+      if (['google', 'groq'].includes(resolved.provider) && !seen.has(id) && configured(resolved.provider)) {
         seen.add(id);
         candidates.push(id);
       }
