@@ -14,7 +14,9 @@ export type TextGenerationRequest = {
   messages: ModelMessage[];
   signal?: AbortSignal;
   maxOutputTokens?: number;
-  /** Gemini 2.5 thinking budget: zero for Fast, model-appropriate positive budget for Deep. */
+  /** Gemini 3 thinking level used to balance latency and reasoning depth. */
+  thinkingLevel?: 'MINIMAL' | 'LOW' | 'MEDIUM' | 'HIGH';
+  /** Legacy callers may still supply a Gemini 2.5-style budget; it is mapped to a 3.x thinking level. */
   thinkingBudget?: number;
   /** Bound multi-turn tool execution so a single chat request can finish inside the hosting request window. */
   maxToolTurns?: number;
@@ -50,8 +52,18 @@ export function isGoogleProviderFallbackEligible(provider: ModelProvider, status
 }
 
 function getGeminiThinkingConfig(request: TextGenerationRequest, model: string) {
+  if (model.startsWith('gemini-3.')) {
+    const budgetLevel = request.thinkingBudget === undefined
+      ? undefined
+      : request.thinkingBudget <= 0 ? 'MINIMAL'
+        : request.thinkingBudget < 4096 ? 'LOW'
+          : request.thinkingBudget < 8192 ? 'MEDIUM' : 'HIGH';
+    const effortLevel = request.reasoning?.effort?.toUpperCase() as 'LOW' | 'MEDIUM' | 'HIGH' | undefined;
+    const thinkingLevel = request.thinkingLevel || effortLevel || budgetLevel;
+    return thinkingLevel ? { thinkingConfig: { thinkingLevel } } : {};
+  }
   if (request.thinkingBudget === undefined) return {};
-  const budget = Math.max(0, Math.min(model === 'gemini-2.5-pro' ? 32_768 : 24_576, Math.trunc(request.thinkingBudget)));
+  const budget = Math.max(0, Math.min(24_576, Math.trunc(request.thinkingBudget)));
   return { thinkingConfig: { thinkingBudget: budget } };
 }
 
