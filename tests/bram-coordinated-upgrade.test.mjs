@@ -43,12 +43,12 @@ test('chat and stream routes resolve branded preferences server-side and preserv
   assert.match(chat, /getSafeFallbackModels\(selectedModel/);
 });
 
-test('thread context keeps at least twenty recent messages and injects the stored summary', () => {
+test('thread context keeps fifteen recent messages and injects the stored summary', () => {
   const context = read('lib/bram/context-manager.ts');
   const chat = read('app/api/chat/route.ts');
   const stream = read('app/api/chat/stream/route.ts');
   const migration = read('supabase/migrations/20261227210000_bram_context_memory_founder_metrics.sql');
-  assert.match(context, /const RECENT_TURNS = 20/);
+  assert.match(context, /const RECENT_TURNS = 15/);
   assert.match(context, /persistedSummary = ''/);
   assert.match(chat, /conversation_summary/);
   assert.match(chat, /buildBramConversationContext\(history, message, conversationSummary\)/);
