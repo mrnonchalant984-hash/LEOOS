@@ -9,6 +9,7 @@ const voiceRoute = await readFile(new URL('../app/api/voice/route.ts', import.me
 const envExample = await readFile(new URL('../.env.example', import.meta.url), 'utf8');
 const provider = await readFile(new URL('../lib/ai/provider-registry.ts', import.meta.url), 'utf8');
 const fallback = await readFile(new URL('../lib/ai/provider-fallback.ts', import.meta.url), 'utf8');
+const catalog = await readFile(new URL('../lib/ai/model-catalog.ts', import.meta.url), 'utf8');
 const knowledge = await readFile(new URL('../lib/leo-knowledge.ts', import.meta.url), 'utf8');
 const systemPrompt = await readFile(new URL('../lib/leo-system-prompt.ts', import.meta.url), 'utf8');
 const toolOrchestrator = await readFile(new URL('../lib/ai/tool-orchestrator.ts', import.meta.url), 'utf8');
