@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 
 const access = readFileSync(new URL('../lib/access.ts', import.meta.url), 'utf8');
 const images = readFileSync(new URL('../lib/generation/images.ts', import.meta.url), 'utf8');
-const migration = readFileSync(new URL('../supabase/migrations/20261228190000_consume_user_credit_monthly_window.sql', import.meta.url), 'utf8');
+const migration = readFileSync(new URL('../supabase/migrations/20261228182632_consume_user_credit_monthly_window.sql', import.meta.url), 'utf8');
 
 test('feature credit RPC sends the exact six named arguments and consumes the structured result', () => {
   for (const name of ['p_user_id', 'p_feature', 'p_cost', 'p_free_monthly_allowance', 'p_usage_window_start', 'p_entitled']) {
