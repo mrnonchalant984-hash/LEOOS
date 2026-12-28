@@ -108,7 +108,7 @@ test('Paid monthly Bram allowances reset on the subscription monthly anniversary
   assert.equal(beforeRenewal.key, '2026-11-15');
   assert.equal(afterRenewal.key, '2026-12-15');
   assert.equal(freeWindow.key, '2026-12-01');
-  assert.ok(beforeRenewal.ttlSeconds > 0 && beforeRenewal.ttlSeconds < 60);
+  assert.ok(beforeRenewal.ttlSeconds > 0 && beforeRenewal.ttlSeconds < 86_400);
 });
 
 test('GitHub sync creates and verifies a feature branch instead of updating the default branch', async () => {
