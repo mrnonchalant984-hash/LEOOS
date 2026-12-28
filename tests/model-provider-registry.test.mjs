@@ -97,7 +97,7 @@ test('unsupported configured default falls back to the single Gemini default whe
 test('provider status advertises the Gemini and Groq catalog without returning configured secrets', () => {
   const status = getModelProviderStatus();
   assert.equal(status.length, 6);
-  assert.deepEqual(status.map(({ provider }) => provider), ['google', 'google', 'groq', 'groq', 'groq']);
+  assert.deepEqual(status.map(({ provider }) => provider), ['google', 'google', 'google', 'groq', 'groq', 'groq']);
   assert.ok(status.every(({ configured }) => typeof configured === 'boolean'));
   assert.doesNotMatch(JSON.stringify(status), /sk-[A-Za-z0-9_-]{12,}|api.?key/i);
 });
