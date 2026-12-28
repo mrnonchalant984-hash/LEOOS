@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getProfile } from '@/lib/auth';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
-import { fetchPublicHtml, PublicSiteFetchError } from '@/lib/public-site-fetch';
+import { fetchPublicHtml, PublicSiteFetchError, validatePublicSiteUrl } from '@/lib/public-site-fetch';
 import { PageSpeedInsightsError, runPageSpeedAudit } from '@/lib/page-speed-insights';
 
 export const runtime = 'nodejs';
@@ -47,13 +47,15 @@ export async function POST(req: NextRequest) {
   if (!rawUrl) return NextResponse.json({ error: 'Enter a website URL.' }, { status: 400 });
 
   try {
-    const result = await fetchPublicHtml(rawUrl, 4_000);
-    const cacheKey = normalizeAuditUrl(result.url);
-    const cached = auditCache.get(cacheKey);
+    const validatedUrl = validatePublicSiteUrl(rawUrl);
+    const requestCacheKey = normalizeAuditUrl(validatedUrl.toString());
+    const cached = auditCache.get(requestCacheKey);
     if (cached && cached.expiresAt > Date.now()) {
       return NextResponse.json(cached.payload, { headers: { 'Cache-Control': 'private, max-age=720', 'X-Audit-Cache': 'HIT' } });
     }
-    if (cached) auditCache.delete(cacheKey);
+    if (cached) auditCache.delete(requestCacheKey);
+    const result = await fetchPublicHtml(validatedUrl.toString(), 4_000);
+    const cacheKey = normalizeAuditUrl(result.url);
 
     const { html, headers } = result;
     const [mobileResult, desktopResult, headerResult] = await Promise.allSettled([
@@ -92,7 +94,9 @@ export async function POST(req: NextRequest) {
       lighthouse: { provider: 'Google PageSpeed Insights', mobile, desktop },
       note: 'Performance, accessibility, best-practices, and SEO scores are from Google Lighthouse. Security checks are heuristics, not a penetration test or malware scan.',
     };
-    auditCache.set(cacheKey, { expiresAt: Date.now() + AUDIT_CACHE_TTL_MS, payload });
+    const cacheEntry = { expiresAt: Date.now() + AUDIT_CACHE_TTL_MS, payload };
+    auditCache.set(cacheKey, cacheEntry);
+    auditCache.set(requestCacheKey, cacheEntry);
     if (auditCache.size > 200) {
       const now = Date.now();
       for (const [key, entry] of auditCache) if (entry.expiresAt <= now) auditCache.delete(key);
