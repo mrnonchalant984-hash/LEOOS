@@ -1,4 +1,4 @@
-import { GoogleGenAI } from '@google/genai';
+import { GoogleGenAI, type GenerateContentConfig } from '@google/genai';
 import { ModelProviderError, isProviderConfigured, recordModelHealth, resolveModel, type ModelMessage, type ModelProvider } from './model-catalog.ts';
 import { FunctionCallingConfigMode, type Content, type Part } from '@google/genai';
 import { retryProviderRequest, retryStreamBeforeFirstChunk } from './provider-retry.ts';
@@ -51,18 +51,20 @@ export function isGoogleProviderFallbackEligible(provider: ModelProvider, status
   return provider === 'google' && status === 400;
 }
 
-function getGeminiThinkingConfig(request: TextGenerationRequest, model: string): { thinkingConfig?: { thinkingLevel?: 'LOW' | 'MEDIUM' | 'HIGH'; thinkingBudget?: number } } {
+function getGeminiThinkingConfig(request: TextGenerationRequest, model: string): Pick<GenerateContentConfig, 'thinkingConfig'> | Record<string, never> {
   if (model.startsWith('gemini-3.')) {
-    const budgetLevel: 'LOW' | 'MEDIUM' | 'HIGH' | undefined = request.thinkingBudget === undefined
+    const budgetLevel: 'MINIMAL' | 'LOW' | 'MEDIUM' | 'HIGH' | undefined = request.thinkingBudget === undefined
       ? undefined
-      : request.thinkingBudget <= 0 ? 'LOW'
+      : request.thinkingBudget <= 0 ? 'MINIMAL'
         : request.thinkingBudget < 4096 ? 'LOW'
           : request.thinkingBudget < 8192 ? 'MEDIUM' : 'HIGH';
-    const requestedLevel = request.thinkingLevel || request.reasoning?.effort?.toUpperCase() || budgetLevel;
-    // The installed Gemini SDK accepts LOW/MEDIUM/HIGH; normalize the app's
-    // MINIMAL preference to LOW rather than sending an unsupported enum value.
-    const thinkingLevel = requestedLevel === 'MINIMAL' ? 'LOW' : requestedLevel as 'LOW' | 'MEDIUM' | 'HIGH' | undefined;
-    return thinkingLevel ? { thinkingConfig: { thinkingLevel } } : {};
+    const effortLevel = request.reasoning?.effort?.toUpperCase() as 'LOW' | 'MEDIUM' | 'HIGH' | undefined;
+    const thinkingLevel = request.thinkingLevel || effortLevel || budgetLevel;
+    if (!thinkingLevel) return {};
+    // Keep the Gemini API's documented level while isolating SDK-version
+    // enum drift at this boundary; the runtime payload remains unchanged.
+    const thinkingConfig = { thinkingLevel } as unknown as GenerateContentConfig['thinkingConfig'];
+    return { thinkingConfig };
   }
   if (request.thinkingBudget === undefined) return {};
   const budget = Math.max(0, Math.min(24_576, Math.trunc(request.thinkingBudget)));
