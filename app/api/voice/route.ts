@@ -9,7 +9,7 @@ import { adminSupabase, getProfile, isPlatformOwner } from '@/lib/auth';
 import { shouldUseWebSearch } from '@/lib/ai/web-search-policy';
 import { normalizeGeminiModelId } from '@/lib/ai/model-catalog';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
-import { getEffectiveUserPlan } from '@/lib/plan-access';
+import { getEffectiveUserPlan, planAllows } from '@/lib/plan-access';
 import { classifyAgents, executeBramSpecialistTeam } from '@/lib/agents/manager';
 import { getAllowedAgentIds } from '@/lib/agents/entitlements';
 import { captureConversationMemories } from '@/lib/bram/memory-intelligence';
@@ -111,6 +111,8 @@ export async function POST(req: NextRequest) {
   let speechMs = 0;
   const ctx = await getProfile(req);
   if (!ctx) return NextResponse.json({ error: 'Please sign in to use voice features.' }, { status: 401 });
+  const voicePlan = await getEffectiveUserPlan(ctx.user.id, isPlatformOwner(ctx.profile));
+  if (!planAllows(voicePlan, 'voice')) return NextResponse.json({ error: 'Voice interaction is available on Pro, Business and Team plans.' }, { status: 403 });
   const limited = await enforceUserRateLimit(ctx.user.id, 'leo-voice', 10, 60);
   if (limited) return limited;
   try {
