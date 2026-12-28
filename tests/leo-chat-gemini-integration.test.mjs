@@ -112,7 +112,7 @@ test('Gemini provider forwards system instructions and maps assistant history to
   assert.match(provider, /GOOGLE_API_KEY/);
 });
 
-test('Gemini API key and fallback configuration are server-side environment variables', () => {
+test('Gemini API key and fallback configuration are server-side environment variables', async () => {
   assert.match(envExample, /^GEMINI_API_KEY=$/m);
   assert.match(envExample, /^LEO_FALLBACK_MODEL=$/m);
   assert.match(envExample, /^LEO_GEMINI_IMAGE_MODEL=gemini-2\.5-flash-image$/m);
