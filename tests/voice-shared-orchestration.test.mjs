@@ -46,7 +46,7 @@ test('Leo voice uses the configured free-tier Gemini transcription model and cur
   assert.ok(voice.includes("const audioModel = 'gemini-3.1-flash-lite'"));
   assert.doesNotMatch(voice, /gemini-3\.5-transcribe/);
   assert.match(voice, /LEO_GEMINI_TTS_MODEL/);
-  assert.ok(voice.includes('gemini-2.5-flash-lite-tts'));
+  assert.ok(voice.includes('gemini-3.8-flash-lite-tts'));
   assert.match(voice, /responseModalities: \['AUDIO'\]/);
   assert.match(voice, /speechConfig:/);
 });
