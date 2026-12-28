@@ -64,6 +64,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.55,
       changeFrequency: 'monthly',
     })),
+    ...big12Projects.map(({ id }): SitemapPage => ({
+      path: `/demos/${id}`,
+      priority: 0.65,
+      changeFrequency: 'monthly',
+    })),
   ];
 
   let products: { slug: string; published_at: string }[] = [];

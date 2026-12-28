@@ -96,9 +96,9 @@ async function requestPinned(url: URL, address: PinnedAddress, timeoutMs: number
   });
 }
 
-async function fetchPublicResource(rawUrl: string, accept: string, expectedContentType: RegExp, message: string) {
+async function fetchPublicResource(rawUrl: string, accept: string, expectedContentType: RegExp, message: string, timeoutMs = MAX_FETCH_MS) {
   let url = validatePublicSiteUrl(rawUrl);
-  const deadline = Date.now() + MAX_FETCH_MS;
+  const deadline = Date.now() + Math.max(1_000, Math.min(MAX_FETCH_MS, timeoutMs));
 
   for (let redirectCount = 0; redirectCount <= MAX_REDIRECTS; redirectCount++) {
     const address = await resolvePublicAddress(url, deadline);
@@ -124,12 +124,13 @@ async function fetchPublicResource(rawUrl: string, accept: string, expectedConte
   throw new PublicSiteFetchError('The website could not be loaded.', 502);
 }
 
-export async function fetchPublicHtml(rawUrl: string) {
+export async function fetchPublicHtml(rawUrl: string, timeoutMs = MAX_FETCH_MS) {
   return fetchPublicResource(
     rawUrl,
     'text/html,application/xhtml+xml',
     /text\/html|application\/xhtml\+xml/i,
     'The URL did not return an HTML page.',
+    timeoutMs,
   );
 }
 

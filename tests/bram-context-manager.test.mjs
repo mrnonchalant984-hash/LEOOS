@@ -6,6 +6,8 @@ import {
   MAX_BRAM_MESSAGE_CHARS,
   compactBramMessagesForFallback,
   MAX_BRAM_FALLBACK_CONTEXT_CHARS,
+  MAX_BRAM_DOCUMENT_CONTEXT_CHARS,
+  getBramUploadContextLimitMessage,
 } from '../lib/bram/context-manager.ts';
 
 test('long current project briefs remain intact while older conversation is summarized', () => {
@@ -18,7 +20,7 @@ test('long current project briefs remain intact while older conversation is summ
   const current = '# Complete application brief\n'.repeat(1200);
   const result = buildBramConversationContext(history, current);
   assert.equal(result.currentMessage, current);
-  assert.equal(result.recent.length, 20);
+  assert.equal(result.recent.length, 15);
   assert.match(result.summary, /Earlier user requirement/);
   assert.match(result.summary, /preserve account permissions/);
 });
@@ -56,10 +58,17 @@ test('recent history is retained verbatim and in order', () => {
   assert.equal(result.currentMessage, 'Continue');
 });
 
+test('only oversized uploaded document context receives the dedicated 413 service-limit message', () => {
+  assert.equal(MAX_BRAM_DOCUMENT_CONTEXT_CHARS, 320_000);
+  assert.match(getBramUploadContextLimitMessage(), /This request is larger than the current service limit/);
+  assert.match(getBramUploadContextLimitMessage(), /uploaded files exceed the maximum context allowance/);
+  assert.doesNotMatch(getBramProviderErrorMessage(413), /current service limit/);
+});
+
 test('provider errors explain transient availability and preserve save-verification truth', () => {
   assert.match(getBramProviderErrorMessage(429), /temporarily receiving too many requests/);
   assert.match(getBramProviderErrorMessage(503), /No build is marked complete unless the workspace files are verified/);
-  assert.match(getBramProviderErrorMessage(413), /not silently shortened/);
+  assert.match(getBramProviderErrorMessage(413), /AI provider rejected this turn/);
   assert.match(getBramProviderErrorMessage(422), /required project step/);
 });
 
@@ -74,14 +83,14 @@ test('fallback compaction preserves mandatory system policy and current instruct
   assert.ok(compacted.reduce((sum, item) => sum + item.content.length, 0) <= MAX_BRAM_FALLBACK_CONTEXT_CHARS);
 });
 
-test('persistent summary is prepended while the last twenty turns remain verbatim', () => {
+test('persistent summary is prepended while the last fifteen turns remain verbatim', () => {
   const history = Array.from({ length: 30 }, (_, index) => ({
     role: index % 2 ? 'assistant' : 'user',
     content: `turn ${index}`,
   }));
   const result = buildBramConversationContext(history, 'current instruction', 'Previously decided: keep the same project architecture.');
-  assert.equal(result.recent.length, 20);
+  assert.equal(result.recent.length, 15);
   assert.match(result.summary, /^Previously decided: keep the same project architecture\./);
-  assert.match(result.recent[0].content, /turn 10/);
+  assert.match(result.recent[0].content, /turn 15/);
   assert.equal(result.currentMessage, 'current instruction');
 });

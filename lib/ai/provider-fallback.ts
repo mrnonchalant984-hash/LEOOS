@@ -19,14 +19,14 @@ function isTransientNetworkError(error: unknown) {
 
 export function isRetryableProviderFailure(error: unknown) {
   const status = providerStatus(error);
-  return status === 408 || status === 409 || status === 429 || (status !== null && status >= 500) ||
+  return status === 408 || status === 409 || status === 413 || status === 429 || (status !== null && status >= 500) ||
     (status === 400 && error instanceof ModelProviderError && error.fallbackEligible) ||
     (status === null && isTransientNetworkError(error));
 }
 
 function isRetryableFallbackFailure(error: unknown) {
   const status = providerStatus(error);
-  return status === 408 || status === 409 || status === 429 ||
+  return status === 408 || status === 409 || status === 413 || status === 429 ||
     (status !== null && status >= 500) ||
     (status === 400 && error instanceof ModelProviderError && error.fallbackEligible) ||
     (status === null && isTransientNetworkError(error));
@@ -40,18 +40,27 @@ export function getSafeFallbackModels(
   configured: (provider: ReturnType<typeof resolveModel>['provider']) => boolean = isProviderConfigured,
   requiredCapability?: string,
   preferredFallbackModel?: string | null,
+  estimatedInputTokens = Number.POSITIVE_INFINITY,
 ): string[] {
   const primary = resolveModel(primaryModel);
   if (!configured('google') && !configured('groq')) return [];
-  const canonical = ['gemini-3.8-flash', 'gemini-4-hydrogen', 'gemini-3.5-flash-lite'];
-  const groqFallbacks = ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b'];
-  const candidates: string[] = [];
-  if (configuredFallback) candidates.push(configuredFallback);
-  if (preferredFallbackModel) candidates.push(preferredFallbackModel);
-  // Prefer the configured cross-provider fallback immediately after the Gemini
-  // primary fails or reaches quota; the Gemini free-tier model remains primary.
-  if (configured('groq')) candidates.push(...groqFallbacks);
-  candidates.push(...canonical.map(model => `google/${model}`));
+  const primaryGemini = primary.provider === 'google' ? primary.model : '';
+  const secondaryGemini: Record<string, string[]> = {
+    'gemini-2.5-flash-lite': ['google/gemini-2.5-flash'],
+    'gemini-2.5-flash': ['google/gemini-2.5-flash-lite'],
+    'gemini-2.5-pro': ['google/gemini-2.5-flash'],
+  };
+  const groqByPrimary: Record<string, string> = {
+    'gemini-2.5-flash-lite': 'openai/gpt-oss-20b',
+    'gemini-2.5-flash': 'qwen/qwen3-32b',
+    'gemini-2.5-pro': 'openai/gpt-oss-120b',
+  };
+  const candidates: string[] = [
+    ...(secondaryGemini[primaryGemini] || ['google/gemini-2.5-flash', 'google/gemini-2.5-flash-lite', 'google/gemini-2.5-pro']),
+    ...(Number.isFinite(estimatedInputTokens) && estimatedInputTokens < 4_500 && configured('groq')
+      ? [preferredFallbackModel || groqByPrimary[primaryGemini] || configuredFallback || 'openai/gpt-oss-20b']
+      : []),
+  ];
   const seen = new Set([primary.model, `${primary.provider}/${primary.model}`]);
   return candidates.flatMap(candidate => {
     try {

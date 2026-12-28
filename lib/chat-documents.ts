@@ -2,7 +2,7 @@ import JSZip from 'jszip';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 
 export const MAX_CHAT_DOCUMENT_BYTES = 10 * 1024 * 1024;
-export const MAX_CHAT_DOCUMENT_TEXT = 12_000;
+export const MAX_CHAT_DOCUMENT_TEXT = 320_000;
 
 const MIME_TYPES = {
   pdf: 'application/pdf',
@@ -122,7 +122,8 @@ export async function extractChatDocumentText(filename: string, bytes: Buffer) {
   }
   const cleaned = text.replace(/\u0000/g, '').replace(/\r\n?/g, '\n').trim();
   if (!cleaned) throw new Error('No readable text was found in this document.');
-  return cleaned.slice(0, MAX_CHAT_DOCUMENT_TEXT);
+  if (cleaned.length > MAX_CHAT_DOCUMENT_TEXT) throw new Error('uploaded document exceeds maximum context allowance');
+  return cleaned;
 }
 
 function xmlEscape(value: string) {

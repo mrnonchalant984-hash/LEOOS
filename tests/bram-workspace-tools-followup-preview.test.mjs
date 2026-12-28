@@ -14,7 +14,7 @@ test('active projects keep workspace mutation and preview tools registered on fo
   assert.match(route, /existingSessionMetadata\.projectContext/);
   assert.match(route, /activeProjectId = typeof project_id === 'string'.*sessionProjectId/);
   assert.match(route, /workspaceMutationIntent \|\| \(affirmativeFollowUp && assistantOfferedWorkspaceChange\)/);
-  assert.match(route, /registerWorkspaceTools: true/);
+  assert.match(route, /registerWorkspaceTools: Boolean\(hasActiveProject \|\| workspaceToolsRequested/);
   assert.match(route, /workspaceToolsRequested = Boolean\(ctx && !customAgent &&/);
   assert.match(route, /if \(buildMode\) \{/);
   assert.match(tools, /const tools: AssistantTool\[\] = localTools\.filter/);

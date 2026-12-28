@@ -10,9 +10,9 @@ test('every authenticated chat turn receives the real core project function tool
     read('lib/ai/tool-orchestrator.ts'),
   ]);
   assert.match(route, /if \(ctx\) \{ \/\/ Every authenticated Bram turn receives the real project tool registry/);
-  assert.match(route, /registerWorkspaceTools: true/);
+  assert.match(route, /registerWorkspaceTools: Boolean\(hasActiveProject \|\| workspaceToolsRequested/);
   assert.match(route, /explicitDeploymentIntent && \(project_id \|\| activeProjectId\) \? 'deploy_project'/);
-  assert.match(route, /registerWorkspaceTools: true/);
+  assert.match(route, /registerWorkspaceTools: Boolean\(hasActiveProject \|\| workspaceToolsRequested/);
   assert.match(tools, /name: 'create_project'/);
   assert.match(tools, /name: 'save_project_files'/);
   assert.match(tools, /name: 'deploy_project'/);

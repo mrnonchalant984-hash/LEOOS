@@ -6,6 +6,7 @@ import { getDefaultTextModel } from '@/lib/ai/model-catalog';
 import { generateText } from '@/lib/ai/provider-registry';
 import { generateWithExplicitFallback, getSafeFallbackModel } from '@/lib/ai/provider-fallback';
 import { FREE_HOSTING_TRIAL_DAYS } from '@/lib/pricing';
+import { injectBravertonBadgeIntoDeployment } from '@/lib/braverton-badge-injection';
 import { getEffectiveUserPlan, planAllows } from '@/lib/plan-access';
 import type { ProjectType } from '@/lib/pricing';
 import { getBuilderAvailability, getExternalModelBuilderAvailability } from '@/lib/builders/providers';
@@ -290,6 +291,14 @@ export async function POST(req: NextRequest) {
 
     const owner = isPlatformOwner(ctx.profile);
     const plan = await getEffectiveUserPlan(ctx.user.id, owner);
+    const { data: existingHosting, error: hostingLookupError } = await db.from('hosting_subscriptions')
+      .select('plan,status')
+      .eq('website_project_id', customerProjectId)
+      .order('created_at', { ascending: false }).limit(1).maybeSingle();
+    if (hostingLookupError) return NextResponse.json({ error: 'Hosting entitlement could not be verified before deployment.', code: 'HOSTING_ENTITLEMENT_UNAVAILABLE' }, { status: 503 });
+    const badgePlanEligible = plan.key === 'free' || plan.key === 'standard';
+    const badgeHostingEligible = !existingHosting || existingHosting.status === 'trial' || existingHosting.status === 'active';
+    const showBravertonBadge = badgePlanEligible && badgeHostingEligible;
     if (plan.key === 'free' && !owner && !ctx.user.email_confirmed_at) return NextResponse.json({ error: 'Verify your email address before using the Free build allowance.' }, { status: 403 });
     const projectType = String(ownedProject.project_type || 'website') as ProjectType;
     const requiredFeature = projectType === 'saas' ? 'saas-builder' : projectType === 'web_app' ? 'web-app-builder' : 'website-builder';
@@ -540,7 +549,15 @@ export async function POST(req: NextRequest) {
 
     buildContext.stage = 'deploying';
     await recordBuildState(buildContext, 'deploying', 'Submitting production deployment to Vercel');
-    const files = (json.files || []).map((f) => ({ file: f.path, data: f.content }));
+    const deploymentSourceFiles = showBravertonBadge
+      ? injectBravertonBadgeIntoDeployment(json.files || [], {
+          projectId: customerProjectId,
+          siteUrl: process.env.NEXT_PUBLIC_SITE_URL || 'https://braverton.com.ng',
+        })
+      : json.files || [];
+    // Attribution is injected only into the Vercel payload. GitHub blobs above
+    // continue to use the original generated source files without Braverton code.
+    const files = deploymentSourceFiles.map((f) => ({ file: f.path, data: f.content }));
     const deploy = await vercel('/v13/deployments', {
       method: 'POST',
       body: JSON.stringify({ name: repoName, project: projectId, files, projectSettings: { framework: 'nextjs' }, target: 'production' }),

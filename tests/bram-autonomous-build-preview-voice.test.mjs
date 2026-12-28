@@ -8,7 +8,7 @@ test('new Bram web builds persist through the atomic project-and-files tool', as
   const chat = await read('app/api/chat/route.ts');
   assert.doesNotMatch(chat, /requireWebsiteIntakeTool/);
   const tools = await read('lib/ai/tool-orchestrator.ts');
-  assert.match(chat, /registerWorkspaceTools: true/);
+  assert.match(chat, /registerWorkspaceTools: Boolean\(hasActiveProject \|\| workspaceToolsRequested/);
   assert.match(tools, /name: 'save_project_files'/);
   assert.match(chat, /allowProjectSave: Boolean\(projectSaveFollowUp \|\| codeSaveFollowUp \|\| \(buildMode && requestedProjectType === 'game' && !project_id\)\)/);
 });

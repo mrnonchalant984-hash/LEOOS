@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { big12Projects } from "@/data/site";
 
 export function BravertonSocialProof() {
@@ -62,7 +63,7 @@ export function BravertonSocialProof() {
                   <p className="text-[10px] font-semibold uppercase tracking-[.16em] text-cyan-200">{project.type}</p>
                   <h3 className="mt-2 text-lg font-semibold text-white">{project.name}</h3>
                   <p className="mt-2 text-sm leading-6 text-slate-400">{project.description}</p>
-                  {project.url ? <a href={project.url} target="_blank" rel="noreferrer" className="mt-4 inline-flex items-center gap-2 text-xs font-semibold text-cyan-200 hover:text-white">View demo <span aria-hidden="true">↗</span></a> : <p className="mt-4 text-xs text-slate-500">Demo preview</p>}
+                  <Link href={`/demos/${project.id}`} className="mt-4 inline-flex items-center gap-2 text-xs font-semibold text-cyan-200 hover:text-white">View demo <span aria-hidden="true">↗</span></Link>
                 </div>
               </article>
             ))}

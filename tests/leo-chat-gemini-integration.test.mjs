@@ -19,7 +19,7 @@ const websiteBuilder = await readFile(new URL('../lib/agents/website-builder.ts'
 
 test('Leo chat sends its server-generated system prompt and bounded conversation history to the selected provider', () => {
   assert.match(route, /getLeoSystemPrompt\(/);
-  assert.match(route, /history\.slice\(-20\)/);
+  assert.match(route, /slice\(-15\)/);
   assert.ok(route.includes('return generateText({ ...providerRequest, model, webSearch: webSearchRequested })'));
   assert.match(route, /requestedWebSearch === true \|\| shouldUseWebSearch\(message\)/);
 });
@@ -78,19 +78,27 @@ test('Leo chat validates caller-selected models against the authenticated model 
   assert.match(route, /Design system workflows are available on the Business plan/);
 });
 
-test('Leo chat wires transient provider fallback and defaults to Gemini when configured for OpenAI primary', () => {
+test('Leo chat uses Gemini-first fallback chains and enforces the strict Groq payload threshold', () => {
   assert.match(route, /generateWithExplicitFallback/);
   assert.match(route, /getSafeFallbackModels/);
-  assert.match(fallback, /const primary = resolveModel\(primaryModel\)/);
-  assert.match(fallback, /gemini-3\.5-flash-lite/);
-  assert.match(fallback, /gemini-4-hydrogen/);
-  assert.match(fallback, /if \(configured\('groq'\)\) candidates\.push\(\.\.\.groqFallbacks\)/);
-  assert.doesNotMatch(fallback, /OVERLOAD_RETRY_DELAY_MS|runModel\([^)]*,\s*true\)/);
-  assert.doesNotMatch(fallback, /gemini-2\.5-flash/);
-  assert.doesNotMatch(fallback, /gemini-3\.1-flash-lite|gemini-4-argon|gemini-3\.1-pro-preview/);
+  assert.match(route, /estimatedInputTokens/);
+  assert.match(route, /thinkingBudget:/);
+  assert.match(fallback, /estimatedInputTokens < 4_500/);
+  assert.match(fallback, /secondaryGemini/);
+  assert.match(fallback, /gemini-2\.5-flash-lite/);
+  assert.match(fallback, /gemini-2\.5-flash/);
+  assert.match(fallback, /gemini-2\.5-pro/);
+  assert.match(fallback, /openai\/gpt-oss-20b/);
+  assert.match(fallback, /qwen\/qwen3-32b/);
   assert.match(fallback, /openai\/gpt-oss-120b/);
-  assert.match(fallback, /qwen\/qwen3\.8-27b/);
-  assert.doesNotMatch(fallback, /anthropic|local\//i);
+  assert.doesNotMatch(fallback, /qwen\/qwen3\.8-27b/);
+  assert.match(route, /slice\(-15\)/);
+  assert.match(route, /injectedMemories.*slice\(0, 5\)/s);
+  assert.match(route, /message_too_long.*status: 400/);
+  assert.match(route, /uploadedDocumentContextChars > MAX_BRAM_DOCUMENT_CONTEXT_CHARS/);
+  assert.match(route, /getBramUploadContextLimitMessage\(\)/);
+  assert.match(route, /status: 413/);
+  assert.doesNotMatch(route, /message_too_large.*status: 413/);
   assert.doesNotMatch(route, /getSafeFallbackModel\([^;]*Boolean\(customAgent\)/);
 });
 
