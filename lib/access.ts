@@ -1,5 +1,5 @@
 import { adminSupabase, isPlatformOwner } from "./auth";
-import { getEffectiveUserPlan, planAllows } from "./plan-access";
+import { getEffectiveUserPlan, getPlanMonthlyUsageWindow, planAllows } from "./plan-access";
 export const CREDIT_COST: Record<string, number> = {
   image_generation: 1,
   code_generation: 1,
@@ -26,26 +26,8 @@ export async function accountAccess(userId: string, feature: string) {
     .eq("user_id", userId)
     .eq("feature", feature)
     .maybeSingle();
-  const now = new Date();
-  const subscriptionStart = plan.subscription?.current_period_start;
-  let allowanceWindowStart = new Date(now.getFullYear(), now.getMonth(), 1);
-  if (subscriptionStart) {
-    const anchor = new Date(subscriptionStart);
-    if (Number.isFinite(anchor.getTime()) && anchor <= now) {
-      const monthOffset = (now.getFullYear() - anchor.getFullYear()) * 12 + now.getMonth() - anchor.getMonth();
-      const targetMonth = anchor.getMonth() + monthOffset;
-      const targetYear = anchor.getFullYear() + Math.floor(targetMonth / 12);
-      const normalizedMonth = ((targetMonth % 12) + 12) % 12;
-      const lastDay = new Date(targetYear, normalizedMonth + 1, 0).getDate();
-      allowanceWindowStart = new Date(targetYear, normalizedMonth, Math.min(anchor.getDate(), lastDay), anchor.getHours(), anchor.getMinutes(), anchor.getSeconds(), anchor.getMilliseconds());
-      if (allowanceWindowStart > now) {
-        const previousMonth = normalizedMonth === 0 ? 11 : normalizedMonth - 1;
-        const previousYear = normalizedMonth === 0 ? targetYear - 1 : targetYear;
-        const previousLastDay = new Date(previousYear, previousMonth + 1, 0).getDate();
-        allowanceWindowStart = new Date(previousYear, previousMonth, Math.min(anchor.getDate(), previousLastDay), anchor.getHours(), anchor.getMinutes(), anchor.getSeconds(), anchor.getMilliseconds());
-      }
-    }
-  }
+  const allowanceWindow = getPlanMonthlyUsageWindow(plan.subscription);
+  const allowanceWindowStart = new Date(allowanceWindow.startAt);
   const creditRefreshDue = monthlyAllowance > 0 && (!credit || !credit.last_reset || new Date(credit.last_reset) < allowanceWindowStart);
   const storedCredits = credit?.credits_remaining || 0;
   const credits = monthlyAllowance > 0
@@ -58,6 +40,7 @@ export async function accountAccess(userId: string, feature: string) {
     plan: plan.key,
     entitled: entitled || monthlyAllowance > 0,
     monthlyAllowance,
+    monthlyAllowanceWindowStart: allowanceWindow.startAt,
   };
 }
 export async function consumeCredit(userId: string, feature: string) {
@@ -87,6 +70,7 @@ export async function consumeCredit(userId: string, feature: string) {
     p_cost: cost,
     p_entitled: a.entitled,
     p_free_monthly_allowance: a.monthlyAllowance,
+    p_usage_window_start: a.monthlyAllowanceWindowStart,
   });
   if (error) throw new Error(error.message || "No credits left or an active plan is required.");
   await db
