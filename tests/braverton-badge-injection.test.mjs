@@ -17,7 +17,7 @@ test('badge injection creates a deployment-only runtime asset without mutating s
   });
   assert.deepEqual(source, original);
   assert.equal(result.length, 3);
-  assert.match(result.find(file => file.path === 'app/layout.tsx').content, /__braverton\\/badge-/);
+  assert.match(result.find(file => file.path === 'app/layout.tsx').content, /__braverton\/badge-/);
   const script = result.find(file => file.path.startsWith('public/__braverton/badge-')).content;
   assert.match(script, /Built with Braverton/);
   assert.match(script, /https:\/\/braverton\.com\.ng\/\?ref=badge/);
@@ -32,7 +32,7 @@ test('badge injection is idempotent and refuses unsafe project identifiers or un
   const once = injectBravertonBadgeIntoDeployment(source, options);
   const twice = injectBravertonBadgeIntoDeployment(once, options);
   assert.equal(twice.filter(file => file.path.startsWith('public/__braverton/badge-')).length, 1);
-  assert.equal((twice[0].content.match(/__braverton\\/badge-/g) || []).length, 1);
+  assert.equal((twice[0].content.match(/__braverton\/badge-/g) || []).length, 1);
   assert.equal(injectBravertonBadgeIntoDeployment(source, { ...options, projectId: 'invalid' }), source);
   assert.equal(injectBravertonBadgeIntoDeployment([{ path: 'index.html', content: '<main>site</main>' }], options)[0].content, '<main>site</main>');
 });
