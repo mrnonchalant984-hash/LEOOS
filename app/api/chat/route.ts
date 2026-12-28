@@ -52,6 +52,30 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 const PROJECT_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const CHAT_REQUEST_ID_RE = /^[A-Za-z0-9._:-]{1,128}$/;
+function addUtcMonthsClamped(anchor: Date, offset: number) {
+  const month = anchor.getUTCMonth() + offset;
+  const year = anchor.getUTCFullYear() + Math.floor(month / 12);
+  const targetMonth = ((month % 12) + 12) % 12;
+  const days = new Date(Date.UTC(year, targetMonth + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(year, targetMonth, Math.min(anchor.getUTCDate(), days), anchor.getUTCHours(), anchor.getUTCMinutes(), anchor.getUTCSeconds(), anchor.getUTCMilliseconds()));
+}
+
+function getBramMonthlyUsageWindow(subscription: { current_period_start?: string | null } | null | undefined, now = new Date()) {
+  const anchorValue = subscription?.current_period_start;
+  if (!anchorValue) {
+    const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+    const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
+    return { key: start.toISOString().slice(0, 10), ttlSeconds: Math.max(60, Math.ceil((end.getTime() - now.getTime()) / 1000)) };
+  }
+  const anchor = new Date(anchorValue);
+  if (!Number.isFinite(anchor.getTime())) return getBramMonthlyUsageWindow(null, now);
+  let offset = (now.getUTCFullYear() - anchor.getUTCFullYear()) * 12 + now.getUTCMonth() - anchor.getUTCMonth();
+  let start = addUtcMonthsClamped(anchor, offset);
+  if (start > now) { offset -= 1; start = addUtcMonthsClamped(anchor, offset); }
+  const end = addUtcMonthsClamped(anchor, offset + 1);
+  return { key: start.toISOString().slice(0, 10), ttlSeconds: Math.max(60, Math.ceil((end.getTime() - now.getTime()) / 1000)) };
+}
+
 
 /** Keep old assistant tool payloads out of provider prompts while retaining useful conversation context. */
 function compactHistoricalMessage(role: 'user' | 'assistant', content: string) {
@@ -846,7 +870,8 @@ export async function POST(req: NextRequest) {
       }
       const quotaUserId = agentPlan.teamOwnerUserId || ctx.user.id;
       const bucketPrefix = `braverton-${agentPlan.key}-chat`;
-      const monthlyLimit = await enforceUserRateLimit(quotaUserId, `${bucketPrefix}-monthly`, agentPlan.limits.monthlyMessages, 30 * 24 * 60 * 60);
+      const monthlyWindow = getBramMonthlyUsageWindow(agentPlan.subscription);
+      const monthlyLimit = await enforceUserRateLimit(quotaUserId, `${bucketPrefix}-monthly-${monthlyWindow.key}`, agentPlan.limits.monthlyMessages, monthlyWindow.ttlSeconds);
       if (monthlyLimit) return monthlyLimit;
       if (agentPlan.limits.dailyMessages > 0) {
         const dailyLimit = await enforceUserRateLimit(ctx.user.id, `${bucketPrefix}-daily`, agentPlan.limits.dailyMessages, 24 * 60 * 60);
