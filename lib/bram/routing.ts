@@ -1,4 +1,4 @@
-import { getDefaultTextModel, getModelProviderStatus, resolveModel } from '@/lib/ai/model-catalog';
+import { getDefaultTextModel, resolveModel } from '@/lib/ai/model-catalog';
 export type BramRoute = {
   intent: 'conversation' | 'edit' | 'architecture' | 'debug' | 'quality' | 'research' | 'browser_check' | 'publish';
   complexity: 'low' | 'medium' | 'high';
@@ -30,19 +30,13 @@ export function routeBramRequest(message: string, explicitModel?: string): BramR
     const resolved = resolveModel(explicitModel);
     return { intent, complexity, model: resolved.provider + '/' + resolved.model, specialistRole, reasoningFallback: false, reason: 'User-selected approved model' };
   }
-  const configuredReasoningModel = process.env.BRAM_REASONING_MODEL?.trim() || process.env.LEO_REASONING_MODEL?.trim() || '';
-  let approvedReasoningModel: string | null = null;
-  if (configuredReasoningModel) {
-    try {
-      const candidate = resolveModel(configuredReasoningModel);
-      const candidateStatus = getModelProviderStatus().find(entry => entry.provider === candidate.provider && entry.model === candidate.model);
-      if (candidateStatus?.configured) approvedReasoningModel = candidate.provider + '/' + candidate.model;
-    } catch { /* An unapproved model ID is never selected. */ }
-  }
-  const model = complexity === 'high' && approvedReasoningModel ? approvedReasoningModel : getDefaultTextModel('chat');
+  const model = complexity === 'high'
+    ? 'google/gemini-2.5-pro'
+    : complexity === 'medium'
+      ? getDefaultTextModel('chat')
+      : 'google/gemini-2.5-flash-lite';
   const resolved = resolveModel(model);
-  const reasoningFallback = complexity === 'high' && !approvedReasoningModel;
+  const reasoningFallback = false;
   return { intent, complexity, model: resolved.provider + '/' + resolved.model, specialistRole, reasoningFallback,
-    reason: reasoningFallback ? 'No separately configured approved reasoning model is available; using the approved free-tier chat model.' :
-      complexity === 'low' ? 'Low-complexity request routed to the fast chat model.' : 'Task routed through the configured reasoning policy.' };
+    reason: complexity === 'low' ? 'Simple conversation routed to Bram Lite.' : complexity === 'medium' ? 'Standard coding or planning routed to Bram Fast.' : 'Complex architecture or debugging routed to Bram Pro.' };
 }
