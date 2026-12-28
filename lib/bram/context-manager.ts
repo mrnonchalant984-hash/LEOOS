@@ -2,7 +2,7 @@ export type BramHistoryTurn = { role: 'user' | 'assistant'; content: string };
 
 export const MAX_BRAM_MESSAGE_CHARS = 80_000;
 export const MAX_BRAM_HISTORY_CONTEXT_CHARS = 24_000;
-const RECENT_TURNS = 20;
+const RECENT_TURNS = 15;
 
 function normalizeTurn(turn: BramHistoryTurn): BramHistoryTurn | null {
   if ((turn.role !== 'user' && turn.role !== 'assistant') || typeof turn.content !== 'string') return null;
