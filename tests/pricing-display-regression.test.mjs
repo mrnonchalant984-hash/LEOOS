@@ -10,6 +10,7 @@ const tools = await readFile(new URL('../lib/ai/tool-orchestrator.ts', import.me
 const chatRoute = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
 const voiceRoute = await readFile(new URL('../app/api/voice/route.ts', import.meta.url), 'utf8');
 const planMigration = await readFile(new URL('../supabase/migrations/20261228130000_align_plan_credits_and_hosting_renewal_period.sql', import.meta.url), 'utf8');
+const accessSource = await readFile(new URL('../lib/access.ts', import.meta.url), 'utf8');
 
 test('public pricing renders synchronously from the canonical pricing module', () => {
   assert.match(pricingPage, /getPlanPrice\(publicPlanToInternal\[publicKey\], period\)/);
@@ -67,4 +68,6 @@ test('plan allowances and hosting renewal periods match the public catalog', () 
   assert.match(planMigration, /period_end := period_start \+ interval '1 month'/);
   assert.match(planMigration, /apply_verified_hosting_renewal_payment/);
   assert.match(planMigration, /apply_verified_subscription_payment/);
+  assert.match(accessSource, /plan\.subscription\?\.current_period_start/);
+  assert.match(accessSource, /allowanceWindowStart/);
 });
