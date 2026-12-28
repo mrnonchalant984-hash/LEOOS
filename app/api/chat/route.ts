@@ -1771,7 +1771,7 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
         const [provider, ...modelParts] = selectedModel.split('/');
         await recordAiUsageFinancials({ aiUsageId: usageRow.id, provider: provider || 'unknown', model: modelParts.join('/') || selectedModel, inputTokens: usage.inputTokens, outputTokens: usage.outputTokens });
       }
-      if (agentPlan?.key === 'free' && !privilegedModelAccess && selectedModel === 'google/gemini-3.8-flash') {
+      if (agentPlan?.key === 'free' && !privilegedModelAccess && selectedModel === 'google/gemini-2.5-flash') {
         const now = new Date();
         const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
         const reset = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
