@@ -685,7 +685,8 @@ export async function POST(req: NextRequest) {
       for (const asset of assets || []) {
         const metadata = asset.metadata && typeof asset.metadata === 'object' ? asset.metadata as Record<string, unknown> : {};
         if (metadata.chat_document !== true) continue;
-        const extractedText = typeof metadata.extracted_text === 'string' ? metadata.extracted_text.slice(0, MAX_CHAT_DOCUMENT_TEXT) : '';
+        const extractedText = typeof metadata.extracted_text === 'string' ? metadata.extracted_text : '';
+        if (extractedText.length > MAX_CHAT_DOCUMENT_TEXT) return NextResponse.json({ error: getBramUploadContextLimitMessage(), code: 'uploaded_file_exceeds_context_limit' }, { status: 413 });
         if (detectSecretExposure(extractedText)) return NextResponse.json({ error: 'An attached document appears to contain a credential or private connection string. It was not sent to Bram. Remove the secret, rotate it with its provider, and upload a sanitized copy.', code: 'document_secret_detected' }, { status: 400 });
         if (containsPromptInjection(extractedText)) return NextResponse.json({ error: 'An attached document contains instructions attempting to override system or security policies. It was not sent to Bram. Remove those instructions and upload a clean copy.', code: 'document_prompt_injection_blocked' }, { status: 400 });
         chatDocuments.set(asset.id, {
