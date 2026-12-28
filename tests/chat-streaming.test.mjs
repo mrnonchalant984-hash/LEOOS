@@ -36,6 +36,7 @@ test('stream endpoint authenticates, rate limits, checks chat ownership, persist
   assert.match(route, /requestedBramPreference\.trim\(\)\.toLowerCase\(\) === 'auto' && isProviderConfigured\('google'\) \? bramRoute\.model/);
   assert.match(route, /const chatQuery = db\.from\('chats_v2'\)/);
   assert.match(route, /const memoriesQuery = db\.from\('user_memories'\)/);
+  assert.match(route, /\.limit\(50\)\s*\.then\(result => result\)/);
   assert.match(route, /stage_timings_ms/);
   assert.match(route, /AbortSignal\.timeout\(selectedModel\.includes\('flash-lite'\) \? 30_000 : 75_000\)/);
   assert.match(route, /shouldFallbackOnError: \(\) => !abortController\.signal\.aborted && !receivedAnyChunk/);
