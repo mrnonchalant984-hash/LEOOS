@@ -24,12 +24,12 @@ const BUSINESS_AGENT_IDS = [
 export function getAllowedAgentIds(plan: PlanKey | string, isOwner = false): string[] | null {
   if (isOwner) return null; // null means the owner keeps the complete existing registry.
   if (plan === 'business' || plan === 'unlimited') return [...BUSINESS_AGENT_IDS];
-  if (plan === 'pro') return [...PRO_AGENT_IDS];
+  if (plan === 'pro' || plan === 'team') return [...PRO_AGENT_IDS];
   return [];
 }
 
 export function canUseManualAgents(plan: PlanKey | string, isOwner = false) {
-  return isOwner || plan === 'pro' || plan === 'business' || plan === 'unlimited';
+  return isOwner || plan === 'pro' || plan === 'team' || plan === 'business' || plan === 'unlimited';
 }
 
 export function agentAllowed(agentId: string, plan: PlanKey | string, isOwner = false) {

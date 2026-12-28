@@ -76,10 +76,10 @@ test('Bram routes audio, MCP, integration and operational audits to relevant spe
   assert.match(manager, /if \(!picks\.length\) add\('project-manager'\)/);
 });
 
-test('Pro and Business plans include engineering, research, QA and operational specialists', () => {
+test('Pro, Team and Business plans include their configured specialist agents', () => {
   assert.match(entitlements, /'research', 'qa'/);
   assert.match(entitlements, /'deep-research', 'github', 'database', 'devops'/);
-  assert.match(entitlements, /if \(plan === 'pro'\) return \[\.\.\.PRO_AGENT_IDS\]/);
+  assert.match(entitlements, /if \(plan === 'pro' \|\| plan === 'team'\) return \[\.\.\.PRO_AGENT_IDS\]/);
 });
 
 test('specialist runs are linked to a durable Bram parent and survive individual child failures', () => {

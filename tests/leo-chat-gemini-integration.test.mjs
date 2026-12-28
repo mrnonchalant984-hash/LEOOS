@@ -78,19 +78,21 @@ test('Leo chat validates caller-selected models against the authenticated model 
   assert.match(route, /Design system workflows are available on the Business plan/);
 });
 
-test('Leo chat uses Gemini-first fallback chains and enforces the strict Groq payload threshold', () => {
+test('Leo chat uses Gemini-first fallback chains and enforces the strict Groq payload threshold', async () => {
   assert.match(route, /generateWithExplicitFallback/);
   assert.match(route, /getSafeFallbackModels/);
   assert.match(route, /estimatedInputTokens/);
   assert.match(route, /thinkingBudget:/);
   assert.match(fallback, /estimatedInputTokens < 4_500/);
   assert.match(fallback, /secondaryGemini/);
-  assert.match(fallback, /gemini-2\.5-flash-lite/);
-  assert.match(fallback, /gemini-2\.5-flash/);
-  assert.match(fallback, /gemini-2\.5-pro/);
+  assert.match(fallback, /gemini-3\.5-flash-lite/);
+  assert.match(fallback, /gemini-3\.5-flash/);
+  assert.match(fallback, /gemini-3\.5-flash/);
   assert.match(fallback, /openai\/gpt-oss-20b/);
   assert.match(fallback, /qwen\/qwen3-32b/);
-  assert.match(fallback, /openai\/gpt-oss-120b/);
+  const catalog = await readFile(new URL('../lib/ai/model-catalog.ts', import.meta.url), 'utf8');
+  assert.match(catalog, /bram_pro: 'google\/gemini-3\.5-flash'/);
+  assert.match(catalog, /openai\/gpt-oss-120b/);
   assert.doesNotMatch(fallback, /qwen\/qwen3\.8-27b/);
   assert.match(route, /slice\(-15\)/);
   assert.match(route, /injectedMemories.*slice\(0, 5\)/s);
@@ -110,7 +112,7 @@ test('Gemini provider forwards system instructions and maps assistant history to
   assert.match(provider, /GOOGLE_API_KEY/);
 });
 
-test('Gemini API key and fallback configuration are server-side environment variables', () => {
+test('Gemini API key and fallback configuration are server-side environment variables', async () => {
   assert.match(envExample, /^GEMINI_API_KEY=$/m);
   assert.match(envExample, /^LEO_FALLBACK_MODEL=$/m);
   assert.match(envExample, /^LEO_GEMINI_IMAGE_MODEL=gemini-2\.5-flash-image$/m);

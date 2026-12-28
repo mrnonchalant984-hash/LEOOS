@@ -1,5 +1,6 @@
 import { adminSupabase } from '@/lib/auth';
 import { getPlan, type PlanKey, type PlanDefinition } from '@/lib/pricing';
+export { getPlanMonthlyUsageWindow } from '@/lib/pricing';
 
 type EffectiveUserPlan = PlanDefinition & { owner: boolean; subscription: any | null; teamSeat?: boolean; teamOwnerUserId?: string; entitlementOverride?: any };
 
@@ -39,14 +40,18 @@ export async function getEffectiveUserPlan(userId: string, isOwner = false, incl
     return { ...getPlan(planKey), owner: false, subscription: null, entitlementOverride: override };
   }
   const { data } = await db.from('subscriptions')
-    .select('plan,billing_period,status,current_period_end,ends_at')
+    .select('plan,billing_period,status,current_period_start,current_period_end,ends_at')
     .eq('user_id', userId)
     .eq('status', 'active')
+    .or('starts_at.is.null,starts_at.lte.' + now)
+    .or('current_period_start.is.null,current_period_start.lte.' + now)
     .order('created_at', { ascending: false })
     .limit(1)
     .maybeSingle();
   const periodEnd = data?.current_period_end || data?.ends_at;
-  const active = Boolean(data && (!periodEnd || new Date(periodEnd) > new Date()));
+  const periodStart = data?.current_period_start;
+  const nowDate = new Date();
+  const active = Boolean(data && (!periodStart || new Date(periodStart) <= nowDate) && (!periodEnd || new Date(periodEnd) > nowDate));
   if (active) {
     const key = String(data?.plan || 'free').toLowerCase();
     const planKey = (key in { free:1, standard:1, pro:1, unlimited:1, business:1, team:1 } ? key : 'free') as PlanKey;
@@ -76,6 +81,7 @@ export async function getEffectiveUserPlan(userId: string, isOwner = false, incl
 
   return { ...getPlan('free'), owner: false, subscription: null };
 }
+
 
 export function planAllows(plan: ReturnType<typeof getPlan>, feature: string) {
   return plan.features.includes(feature) || plan.features.includes('advanced-coding') && feature === 'coding';

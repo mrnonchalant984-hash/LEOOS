@@ -1,5 +1,5 @@
 import { adminSupabase, isPlatformOwner } from "./auth";
-import { getEffectiveUserPlan, planAllows } from "./plan-access";
+import { getEffectiveUserPlan, getPlanMonthlyUsageWindow, planAllows } from "./plan-access";
 export const CREDIT_COST: Record<string, number> = {
   image_generation: 1,
   code_generation: 1,
@@ -26,10 +26,9 @@ export async function accountAccess(userId: string, feature: string) {
     .eq("user_id", userId)
     .eq("feature", feature)
     .maybeSingle();
-  const monthStart = new Date();
-  monthStart.setDate(1);
-  monthStart.setHours(0, 0, 0, 0);
-  const creditRefreshDue = monthlyAllowance > 0 && (!credit || new Date(credit.last_reset) < monthStart);
+  const allowanceWindow = getPlanMonthlyUsageWindow(plan.subscription);
+  const allowanceWindowStart = new Date(allowanceWindow.startAt);
+  const creditRefreshDue = monthlyAllowance > 0 && (!credit || !credit.last_reset || new Date(credit.last_reset) < allowanceWindowStart);
   const storedCredits = credit?.credits_remaining || 0;
   const credits = monthlyAllowance > 0
     ? creditRefreshDue ? monthlyAllowance : Math.min(storedCredits, monthlyAllowance)
@@ -41,6 +40,7 @@ export async function accountAccess(userId: string, feature: string) {
     plan: plan.key,
     entitled: entitled || monthlyAllowance > 0,
     monthlyAllowance,
+    monthlyAllowanceWindowStart: allowanceWindow.startAt,
   };
 }
 export async function consumeCredit(userId: string, feature: string) {
@@ -70,6 +70,7 @@ export async function consumeCredit(userId: string, feature: string) {
     p_cost: cost,
     p_entitled: a.entitled,
     p_free_monthly_allowance: a.monthlyAllowance,
+    p_usage_window_start: a.monthlyAllowanceWindowStart,
   });
   if (error) throw new Error(error.message || "No credits left or an active plan is required.");
   await db

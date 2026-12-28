@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { freePlan, planConfig, HOSTING_RENEWAL_PRICE_NGN, FREE_HOSTING_TRIAL_DAYS } from '../lib/pricing.ts';
+import { freePlan, planConfig, HOSTING_RENEWAL_PRICE_NGN, FREE_HOSTING_TRIAL_DAYS, getPlanMonthlyUsageWindow } from '../lib/pricing.ts';
 
 test('Free plan is capped at 100 monthly Bram AI messages and three projects', () => {
   assert.equal(freePlan.limits.maxProjects, 3);
@@ -44,6 +44,8 @@ test('Free chat requires a verified email and enforces the monthly message allow
   assert.match(route, /agentPlan\.limits\.monthlyMessages/);
   assert.match(route, /agentPlan\.teamOwnerUserId \|\| ctx\.user\.id/);
   assert.match(route, /enforceUserRateLimit\(ctx\.user\.id, `\$\{bucketPrefix\}-daily`/);
+  assert.match(route, /getPlanMonthlyUsageWindow\(agentPlan\.subscription\)/);
+  assert.match(route, /monthlyWindow\.ttlSeconds/);
   assert.match(route, /\$\{bucketPrefix\}-monthly/);
   assert.match(route, /\$\{bucketPrefix\}-daily/);
 });
@@ -62,9 +64,12 @@ test('Free streaming chat shares verified-email checks and enforces the monthly 
 test('Dashboard usage meters match enforced plan request buckets and successful builds', async () => {
   const route = await readFile(new URL('../app/api/dashboard/route.ts', import.meta.url), 'utf8');
   assert.match(route, /usageLimits:/);
-  assert.match(route, /dailyMessages: \{ used: dailyMessagesResult\.count \|\| 0, limit: entitlement\.key === 'free' \? 0/);
-  assert.match(route, /messages: \{ used: monthlyMessagesResult\.count \|\| 0, limit: entitlement\.limits\.monthlyMessages/);
-  assert.match(route, /\.eq\('status', 'live'\)/);
+  assert.match(route, /getPlanMonthlyUsageWindow\(entitlement\.subscription\)/);
+  assert.match(route, /monthlyUsageWindow\.startAt/);
+  assert.match(route, /monthlyUsageWindow\.endAt/);
+  assert.match(route, /dailyMessages: \{ used: dailyMessagesResult\.data\?\.request_count \|\| 0, limit: entitlement\.key === 'free' \? 0/);
+  assert.match(route, /messages: \{ used: monthlyMessagesResult\.data\?\.request_count \|\| 0, limit: entitlement\.limits\.monthlyMessages/);
+  assert.match(route, /\.in\('status', \['building', 'testing', 'deploying', 'live'\]\)/);
 });
 
 test('Team organization membership enforces plan seat limits server-side', async () => {
@@ -89,6 +94,8 @@ test('Free chat routes keep email verification and apply the shared monthly quot
   assert.match(route, /agentPlan\.teamOwnerUserId \|\| ctx\.user\.id/);
   assert.match(stream, /plan\.limits\.monthlyMessages/);
   assert.match(stream, /plan\.teamOwnerUserId \|\| ctx\.user\.id/);
+  assert.match(stream, /getPlanMonthlyUsageWindow\(plan\.subscription\)/);
+  assert.match(stream, /monthlyWindow\.ttlSeconds/);
   assert.match(route, /email_confirmed_at/);
   assert.match(stream, /email_confirmed_at/);
 });
@@ -97,6 +104,17 @@ test('Rolling 30-day chat quota is accepted by the database limiter', async () =
   const migration = await readFile(new URL('../supabase/migrations/20261130110000_team_workspace_history_github.sql', import.meta.url), 'utf8');
   assert.match(migration, /p_window_seconds > 2678400/);
   assert.match(migration, /sync_branch text/);
+});
+
+
+test('Paid monthly Bram allowances reset on the subscription monthly anniversary', () => {
+  const beforeRenewal = getPlanMonthlyUsageWindow({ current_period_start: '2026-11-15T12:00:00.000Z' }, new Date('2026-12-14T23:59:00.000Z'));
+  const afterRenewal = getPlanMonthlyUsageWindow({ current_period_start: '2026-11-15T12:00:00.000Z' }, new Date('2026-12-15T12:00:00.000Z'));
+  const freeWindow = getPlanMonthlyUsageWindow(null, new Date('2026-12-15T12:00:00.000Z'));
+  assert.equal(beforeRenewal.key, '2026-11-15');
+  assert.equal(afterRenewal.key, '2026-12-15');
+  assert.equal(freeWindow.key, '2026-12-01');
+  assert.ok(beforeRenewal.ttlSeconds > 0 && beforeRenewal.ttlSeconds < 86_400);
 });
 
 test('GitHub sync creates and verifies a feature branch instead of updating the default branch', async () => {

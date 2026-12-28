@@ -12,7 +12,7 @@ import { getAccountBuilderAvailability } from '@/lib/builders/account-availabili
 import { getLeoKnowledgeCacheStatus } from '@/lib/leo-knowledge';
 import { fetchPublicText } from '@/lib/public-site-fetch';
 import { extractHtmlTitle, publicResourceToMarkdown } from '@/lib/public-site-markdown';
-import { getPlanPriceNgn, type ProjectType } from '@/lib/pricing';
+import { getPlan, getPlanPriceNgn, type ProjectType } from '@/lib/pricing';
 import { getEffectiveUserPlan, planAllows } from '@/lib/plan-access';
 import { normalizeIdePath, validateIdeFiles } from '@/lib/ide-files';
 import { POST as buildDeployPost } from '@/app/api/build-deploy/route';
@@ -1439,14 +1439,22 @@ export async function createUserAssistantTools(
     }
     if (reference.kind === 'list_braverton_prices') {
       if (!options?.allowPriceRead) return { text: 'Braverton pricing lookup is not enabled for this request.', isError: true };
-      const plans = (['standard', 'pro', 'business', 'team'] as const).map(plan => ({
-        plan,
-        currency: 'NGN',
-        monthly: getPlanPriceNgn(plan, 'monthly'),
-        quarterly: getPlanPriceNgn(plan, 'quarterly'),
-        yearly: getPlanPriceNgn(plan, 'yearly'),
-      }));
-      return { text: JSON.stringify({ source: 'lib/pricing.ts', currency: 'NGN', billing_model: 'prepaid_plan_access', auto_renew: false, payment_provider: 'Paystack one-time transaction', plans, included_capabilities: ['AI mockups', 'code review', 'voice', 'browser research', 'project building', 'integrations'], note: 'Plan prices are for a selected access period and are paid once at checkout. They do not automatically renew. AI mockups, code review and other platform capabilities are included within each plan usage allowance, not sold as separate one-time service purchases.' }) };
+      const plans = (['standard', 'pro', 'business', 'team'] as const).map(plan => {
+        const definition = getPlan(plan);
+        return {
+          plan,
+          currency: 'NGN',
+          monthly: getPlanPriceNgn(plan, 'monthly'),
+          quarterly: getPlanPriceNgn(plan, 'quarterly'),
+          yearly: getPlanPriceNgn(plan, 'yearly'),
+          limits: definition.limits,
+          features: definition.features,
+          hosting: plan === 'standard'
+            ? '90-day trial, then ₦5,000 per month'
+            : 'Included while the paid subscription is active',
+        };
+      });
+      return { text: JSON.stringify({ source: 'lib/pricing.ts', currency: 'NGN', billing_model: 'prepaid_plan_access', auto_renew: false, payment_provider: 'Paystack one-time transaction', plans, note: 'Prices are full prepaid totals for each access period. Feature availability and usage allowances are plan-specific and come from the canonical plan configuration.' }) };
     }
     if (reference.kind === 'get_my_account_billing') {
       if (!options?.allowAccountRead || agentPolicy?.agentId && agentPolicy.agentId !== 'bram') return { text: 'Read-only account billing access is available only to Bram for the authenticated account.', isError: true };

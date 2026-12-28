@@ -6,6 +6,7 @@ import { getPlanPriceNgn } from '../lib/pricing.ts';
 
 const migration = await readFile(new URL('../supabase/migrations/20261013110000_leonardx_generation_credits.sql', import.meta.url), 'utf8');
 const imageRoute = await readFile(new URL('../lib/generation/images.ts', import.meta.url), 'utf8');
+const accessSource = await readFile(new URL('../lib/access.ts', import.meta.url), 'utf8');
 const videoRoute = await readFile(new URL('../app/api/generate-video/route.ts', import.meta.url), 'utf8');
 const googleVideo = await readFile(new URL('../lib/agents/google-video.ts', import.meta.url), 'utf8');
 const studio = await readFile(new URL('../components/studio/StudioWorkspace.tsx', import.meta.url), 'utf8');
@@ -32,8 +33,8 @@ test('owner registry access remains separate from customer entitlements', () => 
 
 test('verified subscription prices remain unchanged', () => {
   assert.equal(getPlanPriceNgn('standard', 'monthly'), 12500);
-  assert.equal(getPlanPriceNgn('pro', 'monthly'), 24900);
-  assert.equal(getPlanPriceNgn('business', 'monthly'), 52000);
+  assert.equal(getPlanPriceNgn('pro', 'monthly'), 31500);
+  assert.equal(getPlanPriceNgn('business', 'monthly'), 63000);
 });
 
 test('signup bonus is one-time and recorded in an auditable ledger', () => {
@@ -52,6 +53,10 @@ test('platform credit reservation and refunds are server-side atomic functions',
 });
 
 test('image generation supports base64 provider output and private persisted assets', () => {
+  assert.match(imageRoute, /access\.monthlyAllowance(?: \?\? 0)?\)? > 0 && access\.credits >= 1/);
+  assert.match(imageRoute, /Spend the included monthly plan allowance before any separately purchased wallet credits/);
+  assert.match(accessSource, /monthlyAllowanceWindowStart: allowanceWindow\.startAt/);
+  assert.match(accessSource, /p_usage_window_start: a\.monthlyAllowanceWindowStart/);
   assert.match(imageRoute, /b64_json/);
   assert.match(imageRoute, /generated-images\//);
   assert.match(imageRoute, /createSignedUrl/);
@@ -85,4 +90,10 @@ test('environment template documents video credit conversion without secrets', (
   assert.match(envExample, /GOOGLE_VEO_PLATFORM_CREDITS_PER_SECOND=/);
   assert.match(envExample, /LEO_GOOGLE_VIDEO_MODEL=/);
   assert.doesNotMatch(envExample, /RUNWAY/i);
+});
+
+test('Team includes the Pro-level specialist agent entitlement', () => {
+  assert.equal(canUseManualAgents('team'), true);
+  assert.equal(agentAllowed('developer', 'team'), true);
+  assert.equal(agentAllowed('deep-research', 'team'), false);
 });

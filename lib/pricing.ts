@@ -27,17 +27,17 @@ export const planConfig: Record<PaidPlanKey, PlanDefinition> = {
     projectTypes: ['website', 'web_app', 'saas'], limits: { maxProjects: 5, monthlyBuilds: 10, monthlyImageCredits: 30, monthlyMessages: 500, dailyMessages: 100, seats: 1 },
   },
   pro: {
-    key: 'pro', monthlyPriceNgn: 24_900, studentDiscountPercent: 40, name: 'PRO', description: 'Advanced web product development with higher project and build capacity.',
+    key: 'pro', monthlyPriceNgn: 31_500, studentDiscountPercent: 40, name: 'PRO', description: 'Advanced web product development with higher project and build capacity.',
     features: ['chat', 'file-review', 'image-generation', 'code-review', 'agent-access', 'website-builder', 'web-app-builder', 'saas-builder', 'voice', 'white-label-hosting'],
     projectTypes: ['website', 'web_app', 'saas'], limits: { maxProjects: 10, monthlyBuilds: 30, monthlyImageCredits: 100, monthlyMessages: 1_500, dailyMessages: 200, seats: 1 },
   },
   unlimited: {
-    key: 'unlimited', monthlyPriceNgn: 52_000, name: 'BUSINESS', description: 'For heavy solo builders and growing products.',
+    key: 'unlimited', monthlyPriceNgn: 63_000, name: 'BUSINESS', description: 'For heavy solo builders and growing products.',
     features: ['chat', 'file-review', 'image-generation', 'code-review', 'agent-access', 'website-builder', 'web-app-builder', 'saas-builder', 'voice', 'white-label-hosting'],
     projectTypes: ['website', 'web_app', 'saas'], limits: { maxProjects: 25, monthlyBuilds: 100, monthlyImageCredits: 500, monthlyMessages: 5_000, dailyMessages: 500, seats: 1 },
   },
   team: {
-    key: 'team', monthlyPriceNgn: 55_000, name: 'TEAM', description: 'Shared team projects for up to five seats, with role-based access.',
+    key: 'team', monthlyPriceNgn: 49_000, name: 'TEAM', description: 'Shared team projects for up to five seats, with role-based access.',
     features: ['chat', 'file-review', 'image-generation', 'code-review', 'agent-access', 'website-builder', 'web-app-builder', 'saas-builder', 'voice', 'team-projects', 'team-roles', 'white-label-hosting'],
     projectTypes: ['website', 'web_app', 'saas'], limits: { maxProjects: 10, monthlyBuilds: 50, monthlyImageCredits: 100, monthlyMessages: 3_000, dailyMessages: 50, seats: 5 },
   },
@@ -126,3 +126,27 @@ export function formatNairaKobo(amountKobo: number): string {
 }
 
 
+
+/** Subscription-anniversary monthly quota window; Free uses the UTC calendar month. */
+export function getPlanMonthlyUsageWindow(subscription: { current_period_start?: string | null } | null | undefined, now = new Date()) {
+  const anchorValue = subscription?.current_period_start;
+  if (!anchorValue) {
+    const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+    const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
+    return { key: start.toISOString().slice(0, 10), start, end, startAt: start.toISOString(), endAt: end.toISOString(), ttlSeconds: Math.max(60, Math.ceil((end.getTime() - now.getTime()) / 1000)) };
+  }
+  const anchor = new Date(anchorValue);
+  if (!Number.isFinite(anchor.getTime())) return getPlanMonthlyUsageWindow(null, now);
+  const addMonths = (offset: number) => {
+    const month = anchor.getUTCMonth() + offset;
+    const year = anchor.getUTCFullYear() + Math.floor(month / 12);
+    const targetMonth = ((month % 12) + 12) % 12;
+    const days = new Date(Date.UTC(year, targetMonth + 1, 0)).getUTCDate();
+    return new Date(Date.UTC(year, targetMonth, Math.min(anchor.getUTCDate(), days), anchor.getUTCHours(), anchor.getUTCMinutes(), anchor.getUTCSeconds(), anchor.getUTCMilliseconds()));
+  };
+  let offset = (now.getUTCFullYear() - anchor.getUTCFullYear()) * 12 + now.getUTCMonth() - anchor.getUTCMonth();
+  let start = addMonths(offset);
+  if (start > now) { offset -= 1; start = addMonths(offset); }
+  const end = addMonths(offset + 1);
+  return { key: start.toISOString().slice(0, 10), start, end, startAt: start.toISOString(), endAt: end.toISOString(), ttlSeconds: Math.max(60, Math.ceil((end.getTime() - now.getTime()) / 1000)) };
+}

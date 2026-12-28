@@ -7,7 +7,7 @@ import { generateText } from '@/lib/ai/provider-registry';
 import { generateWithExplicitFallback, getSafeFallbackModel } from '@/lib/ai/provider-fallback';
 import { FREE_HOSTING_TRIAL_DAYS } from '@/lib/pricing';
 import { injectBravertonBadgeIntoDeployment } from '@/lib/braverton-badge-injection';
-import { getEffectiveUserPlan, planAllows } from '@/lib/plan-access';
+import { getEffectiveUserPlan, getPlanMonthlyUsageWindow, planAllows } from '@/lib/plan-access';
 import type { ProjectType } from '@/lib/pricing';
 import { getBuilderAvailability, getExternalModelBuilderAvailability } from '@/lib/builders/providers';
 import { getAccountBuilderAvailability } from '@/lib/builders/account-availability';
@@ -338,6 +338,7 @@ export async function POST(req: NextRequest) {
       await db.from('website_projects').update({ build_status: 'building', build_step: 'Queued for background execution', last_build_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('id', customerProjectId).eq('owner_user_id', ctx.user.id);
       return NextResponse.json({ success: true, status: 'queued', queued: true, jobId: queued.id, step: 'Queued for background execution', requestId, message: 'Build safely queued. Bram will update this chat as persisted build events arrive.' }, { status: 202, headers: { 'Cache-Control': 'no-store' } });
     }
+    const buildUsageWindow = getPlanMonthlyUsageWindow(plan.subscription);
     const { data: startedResult, error: startError } = await db.rpc('start_customer_project_build_idempotent', {
       p_project_id: customerProjectId,
       p_owner_user_id: ctx.user.id,
@@ -347,6 +348,8 @@ export async function POST(req: NextRequest) {
       p_request_hash: requestHash,
       p_request_limit: getBuildDeployRateLimitPerHour(),
       p_window_seconds: 3600,
+      p_usage_window_start: buildUsageWindow.startAt,
+      p_usage_window_end: buildUsageWindow.endAt,
     });
     if (startError) {
       const limited = startError.message?.includes('Monthly build limit reached');
@@ -636,6 +639,8 @@ export async function POST(req: NextRequest) {
         p_owner_user_id: ctx.user.id,
         p_client_email: String(body.client_email || ctx.profile.email || ''),
         p_trial_days: FREE_HOSTING_TRIAL_DAYS,
+        p_plan_key: plan.key,
+        p_paid_until: plan.subscription?.current_period_end || plan.subscription?.ends_at || null,
       });
       if (trialError) {
         hostingTrialError = trialError.message;

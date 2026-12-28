@@ -39,16 +39,21 @@ export async function POST(req: NextRequest) {
       ? planAllowsCloudProject(plan, type, owner)
       : plan.projectTypes.includes(type as ProjectType);
     if (!projectAllowed) return apiResponse({ error: { code: 'PLAN_NOT_ENTITLED', message: 'This project type is not included in the current plan.' }, request_id: auth.requestId }, 403, auth.requestId);
-    const { count, error: countError } = await db.from('projects').select('id', { count: 'exact', head: true }).eq('user_id', auth.userId);
-    if (countError) return apiResponse({ error: { code: 'DATABASE_ERROR', message: 'Project capacity could not be checked.' }, request_id: auth.requestId }, 503, auth.requestId);
-    if (!owner && (count || 0) >= plan.limits.maxProjects) {
-      return apiResponse({ error: { code: 'PROJECT_LIMIT_REACHED', message: 'Your plan project limit has been reached.' }, request_id: auth.requestId }, 409, auth.requestId);
+    const { data: rows, error } = await db.rpc('create_project_with_limit_v2', {
+      p_actor_user_id: auth.userId,
+      p_organization_id: null,
+      p_project_name: name,
+      p_project_type: type,
+      p_files: {},
+      p_project_limit: owner ? 2_147_483_647 : plan.limits.maxProjects,
+    });
+    if (error) {
+      if (String(error.message || '').includes('project_limit_reached')) return apiResponse({ error: { code: 'PROJECT_LIMIT_REACHED', message: 'Your plan project limit has been reached.' }, request_id: auth.requestId }, 409, auth.requestId);
+      return apiResponse({ error: { code: 'DATABASE_ERROR', message: 'Project could not be created safely.' }, request_id: auth.requestId }, 503, auth.requestId);
     }
-    const { data, error } = await db.from('projects')
-      .insert({ user_id: auth.userId, project_name: name, type, status: 'draft', progress: 0, files: {} })
-      .select('id,project_name,type,status,progress,file_url,created_at')
-      .single();
-    if (error) return apiResponse({ error: { code: 'DATABASE_ERROR', message: 'Project could not be created.' }, request_id: auth.requestId }, 500, auth.requestId);
+    const created = Array.isArray(rows) ? rows[0] : rows;
+    if (!created) return apiResponse({ error: { code: 'DATABASE_ERROR', message: 'Project could not be created.' }, request_id: auth.requestId }, 503, auth.requestId);
+    const data = { id: created.id, project_name: created.project_name, type: created.type, status: created.status, progress: created.progress, created_at: created.created_at };
     after(async () => { try { await emitWebhookEvent(auth.userId, 'project.created', { project: data }); } catch { /* queued delivery retries handle transient failures */ } });
     return apiResponse({ data, request_id: auth.requestId }, 201, auth.requestId);
   });

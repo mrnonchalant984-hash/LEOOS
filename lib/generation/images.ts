@@ -205,6 +205,12 @@ export async function generateAndPersistImage(options: ImageJobOptions) {
   try {
     if (access.owner) {
       platformCost = 0;
+    } else if ((access.monthlyAllowance ?? 0) > 0 && access.credits >= 1) {
+      // Spend the included monthly plan allowance before any separately purchased wallet credits.
+      const included = await consumeCredit(options.userId, 'image_generation');
+      creditSource = 'legacy_feature';
+      creditsRemaining = 'remaining' in included ? included.remaining : included.credits;
+      platformCost = 0;
     } else {
       platformReservationAttempted = true;
       const reserve = await db.rpc('reserve_platform_credits', { p_user_id: options.userId, p_job_id: job.id, p_cost: platformCost });
@@ -213,15 +219,13 @@ export async function generateAndPersistImage(options: ImageJobOptions) {
         const balance = reserve.data;
         if (typeof balance !== 'number' || !Number.isSafeInteger(balance) || balance < 0) throw new Error('Platform credit reservation could not be confirmed.');
         creditsRemaining = balance;
-      } else if (/insufficient platform credits|platform credit account not found/i.test(reserve.error.message || '')) {
-        platformReservationAttempted = false;
-        const legacy = await consumeCredit(options.userId, 'image_generation');
-        creditSource = 'legacy_feature';
-        creditsRemaining = 'remaining' in legacy ? legacy.remaining : legacy.credits;
-        platformCost = 0;
       } else {
         platformReservationAttempted = !reserve.error.code;
         if (platformReservationAttempted) creditSource = 'platform';
+        if (/insufficient platform credits|platform credit account not found/i.test(reserve.error.message || '')) {
+          platformReservationAttempted = false;
+          throw new Error('Your included monthly image allowance and platform credits are used up.');
+        }
         throw new Error('Platform credit accounting is unavailable. Apply the required database migration before generating images.');
       }
     }
