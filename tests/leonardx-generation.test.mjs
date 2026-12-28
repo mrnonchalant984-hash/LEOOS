@@ -6,6 +6,7 @@ import { getPlanPriceNgn } from '../lib/pricing.ts';
 
 const migration = await readFile(new URL('../supabase/migrations/20261013110000_leonardx_generation_credits.sql', import.meta.url), 'utf8');
 const imageRoute = await readFile(new URL('../lib/generation/images.ts', import.meta.url), 'utf8');
+const accessSource = await readFile(new URL('../lib/access.ts', import.meta.url), 'utf8');
 const videoRoute = await readFile(new URL('../app/api/generate-video/route.ts', import.meta.url), 'utf8');
 const googleVideo = await readFile(new URL('../lib/agents/google-video.ts', import.meta.url), 'utf8');
 const studio = await readFile(new URL('../components/studio/StudioWorkspace.tsx', import.meta.url), 'utf8');
