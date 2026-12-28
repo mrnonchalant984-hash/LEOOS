@@ -1351,12 +1351,12 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           'write_workspace_source_file',
           'create_project_preview',
         ]);
-        const selectedTools = buildMode
-          ? taskScopedTools.filter(tool => buildToolAllowlist.has(tool.name))
-          : [
-              ...taskScopedTools.filter(tool => !(needsTeamClarification && blockedTeamToolNames.has(tool.name))),
-              imageGenerationTool,
-            ];
+        const selectedTools = [
+          ...(buildMode
+            ? taskScopedTools.filter(tool => buildToolAllowlist.has(tool.name))
+            : taskScopedTools.filter(tool => !(needsTeamClarification && blockedTeamToolNames.has(tool.name)))),
+          ...(!buildMode ? [imageGenerationTool] : []),
+        ];
         if (buildMode) {
           const saveProjectFilesTool = available.tools.find(tool => tool.name === 'save_project_files');
           if (saveProjectFilesTool && !selectedTools.some(tool => tool.name === 'save_project_files')) selectedTools.unshift(saveProjectFilesTool);
