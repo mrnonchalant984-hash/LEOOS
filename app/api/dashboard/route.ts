@@ -27,9 +27,9 @@ export async function GET(req: NextRequest) {
     db.from('notifications').select('id,title,body,created_at,read').eq('user_id', userId).order('created_at', { ascending: false }).limit(5),
     db.from('notifications').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('read', false),
     db.from('ai_usage').select('feature,model,total_tokens,credits_used,created_at,metadata').eq('user_id', userId).order('created_at', { ascending: false }).limit(90),
-    db.from('ai_usage').select('id', { count: 'exact', head: true }).eq('user_id', userId).in('feature', ['chat','deep_reasoning','chat_tools','website_build']).gte('created_at', monthlyUsageWindow.startAt).lt('created_at', monthlyUsageWindow.endAt),
-    db.from('ai_usage').select('id', { count: 'exact', head: true }).eq('user_id', userId).in('feature', ['chat','deep_reasoning','chat_tools','website_build']).gte('created_at', dayStart.toISOString()),
-    db.from('project_builds').select('id', { count: 'exact', head: true }).eq('owner_user_id', userId).eq('status', 'live').gte('created_at', monthlyUsageWindow.startAt).lt('created_at', monthlyUsageWindow.endAt),
+    db.from('user_rate_limits').select('request_count').eq('user_id', entitlement.teamOwnerUserId || userId).eq('bucket', `braverton-${entitlement.key}-chat-monthly-${monthlyUsageWindow.key}`).maybeSingle(),
+    db.from('user_rate_limits').select('request_count').eq('user_id', userId).eq('bucket', `braverton-${entitlement.key}-chat-daily`).maybeSingle(),
+    db.from('project_builds').select('id', { count: 'exact', head: true }).eq('owner_user_id', userId).in('status', ['building', 'testing', 'deploying', 'live']).gte('created_at', monthlyUsageWindow.startAt).lt('created_at', monthlyUsageWindow.endAt),
     db.from('organization_members').select('organization_id').eq('user_id', userId),
     db.from('organizations').select('id,owner_user_id').eq('owner_user_id', userId),
   ]);
@@ -104,8 +104,8 @@ export async function GET(req: NextRequest) {
     conversations: chatsResult.data || [], projects: dashboardProjects, websites: websitesResult.data || [],
     notifications: notificationsResult.data || [], activity, usageTrend,
     usageLimits: {
-      messages: { used: monthlyMessagesResult.count || 0, limit: entitlement.limits.monthlyMessages },
-      dailyMessages: { used: dailyMessagesResult.count || 0, limit: entitlement.key === 'free' ? 0 : entitlement.limits.dailyMessages },
+      messages: { used: monthlyMessagesResult.data?.request_count || 0, limit: entitlement.limits.monthlyMessages },
+      dailyMessages: { used: dailyMessagesResult.data?.request_count || 0, limit: entitlement.key === 'free' ? 0 : entitlement.limits.dailyMessages },
       builds: { used: monthlyBuildsResult.count || 0, limit: entitlement.limits.monthlyBuilds },
       projects: { used: dashboardProjectCount, limit: entitlement.limits.maxProjects },
     },
