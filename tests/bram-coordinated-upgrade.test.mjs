@@ -140,7 +140,7 @@ test('image generation remains in the active tool array for every model selectio
   const ui = read('components/LEOWidget.tsx');
   assert.match(route, /const imageGenerationTool: AssistantTool/);
   assert.match(route, /const selectedTools = \[/);
-  assert.match(route, /imageGenerationTool,/);
+  assert.ok(route.includes('...(!buildMode ? [imageGenerationTool] : [])'));
   assert.match(route, /generateMultipleAndPersistImages/);
   assert.match(route, /Bram image generation is missing required server configuration/);
   assert.match(route, /regardless of the selected Bram model/);
