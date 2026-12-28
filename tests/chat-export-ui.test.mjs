@@ -8,6 +8,6 @@ test('document export controls are contextual to an explicit preceding user requ
   assert.match(widget, /create\|make\|generate\|export\|download\|save\|provide\|give me/);
 });
 test('image-only chat turns can be sent without a non-empty text composer', () => {
-  assert.match(widget, /disabled=\{\(!input\.trim\(\) && !pendingImages\.length && !pendingDocuments\.length\) \|\| loading\}/);
+  assert.match(widget, /disabled=\{\(!input\.trim\(\) && !pendingImages\.length && !pendingDocuments\.length\) \|\| loading \|\| Boolean\(planQuotaLock\?\.reached\)\}/);
   assert.match(widget, /Please analyse the attached image\(s\)/);
 });

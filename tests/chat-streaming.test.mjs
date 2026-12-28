@@ -21,7 +21,9 @@ test('stream endpoint authenticates, rate limits, checks chat ownership, persist
   assert.match(route, /chat\.user_id !== ctx\.user\.id/);
   assert.match(route, /generateTextStream\(/);
   assert.match(route, /generateWithExplicitFallback/);
-  assert.match(route, /chunk => \{ receivedAnyChunk = true; safeEmitter.push\(chunk\); \}/);
+  assert.match(route, /modelStreamText \+= chunk;[\s\S]*if \(chunk\.trim\(\)\) receivedAnyChunk = true;[\s\S]*safeEmitter\.push\(chunk\);/);
+  assert.match(route, /AbortSignal\.timeout\(selectedModel\.includes\('flash-lite'\) \? 30_000 : 75_000\)/);
+  assert.match(route, /shouldFallbackOnError: \(\) => !abortController\.signal\.aborted && !receivedAnyChunk/);
   assert.match(route, /partial_text_preserved: partialSaved/);
   assert.match(route, /persistAssistant\(partialText\)/);
   assert.match(route, /getSafeFallbackModel/);
