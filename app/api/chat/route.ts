@@ -1859,40 +1859,48 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
       }
     }
     if (checkpointId && ctx) await releaseCheckpoint(true);
+    markTraceStage('response_persistence');
     if (ctx) {
-      await recordBramTrace({
+      const completedTrace = {
         trace_id: executionId,
         user_id: ctx.user.id,
         project_id: typeof project_id === 'string' && PROJECT_ID_RE.test(project_id) ? project_id : null,
         specialist_role: bramRoute.specialistRole,
         model_used: selectedModel,
-        cache_hit_status: (usage?.cachedInputTokens || 0) > 0 || projectRagCacheHit || toolResultCacheHits > 0 ? 'hit' : 'miss',
+        cache_hit_status: (usage?.cachedInputTokens || 0) > 0 || projectRagCacheHit || toolResultCacheHits > 0 ? 'hit' as const : 'miss' as const,
         input_tokens: usage?.inputTokens || 0,
         output_tokens: usage?.outputTokens || 0,
         latency_ms: Date.now() - requestStartedAt,
+        stage_timings_ms: traceStageTimings,
         tool_calls_executed: traceToolCalls,
         error_codes: toolExecutionState.toolResults.some((item: any) => !item.success) ? ['TOOL_EXECUTION_FAILED'] : [],
         error_details: toolExecutionState.toolResults.filter((item: any) => !item.success).map((item: any) => `${item.tool_name}: ${item.result}`).slice(0, 10),
-      }).catch(() => console.warn('Bram execution trace could not be persisted.'));
-      await transitionBramExecution({
-        executionId,
-        userId: ctx.user.id,
-        to: 'COMPLETED',
-        metadata: { response_persisted: true, tool_result_count: toolExecutionState.toolResults.length },
-      }).catch(() => undefined);
-    }
-    if (ctx && db && PROJECT_ID_RE.test(session_id)) {
-      await recordBramExecutionEvent({
+      };
+      const completedEvent = ctx && db && PROJECT_ID_RE.test(session_id) ? {
         userId: ctx.user.id,
         sessionId: session_id,
         requestId: PROJECT_ID_RE.test(requestId) ? requestId : executionId,
         executionId,
-        phase: 'chat_request',
-        eventType: 'completed',
-        status: 'succeeded',
+        phase: 'chat_request' as const,
+        eventType: 'completed' as const,
+        status: 'succeeded' as const,
         message: 'Execution finished. Model: ' + selectedModel + '. Tools called: ' + toolExecutionState.toolResults.length + '. Tokens: ' + (usage?.inputTokens || 0) + ' in / ' + (usage?.outputTokens || 0) + ' out. Cache: ' + ((usage?.cachedInputTokens || 0) > 0 || projectRagCacheHit || toolResultCacheHits > 0 ? 'hit' : 'miss') + '. Duration: ' + (Date.now() - requestStartedAt) + ' ms.',
-        metadata: { mode, project_id: typeof project_id === 'string' && PROJECT_ID_RE.test(project_id) ? project_id : null, trace_id: executionId, specialist_role: bramRoute.specialistRole, model_used: selectedModel, cache_hit_status: (usage?.cachedInputTokens || 0) > 0 || projectRagCacheHit || toolResultCacheHits > 0 ? 'hit' : 'miss', input_tokens: usage?.inputTokens || 0, output_tokens: usage?.outputTokens || 0, latency_ms: Date.now() - requestStartedAt, tool_calls_executed: traceToolCalls },
-      }).catch(() => console.warn('Bram execution completion event could not be persisted.'));
+        metadata: { mode, project_id: typeof project_id === 'string' && PROJECT_ID_RE.test(project_id) ? project_id : null, trace_id: executionId, specialist_role: bramRoute.specialistRole, model_used: selectedModel, cache_hit_status: (usage?.cachedInputTokens || 0) > 0 || projectRagCacheHit || toolResultCacheHits > 0 ? 'hit' : 'miss', input_tokens: usage?.inputTokens || 0, output_tokens: usage?.outputTokens || 0, latency_ms: Date.now() - requestStartedAt, stage_timings_ms: traceStageTimings, tool_calls_executed: traceToolCalls },
+      } : null;
+      // Trace persistence, execution-state transitions and activity events are
+      // observability work. Keep them off the user-facing response critical path.
+      after(async () => {
+        await recordBramTrace(completedTrace).catch(() => console.warn('Bram execution trace could not be persisted.'));
+        await transitionBramExecution({
+          executionId,
+          userId: ctx.user.id,
+          to: 'COMPLETED',
+          metadata: { response_persisted: true, tool_result_count: toolExecutionState.toolResults.length },
+        }).catch(() => undefined);
+        if (completedEvent) {
+          await recordBramExecutionEvent(completedEvent).catch(() => console.warn('Bram execution completion event could not be persisted.'));
+        }
+      });
     }
     const safeReply = redactSensitiveText(sanitizeBramOutput(
       history.length === 0 && !/^(hello|hi|hey|welcome back|good morning|good afternoon|good evening)\b/i.test(reply.trim())
@@ -1928,7 +1936,7 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
       console.warn(JSON.stringify({ event: 'bram.chat.duplicate_request_blocked', request_id: traceRequestId, execution_id: traceExecutionId }));
       return NextResponse.json({ error: 'This request is already being processed. Wait for the current attempt to finish before retrying.', code: e.code, request_id: traceRequestId, retry_after_seconds: 3 }, { status: e.status, headers: { 'Retry-After': '3', 'Cache-Control': 'no-store' } });
     }
-    if (traceUserId && traceExecutionId) await recordBramTrace({ trace_id: traceExecutionId, user_id: traceUserId, project_id: traceProjectId, specialist_role: traceSpecialistRole, model_used: traceModel, cache_hit_status: traceCacheStatus, input_tokens: traceInputTokens, output_tokens: traceOutputTokens, latency_ms: Date.now() - requestStartedAt, tool_calls_executed: traceToolCalls, error_codes: ['BRAM_REQUEST_FAILED'], error_details: [...traceToolErrors, e instanceof Error ? e.message : 'Unknown Bram request failure'], provider_error: e instanceof ModelProviderError ? e.providerDiagnostic : undefined, status: 'failed' }).catch(() => undefined);
+    if (traceUserId && traceExecutionId) after(async () => { await recordBramTrace({ trace_id: traceExecutionId!, user_id: traceUserId!, project_id: traceProjectId, specialist_role: traceSpecialistRole, model_used: traceModel, cache_hit_status: traceCacheStatus, input_tokens: traceInputTokens, output_tokens: traceOutputTokens, latency_ms: Date.now() - requestStartedAt, stage_timings_ms: traceStageTimings, tool_calls_executed: traceToolCalls, error_codes: ['BRAM_REQUEST_FAILED'], error_details: [...traceToolErrors, e instanceof Error ? e.message : 'Unknown Bram request failure'], provider_error: e instanceof ModelProviderError ? e.providerDiagnostic : undefined, status: 'failed' }).catch(() => undefined); });
     reportFailure(e);
     if (e instanceof ModelProviderError) {
       return NextResponse.json({ error: getBramProviderErrorMessage(e.statusCode, e.message) }, { status: e.statusCode });
