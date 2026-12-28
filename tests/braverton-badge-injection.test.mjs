@@ -40,9 +40,14 @@ test('badge injection is idempotent and refuses unsafe project identifiers or un
 test('Vercel-only deployment transformation preserves clean GitHub and ZIP source paths', async () => {
   const route = await read('app/api/build-deploy/route.ts');
   const exporter = await read('lib/workspace-export.ts');
+  const pricing = await read('lib/pricing.ts');
   assert.match(route, /const showBravertonBadge = badgePlanEligible && badgeHostingEligible/);
   assert.match(route, /injectBravertonBadgeIntoDeployment\(json\.files \|\| \[\]/);
   assert.match(route, /const files = deploymentSourceFiles\.map/);
   assert.match(route, /const blobs = await Promise\.all\(\(json\.files \|\| \[\]\)\.map/);
   assert.doesNotMatch(exporter, /braverton-badge|injectBravertonBadge/);
+  for (const plan of ['pro:', 'unlimited:', 'team:']) {
+    const start = pricing.indexOf(plan);
+    assert.ok(start >= 0 && pricing.slice(start, start + 700).includes('white-label-hosting'));
+  }
 });
