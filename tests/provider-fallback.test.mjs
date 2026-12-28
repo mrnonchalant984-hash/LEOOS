@@ -16,7 +16,7 @@ test('Gemini 3.5 Flash-Lite failures advance to the supported 3.1 Flash-Lite fal
     () => true,
   );
   assert.deepEqual(calls, ['google/gemini-3.5-flash-lite', 'google/gemini-3.1-flash-lite']);
-  assert.equal(result.model, 'google/gemini-2.5-flash');
+  assert.equal(result.model, 'google/gemini-3.1-flash-lite');
   assert.equal(result.result.text, 'recovered');
 });
 
