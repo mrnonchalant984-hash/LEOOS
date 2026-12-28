@@ -1,15 +1,18 @@
 import { leoCreatorProfile } from '@/data/leo-profile';
 import { buildDesignPresetPrompt } from '@/lib/design-presets';
 
-export function getConfiguredModel(fallback = 'gemini-2.5-flash-lite') {
+export function getConfiguredModel(fallback = 'gemini-3.5-flash-lite') {
   const preferred = process.env.LEO_CHAT_MODEL?.trim()
     || process.env.LEO_MEETING_MODEL?.trim()
     || process.env.LEO_REASONING_MODEL?.trim();
-  const freeGeminiModels = new Set(['gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-pro']);
+  const freeGeminiModels = new Set(['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']);
+  const legacyAliases: Record<string, string> = { 'gemini-2.5-flash-lite': 'gemini-3.5-flash-lite', 'gemini-2.5-flash': 'gemini-3.5-flash-lite', 'gemini-2.5-pro': 'gemini-3.5-flash-lite' };
   const candidate = preferred?.replace(/^google\//, '');
-  if (candidate && freeGeminiModels.has(candidate)) return candidate;
-  if (process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim()) return 'gemini-2.5-flash';
-  return freeGeminiModels.has(fallback) ? fallback : 'gemini-3.1-flash-lite';
+  const canonicalCandidate = candidate ? legacyAliases[candidate] || candidate : undefined;
+  if (canonicalCandidate && freeGeminiModels.has(canonicalCandidate)) return canonicalCandidate;
+  if (process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim()) return 'gemini-3.5-flash-lite';
+  const normalizedFallback = legacyAliases[fallback] || fallback;
+  return freeGeminiModels.has(normalizedFallback) ? normalizedFallback : 'gemini-3.5-flash-lite';
 }
 
 export const LEO_PLAN_TERMINOLOGY = "Customer-facing plans are Free, Standard, Pro, Business, and Team. Team is a distinct paid plan and must not be omitted. The legacy stored ID 'unlimited' maps to Business and must not be shown as a plan name. Exact monthly Bram AI allowances and project limits: Free ₦0 = 100 messages/month and 3 projects; Standard ₦12,500/month = 500 messages/month and 5 projects; Pro ₦24,900/month = 1,500 messages/month and 10 projects; Business ₦52,000/month = 5,000 messages/month and 25 projects; Team ₦55,000/month = 3,000 messages/month shared across all 5 seats and 10 projects. Pro, Business and Team include White-label hosting (no Braverton badge). Quote these exact allowances when users ask about plan limits; never describe Free as unlimited. Eligible successful deployments receive a 90-day hosting trial; after that trial, Standard hosting renews separately at ₦5,000/month. Pro, Business and Team hosting is included only while the corresponding paid plan remains active. Paid plans are prepaid and do not automatically renew.";
