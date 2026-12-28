@@ -53,7 +53,7 @@ export function isGoogleProviderFallbackEligible(provider: ModelProvider, status
 
 function getGeminiThinkingConfig(request: TextGenerationRequest, model: string) {
   if (model.startsWith('gemini-3.')) {
-    const budgetLevel = request.thinkingBudget === undefined
+    const budgetLevel: 'MINIMAL' | 'LOW' | 'MEDIUM' | 'HIGH' | undefined = request.thinkingBudget === undefined
       ? undefined
       : request.thinkingBudget <= 0 ? 'MINIMAL'
         : request.thinkingBudget < 4096 ? 'LOW'
