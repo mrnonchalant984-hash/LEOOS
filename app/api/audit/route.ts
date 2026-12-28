@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
   if (!rawUrl) return NextResponse.json({ error: 'Enter a website URL.' }, { status: 400 });
 
   try {
-    const result = await fetchPublicHtml(rawUrl);
+    const result = await fetchPublicHtml(rawUrl, 4_000);
     const cacheKey = normalizeAuditUrl(result.url);
     const cached = auditCache.get(cacheKey);
     if (cached && cached.expiresAt > Date.now()) {
