@@ -201,7 +201,10 @@ export async function POST(req: NextRequest) {
           responsePersisted = true;
         };
         try {
-          const fallbackModels = getSafeFallbackModels(model, process.env.LEO_FALLBACK_MODEL?.trim(), false, undefined, undefined, getBramModelPreferenceFallback(requestedBramPreference));
+          const estimatedInputTokens = chatImages.length
+            ? Number.POSITIVE_INFINITY
+            : Math.ceil(messages.reduce((total, item) => total + new TextEncoder().encode(item.content).byteLength, 0) / 3.5);
+          const fallbackModels = getSafeFallbackModels(model, process.env.LEO_FALLBACK_MODEL?.trim(), false, undefined, undefined, getBramModelPreferenceFallback(requestedBramPreference), estimatedInputTokens);
           const outcome = await generateWithExplicitFallback(
             model,
             fallbackModels,
