@@ -28,7 +28,7 @@ import { enforceUserRateLimit, enforceIpRateLimit, enforceDimensionRateLimit } f
 import { enforceLeoCodeDailyQuota } from '@/lib/leocode-entitlement';
 import { getActiveDeveloperPlan, getUserDeveloperAgent } from '@/lib/developer-agents';
 import { calculateApiCredits, type ApiModel } from '@/lib/api-plan-catalog';
-import { getBramModelPreferenceFallback, getModelProviderStatus, isProviderConfigured, resolveModel } from '@/lib/ai/model-catalog';
+import { getBramModelPreferenceFallback, getModelProviderStatus, isProviderConfigured, resolveBramModelPreference, resolveModel } from '@/lib/ai/model-catalog';
 import { requestsImageGeneration } from '@/lib/ai/chat-image-intent';
 import { generateAndPersistImage, generateMultipleAndPersistImages } from '@/lib/generation/images';
 import { inspectImageUpload, MAX_STUDIO_IMAGE_BYTES } from '@/lib/generation/image-input';
