@@ -87,7 +87,7 @@ async function geminiSpeak(text: string) {
   if (!key) throw new Error('Gemini is not configured.');
   const client = getGeminiClient(key, 30_000);
   const configuredTtsModel = process.env.LEO_GEMINI_TTS_MODEL?.trim();
-  const ttsModel = 'gemini-2.5-flash-lite-tts';
+  const ttsModel = 'gemini-3.8-flash-lite-tts';
   if (configuredTtsModel && configuredTtsModel !== ttsModel) console.warn('Unsupported speech model configured; using the free-tier Gemini TTS model.');
   const response = await client.models.generateContent({
     model: ttsModel,
