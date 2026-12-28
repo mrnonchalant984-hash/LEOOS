@@ -214,7 +214,7 @@ test('provider continuation is bounded and the chat route returns partial result
 test('chat route preserves JSON responses for ordinary requests and opts into SSE only for streaming clients', async () => {
   const route = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
   assert.ok(route.includes("if (req.headers.get('x-braverton-stream') !== '1') return responsePromise;"));
-  assert.match(route, /return NextResponse\\.json\\(/);
-  assert.match(route, /new ReadableStream/);
-  assert.match(route, /text\\/event-stream/);
+  assert.ok(route.includes('return NextResponse.json('));
+  assert.ok(route.includes('new ReadableStream'));
+  assert.ok(route.includes('text/event-stream'));
 });
