@@ -58,7 +58,9 @@ test('public pricing advertises the five-seat Team plan and post-trial hosting r
   assert.match(subscriptionMigration, /coalesce\(s\.ends_at, s\.current_period_end\) <= p_paid_at/);
   assert.match(subscriptionMigration, /update public\.hosting_subscriptions/);
   assert.match(planAccess, /starts_at\.is\.null,starts_at\.lte\./);
+  assert.match(planAccess, /current_period_start\.is\.null,current_period_start\.lte\./);
   assert.match(authSource, /starts_at\.is\.null,starts_at\.lte\./);
+  assert.match(authSource, /current_period_start\.is\.null,current_period_start\.lte\./);
   assert.match(authSource, /subscriptionStart/);
   assert.match(creditMigration, /credit_row\.last_reset < window_start/);
   assert.match(creditMigration, /consume_user_credit\(uuid, text, integer, boolean, integer, timestamptz\)/);
