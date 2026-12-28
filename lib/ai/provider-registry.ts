@@ -741,7 +741,7 @@ async function generateTextStreamUnchecked(
       const stream = await client.models.generateContentStream({
         model: resolved.model,
         contents: providerContents(request.messages, request.images),
-        config: { maxOutputTokens, temperature, ...(request.signal ? { abortSignal: request.signal } : {}), ...systemConfig },
+        config: { maxOutputTokens, temperature, ...(request.signal ? { abortSignal: request.signal } : {}), ...systemConfig, ...getGeminiThinkingConfig(request, resolved.model) },
       });
       let fullText = '';
       let inputTokens: number | undefined;
@@ -809,6 +809,7 @@ async function generateTextUnchecked(request: TextGenerationRequest): Promise<Te
       temperature,
       ...(request.signal ? { abortSignal: request.signal } : {}),
       ...systemConfig,
+      ...getGeminiThinkingConfig(request, resolved.model),
       ...(request.webSearch ? { tools: [{ googleSearch: {} }] } : {}),
     },
   }), request.signal);
