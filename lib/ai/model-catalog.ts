@@ -13,9 +13,8 @@ export class ModelProviderError extends Error {
 }
 
 const MODEL_PRESETS: Record<string, { name: string; provider: ModelProvider; model: string; capabilities: string[] }> = {
-  'google/gemini-2.5-flash-lite': { name: 'Gemini 2.5 Flash-Lite (Free tier)', provider: 'google', model: 'gemini-2.5-flash-lite', capabilities: ['text', 'tools', 'multimodal'] },
-  'google/gemini-2.5-flash': { name: 'Gemini 2.5 Flash (Free tier)', provider: 'google', model: 'gemini-2.5-flash', capabilities: ['text', 'tools', 'multimodal'] },
-  'google/gemini-2.5-pro': { name: 'Gemini 2.5 Pro (Free tier)', provider: 'google', model: 'gemini-2.5-pro', capabilities: ['text', 'tools', 'multimodal'] },
+  'google/gemini-3.5-flash-lite': { name: 'Gemini 3.5 Flash-Lite (Google free-tier eligible)', provider: 'google', model: 'gemini-3.5-flash-lite', capabilities: ['text', 'tools', 'multimodal'] },
+  'google/gemini-3.1-flash-lite': { name: 'Gemini 3.1 Flash-Lite (secondary fallback)', provider: 'google', model: 'gemini-3.1-flash-lite', capabilities: ['text', 'tools', 'multimodal'] },
   'openai/gpt-oss-120b': { name: 'Groq GPT-OSS 120B (secondary fallback)', provider: 'groq', model: 'openai/gpt-oss-120b', capabilities: ['text', 'tools'] },
   'qwen/qwen3-32b': { name: 'Groq Qwen 3 32B (secondary fallback)', provider: 'groq', model: 'qwen/qwen3-32b', capabilities: ['text', 'tools'] },
   'openai/gpt-oss-20b': { name: 'Groq GPT-OSS 20B (lightweight fallback)', provider: 'groq', model: 'openai/gpt-oss-20b', capabilities: ['text', 'tools'] },
@@ -30,9 +29,11 @@ function configuredProvider(provider: ModelProvider): boolean {
 }
 
 const BRAM_MODEL_PREFERENCES: Record<string, string> = {
-  bram_lite: 'google/gemini-2.5-flash-lite',
-  bram_fast: 'google/gemini-2.5-flash',
-  bram_pro: 'google/gemini-2.5-pro',
+  // All three modes stay on the free-tier-eligible Flash-Lite model. Bram's
+  // quality/speed tiers are controlled by Gemini 3 thinking levels.
+  bram_lite: 'google/gemini-3.5-flash-lite',
+  bram_fast: 'google/gemini-3.5-flash-lite',
+  bram_pro: 'google/gemini-3.5-flash-lite',
 };
 
 const BRAM_MODEL_PREFERENCE_FALLBACKS: Record<string, string> = {
@@ -90,32 +91,41 @@ export function getModelProviderStatus() {
   });
 }
 
-const SUPPORTED_GEMINI_TEXT_MODELS = new Set(['gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-pro']);
+const SUPPORTED_GEMINI_TEXT_MODELS = new Set(['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']);
+const LEGACY_GEMINI_MODEL_ALIASES: Record<string, string> = {
+  'google/gemini-2.5-flash-lite': 'google/gemini-3.5-flash-lite',
+  'google/gemini-2.5-flash': 'google/gemini-3.5-flash-lite',
+  'google/gemini-2.5-pro': 'google/gemini-3.5-flash-lite',
+  'gemini-2.5-flash-lite': 'gemini-3.5-flash-lite',
+  'gemini-2.5-flash': 'gemini-3.5-flash-lite',
+  'gemini-2.5-pro': 'gemini-3.5-flash-lite',
+};
 
 export function resolveModel(modelName: string): { provider: ModelProvider; model: string } {
   const preference = modelName.trim().toLowerCase();
   if (BRAM_MODEL_PREFERENCES[preference]) return resolveModel(BRAM_MODEL_PREFERENCES[preference]);
   const normalized = modelName.trim();
-  const preset = MODEL_PRESETS[normalized];
+  const canonical = LEGACY_GEMINI_MODEL_ALIASES[normalized] || normalized;
+  const preset = MODEL_PRESETS[canonical];
   if (preset) return { provider: preset.provider, model: preset.model };
-  const matchingPreset = Object.values(MODEL_PRESETS).find(entry => entry.model === normalized);
+  const matchingPreset = Object.values(MODEL_PRESETS).find(entry => entry.model === canonical);
   if (matchingPreset) return { provider: matchingPreset.provider, model: matchingPreset.model };
-  const separator = normalized.indexOf('/');
+  const separator = canonical.indexOf('/');
   if (separator > 0) {
-    const provider = normalized.slice(0, separator);
-    const model = normalized.slice(separator + 1);
+    const provider = canonical.slice(0, separator);
+    const model = canonical.slice(separator + 1);
     if (provider === 'google' && SUPPORTED_GEMINI_TEXT_MODELS.has(model)) return { provider: 'google', model: normalizeGeminiModelId(model) };
     if (provider === 'groq' && Object.values(MODEL_PRESETS).some(entry => entry.provider === 'groq' && entry.model === model)) return { provider: 'groq', model };
     throw new ModelProviderError('The requested model is not in the approved Gemini or Groq fallback registry.', 400);
   }
-  if (SUPPORTED_GEMINI_TEXT_MODELS.has(normalized)) return { provider: 'google', model: normalizeGeminiModelId(normalized) };
+  if (SUPPORTED_GEMINI_TEXT_MODELS.has(canonical)) return { provider: 'google', model: normalizeGeminiModelId(canonical) };
   throw new ModelProviderError('Choose a supported model from the free-tier Gemini registry or approved Groq fallback registry.', 400);
 }
 
 export function getDefaultTextModel(mode: 'chat' | 'reasoning' | 'research' = 'chat') {
   if (mode === 'research') {
     if (!configuredProvider('google')) throw new ModelProviderError('Gemini is not configured. Set GEMINI_API_KEY or GOOGLE_API_KEY before using Research.', 503);
-    return 'google/gemini-2.5-flash';
+    return 'google/gemini-3.5-flash-lite';
   }
   const configured = mode === 'reasoning'
     ? process.env.BRAM_REASONING_MODEL?.trim() || process.env.LEO_REASONING_MODEL?.trim() || process.env.LEO_CHAT_MODEL?.trim()
@@ -128,7 +138,7 @@ export function getDefaultTextModel(mode: 'chat' | 'reasoning' | 'research' = 'c
     } catch { /* Ignore paid, retired, or invalid overrides and use the free default. */ }
   }
   if (!configuredProvider('google')) throw new ModelProviderError('Gemini is not configured. Set GEMINI_API_KEY or GOOGLE_API_KEY before using Bram chat.', 503);
-  return 'google/gemini-2.5-flash';
+  return 'google/gemini-3.5-flash-lite';
 }
 
 export function isProviderConfigured(provider: ModelProvider) { return configuredProvider(provider); }
