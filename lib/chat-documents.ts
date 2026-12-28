@@ -122,7 +122,8 @@ export async function extractChatDocumentText(filename: string, bytes: Buffer) {
   }
   const cleaned = text.replace(/\u0000/g, '').replace(/\r\n?/g, '\n').trim();
   if (!cleaned) throw new Error('No readable text was found in this document.');
-  return cleaned.slice(0, MAX_CHAT_DOCUMENT_TEXT);
+  if (cleaned.length > MAX_CHAT_DOCUMENT_TEXT) throw new Error('uploaded document exceeds maximum context allowance');
+  return cleaned;
 }
 
 function xmlEscape(value: string) {
