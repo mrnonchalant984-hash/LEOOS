@@ -553,7 +553,7 @@ async function generateTextWithToolsUnchecked(
         const continuation = await withProviderError('google', resolved.model, () => client.models.generateContent({
           model: resolved.model,
           contents,
-          config: { maxOutputTokens: Math.min(maxOutputTokens, 4096), temperature: 0.2, ...(request.signal ? { abortSignal: request.signal } : {}), ...systemConfig , ...getGeminiThinkingConfig(request, resolved.model) },
+          config: { maxOutputTokens: Math.min(maxOutputTokens, 4096), temperature: 0.2, ...(request.signal ? { abortSignal: request.signal } : {}), ...systemConfig, ...getGeminiThinkingConfig(request, resolved.model) },
         }), request.signal);
         addUsage(continuation);
         const continuationCandidate = continuation.candidates?.[0];
