@@ -15,8 +15,8 @@ export class ModelProviderError extends Error {
 const MODEL_PRESETS: Record<string, { name: string; provider: ModelProvider; model: string; capabilities: string[] }> = {
   'google/gemini-2.5-flash-lite': { name: 'Gemini 2.5 Flash-Lite (Free tier)', provider: 'google', model: 'gemini-2.5-flash-lite', capabilities: ['text', 'tools', 'multimodal'] },
   'google/gemini-2.5-flash': { name: 'Gemini 2.5 Flash (Free tier)', provider: 'google', model: 'gemini-2.5-flash', capabilities: ['text', 'tools', 'multimodal'] },
-  'google/gemini-2.5-pro': { name: 'Gemini 2.5 Pro (Free tier fallback)', provider: 'google', model: 'gemini-2.5-pro', capabilities: ['text', 'tools', 'multimodal'] },
-  'openai/gpt-oss-120b': { name: 'Groq GPT-OSS 120B (primary fallback)', provider: 'groq', model: 'openai/gpt-oss-120b', capabilities: ['text', 'tools'] },
+  'google/gemini-2.5-pro': { name: 'Gemini 2.5 Pro (Free tier)', provider: 'google', model: 'gemini-2.5-pro', capabilities: ['text', 'tools', 'multimodal'] },
+  'openai/gpt-oss-120b': { name: 'Groq GPT-OSS 120B (secondary fallback)', provider: 'groq', model: 'openai/gpt-oss-120b', capabilities: ['text', 'tools'] },
   'qwen/qwen3-32b': { name: 'Groq Qwen 3 32B (secondary fallback)', provider: 'groq', model: 'qwen/qwen3-32b', capabilities: ['text', 'tools'] },
   'openai/gpt-oss-20b': { name: 'Groq GPT-OSS 20B (lightweight fallback)', provider: 'groq', model: 'openai/gpt-oss-20b', capabilities: ['text', 'tools'] },
 };
