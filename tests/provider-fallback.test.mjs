@@ -3,11 +3,11 @@ import { test } from 'node:test';
 import { ModelProviderError, resolveModel } from '../lib/ai/model-catalog.ts';
 import { generateWithExplicitFallback, getSafeFallbackModel, getSafeFallbackModels, isRetryableProviderFailure } from '../lib/ai/provider-fallback.ts';
 
-test('Gemini 2.5 primary failures advance to the next high-context Gemini model first', async () => {
+test('Gemini 3.5 primary failures advance to the alternate GA Gemini model first', async () => {
   const calls = [];
   const result = await generateWithExplicitFallback(
-    'google/gemini-2.5-flash-lite',
-    ['google/gemini-2.5-flash', 'groq/openai/gpt-oss-20b'],
+    'google/gemini-3.5-flash-lite',
+    ['google/gemini-3.5-flash', 'groq/openai/gpt-oss-20b'],
     async model => {
       calls.push(model);
       if (model.endsWith('flash-lite')) throw new ModelProviderError('request too large', 413);
@@ -15,8 +15,8 @@ test('Gemini 2.5 primary failures advance to the next high-context Gemini model 
     },
     () => true,
   );
-  assert.deepEqual(calls, ['google/gemini-2.5-flash-lite', 'google/gemini-2.5-flash']);
-  assert.equal(result.model, 'google/gemini-2.5-flash');
+  assert.deepEqual(calls, ['google/gemini-3.5-flash-lite', 'google/gemini-3.5-flash']);
+  assert.equal(result.model, 'google/gemini-3.5-flash');
   assert.equal(result.result.text, 'recovered');
 });
 
@@ -24,8 +24,8 @@ test('does not replay a failed model turn after a tool side effect started', asy
   const calls = [];
   let sideEffectStarted = false;
   await assert.rejects(generateWithExplicitFallback(
-    'google/gemini-2.5-flash',
-    ['google/gemini-2.5-flash-lite'],
+    'google/gemini-3.5-flash',
+    ['google/gemini-3.5-flash-lite'],
     async model => {
       calls.push(model);
       sideEffectStarted = true;
@@ -34,7 +34,7 @@ test('does not replay a failed model turn after a tool side effect started', asy
     () => true,
     { shouldFallbackOnError: () => !sideEffectStarted },
   ), /response failed after tool call/);
-  assert.deepEqual(calls, ['google/gemini-2.5-flash']);
+  assert.deepEqual(calls, ['google/gemini-3.5-flash']);
 });
 
 test('treats 413, 429, 503, 504 and network timeouts as retryable fallback triggers', () => {
@@ -50,36 +50,36 @@ test('treats 413, 429, 503, 504 and network timeouts as retryable fallback trigg
 test('enforces the strict under-4,500-token Groq fallback threshold and Gemini-first order', () => {
   const alwaysConfigured = () => true;
   assert.deepEqual(
-    getSafeFallbackModels('google/gemini-2.5-flash-lite', undefined, false, alwaysConfigured, undefined, 'openai/gpt-oss-20b', 4499),
-    ['google/gemini-2.5-flash', 'groq/openai/gpt-oss-20b'],
+    getSafeFallbackModels('google/gemini-3.5-flash-lite', undefined, false, alwaysConfigured, undefined, 'openai/gpt-oss-20b', 4499),
+    ['google/gemini-3.5-flash', 'groq/openai/gpt-oss-20b'],
   );
   assert.deepEqual(
-    getSafeFallbackModels('google/gemini-2.5-flash-lite', undefined, false, alwaysConfigured, undefined, 'openai/gpt-oss-20b', 4500),
-    ['google/gemini-2.5-flash'],
+    getSafeFallbackModels('google/gemini-3.5-flash-lite', undefined, false, alwaysConfigured, undefined, 'openai/gpt-oss-20b', 4500),
+    ['google/gemini-3.5-flash'],
   );
   assert.deepEqual(
-    getSafeFallbackModels('google/gemini-2.5-flash-lite', undefined, false, alwaysConfigured),
-    ['google/gemini-2.5-flash'],
+    getSafeFallbackModels('google/gemini-3.5-flash-lite', undefined, false, alwaysConfigured),
+    ['google/gemini-3.5-flash'],
   );
 });
 
 test('uses the requested per-model Groq fallback only after its Gemini secondary', () => {
   const configured = () => true;
   assert.deepEqual(
-    getSafeFallbackModels('google/gemini-2.5-flash', undefined, false, configured, undefined, 'qwen/qwen3-32b', 1200),
-    ['google/gemini-2.5-flash-lite', 'groq/qwen/qwen3-32b'],
+    getSafeFallbackModels('google/gemini-3.5-flash', undefined, false, configured, undefined, 'qwen/qwen3-32b', 1200),
+    ['google/gemini-3.5-flash-lite', 'groq/qwen/qwen3-32b'],
   );
   assert.deepEqual(
-    getSafeFallbackModels('google/gemini-2.5-pro', undefined, false, configured, undefined, 'openai/gpt-oss-120b', 1200),
-    ['google/gemini-2.5-flash', 'groq/openai/gpt-oss-120b'],
+    getSafeFallbackModels('google/gemini-3.5-flash', undefined, false, configured, undefined, 'openai/gpt-oss-120b', 1200),
+    ['google/gemini-3.5-flash', 'groq/openai/gpt-oss-120b'],
   );
-  assert.equal(getSafeFallbackModel('google/gemini-2.5-flash-lite', undefined, false, configured), 'google/gemini-2.5-flash');
+  assert.equal(getSafeFallbackModel('google/gemini-3.5-flash-lite', undefined, false, configured), 'google/gemini-3.5-flash');
 });
 
 test('rejects unsupported and retired model identifiers before provider calls', () => {
-  assert.deepEqual(resolveModel('bram_lite'), { provider: 'google', model: 'gemini-2.5-flash-lite' });
-  assert.deepEqual(resolveModel('bram_fast'), { provider: 'google', model: 'gemini-2.5-flash' });
-  assert.deepEqual(resolveModel('bram_pro'), { provider: 'google', model: 'gemini-2.5-pro' });
+  assert.deepEqual(resolveModel('bram_lite'), { provider: 'google', model: 'gemini-3.5-flash-lite' });
+  assert.deepEqual(resolveModel('bram_fast'), { provider: 'google', model: 'gemini-3.5-flash' });
+  assert.deepEqual(resolveModel('bram_pro'), { provider: 'google', model: 'gemini-3.5-flash' });
   assert.deepEqual(resolveModel('qwen/qwen3-32b'), { provider: 'groq', model: 'qwen/qwen3-32b' });
   assert.throws(() => resolveModel('google/gemini-3.8-flash'), /approved Gemini or Groq fallback registry/i);
   assert.throws(() => resolveModel('qwen/qwen3.8-27b'), /approved Gemini or Groq fallback registry/i);
@@ -91,14 +91,14 @@ test('keeps primary provider diagnostics out of fallback logs', async () => {
   console.info = (...args) => logs.push(args.join(' '));
   try {
     await assert.rejects(generateWithExplicitFallback(
-      'google/gemini-2.5-flash',
-      ['google/gemini-2.5-flash-lite'],
+      'google/gemini-3.5-flash',
+      ['google/gemini-3.5-flash-lite'],
       async model => {
         if (model.endsWith('flash')) throw new ModelProviderError('primary unavailable: do-not-log-this', 503);
         throw new ModelProviderError('fallback unavailable', 503);
       },
       () => true,
-    ), /primary model gemini-2.5-flash and the available Gemini\/Groq fallback chain failed/);
+    ), /primary model gemini-3.5-flash and the available Gemini\/Groq fallback chain failed/);
     assert.ok(logs.some(line => line.includes('bram.ai.fallback.failure')));
     assert.ok(logs.every(line => !line.includes('do-not-log-this')));
   } finally { console.info = originalInfo; }
