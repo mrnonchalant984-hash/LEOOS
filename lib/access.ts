@@ -26,10 +26,27 @@ export async function accountAccess(userId: string, feature: string) {
     .eq("user_id", userId)
     .eq("feature", feature)
     .maybeSingle();
-  const monthStart = new Date();
-  monthStart.setDate(1);
-  monthStart.setHours(0, 0, 0, 0);
-  const creditRefreshDue = monthlyAllowance > 0 && (!credit || new Date(credit.last_reset) < monthStart);
+  const now = new Date();
+  const subscriptionStart = plan.subscription?.current_period_start;
+  let allowanceWindowStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  if (subscriptionStart) {
+    const anchor = new Date(subscriptionStart);
+    if (Number.isFinite(anchor.getTime()) && anchor <= now) {
+      const monthOffset = (now.getFullYear() - anchor.getFullYear()) * 12 + now.getMonth() - anchor.getMonth();
+      const targetMonth = anchor.getMonth() + monthOffset;
+      const targetYear = anchor.getFullYear() + Math.floor(targetMonth / 12);
+      const normalizedMonth = ((targetMonth % 12) + 12) % 12;
+      const lastDay = new Date(targetYear, normalizedMonth + 1, 0).getDate();
+      allowanceWindowStart = new Date(targetYear, normalizedMonth, Math.min(anchor.getDate(), lastDay), anchor.getHours(), anchor.getMinutes(), anchor.getSeconds(), anchor.getMilliseconds());
+      if (allowanceWindowStart > now) {
+        const previousMonth = normalizedMonth === 0 ? 11 : normalizedMonth - 1;
+        const previousYear = normalizedMonth === 0 ? targetYear - 1 : targetYear;
+        const previousLastDay = new Date(previousYear, previousMonth + 1, 0).getDate();
+        allowanceWindowStart = new Date(previousYear, previousMonth, Math.min(anchor.getDate(), previousLastDay), anchor.getHours(), anchor.getMinutes(), anchor.getSeconds(), anchor.getMilliseconds());
+      }
+    }
+  }
+  const creditRefreshDue = monthlyAllowance > 0 && (!credit || !credit.last_reset || new Date(credit.last_reset) < allowanceWindowStart);
   const storedCredits = credit?.credits_remaining || 0;
   const credits = monthlyAllowance > 0
     ? creditRefreshDue ? monthlyAllowance : Math.min(storedCredits, monthlyAllowance)
