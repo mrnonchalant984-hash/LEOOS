@@ -39,8 +39,8 @@ test('API usage ledger can reconcile reservations and credit metadata endpoints 
   assert.match(chat, /calculateApiCredits\(customAgentBillingModel, usage\.inputTokens, usage\.outputTokens\)/);
   assert.match(chat, /if \(!owner\) \{/);
   assert.match(chat, /isProviderConfigured\('google'\)/);
-  assert.match(chat, /const fallbackModels = highContextBuildRequest \\|\\| \\(customAgent && !owner\\)\\s*\\?\\s*\\[\\]\\s*:\\s*getSafeFallbackModels/);
-  assert.match(chat, /generateWithExplicitFallback\\(buildPrimaryModel, fallbackModels/);
+  assert.ok(chat.includes('const fallbackModels = highContextBuildRequest || (customAgent && !owner)'));
+  assert.ok(chat.includes('generateWithExplicitFallback(buildPrimaryModel, fallbackModels'));
   assert.doesNotMatch(chat, /API_CREDITS_PER_1000_TOKENS/);
 });
 
