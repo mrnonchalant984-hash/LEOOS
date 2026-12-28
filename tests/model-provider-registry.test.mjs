@@ -144,9 +144,9 @@ test('valid explicit fallback is normalized and requires a configured provider',
 
 test('Groq fallback remains disabled unless its server key is configured', () => {
   const configured = provider => provider === 'google';
-  assert.equal(getSafeFallbackModel('google/gemini-2.5-flash', 'bad/model', true, configured), 'google/gemini-2.5-pro');
+  assert.equal(getSafeFallbackModel('google/gemini-2.5-flash', 'bad/model', true, configured), 'google/gemini-2.5-flash-lite');
   assert.equal(getSafeFallbackModel('google/gemini-2.5-flash-lite', 'bad/model', false, configured), 'google/gemini-2.5-flash');
-  assert.equal(getSafeFallbackModel('google/gemini-2.5-flash', undefined, false, configured), 'google/gemini-2.5-pro');
+  assert.equal(getSafeFallbackModel('google/gemini-2.5-flash', undefined, false, configured), 'google/gemini-2.5-flash-lite');
 });
 
 test('OpenAI credentials alone do not enable a model provider', () => {
