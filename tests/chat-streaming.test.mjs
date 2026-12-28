@@ -4,6 +4,8 @@ import { readFile } from 'node:fs/promises';
 
 const provider = await readFile(new URL('../lib/ai/provider-registry.ts', import.meta.url), 'utf8');
 const route = await readFile(new URL('../app/api/chat/stream/route.ts', import.meta.url), 'utf8');
+const fullRoute = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
+const telemetry = await readFile(new URL('../lib/bram/telemetry.ts', import.meta.url), 'utf8');
 const widget = await readFile(new URL('../components/LEOWidget.tsx', import.meta.url), 'utf8');
 
 test('Gemini streaming uses provider chunks and captures final usage without faking token reveal', () => {
@@ -76,4 +78,15 @@ test('Groq fallback uses real SSE deltas rather than emitting a completed respon
   assert.match(groqBranch, /streaming response ended before its completion marker/);
   assert.match(groqBranch, /recordModelHealth\(resolved\.model, true\)/);
   assert.doesNotMatch(groqBranch, /generateText\(request\)/);
+});
+
+test('full Bram chat measures orchestration stages, overlaps independent retrieval, and defers telemetry writes', () => {
+  assert.match(fullRoute, /const traceStageTimings: Record<string, number>/);
+  assert.match(fullRoute, /Promise\.all\(\[projectContextTask, knowledgeContextTask\]\)/);
+  assert.match(fullRoute, /markTraceStage\('tool_registry_setup'\)/);
+  assert.match(fullRoute, /markTraceStage\('provider_generation'\)/);
+  assert.match(fullRoute, /stage_timings_ms: traceStageTimings/);
+  assert.match(fullRoute, /after\(async \(\) => \{[\s\S]*recordBramTrace\(completedTrace\)/);
+  assert.match(fullRoute, /recordBramExecutionEvent\(completedEvent\)/);
+  assert.match(telemetry, /stage_timings_ms:Object\.fromEntries/);
 });
