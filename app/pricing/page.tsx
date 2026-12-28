@@ -226,7 +226,7 @@ export default function Pricing() {
           <div className="pricing-card-top flex items-center justify-between gap-3"><span>START FREE</span><span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1 text-[10px] font-bold text-emerald-200">No payment required</span></div>
           <h2 className="mt-3 text-2xl font-bold tracking-tight">{freePlan.name}</h2>
           <p className="mt-2 min-h-14 text-sm leading-6 text-zinc-400">{freePlan.description}</p>
-          <p className="mt-2 text-xs leading-5 text-zinc-500">Start building with Bram at no cost. No automatic charges.</p>
+          <p className="mt-2 text-xs leading-5 text-zinc-500">Start building with Bram at no cost. Your first successful production deployment starts a 90-day Braverton hosting trial; afterward, renew hosting for ₦5,000/month or host externally. No automatic charges.</p>
           <div className="mt-6"><p className="text-4xl font-black tracking-tight text-white">{formatAmount(0)}</p><p className="mt-2 text-sm text-zinc-400">Free forever</p></div>
           <div className="mt-5 grid grid-cols-2 gap-2 border-y border-white/10 py-4 text-center sm:grid-cols-5">
             <div><p className="text-lg font-bold text-white">{freePlan.limits.monthlyMessages.toLocaleString()}</p><p className="mt-1 text-[11px] text-zinc-500">Bram AI msgs / mo</p></div>
@@ -279,7 +279,7 @@ export default function Pricing() {
               <p className="mt-2 text-xs leading-5 text-zinc-500">
                 {publicKey === "standard"
                   ? "Includes 90 days of free Braverton hosting. Afterward, export/host externally for free or continue Braverton hosting for ₦5,000/mo."
-                  : "Hosting is included with this plan."}
+                  : "Hosting is included while this paid plan is active."}
               </p>
 
               <div className="mt-6">
@@ -290,8 +290,8 @@ export default function Pricing() {
                   {period === "monthly" ? "for 1 month" : `total for ${periodMonths[period]} months`}
                 </p>
                 <p className="mt-1 text-xs text-zinc-500">{displayedPeriod}</p>
-                {period !== "monthly" && <p className="mt-2 text-xs font-medium text-emerald-200">Total {formatAmount(amount)} · Save {formatAmount(savings)} compared with monthly payments.</p>}
-                {period !== "monthly" && <p className="mt-2 text-xs font-medium text-emerald-200">Pay {formatAmount(amount)} instead of {formatAmount(expectedTotal)} · save {formatAmount(savings)}.</p>}
+                <p className="mt-2 text-xs text-zinc-400">Effective monthly: {formatAmount(Math.round(amount / periodMonths[period]))}</p>
+                {period !== "monthly" && <p className="mt-2 text-xs font-medium text-emerald-200">Pay {formatAmount(amount)} instead of {formatAmount(expectedTotal)} · save {formatAmount(savings)} ({savingsPercent}%).</p>}
               </div>
 
               <div className="mt-5 grid grid-cols-2 gap-2 border-y border-white/10 py-4 text-center sm:grid-cols-5">
@@ -387,16 +387,24 @@ export default function Pricing() {
 
       <section className="mx-auto mt-10 max-w-6xl">
         <h2 className="text-2xl font-bold text-white">Compare plans</h2>
-        <p className="mt-2 text-sm text-zinc-400">Compare project capacity and monthly allowances across Braverton plans.</p>
+        <p className="mt-2 text-sm text-zinc-400">See the full prepaid cost for each billing period, included monthly capacity and feature access.</p>
         <div className="mt-4 overflow-x-auto rounded-2xl border border-white/10">
-          <table className="w-full min-w-[620px] text-left text-sm">
-            <thead className="bg-white/[.04] text-zinc-300"><tr>{["Plan","Monthly","Bram AI usage","Projects","Builds / month","Image credits / month","Seats"].map(x=><th key={x} className="px-4 py-3 font-semibold">{x}</th>)}</tr></thead>
+          <table className="w-full min-w-[1080px] text-left text-sm">
+            <thead className="bg-white/[.04] text-zinc-300"><tr>{["Plan","Monthly","Quarterly total","Yearly total","Bram AI / mo","Projects","Builds / mo","Images / mo","AI agents","Voice","Hosting","Seats"].map(x=><th key={x} className="px-4 py-3 font-semibold">{x}</th>)}</tr></thead>
             <tbody>
-              <tr className="border-t border-white/10"><td className="px-4 py-3 font-semibold">Free</td><td className="px-4 py-3">{formatAmount(0)}</td><td className="px-4 py-3">{freePlan.limits.monthlyMessages.toLocaleString()}/mo</td><td className="px-4 py-3">{freePlan.limits.maxProjects}</td><td className="px-4 py-3">{freePlan.limits.monthlyBuilds}</td><td className="px-4 py-3">{freePlan.limits.monthlyImageCredits}</td><td className="px-4 py-3">{freePlan.limits.seats}</td></tr>
-              {PUBLIC_PAID_PLAN_KEYS.map((key) => { const plan=planConfig[publicPlanToInternal[key]]; return <tr key={key} className="border-t border-white/10"><td className="px-4 py-3 font-semibold">{plan.name}</td><td className="px-4 py-3">{formatAmount(getPlanPrice(publicPlanToInternal[key],"monthly"))}/mo</td><td className="px-4 py-3">{plan.limits.monthlyMessages.toLocaleString()}/mo</td><td className="px-4 py-3">{plan.limits.maxProjects}</td><td className="px-4 py-3">{plan.limits.monthlyBuilds}</td><td className="px-4 py-3">{plan.limits.monthlyImageCredits}</td><td className="px-4 py-3">{plan.limits.seats}</td></tr> })}
+              <tr className="border-t border-white/10">
+                <td className="px-4 py-3 font-semibold">Free</td><td className="px-4 py-3">{formatAmount(0)}</td><td className="px-4 py-3">—</td><td className="px-4 py-3">—</td>
+                <td className="px-4 py-3">{freePlan.limits.monthlyMessages.toLocaleString()}</td><td className="px-4 py-3">{freePlan.limits.maxProjects}</td><td className="px-4 py-3">{freePlan.limits.monthlyBuilds}</td><td className="px-4 py-3">{freePlan.limits.monthlyImageCredits}</td><td className="px-4 py-3">—</td><td className="px-4 py-3">—</td><td className="px-4 py-3">90-day trial, then ₦5,000/mo</td><td className="px-4 py-3">{freePlan.limits.seats}</td>
+              </tr>
+              {PUBLIC_PAID_PLAN_KEYS.map((key) => { const plan=planConfig[publicPlanToInternal[key]]; return <tr key={key} className="border-t border-white/10">
+                <td className="px-4 py-3 font-semibold">{plan.name}</td><td className="px-4 py-3">{formatAmount(getPlanPrice(publicPlanToInternal[key],"monthly"))}</td><td className="px-4 py-3">{formatAmount(getPlanPrice(publicPlanToInternal[key],"quarterly"))}</td><td className="px-4 py-3">{formatAmount(getPlanPrice(publicPlanToInternal[key],"yearly"))}</td>
+                <td className="px-4 py-3">{plan.limits.monthlyMessages.toLocaleString()}</td><td className="px-4 py-3">{plan.limits.maxProjects}</td><td className="px-4 py-3">{plan.limits.monthlyBuilds}</td><td className="px-4 py-3">{plan.limits.monthlyImageCredits}</td>
+                <td className="px-4 py-3">{plan.features.includes("agent-access") ? "Included" : "—"}</td><td className="px-4 py-3">{plan.features.includes("voice") ? "Included" : "—"}</td><td className="px-4 py-3">{key === "standard" ? "90-day trial, then ₦5,000/mo" : "Included while plan is active"}</td><td className="px-4 py-3">{plan.limits.seats}</td>
+              </tr> })}
             </tbody>
           </table>
         </div>
+        <p className="mt-3 text-xs text-zinc-500">Quarterly billing is 5% below three monthly payments. Yearly billing charges the equivalent of 10 months for 12 months of access. Prepaid plans do not auto-renew.</p>
       </section>
       <section className="mx-auto mt-10 max-w-4xl">
         <p className="text-sm text-zinc-400">Refund terms are available in the <Link href="/refund-policy" className="text-white underline underline-offset-4">Braverton refund policy</Link>.</p>
