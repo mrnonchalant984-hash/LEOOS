@@ -51,15 +51,17 @@ export function isGoogleProviderFallbackEligible(provider: ModelProvider, status
   return provider === 'google' && status === 400;
 }
 
-function getGeminiThinkingConfig(request: TextGenerationRequest, model: string) {
+function getGeminiThinkingConfig(request: TextGenerationRequest, model: string): { thinkingConfig?: { thinkingLevel?: 'LOW' | 'MEDIUM' | 'HIGH'; thinkingBudget?: number } } {
   if (model.startsWith('gemini-3.')) {
-    const budgetLevel: 'MINIMAL' | 'LOW' | 'MEDIUM' | 'HIGH' | undefined = request.thinkingBudget === undefined
+    const budgetLevel: 'LOW' | 'MEDIUM' | 'HIGH' | undefined = request.thinkingBudget === undefined
       ? undefined
-      : request.thinkingBudget <= 0 ? 'MINIMAL'
+      : request.thinkingBudget <= 0 ? 'LOW'
         : request.thinkingBudget < 4096 ? 'LOW'
           : request.thinkingBudget < 8192 ? 'MEDIUM' : 'HIGH';
-    const effortLevel = request.reasoning?.effort?.toUpperCase() as 'LOW' | 'MEDIUM' | 'HIGH' | undefined;
-    const thinkingLevel = request.thinkingLevel || effortLevel || budgetLevel;
+    const requestedLevel = request.thinkingLevel || request.reasoning?.effort?.toUpperCase() || budgetLevel;
+    // The installed Gemini SDK accepts LOW/MEDIUM/HIGH; normalize the app's
+    // MINIMAL preference to LOW rather than sending an unsupported enum value.
+    const thinkingLevel = requestedLevel === 'MINIMAL' ? 'LOW' : requestedLevel as 'LOW' | 'MEDIUM' | 'HIGH' | undefined;
     return thinkingLevel ? { thinkingConfig: { thinkingLevel } } : {};
   }
   if (request.thinkingBudget === undefined) return {};
