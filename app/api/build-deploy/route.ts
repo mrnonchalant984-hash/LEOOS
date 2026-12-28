@@ -636,6 +636,8 @@ export async function POST(req: NextRequest) {
         p_owner_user_id: ctx.user.id,
         p_client_email: String(body.client_email || ctx.profile.email || ''),
         p_trial_days: FREE_HOSTING_TRIAL_DAYS,
+        p_plan_key: plan.key,
+        p_paid_until: plan.subscription?.current_period_end || plan.subscription?.ends_at || null,
       });
       if (trialError) {
         hostingTrialError = trialError.message;
