@@ -22,7 +22,7 @@ export async function recordBramTrace(trace:BramTrace){
   if(readError||!existing)throw new Error('Bram execution trace could not be loaded for persistence.');
   const existingMetadata=existing.metadata&&typeof existing.metadata==='object'&&!Array.isArray(existing.metadata)?existing.metadata as Record<string,unknown>:{};
   const metadata={...existingMetadata,bram_trace:{specialist_role:safe.specialist_role,model_used:safe.model_used,cache_hit_status:safe.cache_hit_status,input_tokens:safe.input_tokens,output_tokens:safe.output_tokens,latency_ms:safe.latency_ms,tool_calls_executed:safe.tool_calls_executed,error_codes:safe.error_codes,error_details:safe.error_details},...(safe.provider_error?{provider_error:safe.provider_error}:{})};
-  const updatePayload:Record<string,unknown>={metadata};
+  const updatePayload:Record<string,unknown>={trace_id:safe.trace_id,specialist_role:safe.specialist_role,model_used:safe.model_used,cache_hit_status:safe.cache_hit_status,input_tokens:safe.input_tokens,output_tokens:safe.output_tokens,latency_ms:safe.latency_ms,tool_calls_executed:safe.tool_calls_executed,error_codes:safe.error_codes,metadata};
   if(trace.status==='failed'){
     updatePayload.error_code=safe.provider_error?'BRAM_PROVIDER_FAILURE':safe.error_codes[0]||'BRAM_REQUEST_FAILED';
     updatePayload.error_message=safe.provider_error?`${safe.provider_error.provider} ${safe.provider_error.modelId} HTTP ${safe.provider_error.httpStatus}: ${safe.provider_error.errorMessage}`:safe.error_details.join(' | ').slice(0,2000)||'Bram request failed.';
