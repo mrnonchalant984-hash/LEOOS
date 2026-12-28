@@ -59,7 +59,7 @@ test('recent history is retained verbatim and in order', () => {
 test('provider errors explain transient availability and preserve save-verification truth', () => {
   assert.match(getBramProviderErrorMessage(429), /temporarily receiving too many requests/);
   assert.match(getBramProviderErrorMessage(503), /No build is marked complete unless the workspace files are verified/);
-  assert.match(getBramProviderErrorMessage(413), /not silently shortened/);
+  assert.match(getBramProviderErrorMessage(413), /AI provider rejected this turn/);
   assert.match(getBramProviderErrorMessage(422), /required project step/);
 });
 
