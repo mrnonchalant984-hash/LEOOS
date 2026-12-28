@@ -29,6 +29,9 @@ test('stream endpoint authenticates, rate limits, checks chat ownership, persist
   assert.match(route, /modelStreamText \+= chunk;/);
   assert.match(route, /if \(chunk\.trim\(\) && !receivedAnyChunk\)/);
   assert.match(route, /bram\.chat\.stream\.first_token/);
+  assert.match(route, /provider_ttft_ms/);
+  assert.match(route, /request_ttft_ms/);
+  assert.match(route, /preflight_ms/);
   assert.match(route, /safeEmitter\.push\(chunk\)/);
   assert.match(route, /requestedBramPreference\.trim\(\)\.toLowerCase\(\) === 'auto' && isProviderConfigured\('google'\) \? bramRoute\.model/);
   assert.match(route, /const chatQuery = db\.from\('chats_v2'\)/);
