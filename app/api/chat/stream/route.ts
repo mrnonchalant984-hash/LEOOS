@@ -9,7 +9,8 @@ import { getBramModelPreferenceFallback, resolveModel } from '@/lib/ai/model-cat
 import { getBramProviderErrorMessage } from '@/lib/bram/context-manager';
 import { generateWithExplicitFallback, getSafeFallbackModels } from '@/lib/ai/provider-fallback';
 import { getProfile, adminSupabase, isPlatformOwner } from '@/lib/auth';
-import { getEffectiveUserPlan, getPlanMonthlyUsageWindow } from '@/lib/plan-access';
+import { getEffectiveUserPlan } from '@/lib/plan-access';
+import { getPlanMonthlyUsageWindow } from '@/lib/pricing';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
 import { enforceLeoCodeDailyQuota } from '@/lib/leocode-entitlement';
 import { isExplicitDeploymentRequest, isExplicitWebsiteBuildRequest, isExplicitWorkspaceWriteRequest } from '@/lib/agents/workspace-write-intent';
