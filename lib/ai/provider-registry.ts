@@ -1,6 +1,6 @@
 import { GoogleGenAI } from '@google/genai';
 import { ModelProviderError, isProviderConfigured, recordModelHealth, resolveModel, type ModelMessage, type ModelProvider } from './model-catalog.ts';
-import { FunctionCallingConfigMode, type Content, type Part } from '@google/genai';
+import { FunctionCallingConfigMode, ThinkingLevel, type Content, type Part } from '@google/genai';
 import { retryProviderRequest, retryStreamBeforeFirstChunk } from './provider-retry.ts';
 import { createToolExecutionState, consumeProviderCall, executeToolOnce, type PendingToolCall, type ToolExecutionState } from './tool-execution-state.ts';
 import { createToolExecutionBatches, isParallelSafeTool } from './tool-execution-batch.ts';
@@ -52,10 +52,10 @@ export function isGoogleProviderFallbackEligible(provider: ModelProvider, status
 function getGeminiThinkingConfig(request: TextGenerationRequest, model: string) {
   if (request.thinkingBudget === undefined) return {};
   const budget = Math.max(0, Math.trunc(request.thinkingBudget));
-  const thinkingLevel = budget <= 0 ? 'MINIMAL'
-    : budget <= 1_024 ? 'LOW'
-      : budget <= 4_096 || model === 'gemini-3.5-flash-lite' ? 'MEDIUM'
-        : 'HIGH';
+  const thinkingLevel = budget <= 0 ? ThinkingLevel.MINIMAL
+    : budget <= 1_024 ? ThinkingLevel.LOW
+      : budget <= 4_096 || model === 'gemini-3.5-flash-lite' ? ThinkingLevel.MEDIUM
+        : ThinkingLevel.HIGH;
   return { thinkingConfig: { thinkingLevel } };
 }
 
