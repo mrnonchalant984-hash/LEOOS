@@ -1221,7 +1221,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
       if (customAgent) {
         if (!ctx) return NextResponse.json({ error: "Sign in to use a custom agent." }, { status: 401 });
         const inputChars = request.messages.reduce((total, item) => total + item.content.length, 0);
-        if (inputChars > 40_000) return NextResponse.json({ error: "Custom-agent requests are limited to 40,000 input characters." }, { status: 413 });
+        if (inputChars > 40_000) return NextResponse.json({ error: "Custom-agent requests are limited to 40,000 input characters. Split the text into smaller messages." }, { status: 400 });
         if (!owner) {
           if (!customAgentBillingModel) return NextResponse.json({ error: "A provider-priced model is required for custom-agent usage." }, { status: 400 });
           if (!isProviderConfigured('google')) return NextResponse.json({ error: "The selected custom-agent model is temporarily unavailable. Choose another Bram option or try again later." }, { status: 503 });
