@@ -12,6 +12,7 @@ test('Gemini streaming uses provider chunks and captures final usage without fak
   assert.match(provider, /generateContentStream\(/);
   assert.match(provider, /getGeminiClient\(apiKey, 30_000\)/);
   assert.doesNotMatch(provider, /new GoogleGenAI\(/);
+  assert.match(provider, /duration_ms: Date\.now\(\) - toolStartedAt/);
   assert.match(provider, /for await \(const chunk of stream\)/);
   assert.match(provider, /retryStreamBeforeFirstChunk/);
   assert.match(provider, /emit\(text\)/);
