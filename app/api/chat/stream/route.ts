@@ -6,7 +6,7 @@ import { isDesignPresetId } from '@/lib/design-presets';
 import { sanitizeBramLinks } from '@/lib/bram/guardrails';
 import { routeBramRequest } from '@/lib/bram/routing';
 import { generateTextStream, getDefaultTextModel, ModelProviderError, type ModelMessage } from '@/lib/ai/provider-registry';
-import { getBramModelPreferenceFallback, resolveModel } from '@/lib/ai/model-catalog';
+import { getBramModelPreferenceFallback, isProviderConfigured, resolveModel } from '@/lib/ai/model-catalog';
 import { getBramProviderErrorMessage } from '@/lib/bram/context-manager';
 import { generateWithExplicitFallback, getSafeFallbackModels } from '@/lib/ai/provider-fallback';
 import { getProfile, adminSupabase, isPlatformOwner } from '@/lib/auth';
@@ -101,7 +101,7 @@ export async function POST(req: NextRequest) {
   const plan = await getEffectiveUserPlan(ctx.user.id, founderBypass);
   markStage('plan_resolution');
   let model: string;
-  try { model = requestedBramPreference.trim().toLowerCase() === 'auto' ? bramRoute.model : getDefaultTextModel(); } catch { return NextResponse.json({ error: 'Bram is temporarily unavailable. Please try again shortly.' }, { status: 503 }); }
+  try { model = requestedBramPreference.trim().toLowerCase() === 'auto' && isProviderConfigured('google') ? bramRoute.model : getDefaultTextModel(); } catch { return NextResponse.json({ error: 'Bram is temporarily unavailable. Please try again shortly.' }, { status: 503 }); }
   try {
     if (typeof body.model === 'string' && body.model.length <= 160 && body.model.trim().toLowerCase() !== 'auto') {
       const resolved = resolveModel(body.model.trim());
