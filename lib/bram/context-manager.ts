@@ -1,6 +1,11 @@
 export type BramHistoryTurn = { role: 'user' | 'assistant'; content: string };
 
 export const MAX_BRAM_MESSAGE_CHARS = 80_000;
+export const MAX_BRAM_DOCUMENT_CONTEXT_CHARS = 320_000;
+
+export function getBramUploadContextLimitMessage() {
+  return 'This request is larger than the current service limit. One or more uploaded files exceed the maximum context allowance. Remove or split the oversized uploaded files; your plain-text prompt and conversation remain preserved.';
+}
 export const MAX_BRAM_HISTORY_CONTEXT_CHARS = 24_000;
 const RECENT_TURNS = 15;
 
