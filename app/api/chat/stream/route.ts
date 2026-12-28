@@ -218,7 +218,7 @@ export async function POST(req: NextRequest) {
   ];
 
   markStage('context_preparation');
-  console.info(JSON.stringify({ event: 'bram.chat.stream.prepared', request_id: requestId, model, stage_timings_ms: { ...stageTimings }, history_messages: boundedHistory.length, saved_memories: injectedMemories.length }));
+  console.info(JSON.stringify({ event: 'bram.chat.stream.prepared', request_id: requestId, model, preflight_ms: Date.now() - requestStartedAt, stage_timings_ms: { ...stageTimings }, history_messages: boundedHistory.length, saved_memories: injectedMemories.length }));
   const abortController = new AbortController();
   if (req.signal.aborted) abortController.abort(req.signal.reason);
   else req.signal.addEventListener('abort', () => abortController.abort(req.signal.reason), { once: true });
@@ -252,6 +252,7 @@ export async function POST(req: NextRequest) {
           const fallbackModels = getSafeFallbackModels(model, process.env.LEO_FALLBACK_MODEL?.trim(), false, undefined, undefined, getBramModelPreferenceFallback(requestedBramPreference), estimatedInputTokens);
           const providerStartedAt = Date.now();
           let firstTokenMs: number | null = null;
+          let requestFirstTokenMs: number | null = null;
           markStage('provider_start');
           const outcome = await generateWithExplicitFallback(
             model,
@@ -265,7 +266,8 @@ export async function POST(req: NextRequest) {
                   if (chunk.trim() && !receivedAnyChunk) {
                     receivedAnyChunk = true;
                     firstTokenMs = Date.now() - providerStartedAt;
-                    console.info(JSON.stringify({ event: 'bram.chat.stream.first_token', request_id: requestId, model: selectedModel, ttft_ms: firstTokenMs }));
+                    requestFirstTokenMs = Date.now() - requestStartedAt;
+                    console.info(JSON.stringify({ event: 'bram.chat.stream.first_token', request_id: requestId, model: selectedModel, provider_ttft_ms: firstTokenMs, request_ttft_ms: requestFirstTokenMs }));
                   }
                   safeEmitter.push(chunk);
                 },
@@ -284,10 +286,10 @@ export async function POST(req: NextRequest) {
           await persistAssistant(safeText);
           markStage('response_persistence');
           if (result.usage) {
-            const { data: usageRow } = await db.from('ai_usage').insert({ user_id: ctx.user.id, feature: 'chat', model: `${result.provider}/${result.model}`, prompt_tokens: result.usage.inputTokens, completion_tokens: result.usage.outputTokens, total_tokens: result.usage.totalTokens, credits_used: 0, metadata: { session_id: sessionId, streamed: true, provider: result.provider, request_status: 'completed', request_id: requestId, ttft_ms: firstTokenMs, total_latency_ms: Date.now() - requestStartedAt, stage_timings_ms: { ...stageTimings } } }).select('id').single();
+            const { data: usageRow } = await db.from('ai_usage').insert({ user_id: ctx.user.id, feature: 'chat', model: `${result.provider}/${result.model}`, prompt_tokens: result.usage.inputTokens, completion_tokens: result.usage.outputTokens, total_tokens: result.usage.totalTokens, credits_used: 0, metadata: { session_id: sessionId, streamed: true, provider: result.provider, request_status: 'completed', request_id: requestId, provider_ttft_ms: firstTokenMs, request_ttft_ms: requestFirstTokenMs, total_latency_ms: Date.now() - requestStartedAt, stage_timings_ms: { ...stageTimings } } }).select('id').single();
             if (usageRow) await recordAiUsageFinancials({ aiUsageId: usageRow.id, provider: result.provider, model: result.model, inputTokens: result.usage.inputTokens, outputTokens: result.usage.outputTokens });
           }
-          console.info(JSON.stringify({ event: 'bram.chat.stream.completed', request_id: requestId, model: `${result.provider}/${result.model}`, fallback_used: outcome.fallback_used, ttft_ms: firstTokenMs, total_latency_ms: Date.now() - requestStartedAt, stage_timings_ms: { ...stageTimings } }));
+          console.info(JSON.stringify({ event: 'bram.chat.stream.completed', request_id: requestId, model: `${result.provider}/${result.model}`, fallback_used: outcome.fallback_used, provider_ttft_ms: firstTokenMs, request_ttft_ms: requestFirstTokenMs, total_latency_ms: Date.now() - requestStartedAt, stage_timings_ms: { ...stageTimings } }));
           event(controller, { type: 'done', usage: result.usage, model: `${result.provider}/${result.model}` });
         } catch (error) {
           if (!abortController.signal.aborted) {
