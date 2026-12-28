@@ -54,6 +54,8 @@ test('platform credit reservation and refunds are server-side atomic functions',
 test('image generation supports base64 provider output and private persisted assets', () => {
   assert.match(imageRoute, /access\.monthlyAllowance > 0 && access\.credits >= 1/);
   assert.match(imageRoute, /Spend the included monthly plan allowance before any separately purchased wallet credits/);
+  assert.match(accessSource, /monthlyAllowanceWindowStart: allowanceWindow\.startAt/);
+  assert.match(accessSource, /p_usage_window_start: a\.monthlyAllowanceWindowStart/);
   assert.match(imageRoute, /b64_json/);
   assert.match(imageRoute, /generated-images\//);
   assert.match(imageRoute, /createSignedUrl/);
