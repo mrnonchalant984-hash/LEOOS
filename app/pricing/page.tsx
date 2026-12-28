@@ -389,7 +389,7 @@ export default function Pricing() {
         <h2 className="text-2xl font-bold text-white">Compare plans</h2>
         <p className="mt-2 text-sm text-zinc-400">See the full prepaid cost for each billing period, included monthly capacity and feature access.</p>
         <div className="mt-4 overflow-x-auto rounded-2xl border border-white/10">
-          <table className="w-full min-w-[1080px] text-left text-sm">
+          <table className="w-full min-w-[1480px] text-left text-sm">
             <thead className="bg-white/[.04] text-zinc-300"><tr>{["Plan","Monthly","Quarterly total","Yearly total","Bram AI / mo","Projects","Builds / mo","Images / mo","File review","Code review","Website builder","Web app builder","SaaS builder","AI agents","Voice","Hosting","Team roles","Seats"].map(x=><th key={x} className="px-4 py-3 font-semibold">{x}</th>)}</tr></thead>
             <tbody>
               <tr className="border-t border-white/10">
