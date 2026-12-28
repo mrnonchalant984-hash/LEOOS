@@ -1948,8 +1948,7 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
   ]);
   if (earlyResponse) return earlyResponse;
 
-  // Commit JSON response headers and a valid JSON whitespace prefix promptly.
-  // The final JSON payload is appended once model/tool execution completes.
+  // Commit SSE response headers promptly; periodic comments keep edge proxies alive.
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
