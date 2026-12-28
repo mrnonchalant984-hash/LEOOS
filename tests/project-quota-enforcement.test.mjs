@@ -8,6 +8,7 @@ test('All project creation entry points use the same atomic quota RPC', async ()
   const paths = [
     'app/api/workspaces/route.ts',
     'app/api/v2/projects/route.ts',
+    'app/api/v1/projects/route.ts',
     'app/api/setup/projects/route.ts',
     'app/api/workspaces/import/route.ts',
     'app/api/builds/android/route.ts',
