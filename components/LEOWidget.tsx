@@ -1319,13 +1319,13 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         const consumeFrame = (frame: string) => {
           const line = frame.split(/\r?\n/).find((part) => part.startsWith("data: "));
           if (!line) return;
-          const event = JSON.parse(line.slice(6)) as { type?: string; text?: string; error?: string };
+          const event = JSON.parse(line.slice(6)) as { type?: string; text?: string; error?: string; message?: string };
           if (event.type === "delta" && typeof event.text === "string") {
             streamedText += event.text;
             partialResponseRef.current = streamedText;
             setMessages((current) => current.map((item, index) => index === current.length - 1 ? { ...item, content: streamedText } : item));
           } else if (event.type === "error") {
-            throw new Error(event.error || "Bram could not complete the response.");
+            throw new Error(event.message || event.error || "Bram could not complete the response.");
           } else if (event.type === "done") {
             receivedDone = true;
           }
@@ -1478,8 +1478,39 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           headers: { "Content-Type": "application/json", "X-Braverton-Stream": "1", "Idempotency-Key": chatRequestBody.request_id, ...(t ? { Authorization: `Bearer ${t}` } : {}) },
           body: JSON.stringify(chatRequestBody),
         });
-        const parsedResponse = await readJsonResponse(r, "Bram is taking longer than expected. Please retry in a moment.");
-        const d = parsedResponse.data;
+        if (!r.ok || !r.body) throw new Error("Bram is taking longer than expected. Please retry in a moment.");
+        const reader = r.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        let d: any = null;
+        let streamError = "";
+        let streamDone = false;
+        while (!streamDone) {
+          const { value, done } = await reader.read();
+          buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
+          const frames = buffer.split(/\r?\n\r?\n/);
+          buffer = frames.pop() || "";
+          for (const frame of frames) {
+            const line = frame.split(/\r?\n/).find(part => part.startsWith("data: "));
+            if (!line) continue; // Ignore SSE keepalive comments.
+            const event = JSON.parse(line.slice(6));
+            if (event.type === "error") {
+              streamError = typeof event.message === "string"
+                ? event.message
+                : "Bram could not complete this request.";
+              break;
+            }
+            if (event.type === "done") {
+              d = event.data;
+              streamDone = true;
+              break;
+            }
+          }
+          if (streamError || done) break;
+        }
+        if (streamError) throw new Error(streamError);
+        if (!d) throw new Error("Bram's response stream ended before completion. Please retry.");
+        const parsedResponse = { data: d, error: null as string | null };
         const effectiveStatus = typeof d?._httpStatus === 'number' ? d._httpStatus : r.status;
         if (effectiveStatus >= 400 && typeof d?.error === 'string') throw new Error(d.error);
         if (d?.fastQuotaExhausted === true) { setFastQuotaBannerVisible(true); setSelectedModel("bram_lite"); }
@@ -1593,7 +1624,9 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       }
     } catch (e) {
       const hasUsefulPartial = Boolean(partialResponseRef.current.trim());
-      setMessages((current) => current.filter((item, index) => !(index === current.length - 1 && item.role === "assistant" && !item.content)));
+      setMessages((current) => current.filter((item, index) =>
+        !(index === current.length - 1 && item.role === "assistant" && !item.content.trim())
+      ));
       if (!(e instanceof DOMException && e.name === "AbortError")) {
         if (hasUsefulPartial) setError("");
         else {
@@ -3206,7 +3239,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
               <button type="button" onClick={() => void startNewChat()} aria-label="New chat" className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-[#333333] bg-[#1E1E1E] px-2.5 text-sm font-semibold text-[#F2F2F0] hover:bg-[#2A2A2A] sm:min-w-0 sm:px-3"><PlusCircle size={16}/><span className="hidden sm:inline">New chat</span></button>
             </header>
             <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-            <div className={`min-h-0 min-w-0 flex-1 flex-col lg:flex lg:w-1/2 lg:flex-none ${mobileWorkspaceTab === "chat" ? "flex" : "hidden"}`}>
+            <div className={`min-h-0 min-w-0 flex-1 flex-col lg:flex lg:w-1/2 lg:flex-none lg:border-r lg:border-white/10 lg:pr-3 ${mobileWorkspaceTab === "chat" ? "flex" : "hidden"}`}>
             <div ref={chatScrollRef} onScroll={(event) => {
               const element = event.currentTarget;
               const distanceFromBottom = element.scrollHeight - element.scrollTop - element.clientHeight;

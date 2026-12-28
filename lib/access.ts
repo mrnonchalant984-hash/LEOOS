@@ -64,26 +64,38 @@ export async function consumeCredit(userId: string, feature: string) {
   if (!a.allowed)
     throw new Error("No credits left or an active plan is required.");
   const cost = CREDIT_COST[feature] || 1;
-  const { data: remaining, error } = await db.rpc("consume_user_credit", {
+  const { data, error } = await db.rpc("consume_user_credit", {
     p_user_id: userId,
     p_feature: feature,
     p_cost: cost,
-    p_entitled: a.entitled,
     p_free_monthly_allowance: a.monthlyAllowance,
     p_usage_window_start: a.monthlyAllowanceWindowStart,
+    p_entitled: a.entitled,
   });
-  if (error) throw new Error(error.message || "No credits left or an active plan is required.");
-  await db
-    .from("ai_usage")
-    .insert({
-      user_id: userId,
-      feature,
-      model: null,
-      prompt_tokens: 0,
-      completion_tokens: 0,
-      total_tokens: 0,
-      credits_used: cost,
-      metadata: { source: "credit_consumption" },
-    });
-  return { remaining };
+  if (error) {
+    console.error("Feature credit consumption RPC failed", { feature, code: error.code });
+    throw new Error("Credit service is temporarily unavailable. Please try again shortly.");
+  }
+  const result = data as {
+    consumed?: unknown;
+    monthly_limit_reached?: unknown;
+    not_entitled?: unknown;
+    remaining?: unknown;
+  } | null;
+  if (result?.monthly_limit_reached === true) {
+    const message = feature === "image_generation"
+      ? "You've used your 1 monthly image credit. Upgrade your plan to generate more images: [View plans](/pricing)."
+      : "You've reached your monthly allowance for this feature.";
+    throw Object.assign(new Error(message), { code: "MONTHLY_LIMIT_REACHED", statusCode: 402 });
+  }
+  if (result?.consumed !== true) {
+    if (result?.not_entitled === true) throw new Error("This feature is not included in the current plan.");
+    throw new Error("No credits left or an active plan is required.");
+  }
+  const remaining = Number(result.remaining);
+  if (!Number.isSafeInteger(remaining) || remaining < 0) {
+    console.error("Feature credit consumption returned an invalid result", { feature });
+    throw new Error("Credit service is temporarily unavailable. Please try again shortly.");
+  }
+  return { remaining, consumed: true };
 }

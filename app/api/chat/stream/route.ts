@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { getLeoSystemPrompt } from '@/lib/leo-system-prompt';
 import { isDesignPresetId } from '@/lib/design-presets';
 import { sanitizeBramLinks } from '@/lib/bram/guardrails';
+import { routeBramRequest } from '@/lib/bram/routing';
 import { generateTextStream, getDefaultTextModel, ModelProviderError, type ModelMessage } from '@/lib/ai/provider-registry';
 import { getBramModelPreferenceFallback, resolveModel } from '@/lib/ai/model-catalog';
 import { getBramProviderErrorMessage } from '@/lib/bram/context-manager';
@@ -84,6 +85,7 @@ export async function POST(req: NextRequest) {
       route: '/api/chat',
     }, { status: 409 });
   }
+  const bramRoute = routeBramRequest(message);
   const owner = isPlatformOwner(ctx.profile);
   const plan = await getEffectiveUserPlan(ctx.user.id, owner);
   if (!owner) {
@@ -108,6 +110,12 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: 'That Bram model preference is not available. Choose one of the branded Bram options.' }, { status: 400 });
   }
+  const thinkingLevel: 'MINIMAL' | 'MEDIUM' | 'HIGH' =
+    requestedBramPreference.trim().toLowerCase() === 'bram_pro' ? 'HIGH'
+      : requestedBramPreference.trim().toLowerCase() === 'bram_fast' ? 'MEDIUM'
+        : requestedBramPreference.trim().toLowerCase() === 'auto'
+          ? bramRoute.complexity === 'high' ? 'HIGH' : bramRoute.complexity === 'medium' ? 'MEDIUM' : 'MINIMAL'
+          : 'MINIMAL';
   const db = adminSupabase();
   const { data: chat, error: chatError } = await db.from('chats_v2').select('messages,user_id,conversation_summary').eq('id', sessionId).maybeSingle();
   if (chatError) return NextResponse.json({ error: 'Chat history is temporarily unavailable.' }, { status: 503 });
@@ -221,7 +229,7 @@ export async function POST(req: NextRequest) {
             model,
             fallbackModels,
             selectedModel => generateTextStream(
-              { model: selectedModel, messages, ...(chatImages.length ? { images: chatImages.map(({ mimeType, data }) => ({ mimeType, data })) } : {}), signal: generationSignal, temperature: 0.7, maxOutputTokens: 8192 },
+              { model: selectedModel, messages, ...(chatImages.length ? { images: chatImages.map(({ mimeType, data }) => ({ mimeType, data })) } : {}), signal: generationSignal, temperature: 0.7, maxOutputTokens: 8192, thinkingLevel },
               chunk => { receivedAnyChunk = true; safeEmitter.push(chunk); },
             ),
             undefined,

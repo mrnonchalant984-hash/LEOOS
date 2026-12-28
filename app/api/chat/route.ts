@@ -1338,9 +1338,20 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
             : researchOnlyWorkflow ? agentTools.filter(tool => ['web_research', 'fetch_public_url'].includes(tool.name))
               : workspaceToolsRequested ? [...agentTools]
                 : agentTools.filter(tool => !/(?:workspace|project|deployment|deploy|github|vercel|computer_use|browser_check|file_tree|source_manifest)/i.test(tool.name));
+        const buildToolAllowlist = new Set([
+          'report_execution_plan',
+          'save_project_files',
+          'get_project_preview_status',
+          'run_project_operation',
+          'get_project_operation_status',
+          'write_workspace_source_file',
+          'create_project_preview',
+        ]);
         const selectedTools = [
-          ...taskScopedTools.filter(tool => !(needsTeamClarification && blockedTeamToolNames.has(tool.name))),
-          imageGenerationTool,
+          ...(buildMode
+            ? taskScopedTools.filter(tool => buildToolAllowlist.has(tool.name))
+            : taskScopedTools.filter(tool => !(needsTeamClarification && blockedTeamToolNames.has(tool.name)))),
+          ...(!buildMode ? [imageGenerationTool] : []),
         ];
         if (buildMode) {
           const saveProjectFilesTool = available.tools.find(tool => tool.name === 'save_project_files');
