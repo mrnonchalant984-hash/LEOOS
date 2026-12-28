@@ -65,6 +65,9 @@ test('Free streaming chat shares verified-email checks and enforces the monthly 
 test('Dashboard usage meters match enforced plan request buckets and successful builds', async () => {
   const route = await readFile(new URL('../app/api/dashboard/route.ts', import.meta.url), 'utf8');
   assert.match(route, /usageLimits:/);
+  assert.match(route, /getPlanMonthlyUsageWindow\(entitlement\.subscription\)/);
+  assert.match(route, /monthlyUsageWindow\.startAt/);
+  assert.match(route, /monthlyUsageWindow\.endAt/);
   assert.match(route, /dailyMessages: \{ used: dailyMessagesResult\.count \|\| 0, limit: entitlement\.key === 'free' \? 0/);
   assert.match(route, /messages: \{ used: monthlyMessagesResult\.count \|\| 0, limit: entitlement\.limits\.monthlyMessages/);
   assert.match(route, /\.eq\('status', 'live'\)/);
