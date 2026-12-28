@@ -17,7 +17,7 @@ function normalizeAuditUrl(value: string) {
   url.hash = '';
   url.hostname = url.hostname.toLowerCase();
   if ((url.protocol === 'https:' && url.port === '443') || (url.protocol === 'http:' && url.port === '80')) url.port = '';
-  url.pathname = url.pathname.replace(/\\/{2,}/g, '/');
+  url.pathname = url.pathname.replace(/\/{2,}/g, '/');
   return url.toString();
 }
 
@@ -73,12 +73,12 @@ export async function POST(req: NextRequest) {
     ]);
 
     const findings = headerResult.status === 'fulfilled' ? headerResult.value : ['Response-header checks could not complete.'];
-    const title = (html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i)?.[1] || '').trim().slice(0, 160);
-    const scripts = (html.match(/<script\\b/gi) || []).length;
-    const images = (html.match(/<img\\b/gi) || []).length;
-    const insecure = (html.match(/http:\\/\\//gi) || []).length;
-    const forms = (html.match(/<form\\b/gi) || []).length;
-    const risky = (html.match(/(?:eval\\s*\\(|document\\.write\\s*\\(|innerHTML\\s*=)/gi) || []).length;
+    const title = (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || '').trim().slice(0, 160);
+    const scripts = (html.match(/<script\b/gi) || []).length;
+    const images = (html.match(/<img\b/gi) || []).length;
+    const insecure = (html.match(/http:\/\//gi) || []).length;
+    const forms = (html.match(/<form\b/gi) || []).length;
+    const risky = (html.match(/(?:eval\s*\(|document\.write\s*\(|innerHTML\s*=)/gi) || []).length;
 
     const mobile = mobileResult.status === 'fulfilled' ? mobileResult.value : failedStrategy('mobile', mobileResult.reason);
     const desktop = desktopResult.status === 'fulfilled' ? desktopResult.value : failedStrategy('desktop', desktopResult.reason);
