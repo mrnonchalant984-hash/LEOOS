@@ -9,6 +9,8 @@ export function injectBravertonBadgeIntoDeployment(
   if (!layout || !layout.content.includes('</body>')) return sourceFiles;
 
   const badgeUrl = new URL(options.siteUrl);
+  badgeUrl.pathname = '/';
+  badgeUrl.hash = '';
   badgeUrl.searchParams.set('ref', 'badge');
   const scriptPath = 'public/braverton-badge.js';
   const projectId = JSON.stringify(options.projectId);
@@ -52,7 +54,7 @@ export function injectBravertonBadgeIntoDeployment(
   const scriptTag = '<script src="/braverton-badge.js" defer></script>';
   const updatedLayout = layout.content.includes(scriptTag)
     ? layout.content
-    : layout.content.replace('</body>', `  ${scriptTag}\\n</body>`);
+    : layout.content.replace('</body>', `  ${scriptTag}\n</body>`);
   const nextFiles = sourceFiles.map(file => file.path === layout.path ? { ...file, content: updatedLayout } : { ...file });
   const existingScript = nextFiles.find(file => file.path === scriptPath);
   if (existingScript) {
