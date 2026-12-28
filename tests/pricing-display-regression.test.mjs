@@ -10,6 +10,7 @@ const tools = await readFile(new URL('../lib/ai/tool-orchestrator.ts', import.me
 const chatRoute = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
 const voiceRoute = await readFile(new URL('../app/api/voice/route.ts', import.meta.url), 'utf8');
 const planMigration = await readFile(new URL('../supabase/migrations/20261228130000_align_plan_credits_and_hosting_renewal_period.sql', import.meta.url), 'utf8');
+const hostingMigration = await readFile(new URL('../supabase/migrations/20261228150000_align_hosting_entitlements_with_paid_plans.sql', import.meta.url), 'utf8');
 const accessSource = await readFile(new URL('../lib/access.ts', import.meta.url), 'utf8');
 
 test('public pricing renders synchronously from the canonical pricing module', () => {
@@ -43,6 +44,10 @@ test('public pricing advertises the five-seat Team plan and post-trial hosting r
   assert.doesNotMatch(pricingPage, /const recommended = publicKey === \"team\"/);
   assert.match(pricingPage, /₦5,000 per month/);
   assert.match(pricingPage, /monthlyMessages/);
+  assert.match(hostingMigration, /p_plan_key text/);
+  assert.match(hostingMigration, /p_paid_until timestamptz/);
+  assert.match(hostingMigration, /paid_hosting boolean/);
+  assert.match(hostingMigration, /status = 'active'/);
 });
 
 test('pricing makes AI mockups and code review included plan capabilities, not one-time service purchases', async () => {
