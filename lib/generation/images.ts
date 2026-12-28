@@ -205,7 +205,7 @@ export async function generateAndPersistImage(options: ImageJobOptions) {
   try {
     if (access.owner) {
       platformCost = 0;
-    } else if (access.monthlyAllowance > 0 && access.credits >= 1) {
+    } else if ((access.monthlyAllowance ?? 0) > 0 && access.credits >= 1) {
       // Spend the included monthly plan allowance before any separately purchased wallet credits.
       const included = await consumeCredit(options.userId, 'image_generation');
       creditSource = 'legacy_feature';
