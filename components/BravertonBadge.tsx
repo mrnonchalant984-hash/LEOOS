@@ -14,7 +14,7 @@ export function BravertonBadge() {
       aria-label="Built with Braverton"
       className="fixed bottom-4 right-4 z-50 inline-flex items-center gap-2 rounded-full border border-white/15 bg-neutral-950/85 px-3 py-2 text-xs font-semibold text-white shadow-lg backdrop-blur-md transition hover:border-white/30 hover:bg-neutral-900"
     >
-      <span className="grid h-6 w-6 place-items-center rounded-md bg-[#F2D36B] text-sm font-black text-neutral-950">B</span>
+      <span className="grid h-6 w-6 place-items-center rounded-md bg-amber-300 text-sm font-black text-neutral-950">B</span>
       <span>Built with Braverton</span>
     </Link>
   );
