@@ -1942,12 +1942,6 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
   }
   });
   if (req.headers.get('x-braverton-stream') !== '1') return responsePromise;
-  const earlyResponse = await Promise.race([
-    responsePromise,
-    new Promise<null>(resolve => setTimeout(() => resolve(null), 750)),
-  ]);
-  if (earlyResponse) return earlyResponse;
-
   // Commit SSE response headers promptly; periodic comments keep edge proxies alive.
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
