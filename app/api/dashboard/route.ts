@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
   const monthlyUsageWindow = getPlanMonthlyUsageWindow(entitlement.subscription);
   const dayStart = new Date(); dayStart.setUTCHours(0, 0, 0, 0);
   const [subscriptionResult, creditResult, chatsResult, chatsCountResult, memoriesResult, projectsResult, projectsCountResult, websitesResult, websitesCountResult, notificationsResult, notificationsCountResult, usageResult, monthlyMessagesResult, dailyMessagesResult, monthlyBuildsResult, organizationMembershipsResult, ownedOrganizationsResult] = await Promise.all([
-    db.from('subscriptions').select('plan,billing_period,status,ends_at,current_period_end,created_at').eq('user_id', userId).eq('status', 'active').or('starts_at.is.null,starts_at.lte.' + new Date().toISOString()).order('created_at', { ascending: false }).limit(1).maybeSingle(),
+    db.from('subscriptions').select('plan,billing_period,status,starts_at,current_period_start,ends_at,current_period_end,created_at').eq('user_id', userId).eq('status', 'active').or('starts_at.is.null,starts_at.lte.' + new Date().toISOString()).or('current_period_start.is.null,current_period_start.lte.' + new Date().toISOString()).order('created_at', { ascending: false }).limit(1).maybeSingle(),
     db.from('credits').select('credits_remaining,credits_used,feature').eq('user_id', userId),
     db.from('chats_v2').select('id,title,updated_at').eq('user_id', userId).order('updated_at', { ascending: false }).limit(5),
     db.from('chats_v2').select('id', { count: 'exact', head: true }).eq('user_id', userId),
