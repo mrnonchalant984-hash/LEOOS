@@ -45,7 +45,7 @@ import { validateBramCompletionClaims } from '@/lib/bram/completion-validation';
 import { recordBramToolInvocation, startBramExecution, transitionBramExecution } from '@/lib/bram/execution-integrity';
 import { routeBramRequest } from '@/lib/bram/routing';
 import { bramCacheKey, getBramToolCache, setBramToolCache } from '@/lib/bram/cache';
-import { recordBramProviderError, recordBramTrace } from '@/lib/bram/telemetry';
+import { recordBramProviderError, recordBramTrace, type BramProviderDiagnostic } from '@/lib/bram/telemetry';
 import { containsPromptInjection, detectSecretExposure, redactSensitiveText, sanitizeBramLinks } from '@/lib/bram/guardrails';
 import { formatProjectEvidence, retrieveProjectContext } from '@/lib/bram/project-rag';
 export const runtime = "nodejs";
@@ -1214,7 +1214,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           : selectedModel.includes('gemini-3.5-flash') && !selectedModel.includes('flash-lite') ? 512 : 0,
         maxToolTurns: 8,
         maxToolCalls: 8,
-        onProviderError: async diagnostic => {
+        onProviderError: async (diagnostic: BramProviderDiagnostic) => {
           await recordBramProviderError({ userId: ctx?.user?.id || null, requestId: requestId || executionId, route: '/api/chat', diagnostic });
         },
         persistCheckpoint: async (snapshot: Record<string, unknown>) => {
