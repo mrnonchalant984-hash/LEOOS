@@ -21,7 +21,14 @@ test('stream endpoint authenticates, rate limits, checks chat ownership, persist
   assert.match(route, /chat\.user_id !== ctx\.user\.id/);
   assert.match(route, /generateTextStream\(/);
   assert.match(route, /generateWithExplicitFallback/);
-  assert.match(route, /modelStreamText \+= chunk;[\s\S]*if \(chunk\.trim\(\)\) receivedAnyChunk = true;[\s\S]*safeEmitter\.push\(chunk\);/);
+  assert.match(route, /modelStreamText \+= chunk;/);
+  assert.match(route, /if \(chunk\.trim\(\) && !receivedAnyChunk\)/);
+  assert.match(route, /bram\.chat\.stream\.first_token/);
+  assert.match(route, /safeEmitter\.push\(chunk\)/);
+  assert.match(route, /requestedBramPreference\.trim\(\)\.toLowerCase\(\) === 'auto' \? bramRoute\.model/);
+  assert.match(route, /const chatQuery = db\.from\('chats_v2'\)/);
+  assert.match(route, /const memoriesQuery = db\.from\('user_memories'\)/);
+  assert.match(route, /stage_timings_ms/);
   assert.match(route, /AbortSignal\.timeout\(selectedModel\.includes\('flash-lite'\) \? 30_000 : 75_000\)/);
   assert.match(route, /shouldFallbackOnError: \(\) => !abortController\.signal\.aborted && !receivedAnyChunk/);
   assert.match(route, /partial_text_preserved: partialSaved/);
