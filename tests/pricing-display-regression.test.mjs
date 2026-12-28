@@ -13,7 +13,7 @@ const planMigration = await readFile(new URL('../supabase/migrations/20261228130
 const hostingMigration = await readFile(new URL('../supabase/migrations/20261228150000_align_hosting_entitlements_with_paid_plans.sql', import.meta.url), 'utf8');
 const subscriptionMigration = await readFile(new URL('../supabase/migrations/20261228160000_preserve_prepaid_access_and_sync_hosting.sql', import.meta.url), 'utf8');
 const planAccess = await readFile(new URL('../lib/plan-access.ts', import.meta.url), 'utf8');
-const creditMigration = await readFile(new URL('../supabase/migrations/20261228180000_align_feature_credit_resets_to_billing_cycle.sql', import.meta.url), 'utf8');
+const creditMigration = await readFile(new URL('../supabase/migrations/20261228182628_align_feature_credit_resets_to_billing_cycle.sql', import.meta.url), 'utf8');
 const accessSource = await readFile(new URL('../lib/access.ts', import.meta.url), 'utf8');
 const authSource = await readFile(new URL('../lib/auth.ts', import.meta.url), 'utf8');
 
