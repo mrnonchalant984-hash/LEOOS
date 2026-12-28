@@ -2,6 +2,18 @@ import { adminSupabase } from '@/lib/auth';
 import { redactSensitiveText } from '@/lib/bram/guardrails';
 import type { ModelProvider } from '@/lib/ai/model-catalog';
 export type BramProviderDiagnostic = { provider: ModelProvider; modelId: string; httpStatus: number; errorMessage: string };
+
+/** Persist every upstream provider failure, even when the request later recovers. */
+export async function recordBramProviderError(input: { userId: string | null; requestId: string; route: string; diagnostic: BramProviderDiagnostic }) {
+  const diagnostic = { provider: input.diagnostic.provider, modelId: input.diagnostic.modelId.slice(0,160), httpStatus: input.diagnostic.httpStatus, errorMessage: redactSensitiveText(input.diagnostic.errorMessage).slice(0,1000) };
+  const { error } = await adminSupabase().from('error_events').insert({
+    user_id: input.userId, request_id: input.requestId.slice(0,128), environment: process.env.NODE_ENV || 'production',
+    route: input.route.slice(0,160), severity: 'ERROR', error_type: 'AI_PROVIDER_ERROR',
+    message: `${diagnostic.provider} ${diagnostic.modelId} returned HTTP ${diagnostic.httpStatus}`,
+    metadata: diagnostic,
+  });
+  if (error) throw new Error('Provider error telemetry insert failed.');
+}
 export type BramTrace={status?:'completed'|'failed';trace_id:string;user_id:string;project_id:string|null;specialist_role:string;model_used:string|null;cache_hit_status:'hit'|'miss'|'partial'|'unknown';input_tokens:number;output_tokens:number;latency_ms:number;tool_calls_executed:string[];error_codes:string[];error_details?:string[];provider_error?:BramProviderDiagnostic};
 export async function recordBramTrace(trace:BramTrace){
   const safe={...trace,specialist_role:trace.specialist_role.slice(0,80),model_used:trace.model_used?.slice(0,160)||null,input_tokens:Math.max(0,Math.trunc(trace.input_tokens||0)),output_tokens:Math.max(0,Math.trunc(trace.output_tokens||0)),latency_ms:Math.max(0,Math.trunc(trace.latency_ms||0)),tool_calls_executed:[...new Set(trace.tool_calls_executed)].slice(0,40),error_codes:[...new Set(trace.error_codes)].slice(0,20),error_details:[...new Set((trace.error_details||[]).map(value=>redactSensitiveText(String(value)).slice(0,500)))].slice(0,10),...(trace.provider_error?{provider_error:{provider:trace.provider_error.provider,modelId:trace.provider_error.modelId.slice(0,160),httpStatus:trace.provider_error.httpStatus,errorMessage:redactSensitiveText(trace.provider_error.errorMessage).slice(0,1000)}}:{})};
@@ -17,11 +29,6 @@ export async function recordBramTrace(trace:BramTrace){
   }
   const {error}=await db.from('bram_executions').update(updatePayload).eq('execution_id',safe.trace_id).eq('user_id',safe.user_id);
   if(error)throw new Error('Bram execution trace could not be persisted.');
-  if(trace.status==='failed'&&safe.provider_error){
-    const diagnostic=safe.provider_error;
-    const {error:eventError}=await db.from('error_events').insert({user_id:safe.user_id,request_id:safe.trace_id,environment:process.env.NODE_ENV||'production',route:'/api/chat',severity:'ERROR',error_type:'AI_PROVIDER_ERROR',message:`${diagnostic.provider} ${diagnostic.modelId} returned HTTP ${diagnostic.httpStatus}`,metadata:{provider:diagnostic.provider,modelId:diagnostic.modelId,httpStatus:diagnostic.httpStatus,errorMessage:diagnostic.errorMessage}});
-    if(eventError)console.warn('Bram provider diagnostic could not be inserted into error_events.',{trace_id:safe.trace_id,code:eventError.code});
-  }
   const status=trace.status||'completed';
   console.info(JSON.stringify({event:'bram.execution.trace',status,...safe}));
   const host=(process.env.POSTHOG_HOST||process.env.NEXT_PUBLIC_POSTHOG_HOST||'https://us.i.posthog.com').replace(/\/$/,'');

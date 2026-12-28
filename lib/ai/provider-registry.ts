@@ -26,6 +26,8 @@ export type TextGenerationRequest = {
   images?: Array<{ mimeType: 'image/png' | 'image/jpeg' | 'image/webp'; data: string }>;
   /** Shared across Gemini primary/fallback attempts so completed tool work is never discarded. */
   executionState?: ToolExecutionState;
+  /** Records every upstream provider failure, including failures recovered by a later model. */
+  onProviderError?: (diagnostic: { provider: ModelProvider; modelId: string; httpStatus: number; errorMessage: string }) => Promise<void> | void;
   /** Persists bounded provider conversation and pending tool state after each safe transition. */
   persistCheckpoint?: (snapshot: Record<string, unknown>) => Promise<void>;
   /** Internal reservation marker prevents nested stream/tool fallbacks from reserving twice. */
@@ -114,7 +116,7 @@ function safeProviderDiagnostic(value: unknown) {
     .slice(0, 500);
 }
 
-async function withProviderError<T>(provider: ModelProvider, model: string, request: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+async function withProviderError<T>(provider: ModelProvider, model: string, request: () => Promise<T>, signal?: AbortSignal, onProviderError?: TextGenerationRequest['onProviderError']): Promise<T> {
   try {
     const result = await retryProviderRequest(request, { signal, maxAttempts: 1, baseDelayMs: 400, maxDelayMs: 1_800 });
     recordModelHealth(model, true);
@@ -136,8 +138,11 @@ async function withProviderError<T>(provider: ModelProvider, model: string, requ
               : 'rejected the generation request';
     const fallbackEligible = isGoogleProviderFallbackEligible(provider, safeStatus);
     const diagnostic = safeProviderDiagnostic(error);
+    const providerDiagnostic = { provider, modelId: model, httpStatus: safeStatus, errorMessage: diagnostic };
     console.error(JSON.stringify({ event: 'bram.provider.request_failed', provider, model, status_code: safeStatus, error_type: error instanceof Error ? error.name : 'unknown', upstream_error: diagnostic }));
-    throw new ModelProviderError(`Gemini model ${model} ${safeStatus === 504 ? 'timed out before completing the request' : cause} (HTTP ${safeStatus}). ${safeStatus === 504 ? 'Retry once; if it repeats, reduce the request size.' : safeStatus === 400 ? 'The request parameters or function schema must be corrected.' : 'Check the model ID, provider key, and quota.'} Upstream detail: ${diagnostic}`, safeStatus, fallbackEligible, { provider, modelId: model, httpStatus: safeStatus, errorMessage: diagnostic });
+    try { await onProviderError?.(providerDiagnostic); }
+    catch (telemetryError) { console.warn('Bram provider error telemetry callback failed.', { provider, model, reason: safeProviderDiagnostic(telemetryError) }); }
+    throw new ModelProviderError(`Gemini model ${model} ${safeStatus === 504 ? 'timed out before completing the request' : cause} (HTTP ${safeStatus}). ${safeStatus === 504 ? 'Retry once; if it repeats, reduce the request size.' : safeStatus === 400 ? 'The request parameters or function schema must be corrected.' : 'Check the model ID, provider key, and quota.'} Upstream detail: ${diagnostic}`, safeStatus, fallbackEligible, providerDiagnostic);
   }
 }
 
@@ -548,7 +553,7 @@ async function generateTextWithToolsUnchecked(
           tools: [{ functionDeclarations: definitions }],
           ...(nextRequiredToolName() ? { toolConfig: { functionCallingConfig: { mode: FunctionCallingConfigMode.ANY, allowedFunctionNames: [nextRequiredToolName()!] } } } : {}),
         },
-      }), request.signal);
+      }), request.signal, request.onProviderError);
     } catch (providerError) {
       if (continuationRetried || request.signal?.aborted) throw providerError;
       continuationRetried = true;
