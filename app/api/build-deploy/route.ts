@@ -294,7 +294,7 @@ export async function POST(req: NextRequest) {
     const { data: existingHosting, error: hostingLookupError } = await db.from('hosting_subscriptions')
       .select('plan,status')
       .eq('website_project_id', customerProjectId)
-      .maybeSingle();
+      .order('created_at', { ascending: false }).limit(1).maybeSingle();
     if (hostingLookupError) return NextResponse.json({ error: 'Hosting entitlement could not be verified before deployment.', code: 'HOSTING_ENTITLEMENT_UNAVAILABLE' }, { status: 503 });
     const badgePlanEligible = plan.key === 'free' || plan.key === 'standard';
     const badgeHostingEligible = !existingHosting || existingHosting.status === 'trial' || existingHosting.status === 'active';
