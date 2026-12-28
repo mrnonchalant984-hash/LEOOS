@@ -562,7 +562,7 @@ async function generateTextWithToolsUnchecked(
           model: resolved.model,
           contents: [...contents, { role: 'user', parts: [{ text: 'Write a concise, friendly answer using only the work and results already recorded above. Do not call tools or repeat any actions.' }] }],
           config: { maxOutputTokens: Math.min(maxOutputTokens, 4096), temperature: 0.2, ...(request.signal ? { abortSignal: request.signal } : {}), ...systemConfig, ...getGeminiThinkingConfig(request, resolved.model) },
-        }), request.signal);
+        }), request.signal, request.onProviderError);
         addUsage(recovery);
         finalText = (recovery.text || recovery.candidates?.[0]?.content?.parts?.filter(part => typeof part.text === 'string').map(part => part.text || '').join('') || '').trim();
         break;
@@ -579,7 +579,7 @@ async function generateTextWithToolsUnchecked(
           tools: [{ functionDeclarations: definitions }],
           ...(nextRequiredToolName() ? { toolConfig: { functionCallingConfig: { mode: FunctionCallingConfigMode.ANY, allowedFunctionNames: [nextRequiredToolName()!] } } } : {}),
         },
-      }), request.signal);
+      }), request.signal, request.onProviderError);
     }
     addUsage(response);
     const candidate = response.candidates?.[0];
@@ -603,7 +603,7 @@ async function generateTextWithToolsUnchecked(
           model: resolved.model,
           contents,
           config: { maxOutputTokens: Math.min(maxOutputTokens, 4096), temperature: 0.2, ...(request.signal ? { abortSignal: request.signal } : {}), ...systemConfig, ...getGeminiThinkingConfig(request, resolved.model) },
-        }), request.signal);
+        }), request.signal, request.onProviderError);
         addUsage(continuation);
         const continuationCandidate = continuation.candidates?.[0];
         const continuationContent = continuationCandidate?.content;
@@ -668,7 +668,7 @@ async function generateTextWithToolsUnchecked(
         ...systemConfig,
           ...getGeminiThinkingConfig(request, resolved.model),
       },
-    }), request.signal);
+    }), request.signal, request.onProviderError);
     addUsage(response);
     finalText = (response.text || response.candidates?.[0]?.content?.parts?.filter(part => typeof part.text === 'string').map(part => part.text || '').join('') || '').trim();
   }
@@ -863,7 +863,7 @@ async function generateTextUnchecked(request: TextGenerationRequest): Promise<Te
       ...getGeminiThinkingConfig(request, resolved.model),
       ...(request.webSearch ? { tools: [{ googleSearch: {} }] } : {}),
     },
-  }), request.signal);
+  }), request.signal, request.onProviderError);
   const usage = response.usageMetadata;
   const grounded = response as typeof response & { candidates?: Array<{ groundingMetadata?: { groundingChunks?: Array<{ web?: { title?: string; uri?: string } }> } }> };
   const sources = (grounded.candidates?.[0]?.groundingMetadata?.groundingChunks || [])
