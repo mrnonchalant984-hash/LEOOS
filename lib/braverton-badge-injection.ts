@@ -12,7 +12,8 @@ export function injectBravertonBadgeIntoDeployment(
   badgeUrl.pathname = '/';
   badgeUrl.hash = '';
   badgeUrl.searchParams.set('ref', 'badge');
-  const scriptPath = 'public/braverton-badge.js';
+  const scriptPath = `public/__braverton/badge-${options.projectId}.js`;
+  const scriptUrl = `/__braverton/badge-${options.projectId}.js`;
   const projectId = JSON.stringify(options.projectId);
   const href = JSON.stringify(badgeUrl.toString());
   const script = `(() => {
@@ -51,14 +52,14 @@ export function injectBravertonBadgeIntoDeployment(
   Object.assign(label.style, { whiteSpace: 'nowrap' });
   document.body.appendChild(badge);
 })();`;
-  const scriptTag = '<script src="/braverton-badge.js" defer></script>';
+  const scriptTag = `<script src="${scriptUrl}" defer></script>`;
   const updatedLayout = layout.content.includes(scriptTag)
     ? layout.content
     : layout.content.replace('</body>', `  ${scriptTag}\n</body>`);
   const nextFiles = sourceFiles.map(file => file.path === layout.path ? { ...file, content: updatedLayout } : { ...file });
   const existingScript = nextFiles.find(file => file.path === scriptPath);
   if (existingScript) {
-    return nextFiles.map(file => file.path === scriptPath ? { ...file, content: script } : file);
+    return existingScript.content.includes('Built with Braverton') ? nextFiles : sourceFiles;
   }
   return [...nextFiles, { path: scriptPath, content: script }];
 }
