@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
     db.from('ai_usage').select('feature,model,total_tokens,credits_used,created_at,metadata').eq('user_id', userId).order('created_at', { ascending: false }).limit(90),
     db.from('ai_usage').select('id', { count: 'exact', head: true }).eq('user_id', userId).in('feature', ['chat','deep_reasoning','chat_tools','website_build']).gte('created_at', monthlyUsageWindow.startAt).lt('created_at', monthlyUsageWindow.endAt),
     db.from('ai_usage').select('id', { count: 'exact', head: true }).eq('user_id', userId).in('feature', ['chat','deep_reasoning','chat_tools','website_build']).gte('created_at', dayStart.toISOString()),
-    db.from('project_builds').select('id', { count: 'exact', head: true }).eq('owner_user_id', userId).eq('status', 'live').gte('created_at', monthStart.toISOString()),
+    db.from('project_builds').select('id', { count: 'exact', head: true }).eq('owner_user_id', userId).eq('status', 'live').gte('created_at', monthlyUsageWindow.startAt).lt('created_at', monthlyUsageWindow.endAt),
     db.from('organization_members').select('organization_id').eq('user_id', userId),
     db.from('organizations').select('id,owner_user_id').eq('owner_user_id', userId),
   ]);
