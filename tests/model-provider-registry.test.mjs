@@ -7,20 +7,36 @@ import {
   resolveModel,
 } from '../lib/ai/model-catalog.ts';
 import { getExternalModelBuilderAvailability } from '../lib/builders/providers.ts';
-import { generateText, generateTextWithTools, isGoogleProviderFallbackEligible } from '../lib/ai/provider-registry.ts';
+import { generateText, generateTextWithTools, isGoogleProviderFallbackEligible, sanitizeGeminiFunctionSchema } from '../lib/ai/provider-registry.ts';
 
-test('Gemini HTTP 400 request rejections can fall through to another approved model', () => {
-  assert.equal(isGoogleProviderFallbackEligible('google', 400), true);
+test('Gemini INVALID_ARGUMENT HTTP 400 is not eligible for model fallback', () => {
+  assert.equal(isGoogleProviderFallbackEligible('google', 400), false);
   assert.equal(isGoogleProviderFallbackEligible('google', 401), false);
   assert.equal(isGoogleProviderFallbackEligible('google', 403), false);
-  assert.equal(isGoogleProviderFallbackEligible('google', 429), false);
+  assert.equal(isGoogleProviderFallbackEligible('google', 408), true);
+  assert.equal(isGoogleProviderFallbackEligible('google', 429), true);
+  assert.equal(isGoogleProviderFallbackEligible('google', 503), true);
   assert.equal(isGoogleProviderFallbackEligible('groq', 400), false);
+});
+
+test('Gemini function schemas strip unsupported JSON Schema keywords and normalize nullable unions recursively', () => {
+  const schema = sanitizeGeminiFunctionSchema({ $schema: 'draft', additionalProperties: false, default: {}, type: 'object', properties: {
+    files: { type: 'array', items: { type: 'object', additionalProperties: false, properties: { path: { type: ['string', 'null'], default: 'index.html' } }, required: ['path', 'missing'] } },
+  }, required: ['files'] });
+  assert.equal('$schema' in schema, false);
+  assert.equal('additionalProperties' in schema, false);
+  const path = schema.properties.files.items.properties.path;
+  assert.equal(path.type, 'string');
+  assert.equal(path.nullable, true);
+  assert.equal('default' in path, false);
+  assert.deepEqual(schema.properties.files.items.required, ['path']);
 });
 
 test('provider registry accepts approved Gemini and Groq fallback models and rejects unknown providers', () => {
   assert.deepEqual(resolveModel('google/gemini-3.5-flash'), { provider: 'google', model: 'gemini-3.5-flash' });
   assert.deepEqual(resolveModel('gemini-3.5-flash'), { provider: 'google', model: 'gemini-3.5-flash' });
   assert.deepEqual(resolveModel('gemini-3.5-flash-lite'), { provider: 'google', model: 'gemini-3.5-flash-lite' });
+  assert.deepEqual(resolveModel('google/gemini-3.8-flash'), { provider: 'google', model: 'gemini-3.8-flash' });
   assert.throws(() => resolveModel('gemini-3.1-flash-lite'), /free-tier/i);
   assert.deepEqual(resolveModel('openai/gpt-oss-120b'), { provider: 'groq', model: 'openai/gpt-oss-120b' });
   assert.deepEqual(resolveModel('qwen/qwen3-32b'), { provider: 'groq', model: 'qwen/qwen3-32b' });
@@ -36,6 +52,7 @@ test('model catalogue lists Gemini primaries followed by the three Groq fallback
   assert.deepEqual(models.map(({ model }) => model), [
     'gemini-3.5-flash-lite',
     'gemini-3.5-flash',
+    'gemini-3.8-flash',
     'openai/gpt-oss-120b',
     'qwen/qwen3-32b',
     'openai/gpt-oss-20b',
@@ -43,12 +60,13 @@ test('model catalogue lists Gemini primaries followed by the three Groq fallback
   assert.deepEqual(models.map(({ name }) => name), [
     'Gemini 3.5 Flash-Lite (Free tier)',
     'Gemini 3.5 Flash (Free tier)',
+    'Gemini 3.8 Flash (Google API)',
     'Groq GPT-OSS 120B (secondary fallback)',
     'Groq Qwen 3 32B (secondary fallback)',
     'Groq GPT-OSS 20B (lightweight fallback)',
   ]);
-  assert.equal(new Set(models.map(({ model }) => model)).size, 5);
-  assert.deepEqual(models.map(({ tier }) => tier), ['free', 'free', 'fallback', 'fallback', 'fallback']);
+  assert.equal(new Set(models.map(({ model }) => model)).size, 6);
+  assert.deepEqual(models.map(({ tier }) => tier), ['free', 'free', 'free', 'fallback', 'fallback', 'fallback']);
   for (const model of models) {
     assert.deepEqual(resolveModel(model.id), { provider: model.provider, model: model.model });
     assert.ok(model.capabilities.includes('text'));
@@ -78,8 +96,8 @@ test('unsupported configured default falls back to the single Gemini default whe
 
 test('provider status advertises the Gemini and Groq catalog without returning configured secrets', () => {
   const status = getModelProviderStatus();
-  assert.equal(status.length, 5);
-  assert.deepEqual(status.map(({ provider }) => provider), ['google', 'google', 'groq', 'groq', 'groq']);
+  assert.equal(status.length, 6);
+  assert.deepEqual(status.map(({ provider }) => provider), ['google', 'google', 'google', 'groq', 'groq', 'groq']);
   assert.ok(status.every(({ configured }) => typeof configured === 'boolean'));
   assert.doesNotMatch(JSON.stringify(status), /sk-[A-Za-z0-9_-]{12,}|api.?key/i);
 });

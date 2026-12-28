@@ -68,7 +68,7 @@ test('only oversized uploaded document context receives the dedicated 413 servic
 test('provider errors explain transient availability and preserve save-verification truth', () => {
   assert.match(getBramProviderErrorMessage(429), /temporarily receiving too many requests/);
   assert.match(getBramProviderErrorMessage(503), /No build is marked complete unless the workspace files are verified/);
-  assert.match(getBramProviderErrorMessage(413), /AI provider rejected this turn/);
+  assert.match(getBramProviderErrorMessage(413), /AI provider rejected the request payload as too large/);
   assert.match(getBramProviderErrorMessage(422), /required project step/);
 });
 
@@ -93,4 +93,11 @@ test('persistent summary is prepended while the last fifteen turns remain verbat
   assert.match(result.summary, /^Previously decided: keep the same project architecture\./);
   assert.match(result.recent[0].content, /turn 15/);
   assert.equal(result.currentMessage, 'current instruction');
+});
+
+
+test('provider error mapper only labels explicit token/context-limit diagnostics as context errors', () => {
+  assert.match(getBramProviderErrorMessage(400, 'INVALID_ARGUMENT: unsupported function schema'), /request parameters or tool schema/i);
+  assert.match(getBramProviderErrorMessage(400, 'Input token count exceeds the maximum context window'), /amount of context/i);
+  assert.match(getBramProviderErrorMessage(413, 'payload too large: maximum context length exceeded'), /amount of context/i);
 });

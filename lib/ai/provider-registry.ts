@@ -26,6 +26,8 @@ export type TextGenerationRequest = {
   images?: Array<{ mimeType: 'image/png' | 'image/jpeg' | 'image/webp'; data: string }>;
   /** Shared across Gemini primary/fallback attempts so completed tool work is never discarded. */
   executionState?: ToolExecutionState;
+  /** Records every upstream provider failure, including failures recovered by a later model. */
+  onProviderError?: (diagnostic: { provider: ModelProvider; modelId: string; httpStatus: number; errorMessage: string }) => Promise<void> | void;
   /** Persists bounded provider conversation and pending tool state after each safe transition. */
   persistCheckpoint?: (snapshot: Record<string, unknown>) => Promise<void>;
   /** Internal reservation marker prevents nested stream/tool fallbacks from reserving twice. */
@@ -43,10 +45,50 @@ export type AssistantTool = { name: string; description: string; inputSchema: Re
 export type AssistantToolExecutor = (name: string, args: Record<string, unknown>, signal?: AbortSignal) => Promise<{ text: string; isError?: boolean }>;
 
 export function isGoogleProviderFallbackEligible(provider: ModelProvider, status: number | null) {
-  // A Gemini HTTP 400 can be model-specific (unsupported request feature or
-  // model rollout mismatch). Try the next approved model before failing the
-  // whole chat request; authentication and authorization errors stay fatal.
-  return provider === 'google' && status === 400;
+  // INVALID_ARGUMENT (400) is a request/schema/model configuration defect, not a transient outage.
+  // Do not hide it by switching models; only retry transient provider failures.
+  return provider === 'google' && (status === 408 || status === 429 || (status !== null && status >= 500));
+}
+
+const GEMINI_SCHEMA_KEYS = new Set([
+  'type', 'format', 'description', 'nullable', 'enum', 'items', 'properties', 'required',
+  'minimum', 'maximum', 'minItems', 'maxItems', 'minLength', 'maxLength', 'pattern', 'propertyOrdering',
+]);
+
+/** Convert arbitrary tool JSON Schema into Gemini's supported function-declaration subset. */
+export function sanitizeGeminiFunctionSchema(input: unknown): Record<string, unknown> {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return { type: 'object' };
+  const source = input as Record<string, unknown>;
+  const output: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(source)) {
+    if (!GEMINI_SCHEMA_KEYS.has(key)) continue;
+    if (key === 'type' && Array.isArray(value)) {
+      const types = value.filter((item): item is string => typeof item === 'string');
+      const nonNull = types.find(type => type !== 'null');
+      if (nonNull) output.type = nonNull;
+      if (types.includes('null')) output.nullable = true;
+      continue;
+    }
+    if (key === 'properties' && value && typeof value === 'object' && !Array.isArray(value)) {
+      output.properties = Object.fromEntries(Object.entries(value as Record<string, unknown>)
+        .map(([name, child]) => [name, sanitizeGeminiFunctionSchema(child)]));
+      continue;
+    }
+    if (key === 'items' && value && typeof value === 'object' && !Array.isArray(value)) {
+      output.items = sanitizeGeminiFunctionSchema(value);
+      continue;
+    }
+    if (key === 'required' && Array.isArray(value)) {
+      output.required = value.filter((item): item is string => typeof item === 'string');
+      continue;
+    }
+    output[key] = value;
+  }
+  if (Array.isArray(output.required) && output.properties && typeof output.properties === 'object') {
+    const names = new Set(Object.keys(output.properties as Record<string, unknown>));
+    output.required = (output.required as string[]).filter(name => names.has(name));
+  }
+  return output;
 }
 
 function getGeminiThinkingConfig(request: TextGenerationRequest, model: string) {
@@ -74,7 +116,7 @@ function safeProviderDiagnostic(value: unknown) {
     .slice(0, 500);
 }
 
-async function withProviderError<T>(provider: ModelProvider, model: string, request: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+async function withProviderError<T>(provider: ModelProvider, model: string, request: () => Promise<T>, signal?: AbortSignal, onProviderError?: TextGenerationRequest['onProviderError']): Promise<T> {
   try {
     const result = await retryProviderRequest(request, { signal, maxAttempts: 1, baseDelayMs: 400, maxDelayMs: 1_800 });
     recordModelHealth(model, true);
@@ -96,8 +138,11 @@ async function withProviderError<T>(provider: ModelProvider, model: string, requ
               : 'rejected the generation request';
     const fallbackEligible = isGoogleProviderFallbackEligible(provider, safeStatus);
     const diagnostic = safeProviderDiagnostic(error);
+    const providerDiagnostic = { provider, modelId: model, httpStatus: safeStatus, errorMessage: diagnostic };
     console.error(JSON.stringify({ event: 'bram.provider.request_failed', provider, model, status_code: safeStatus, error_type: error instanceof Error ? error.name : 'unknown', upstream_error: diagnostic }));
-    throw new ModelProviderError(`Gemini model ${model} ${safeStatus === 504 ? 'timed out before completing the request' : cause} (HTTP ${safeStatus}). ${safeStatus === 504 ? 'Retry once; if it repeats, reduce the request size.' : safeStatus === 400 ? 'Trying another approved model may recover this request.' : 'Check the model ID, provider key, and quota.'} Upstream detail: ${diagnostic}`, safeStatus, fallbackEligible);
+    try { await onProviderError?.(providerDiagnostic); }
+    catch (telemetryError) { console.warn('Bram provider error telemetry callback failed.', { provider, model, reason: safeProviderDiagnostic(telemetryError) }); }
+    throw new ModelProviderError(`Gemini model ${model} ${safeStatus === 504 ? 'timed out before completing the request' : cause} (HTTP ${safeStatus}). ${safeStatus === 504 ? 'Retry once; if it repeats, reduce the request size.' : safeStatus === 400 ? 'The request parameters or function schema must be corrected.' : 'Check the model ID, provider key, and quota.'} Upstream detail: ${diagnostic}`, safeStatus, fallbackEligible, providerDiagnostic);
   }
 }
 
@@ -207,6 +252,7 @@ async function groqChatCompletion(
   messages: GroqChatMessage[],
   options: { maxOutputTokens: number; temperature: number; reasoning?: TextGenerationRequest['reasoning']; tools?: AssistantTool[]; requiredToolName?: string },
   signal?: AbortSignal,
+  onProviderError?: TextGenerationRequest['onProviderError'],
 ): Promise<GroqChatResponse> {
   const apiKey = process.env.GROQ_API_KEY?.trim();
   if (!apiKey) throw new ModelProviderError('Groq fallback is not configured. Set GROQ_API_KEY on the server.', 503);
@@ -233,8 +279,11 @@ async function groqChatCompletion(
       const payload = await result.json().catch(() => ({})) as GroqChatResponse & { error?: { message?: string } };
       if (!result.ok) {
         const upstreamError = safeProviderDiagnostic(payload.error?.message || `HTTP ${result.status}`);
+        const providerDiagnostic = { provider: 'groq' as const, modelId: model, httpStatus: result.status, errorMessage: upstreamError };
         console.error(JSON.stringify({ event: 'bram.provider.request_failed', provider: 'groq', model, status_code: result.status, upstream_error: upstreamError }));
-        throw new ModelProviderError(`Groq model ${model} request failed (HTTP ${result.status}): ${upstreamError}`, result.status);
+        try { await onProviderError?.(providerDiagnostic); }
+        catch (telemetryError) { console.warn('Bram provider error telemetry callback failed.', { provider: 'groq', model, reason: safeProviderDiagnostic(telemetryError) }); }
+        throw new ModelProviderError(`Groq model ${model} request failed (HTTP ${result.status}): ${upstreamError}`, result.status, false, providerDiagnostic);
       }
       return payload;
     }, { signal, maxAttempts: 1, baseDelayMs: 400, maxDelayMs: 1_800 });
@@ -248,7 +297,11 @@ async function groqChatCompletion(
     const safeStatus = status >= 400 && status <= 599 ? status : 502;
     recordModelHealth(model, false, safeStatus);
     if (error instanceof ModelProviderError) throw error;
-    throw new ModelProviderError(`Groq model ${model} could not complete the request (HTTP ${safeStatus}).`, safeStatus);
+    const diagnostic = safeProviderDiagnostic(error);
+    const providerDiagnostic = { provider: 'groq' as const, modelId: model, httpStatus: safeStatus, errorMessage: diagnostic };
+    try { await onProviderError?.(providerDiagnostic); }
+    catch (telemetryError) { console.warn('Bram provider error telemetry callback failed.', { provider: 'groq', model, reason: safeProviderDiagnostic(telemetryError) }); }
+    throw new ModelProviderError(`Groq model ${model} could not complete the request (HTTP ${safeStatus}): ${diagnostic}`, safeStatus, false, providerDiagnostic);
   }
 }
 
@@ -264,7 +317,7 @@ async function generateGroqText(request: TextGenerationRequest, model: string): 
   const system = request.messages.filter(message => message.role === 'system' || message.role === 'developer').map(message => message.content).join('\\n\\n');
   const messages = groqMessages(request.messages);
   if (system && !messages.some(message => message.role === 'system')) messages.unshift({ role: 'system', content: system });
-  const response = await groqChatCompletion(model, messages, { maxOutputTokens, temperature, reasoning: request.reasoning }, request.signal);
+  const response = await groqChatCompletion(model, messages, { maxOutputTokens, temperature, reasoning: request.reasoning }, request.signal, request.onProviderError);
   const text = (response.choices?.[0]?.message?.content || '').trim();
   if (!text) throw new ModelProviderError(`Groq model ${model} returned an empty response.`, 502);
   return { text, model, provider: 'groq', usage: groqUsage(response), toolCalls: [] };
@@ -310,7 +363,7 @@ async function generateGroqTextWithTools(
       maxOutputTokens, temperature, reasoning: request.reasoning,
       tools: request.tools,
       requiredToolName: nextRequiredToolName(),
-    }, request.signal);
+    }, request.signal, request.onProviderError);
     if (response.usage) {
       usageReported = true;
       usageInput += response.usage.prompt_tokens || 0;
@@ -365,7 +418,7 @@ async function generateGroqTextWithTools(
   }
   if (!finalText && executionState.toolResults.length) {
     if (!consumeProviderCall(executionState, 8)) throw new ModelProviderError('Bram preserved completed tool results but reached its provider-continuation limit.', 503);
-    const response = await groqChatCompletion(model, messages, { maxOutputTokens, temperature: 0.2, reasoning: request.reasoning }, request.signal);
+    const response = await groqChatCompletion(model, messages, { maxOutputTokens, temperature: 0.2, reasoning: request.reasoning }, request.signal, request.onProviderError);
     finalText = (response.choices?.[0]?.message?.content || '').trim();
     if (response.usage) {
       usageReported = true;
@@ -411,7 +464,7 @@ async function generateTextWithToolsUnchecked(
   const definitions = request.tools.map(tool => ({
     name: tool.name,
     description: tool.description,
-    parametersJsonSchema: tool.inputSchema,
+    parametersJsonSchema: sanitizeGeminiFunctionSchema(tool.inputSchema),
   }));
   const maxCalls = Math.max(1, Math.min(8, Math.trunc(request.maxToolCalls || 6)));
   const maxTurns = Math.max(1, Math.min(8, Math.trunc(request.maxToolTurns || 8)));
@@ -508,7 +561,7 @@ async function generateTextWithToolsUnchecked(
           tools: [{ functionDeclarations: definitions }],
           ...(nextRequiredToolName() ? { toolConfig: { functionCallingConfig: { mode: FunctionCallingConfigMode.ANY, allowedFunctionNames: [nextRequiredToolName()!] } } } : {}),
         },
-      }), request.signal);
+      }), request.signal, request.onProviderError);
     } catch (providerError) {
       if (continuationRetried || request.signal?.aborted) throw providerError;
       continuationRetried = true;
@@ -517,7 +570,7 @@ async function generateTextWithToolsUnchecked(
           model: resolved.model,
           contents: [...contents, { role: 'user', parts: [{ text: 'Write a concise, friendly answer using only the work and results already recorded above. Do not call tools or repeat any actions.' }] }],
           config: { maxOutputTokens: Math.min(maxOutputTokens, 4096), temperature: 0.2, ...(request.signal ? { abortSignal: request.signal } : {}), ...systemConfig, ...getGeminiThinkingConfig(request, resolved.model) },
-        }), request.signal);
+        }), request.signal, request.onProviderError);
         addUsage(recovery);
         finalText = (recovery.text || recovery.candidates?.[0]?.content?.parts?.filter(part => typeof part.text === 'string').map(part => part.text || '').join('') || '').trim();
         break;
@@ -534,7 +587,7 @@ async function generateTextWithToolsUnchecked(
           tools: [{ functionDeclarations: definitions }],
           ...(nextRequiredToolName() ? { toolConfig: { functionCallingConfig: { mode: FunctionCallingConfigMode.ANY, allowedFunctionNames: [nextRequiredToolName()!] } } } : {}),
         },
-      }), request.signal);
+      }), request.signal, request.onProviderError);
     }
     addUsage(response);
     const candidate = response.candidates?.[0];
@@ -558,7 +611,7 @@ async function generateTextWithToolsUnchecked(
           model: resolved.model,
           contents,
           config: { maxOutputTokens: Math.min(maxOutputTokens, 4096), temperature: 0.2, ...(request.signal ? { abortSignal: request.signal } : {}), ...systemConfig, ...getGeminiThinkingConfig(request, resolved.model) },
-        }), request.signal);
+        }), request.signal, request.onProviderError);
         addUsage(continuation);
         const continuationCandidate = continuation.candidates?.[0];
         const continuationContent = continuationCandidate?.content;
@@ -623,7 +676,7 @@ async function generateTextWithToolsUnchecked(
         ...systemConfig,
           ...getGeminiThinkingConfig(request, resolved.model),
       },
-    }), request.signal);
+    }), request.signal, request.onProviderError);
     addUsage(response);
     finalText = (response.text || response.candidates?.[0]?.content?.parts?.filter(part => typeof part.text === 'string').map(part => part.text || '').join('') || '').trim();
   }
@@ -818,7 +871,7 @@ async function generateTextUnchecked(request: TextGenerationRequest): Promise<Te
       ...getGeminiThinkingConfig(request, resolved.model),
       ...(request.webSearch ? { tools: [{ googleSearch: {} }] } : {}),
     },
-  }), request.signal);
+  }), request.signal, request.onProviderError);
   const usage = response.usageMetadata;
   const grounded = response as typeof response & { candidates?: Array<{ groundingMetadata?: { groundingChunks?: Array<{ web?: { title?: string; uri?: string } }> } }> };
   const sources = (grounded.candidates?.[0]?.groundingMetadata?.groundingChunks || [])

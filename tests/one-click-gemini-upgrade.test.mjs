@@ -26,8 +26,8 @@ test('unsupported configured default falls back only to configured Gemini', () =
 
 test('provider status advertises Gemini primaries and Groq fallbacks without exposing credentials', () => {
   const status = getModelProviderStatus();
-  assert.equal(status.length, 5);
-  assert.deepEqual(status.map(({ provider }) => provider), ['google', 'google', 'groq', 'groq', 'groq']);
+  assert.equal(status.length, 6);
+  assert.deepEqual(status.map(({ provider }) => provider), ['google', 'google', 'google', 'groq', 'groq', 'groq']);
   assert.ok(status.every(({ configured }) => typeof configured === 'boolean'));
   assert.doesNotMatch(JSON.stringify(status), /sk-[A-Za-z0-9_-]{12,}|api.?key/i);
 });
