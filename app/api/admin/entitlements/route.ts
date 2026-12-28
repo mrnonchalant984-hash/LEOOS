@@ -4,7 +4,7 @@ import { getPlan } from '@/lib/pricing';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-const PLAN_KEYS = new Set(['free', 'standard', 'pro', 'business', 'unlimited']);
+const PLAN_KEYS = new Set(['free', 'standard', 'pro', 'business', 'unlimited', 'team']);
 
 export async function GET(req: NextRequest) {
   const owner = await requireOwner(req);
@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
   if (error) return NextResponse.json({ error: 'Account search is unavailable.' }, { status: 503 });
   const users = await Promise.all((data || []).map(async (profile) => {
     const [{ data: effective }, { data: override }] = await Promise.all([
-      db.from('subscriptions').select('plan,status,ends_at,current_period_end').eq('user_id', profile.id).eq('status', 'active').order('created_at', { ascending: false }).limit(1).maybeSingle(),
+      db.from('subscriptions').select('plan,status,ends_at,current_period_end').eq('user_id', profile.id).eq('status', 'active').or('starts_at.is.null,starts_at.lte.' + new Date().toISOString()).order('created_at', { ascending: false }).limit(1).maybeSingle(),
       db.from('owner_plan_entitlement_overrides').select('id,plan_key,starts_at,expires_at,reason,created_at,revoked_at').eq('user_id', profile.id).order('created_at', { ascending: false }).limit(1).maybeSingle(),
     ]);
     return { ...profile, subscription: effective, latest_override: override };
