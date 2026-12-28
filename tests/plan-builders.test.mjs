@@ -9,8 +9,8 @@ test("free and paid plans expose bounded builder and image resources", () => {
   assert.equal(freePlan.limits.maxProjects, 3);
   assert.equal(freePlan.limits.monthlyBuilds, 3);
   assert.equal(freePlan.limits.monthlyImageCredits, 1);
-  assert.equal(freePlan.limits.monthlyMessages, 100);
-  assert.equal(freePlan.limits.dailyMessages, 0);
+  assert.equal(freePlan.limits.monthlyMessages, 0);
+  assert.equal(freePlan.limits.dailyMessages, 10);
   assert.equal(freePlan.limits.seats, 1);
   assert.equal(planConfig.team.limits.seats, 5);
   assert.equal(planConfig.team.limits.monthlyMessages, 3_000);
