@@ -1,4 +1,3 @@
-import { GoogleGenAI } from '@google/genai';
 import { getGeminiClient } from './gemini-client.ts';
 import { ModelProviderError, isProviderConfigured, recordModelHealth, resolveModel, type ModelMessage, type ModelProvider } from './model-catalog.ts';
 import { FunctionCallingConfigMode, ThinkingLevel, type Content, type Part } from '@google/genai';
