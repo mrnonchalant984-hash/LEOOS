@@ -41,11 +41,14 @@ test('Vercel-only deployment transformation preserves clean GitHub and ZIP sourc
   const route = await read('app/api/build-deploy/route.ts');
   const exporter = await read('lib/workspace-export.ts');
   const pricing = await read('lib/pricing.ts');
+  assert.match(route, /const badgePlanEligible = plan\.key === 'free' \|\| plan\.key === 'standard'/);
+  assert.match(route, /existingHosting\.status === 'trial' \|\| existingHosting\.status === 'active'/);
   assert.match(route, /const showBravertonBadge = badgePlanEligible && badgeHostingEligible/);
   assert.match(route, /injectBravertonBadgeIntoDeployment\(json\.files \|\| \[\]/);
   assert.match(route, /const files = deploymentSourceFiles\.map/);
   assert.match(route, /const blobs = await Promise\.all\(\(json\.files \|\| \[\]\)\.map/);
   assert.doesNotMatch(exporter, /braverton-badge|injectBravertonBadge/);
+  assert.match(pricing, /HOSTING_RENEWAL_PRICE_NGN = 5_000/);
   for (const plan of ['pro:', 'unlimited:', 'team:']) {
     const start = pricing.indexOf(plan);
     assert.ok(start >= 0 && pricing.slice(start, start + 700).includes('white-label-hosting'));
