@@ -1,4 +1,5 @@
 import { GoogleGenAI } from '@google/genai';
+import { getGeminiClient } from './gemini-client.ts';
 import { ModelProviderError, isProviderConfigured, recordModelHealth, resolveModel, type ModelMessage, type ModelProvider } from './model-catalog.ts';
 import { FunctionCallingConfigMode, ThinkingLevel, type Content, type Part } from '@google/genai';
 import { retryProviderRequest, retryStreamBeforeFirstChunk } from './provider-retry.ts';
@@ -451,7 +452,8 @@ async function generateTextWithToolsUnchecked(
     throw new ModelProviderError('The selected tool is not available for this request.', 400);
   }
 
-  const client = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim() || '', httpOptions: { timeout: 30_000 } });
+  const apiKey = process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim() || '';
+  const client = getGeminiClient(apiKey, 30_000);
   const system = request.messages.filter(message => message.role === 'system' || message.role === 'developer').map(message => message.content).join('\n\n');
   const systemConfig = await getGeminiSystemInstructionConfig(resolved.model, system);
   const executionState = request.executionState || createToolExecutionState('untracked');
@@ -789,7 +791,8 @@ async function generateTextStreamUnchecked(
   if (resolved.provider !== 'google') throw new ModelProviderError('Only Gemini model execution is enabled. Configure GEMINI_API_KEY.', 503);
   if (!isProviderConfigured('google')) throw new ModelProviderError('Gemini is not configured. Set GEMINI_API_KEY on the server.', 503);
 
-  const client = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim() || '', httpOptions: { timeout: 30_000 } });
+  const apiKey = process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim() || '';
+  const client = getGeminiClient(apiKey, 30_000);
   const system = request.messages.filter(message => message.role === 'system' || message.role === 'developer').map(message => message.content).join('\n\n');
   const systemConfig = await getGeminiSystemInstructionConfig(resolved.model, system);
   const maxOutputTokens = Math.max(64, Math.min(20_000, Math.trunc(request.maxOutputTokens || 1200)));
@@ -855,7 +858,8 @@ async function generateTextUnchecked(request: TextGenerationRequest): Promise<Te
     throw new ModelProviderError('Gemini is not configured. Set GEMINI_API_KEY on the server.', 503);
   }
 
-  const client = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim() || '', httpOptions: { timeout: 30_000 } });
+  const apiKey = process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim() || '';
+  const client = getGeminiClient(apiKey, 30_000);
   const system = request.messages.filter(message => message.role === 'system' || message.role === 'developer').map(message => message.content).join('\n\n');
   const systemConfig = await getGeminiSystemInstructionConfig(resolved.model, system);
   const maxOutputTokens = Math.max(64, Math.min(20_000, Math.trunc(request.maxOutputTokens || 1200)));
