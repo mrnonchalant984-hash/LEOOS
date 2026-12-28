@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { big12Projects } from "@/data/site";
 
 export function BravertonSocialProof() {
