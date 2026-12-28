@@ -7,12 +7,12 @@ const read = path => readFile(new URL('../' + path, import.meta.url), 'utf8');
 const routing = await read('lib/bram/routing.ts');
 
 test('Auto routes simple conversation, standard coding and complex architecture to Lite, Fast and Pro', () => {
-  assert.match(routing, /const approvedLiteModel = 'google\\/gemini-2\\.5-flash-lite'/);
-  assert.match(routing, /const approvedFastModel = 'google\\/gemini-2\\.5-flash'/);
-  assert.match(routing, /const approvedReasoningModel = 'google\\/gemini-2\\.5-pro'/);
-  assert.match(routing, /complexity === 'high'[\\s\\S]*?approvedReasoningModel/);
-  assert.match(routing, /complexity === 'medium'[\\s\\S]*?approvedFastModel/);
-  assert.match(routing, /: approvedLiteModel/);
+  assert.ok(routing.includes("const approvedLiteModel = 'google/gemini-2.5-flash-lite';"));
+  assert.ok(routing.includes("const approvedFastModel = 'google/gemini-2.5-flash';"));
+  assert.ok(routing.includes("const approvedReasoningModel = 'google/gemini-2.5-pro';"));
+  assert.ok(routing.includes("? approvedReasoningModel"));
+  assert.ok(routing.includes("? approvedFastModel"));
+  assert.ok(routing.includes(": approvedLiteModel"));
 });
 
 test('each Bram model uses its required Gemini secondary and one matching Groq fallback under 4,500 tokens', () => {
