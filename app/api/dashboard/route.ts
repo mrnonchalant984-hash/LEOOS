@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getProfile, adminSupabase, isPlatformOwner } from '@/lib/auth';
 import { getPlanDisplayName, getPlanMonthlyUsageWindow } from '@/lib/pricing';
 import { getEffectiveUserPlan } from '@/lib/plan-access';
+import { getBramMessageQuotaStatus, isBramQuotaFounder } from '@/lib/bram/message-quota';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,11 +11,12 @@ export async function GET(req: NextRequest) {
   if (!ctx) return NextResponse.json({ error: 'Login required' }, { status: 401 });
   const db = adminSupabase();
   const userId = ctx.user.id;
-  const isOwner = isPlatformOwner(ctx.profile);
+  const isOwner = isPlatformOwner(ctx.profile) || isBramQuotaFounder(ctx.profile, ctx.user.email, userId);
   const entitlement = await getEffectiveUserPlan(userId, isOwner);
   const monthlyUsageWindow = getPlanMonthlyUsageWindow(entitlement.subscription);
-  const dayStart = new Date(); dayStart.setUTCHours(0, 0, 0, 0);
-  const [subscriptionResult, creditResult, chatsResult, chatsCountResult, memoriesResult, projectsResult, projectsCountResult, websitesResult, websitesCountResult, notificationsResult, notificationsCountResult, usageResult, monthlyMessagesResult, dailyMessagesResult, monthlyBuildsResult, organizationMembershipsResult, ownedOrganizationsResult] = await Promise.all([
+  const messageQuota = await getBramMessageQuotaStatus(userId, entitlement, isOwner).catch(() => null);
+  if (!messageQuota) return NextResponse.json({ error: 'Dashboard usage could not be loaded.' }, { status: 503 });
+  const [subscriptionResult, creditResult, chatsResult, chatsCountResult, memoriesResult, projectsResult, projectsCountResult, websitesResult, websitesCountResult, notificationsResult, notificationsCountResult, usageResult, monthlyBuildsResult, organizationMembershipsResult, ownedOrganizationsResult] = await Promise.all([
     db.from('subscriptions').select('plan,billing_period,status,starts_at,current_period_start,ends_at,current_period_end,created_at').eq('user_id', userId).eq('status', 'active').or('starts_at.is.null,starts_at.lte.' + new Date().toISOString()).or('current_period_start.is.null,current_period_start.lte.' + new Date().toISOString()).order('created_at', { ascending: false }).limit(1).maybeSingle(),
     db.from('credits').select('credits_remaining,credits_used,feature').eq('user_id', userId),
     db.from('chats_v2').select('id,title,updated_at').eq('user_id', userId).order('updated_at', { ascending: false }).limit(5),
@@ -27,13 +29,11 @@ export async function GET(req: NextRequest) {
     db.from('notifications').select('id,title,body,created_at,read').eq('user_id', userId).order('created_at', { ascending: false }).limit(5),
     db.from('notifications').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('read', false),
     db.from('ai_usage').select('feature,model,total_tokens,credits_used,created_at,metadata').eq('user_id', userId).order('created_at', { ascending: false }).limit(90),
-    db.from('user_rate_limits').select('request_count').eq('user_id', entitlement.teamOwnerUserId || userId).eq('bucket', `braverton-${entitlement.key}-chat-monthly-${monthlyUsageWindow.key}`).maybeSingle(),
-    db.from('user_rate_limits').select('request_count').eq('user_id', userId).eq('bucket', `braverton-${entitlement.key}-chat-daily`).maybeSingle(),
     db.from('project_builds').select('id', { count: 'exact', head: true }).eq('owner_user_id', userId).in('status', ['building', 'testing', 'deploying', 'live']).gte('created_at', monthlyUsageWindow.startAt).lt('created_at', monthlyUsageWindow.endAt),
     db.from('organization_members').select('organization_id').eq('user_id', userId),
     db.from('organizations').select('id,owner_user_id').eq('owner_user_id', userId),
   ]);
-  const firstError = [subscriptionResult, creditResult, chatsResult, chatsCountResult, memoriesResult, projectsResult, projectsCountResult, websitesResult, websitesCountResult, notificationsResult, notificationsCountResult, usageResult, monthlyMessagesResult, dailyMessagesResult, monthlyBuildsResult, organizationMembershipsResult, ownedOrganizationsResult].find(r => r.error);
+  const firstError = [subscriptionResult, creditResult, chatsResult, chatsCountResult, memoriesResult, projectsResult, projectsCountResult, websitesResult, websitesCountResult, notificationsResult, notificationsCountResult, usageResult, monthlyBuildsResult, organizationMembershipsResult, ownedOrganizationsResult].find(r => r.error);
   if (firstError?.error) return NextResponse.json({ error: 'Dashboard data could not be loaded.' }, { status: 500 });
   let sharedProjects: any[] = [];
   let sharedProjectCount = 0;
@@ -104,8 +104,8 @@ export async function GET(req: NextRequest) {
     conversations: chatsResult.data || [], projects: dashboardProjects, websites: websitesResult.data || [],
     notifications: notificationsResult.data || [], activity, usageTrend,
     usageLimits: {
-      messages: { used: monthlyMessagesResult.data?.request_count || 0, limit: entitlement.limits.monthlyMessages },
-      dailyMessages: { used: dailyMessagesResult.data?.request_count || 0, limit: entitlement.key === 'free' ? 0 : entitlement.limits.dailyMessages },
+      messages: { used: messageQuota.resetWindow === 'monthly' ? messageQuota.used : 0, limit: messageQuota.resetWindow === 'monthly' ? messageQuota.limit : 0 },
+      dailyMessages: { used: messageQuota.resetWindow === 'daily' ? messageQuota.used : 0, limit: messageQuota.resetWindow === 'daily' ? messageQuota.limit : 0 },
       builds: { used: monthlyBuildsResult.count || 0, limit: entitlement.limits.monthlyBuilds },
       projects: { used: dashboardProjectCount, limit: entitlement.limits.maxProjects },
     },

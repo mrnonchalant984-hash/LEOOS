@@ -4,15 +4,16 @@ import { randomUUID } from 'node:crypto';
 import { getLeoSystemPrompt } from '@/lib/leo-system-prompt';
 import { isDesignPresetId } from '@/lib/design-presets';
 import { sanitizeBramLinks } from '@/lib/bram/guardrails';
+import { routeBramRequest } from '@/lib/bram/routing';
 import { generateTextStream, getDefaultTextModel, ModelProviderError, type ModelMessage } from '@/lib/ai/provider-registry';
 import { getBramModelPreferenceFallback, resolveModel } from '@/lib/ai/model-catalog';
 import { getBramProviderErrorMessage } from '@/lib/bram/context-manager';
 import { generateWithExplicitFallback, getSafeFallbackModels } from '@/lib/ai/provider-fallback';
 import { getProfile, adminSupabase, isPlatformOwner } from '@/lib/auth';
 import { getEffectiveUserPlan } from '@/lib/plan-access';
-import { getPlanMonthlyUsageWindow } from '@/lib/pricing';
-import { enforceUserRateLimit } from '@/lib/rate-limit';
+import { reserveBramMessageQuota, isBramQuotaFounder } from '@/lib/bram/message-quota';
 import { enforceLeoCodeDailyQuota } from '@/lib/leocode-entitlement';
+import { enforceUserRateLimit } from '@/lib/rate-limit';
 import { isExplicitDeploymentRequest, isExplicitWebsiteBuildRequest, isExplicitWorkspaceWriteRequest } from '@/lib/agents/workspace-write-intent';
 import { inspectImageUpload, MAX_STUDIO_IMAGE_BYTES } from '@/lib/generation/image-input';
 
@@ -59,6 +60,7 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: 'Braverton access could not be verified. Try again later.' }, { status: 503 });
   }
+  // Preserve the short-window abuse limiter separately from the plan-wide message allowance.
   const limited = await enforceUserRateLimit(ctx.user.id, 'leo-chat-stream', 30, 60);
   if (limited) return limited;
 
@@ -84,20 +86,10 @@ export async function POST(req: NextRequest) {
       route: '/api/chat',
     }, { status: 409 });
   }
+  const bramRoute = routeBramRequest(message);
   const owner = isPlatformOwner(ctx.profile);
-  const plan = await getEffectiveUserPlan(ctx.user.id, owner);
-  if (!owner) {
-    if (plan.key === 'free' && !ctx.user.email_confirmed_at) return NextResponse.json({ error: 'Verify your email address before using the Free plan.' }, { status: 403 });
-    const quotaUserId = plan.teamOwnerUserId || ctx.user.id;
-    const bucketPrefix = `braverton-${plan.key}-chat`;
-    const monthlyWindow = getPlanMonthlyUsageWindow(plan.subscription);
-    const monthlyLimit = await enforceUserRateLimit(quotaUserId, `${bucketPrefix}-monthly-${monthlyWindow.key}`, plan.limits.monthlyMessages, monthlyWindow.ttlSeconds);
-    if (monthlyLimit) return monthlyLimit;
-    if (plan.limits.dailyMessages > 0) {
-      const dailyLimit = await enforceUserRateLimit(ctx.user.id, `${bucketPrefix}-daily`, plan.limits.dailyMessages, 24 * 60 * 60);
-      if (dailyLimit) return dailyLimit;
-    }
-  }
+  const founderBypass = owner || isBramQuotaFounder(ctx.profile, ctx.user.email, ctx.user.id);
+  const plan = await getEffectiveUserPlan(ctx.user.id, founderBypass);
   let model: string;
   try { model = getDefaultTextModel(); } catch { return NextResponse.json({ error: 'Bram is temporarily unavailable. Please try again shortly.' }, { status: 503 }); }
   try {
@@ -107,6 +99,28 @@ export async function POST(req: NextRequest) {
     }
   } catch {
     return NextResponse.json({ error: 'That Bram model preference is not available. Choose one of the branded Bram options.' }, { status: 400 });
+  }
+  const thinkingBudget =
+    requestedBramPreference.trim().toLowerCase() === 'bram_pro' ? 8192
+      : requestedBramPreference.trim().toLowerCase() === 'bram_fast' ? 2048
+        : requestedBramPreference.trim().toLowerCase() === 'auto'
+          ? bramRoute.complexity === 'high' ? 8192 : bramRoute.complexity === 'medium' ? 2048 : 0
+          : 0;
+  if (!founderBypass) {
+    if (plan.key === 'free' && !ctx.user.email_confirmed_at) return NextResponse.json({ error: 'Verify your email address before using the Free plan.' }, { status: 403 });
+    try {
+      const quota = await reserveBramMessageQuota(ctx.user.id, plan);
+      if (!quota.allowed) return NextResponse.json({
+        code: 'PLAN_LIMIT_REACHED',
+        error: 'PLAN_LIMIT_REACHED',
+        message: 'Your plan message allowance has been reached. Upgrade your plan or wait for the allowance to reset.',
+        plan: quota.plan, limit: quota.limit, used: quota.used,
+        resetWindow: quota.resetWindow, resetsAt: quota.resetsAt,
+        recommendedUpgrade: quota.recommendedUpgrade,
+      }, { status: 429, headers: { 'Cache-Control': 'no-store' } });
+    } catch {
+      return NextResponse.json({ error: 'Bram message allowance could not be verified. Please try again shortly.' }, { status: 503 });
+    }
   }
   const db = adminSupabase();
   const { data: chat, error: chatError } = await db.from('chats_v2').select('messages,user_id,conversation_summary').eq('id', sessionId).maybeSingle();
@@ -191,11 +205,13 @@ export async function POST(req: NextRequest) {
   const abortController = new AbortController();
   if (req.signal.aborted) abortController.abort(req.signal.reason);
   else req.signal.addEventListener('abort', () => abortController.abort(req.signal.reason), { once: true });
-  const generationSignal = AbortSignal.any([abortController.signal, AbortSignal.timeout(100_000)]);
 
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
       event(controller, { type: 'start', requestId });
+      const heartbeat = setInterval(() => {
+        try { controller.enqueue(new TextEncoder().encode(': keepalive\n\n')); } catch { /* Client disconnected. */ }
+      }, 5000);
       void (async () => {
         const safeEmitter = createSafeDeltaEmitter(controller);
         let receivedAnyChunk = false;
@@ -220,12 +236,21 @@ export async function POST(req: NextRequest) {
           const outcome = await generateWithExplicitFallback(
             model,
             fallbackModels,
-            selectedModel => generateTextStream(
-              { model: selectedModel, messages, ...(chatImages.length ? { images: chatImages.map(({ mimeType, data }) => ({ mimeType, data })) } : {}), signal: generationSignal, temperature: 0.7, maxOutputTokens: 8192 },
-              chunk => { receivedAnyChunk = true; safeEmitter.push(chunk); },
-            ),
+            async selectedModel => {
+              let modelStreamText = '';
+              const result = await generateTextStream(
+                { model: selectedModel, messages, ...(chatImages.length ? { images: chatImages.map(({ mimeType, data }) => ({ mimeType, data })) } : {}), signal: AbortSignal.any([abortController.signal, AbortSignal.timeout(selectedModel.includes('flash-lite') ? 30_000 : 75_000)]), temperature: 0.7, maxOutputTokens: 8192, thinkingBudget },
+                chunk => {
+                  modelStreamText += chunk;
+                  if (chunk.trim()) receivedAnyChunk = true;
+                  safeEmitter.push(chunk);
+                },
+              );
+              if (!modelStreamText.trim()) throw new ModelProviderError('The selected model returned an empty response stream.', 503, true);
+              return result;
+            },
             undefined,
-            { shouldFallbackOnError: () => !generationSignal.aborted && !receivedAnyChunk },
+            { shouldFallbackOnError: () => !abortController.signal.aborted && !receivedAnyChunk },
           );
           const result = outcome.result;
           if (abortController.signal.aborted) return;
@@ -247,9 +272,10 @@ export async function POST(req: NextRequest) {
             }
             const message = error instanceof ModelProviderError ? getBramProviderErrorMessage(error.statusCode, error.message) : 'Bram could not complete the streamed response. Your conversation is still saved.';
             console.error(JSON.stringify({ event: 'bram.chat.stream_failure', request_id: requestId, error_type: error instanceof Error ? error.name : 'unknown', status_code: error instanceof ModelProviderError ? error.statusCode : 500, partial_text_preserved: partialSaved }));
-            event(controller, { type: 'error', error: message, request_id: requestId, partial_text_preserved: partialSaved });
+            event(controller, { type: 'error', message, error: message, code: 'BRAM_STREAM_FAILED', request_id: requestId, partial_text_preserved: partialSaved });
           }
         } finally {
+          clearInterval(heartbeat);
           try { controller.close(); } catch { /* Client may have disconnected. */ }
         }
       })();

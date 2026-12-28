@@ -65,7 +65,11 @@ type ImageJobOptions = {
 
 function safeMessage(error: unknown) {
   const text = error instanceof Error ? error.message : '';
-  if (/credit|plan|entitled|subscription|configured model|image-capable|not configured|provider failed|returned no image|unsupported image|image model|billing project|Cloudflare image generation failed|Workers AI daily allocation|quota|rate limit/i.test(text)) return text.slice(0, 240);
+  const code = error && typeof error === 'object' && 'code' in error
+    ? String((error as { code?: unknown }).code || '')
+    : '';
+  if (code === 'MONTHLY_LIMIT_REACHED') return text;
+  if (/^(You've used your 1 monthly image credit\.|Your included monthly image allowance and platform credits are used up\.|Image generation is not included in your current plan\.|Image generation is unavailable while hosted providers are disabled\.|Enter an image prompt between 3 and 2,000 characters\.|This request is already being processed or has already failed\.|Cloudflare image generation is not configured\.|Gemini image generation is not configured\.|The configured Gemini image model is not image-capable\.|Image generation failed and the credit refund could not be confirmed\.|Image generation failed and recovery could not be confirmed\.)/i.test(text)) return text.slice(0, 240);
   return 'Image generation failed. Any reserved credits were returned when possible. Please retry.';
 }
 
@@ -205,7 +209,7 @@ export async function generateAndPersistImage(options: ImageJobOptions) {
   try {
     if (access.owner) {
       platformCost = 0;
-    } else if ((access.monthlyAllowance ?? 0) > 0 && access.credits >= 1) {
+    } else if ((access.monthlyAllowance ?? 0) > 0) {
       // Spend the included monthly plan allowance before any separately purchased wallet credits.
       const included = await consumeCredit(options.userId, 'image_generation');
       creditSource = 'legacy_feature';
@@ -335,6 +339,9 @@ export async function generateAndPersistImage(options: ImageJobOptions) {
     if (cleanupFailed) {
       throw Object.assign(new Error('Image generation failed and recovery could not be confirmed. Contact support.'), { statusCode: 503 });
     }
-    throw error;
+    throw Object.assign(new Error(failureMessage), {
+      statusCode: statusCode || 502,
+      ...(error && typeof error === 'object' && 'code' in error ? { code: (error as { code?: unknown }).code } : {}),
+    });
   }
 }

@@ -11,7 +11,7 @@ import { createToolExecutionState } from "@/lib/ai/tool-execution-state";
 import { shouldUseWebSearch } from "@/lib/ai/web-search-policy";
 import { formatKnowledgeContext, retrieveLeoKnowledge } from "@/lib/leo-knowledge";
 import { adminSupabase, getProfile, isPlatformOwner } from "@/lib/auth";
-import { getPlan, getPlanPriceNgn, getPlanMonthlyUsageWindow, PUBLIC_PAID_PLAN_KEYS, BILLING_PERIODS, freePlan } from "@/lib/pricing";
+import { getPlan, getPlanPriceNgn, PUBLIC_PAID_PLAN_KEYS, BILLING_PERIODS, freePlan } from "@/lib/pricing";
 import { SITE_NAME, SITE_ORIGIN, SITE_DESCRIPTION } from "@/lib/seo";
 import { classifyAgents, executeBramSpecialistTeam } from "@/lib/agents/manager";
 import { getBramWebsiteEngineeringContext } from '@/lib/agents/website-builder';
@@ -21,6 +21,7 @@ import type { ProjectType } from "@/lib/pricing";
 import { getBuilderAvailability } from "@/lib/builders/providers";
 import { getAccountBuilderAvailability } from "@/lib/builders/account-availability";
 import { getEffectiveUserPlan, planAllows, planAllowsCloudProject } from "@/lib/plan-access";
+import { reserveBramMessageQuota } from '@/lib/bram/message-quota';
 import { getBramModelEntitlement, normalizeBramModelId } from '@/lib/bram/model-entitlements';
 import { MAX_CHAT_DOCUMENT_TEXT } from '@/lib/chat-documents';
 import { withOperationalMonitoring } from '@/lib/monitoring';
@@ -840,31 +841,6 @@ export async function POST(req: NextRequest) {
 
     let fastQuotaExhausted = false;
     let fastQuotaResetsAt: string | null = null;
-    if (ctx && agentPlan && !privilegedModelAccess) {
-      if (agentPlan.key === 'free' && !ctx.user.email_confirmed_at) {
-        return NextResponse.json({ error: 'Verify your email address before using the Free plan.' }, { status: 403 });
-      }
-      const quotaUserId = agentPlan.teamOwnerUserId || ctx.user.id;
-      const bucketPrefix = `braverton-${agentPlan.key}-chat`;
-      const monthlyWindow = getPlanMonthlyUsageWindow(agentPlan.subscription);
-      const monthlyLimit = await enforceUserRateLimit(quotaUserId, `${bucketPrefix}-monthly-${monthlyWindow.key}`, agentPlan.limits.monthlyMessages, monthlyWindow.ttlSeconds);
-      if (monthlyLimit) return monthlyLimit;
-      if (agentPlan.limits.dailyMessages > 0) {
-        const dailyLimit = await enforceUserRateLimit(ctx.user.id, `${bucketPrefix}-daily`, agentPlan.limits.dailyMessages, 24 * 60 * 60);
-        if (dailyLimit) return dailyLimit;
-      }
-    }
-    if (ctx && agentPlan && !privilegedModelAccess && agentPlan && getBramModelEntitlement(agentPlan.key, 'bram_fast', privilegedModelAccess).access === 'daily-preview' && (requestedBramModelId === 'bram_fast' || !requestedModel || requestedModel.trim().toLowerCase() === 'auto')) {
-      const now = new Date();
-      const reset = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
-      const dayKey = now.toISOString().slice(0, 10);
-      const fastLimit = await enforceUserRateLimit(ctx.user.id, `braverton-bram-fast-${dayKey}`, 10, 24 * 60 * 60);
-      if (fastLimit) {
-        if (fastLimit.status !== 429) return fastLimit;
-        fastQuotaExhausted = true;
-        fastQuotaResetsAt = reset.toISOString();
-      }
-    }
     if (ctx && agentPlan && !privilegedModelAccess && getBramModelEntitlement(agentPlan.key, 'bram_pro', privilegedModelAccess).access === 'monthly-preview' && (requestedBramModelId === 'bram_pro' || (!requestedBramModelId && (!requestedModel || requestedModel.trim().toLowerCase() === 'auto') && bramRoute.complexity === 'high'))) {
       const proPreviewLimit = await enforceUserRateLimit(ctx.user.id, 'braverton-standard-bram-pro-preview-monthly', 15, 30 * 24 * 60 * 60);
       if (proPreviewLimit) return NextResponse.json({ error: 'Your 15 Bram Pro preview messages for this month have been used. Upgrade to Pro to continue using Bram Pro.', code: 'MODEL_UPGRADE_REQUIRED', requiredPlan: 'pro' }, { status: 403 });
@@ -1138,6 +1114,24 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
     traceModel = selectedModel;
     if (customAgent && !owner) {
       return NextResponse.json({ error: "Custom-agent billing is not enabled for this workspace." }, { status: 503 });
+    }
+    if (ctx && agentPlan && !privilegedModelAccess) {
+      if (agentPlan.key === 'free' && !ctx.user.email_confirmed_at) {
+        return NextResponse.json({ error: 'Verify your email address before using the Free plan.' }, { status: 403 });
+      }
+      try {
+        const quota = await reserveBramMessageQuota(ctx.user.id, agentPlan);
+        if (!quota.allowed) return NextResponse.json({
+          code: 'PLAN_LIMIT_REACHED',
+          error: 'PLAN_LIMIT_REACHED',
+          message: 'Your plan message allowance has been reached. Upgrade your plan or wait for the allowance to reset.',
+          plan: quota.plan, limit: quota.limit, used: quota.used,
+          resetWindow: quota.resetWindow, resetsAt: quota.resetsAt,
+          recommendedUpgrade: quota.recommendedUpgrade,
+        }, { status: 429, headers: { 'Cache-Control': 'no-store' } });
+      } catch {
+        return NextResponse.json({ error: 'Bram message allowance could not be verified. Please try again shortly.' }, { status: 503 });
+      }
     }
     try {
     if (directImageRequest) {
@@ -1930,6 +1924,10 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
       controller.enqueue(encoder.encode(' '));
+      // JSON whitespace is a valid prefix and keeps mobile connections active while Bram works.
+      const heartbeat = setInterval(() => {
+        try { controller.enqueue(encoder.encode(' ')); } catch { /* Client disconnected. */ }
+      }, 5000);
       void responsePromise.then(async response => {
         try {
           const rawBody = await response.text();
@@ -1943,9 +1941,11 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
         } catch {
           controller.enqueue(encoder.encode(JSON.stringify({ error: 'Bram is temporarily unavailable. Please retry in a moment.', _httpStatus: 503 })));
         } finally {
+          clearInterval(heartbeat);
           controller.close();
         }
       }).catch(() => {
+        clearInterval(heartbeat);
         controller.enqueue(encoder.encode(JSON.stringify({ error: 'Bram is temporarily unavailable. Please retry in a moment.', _httpStatus: 503 })));
         controller.close();
       });

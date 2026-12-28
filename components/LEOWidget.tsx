@@ -411,6 +411,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
   const [modelUpgradeOpen, setModelUpgradeOpen] = useState(false);
   const [fastQuotaBannerVisible, setFastQuotaBannerVisible] = useState(false);
+  const [planQuotaLock, setPlanQuotaLock] = useState<{ plan: string; limit: number; used: number; resetWindow: 'daily' | 'monthly'; resetsAt: string; recommendedUpgrade?: string | null; reached: boolean } | null>(null);
   const [effort, setEffort] = useState<"standard" | "deep">("standard");
   const [chatSearch, setChatSearch] = useState("");
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
@@ -727,6 +728,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       try {
         const session = s ? (await s.auth.getSession()).data.session : null;
         setIsGuest(!session);
+        if (session) void refreshPlanQuota(session.access_token);
         if (!session) {
           let guestId = "";
           try { guestId = sessionStorage.getItem("braverton:guest-session") || ""; } catch {}
@@ -859,6 +861,24 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       ? (await s.auth.getSession()).data.session?.access_token || ""
       : "";
   }
+  async function refreshPlanQuota(accessToken?: string) {
+    try {
+      const access = accessToken ?? await token();
+      if (!access) return;
+      const response = await fetch('/api/chat/quota', { headers: { Authorization: `Bearer ${access}` }, cache: 'no-store' });
+      const data = await response.json().catch(() => ({}));
+      if (response.ok) setPlanQuotaLock(data.reached === true ? data : null);
+    } catch { /* The server remains authoritative if the quota status refresh is temporarily unavailable. */ }
+  }
+  useEffect(() => {
+    if (!planQuotaLock?.reached || !planQuotaLock.resetsAt) return;
+    const resetAt = Date.parse(planQuotaLock.resetsAt);
+    if (!Number.isFinite(resetAt)) return;
+    const delay = Math.max(1000, resetAt - Date.now() + 1000);
+    const timer = window.setTimeout(() => { void refreshPlanQuota(); }, Math.min(delay, 2_147_000_000));
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [planQuotaLock?.reached, planQuotaLock?.resetsAt]);
   async function saveProjectChecklist(title: string, items: BramChecklistItem[]) {
     if (!workProject?.id) return;
     setWorkspaceCollectionBusy(true);
@@ -1211,7 +1231,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
   }
 
   async function send(text = input, mode: "normal" | "deep" | "tools" = "normal", attachedTool = selectedTool, attachedAgent = selectedAgent, forceWebSearch = false) {
-    if ((!text.trim() && !pendingImages.length && !pendingDocuments.length) || loading) return;
+    if ((!text.trim() && !pendingImages.length && !pendingDocuments.length) || loading || planQuotaLock?.reached) return;
     const rawNext = text.trim() || (pendingImages.length ? 'Please analyse the attached image(s) and describe what you can see.' : 'Please inspect the attached project files and tell me what you can help with.');
     const slashSkill = /^\/([a-z0-9]+(?:-[a-z0-9]+)*)(?:\s+([\s\S]*))?$/i.exec(rawNext);
     const next = slashSkill ? 'Use the enabled Braverton skill "' + slashSkill[1] + '" for this task. First call load_skill with name "' + slashSkill[1] + '" and follow its instructions. If the skill is unavailable, say so clearly instead of pretending it was loaded.\n\n' + (slashSkill[2]?.trim() || 'Apply this skill to the current task.') : rawNext;
@@ -1247,7 +1267,11 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
     setMenu(false);
     chatPinnedToBottom.current = true;
     setShowJumpToLatest(false);
-    setMessages((m) => [...m, { role: "user", content: next, ...(attachedDocuments.length ? { documents: attachedDocuments } : {}), ...(attachedImages.length ? { images: attachedImages } : {}), ...((attachedTool || attachedAgent) ? { selectedToolLabel: attachedTool?.name || attachedAgent?.name } : {}) }]);
+    setMessages((m) => {
+      const last = m[m.length - 1];
+      if (last?.role === "user" && last.content === next) return m;
+      return [...m, { role: "user", content: next, ...(attachedDocuments.length ? { documents: attachedDocuments } : {}), ...(attachedImages.length ? { images: attachedImages } : {}), ...((attachedTool || attachedAgent) ? { selectedToolLabel: attachedTool?.name || attachedAgent?.name } : {}) }];
+    });
     setSelectedTool(null);
     setSelectedAgent(null);
     partialResponseRef.current = "";
@@ -1295,7 +1319,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       });
       const teamMembershipAction = Boolean(activeWorkforce && (addSpecialistIntent || specialistToRemove));
       const inspectionIntent = /\b(?:check|inspect|review|audit|test|verify|diagnose|debug|investigate|examine)\b/i.test(next);
-       const shouldStream = selectedModel === "auto" && !isGuest && workspaceMode !== "work" && !workProject && !selectedPreviewElement && effectiveMode === "normal" && !attachedTool && !attachedAgent && !buildIntent && !imageIntent && !memoryIntent && !metricsIntent && !repositoryIntent && !inspectionIntent && !forceWebSearch && !attachedDocuments.length && !isCurrentResearchRequest(next) && !teamCreationIntent && !teamRunIntent && !teamMembershipAction;
+       const shouldStream = (selectedModel === "auto" || selectedModel === "bram_lite") && !isGuest && workspaceMode !== "work" && !workProject && !selectedPreviewElement && effectiveMode === "normal" && !attachedTool && !attachedAgent && !buildIntent && !imageIntent && !memoryIntent && !metricsIntent && !repositoryIntent && !inspectionIntent && !forceWebSearch && !attachedDocuments.length && !isCurrentResearchRequest(next) && !teamCreationIntent && !teamRunIntent && !teamMembershipAction;
       if (shouldStream) {
         const aborter = new AbortController();
         chatAbortController.current = aborter;
@@ -1304,11 +1328,12 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           method: "POST",
           signal: aborter.signal,
           headers: { "Content-Type": "application/json", ...(t ? { Authorization: `Bearer ${t}` } : {}) },
-          body: JSON.stringify({ session_id: sidRef.current, message: next, design_preset: designPreset, ...(attachedImages.length ? { image_asset_ids: attachedImages.map(image => image.assetId) } : {}), ...(selectedModel !== 'auto' && selectedModel !== 'unavailable' ? { model: selectedModel } : {}), local_context: { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", local_datetime: new Date().toString(), ...(localContextEnabled && localLocation ? { location: localLocation } : {}) } }),
+          body: JSON.stringify({ session_id: sidRef.current, message: next, design_preset: designPreset, ...(attachedImages.length ? { image_asset_ids: attachedImages.map(image => image.assetId) } : {}), ...(selectedModel !== 'auto' ? { model: selectedModel } : {}), local_context: { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", local_datetime: new Date().toString(), ...(localContextEnabled && localLocation ? { location: localLocation } : {}) } }),
         });
         if (!response.ok) {
           const failure = await response.json().catch(() => ({}));
-          throw new Error(failure.error || "Bram could not complete the response. Your message is still here; try again in this conversation.");
+          if (failure.code === 'PLAN_LIMIT_REACHED') setPlanQuotaLock({ ...failure, reached: true });
+          throw new Error(failure.message || failure.error || "Bram could not complete the response. Your message is still here; try again in this conversation.");
         }
         if (!response.body) throw new Error("The streaming response was empty.");
         const reader = response.body.getReader();
@@ -1319,13 +1344,13 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         const consumeFrame = (frame: string) => {
           const line = frame.split(/\r?\n/).find((part) => part.startsWith("data: "));
           if (!line) return;
-          const event = JSON.parse(line.slice(6)) as { type?: string; text?: string; error?: string };
+          const event = JSON.parse(line.slice(6)) as { type?: string; text?: string; error?: string; message?: string };
           if (event.type === "delta" && typeof event.text === "string") {
             streamedText += event.text;
             partialResponseRef.current = streamedText;
             setMessages((current) => current.map((item, index) => index === current.length - 1 ? { ...item, content: streamedText } : item));
           } else if (event.type === "error") {
-            throw new Error(event.error || "Bram could not complete the response.");
+            throw new Error(event.message || event.error || "Bram could not complete the response.");
           } else if (event.type === "done") {
             receivedDone = true;
           }
@@ -1479,9 +1504,13 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           body: JSON.stringify(chatRequestBody),
         });
         const parsedResponse = await readJsonResponse(r, "Bram is taking longer than expected. Please retry in a moment.");
-        const d = parsedResponse.data;
+        const d: any = parsedResponse.data;
+        if (parsedResponse.error) throw new Error(parsedResponse.error);
         const effectiveStatus = typeof d?._httpStatus === 'number' ? d._httpStatus : r.status;
-        if (effectiveStatus >= 400 && typeof d?.error === 'string') throw new Error(d.error);
+        if (effectiveStatus >= 400) {
+          if (d?.code === 'PLAN_LIMIT_REACHED') setPlanQuotaLock({ ...d, reached: true });
+          throw new Error(d?.message || d?.error || "Bram could not complete this request. Please retry.");
+        }
         if (d?.fastQuotaExhausted === true) { setFastQuotaBannerVisible(true); setSelectedModel("bram_lite"); }
         if (d?.code === 'BRAM_REQUEST_ALREADY_COMPLETED' && d?.refresh_conversation === true) {
           try { sessionStorage.removeItem(retryStorageKey); } catch { /* Ignore unavailable session storage. */ }
@@ -1593,7 +1622,9 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       }
     } catch (e) {
       const hasUsefulPartial = Boolean(partialResponseRef.current.trim());
-      setMessages((current) => current.filter((item, index) => !(index === current.length - 1 && item.role === "assistant" && !item.content)));
+      setMessages((current) => current.filter((item, index) =>
+        !(index === current.length - 1 && item.role === "assistant" && !item.content.trim())
+      ));
       if (!(e instanceof DOMException && e.name === "AbortError")) {
         if (hasUsefulPartial) setError("");
         else {
@@ -1613,6 +1644,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
     } finally {
       chatAbortController.current = null;
       setLoading(false);
+      if (!isGuest) void refreshPlanQuota();
     }
   }
   function stopGeneration() {
@@ -2634,10 +2666,27 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
 
       <div className="flex flex-col gap-2 rounded-2xl border border-white/[.13] bg-[#151515] p-2 sm:p-3 shadow-[0_12px_35px_rgba(0,0,0,.22)]">
         {fastQuotaBannerVisible && <div className="flex items-start gap-3 rounded-xl border border-amber-300/20 bg-[#201b24]/90 px-3 py-2.5 shadow-sm backdrop-blur-xl">
-          <div className="min-w-0 flex-1 text-[11px] leading-5 text-zinc-300">You&apos;ve used your 10 free Bram Fast messages today. Responses now use Bram Lite until tomorrow.
-            <div className="mt-1"><Link href="/pricing" className="font-semibold text-amber-200 hover:text-amber-100">Upgrade to Standard or Pro <span aria-hidden="true">→</span></Link></div>
+          <div className="min-w-0 flex-1 text-[11px] leading-5 text-zinc-300">You&apos;ve used your 10 free Bram Fast messages today. Your daily Free allowance is exhausted across all models; switching models will not add more messages.
+            <div className="mt-1"><Link href="/pricing" className="text-purple-400 hover:text-purple-300 font-semibold underline underline-offset-2">Upgrade to Standard or Pro <span aria-hidden="true">→</span></Link></div>
           </div>
           <button type="button" aria-label="Dismiss Bram Fast limit notice" onClick={() => setFastQuotaBannerVisible(false)} className="shrink-0 rounded-md px-1 text-base leading-5 text-zinc-500 hover:text-zinc-200">×</button>
+        </div>}
+        {planQuotaLock?.reached && <div role="alert" aria-live="assertive" className="rounded-xl border border-red-500/35 bg-red-950/35 px-3 py-3 text-xs leading-5 text-red-100 shadow-sm">
+          <p className="font-semibold">
+            {planQuotaLock.plan === 'free'
+              ? `Daily Free limit reached (${planQuotaLock.used}/${planQuotaLock.limit} messages used across all models). Resets tomorrow, or upgrade to Standard or Pro to keep building.`
+              : planQuotaLock.plan === 'standard'
+                ? `Monthly Standard limit reached (${planQuotaLock.used}/${planQuotaLock.limit} messages used). Upgrade to Pro for 1,500 messages/month and full Bram Pro access.`
+                : planQuotaLock.plan === 'pro'
+                  ? `Monthly Pro limit reached (${planQuotaLock.used}/${planQuotaLock.limit} messages used). Upgrade to Business for 5,000 messages/month.`
+                  : planQuotaLock.plan === 'business'
+                    ? `Monthly Business limit reached (${planQuotaLock.used}/${planQuotaLock.limit} messages used). Upgrade to Team for shared workspace collaboration.`
+                    : `Monthly Team limit reached (${planQuotaLock.used}/${planQuotaLock.limit} shared messages used across team seats).`}
+          </p>
+          <p className="mt-1 text-[11px] text-red-200/75">Allowance resets {new Date(planQuotaLock.resetsAt).toLocaleString()}.</p>
+          <div className="mt-2"><Link href="/pricing" className="inline-flex min-h-10 items-center font-semibold text-red-100 underline underline-offset-2 hover:text-white">
+            {planQuotaLock.plan === 'free' ? 'Upgrade Plan →' : planQuotaLock.plan === 'standard' ? 'Upgrade to Pro →' : planQuotaLock.plan === 'pro' ? 'Upgrade to Business →' : planQuotaLock.plan === 'business' ? 'Upgrade to Team →' : 'Review plans →'}
+          </Link></div>
         </div>}
         <label className="sr-only" htmlFor="bram-message-input">Message Bram</label>
         {skillSlashOpen && <SkillSlashPicker query={skillSlashQuery} onSelect={(skill) => {
@@ -2650,6 +2699,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           id="bram-message-input"
           value={input}
           rows={1}
+          disabled={Boolean(planQuotaLock?.reached)}
           onChange={(event) => {
             const value = event.target.value;
             setInput(value);
@@ -2715,7 +2765,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
                 </div>
               </div>}
             </div>
-            <button type="button" disabled={(!input.trim() && !pendingImages.length && !pendingDocuments.length) || loading} onClick={() => send()} aria-label="Send message" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#3FD0A8] text-[#121212] disabled:opacity-30"><Send size={17}/></button>
+            <button type="button" disabled={(!input.trim() && !pendingImages.length && !pendingDocuments.length) || loading || Boolean(planQuotaLock?.reached)} onClick={() => send()} aria-label="Send message" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#3FD0A8] text-[#121212] disabled:opacity-30"><Send size={17}/></button>
           </div>
         </div>
       </div>
@@ -3206,7 +3256,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
               <button type="button" onClick={() => void startNewChat()} aria-label="New chat" className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-[#333333] bg-[#1E1E1E] px-2.5 text-sm font-semibold text-[#F2F2F0] hover:bg-[#2A2A2A] sm:min-w-0 sm:px-3"><PlusCircle size={16}/><span className="hidden sm:inline">New chat</span></button>
             </header>
             <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-            <div className={`min-h-0 min-w-0 flex-1 flex-col lg:flex lg:w-1/2 lg:flex-none ${mobileWorkspaceTab === "chat" ? "flex" : "hidden"}`}>
+            <div className={`min-h-0 min-w-0 flex-1 flex-col lg:flex lg:w-1/2 lg:flex-none lg:border-r lg:border-white/10 lg:pr-3 ${mobileWorkspaceTab === "chat" ? "flex" : "hidden"}`}>
             <div ref={chatScrollRef} onScroll={(event) => {
               const element = event.currentTarget;
               const distanceFromBottom = element.scrollHeight - element.scrollTop - element.clientHeight;
