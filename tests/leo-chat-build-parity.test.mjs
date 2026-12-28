@@ -59,7 +59,7 @@ test('natural-language website requests and short follow-ups stay in the same Br
   assert.ok(intent.includes('i need|i want|i am looking for'));
   assert.ok(route.includes('hasRecentBuildRequest'));
   assert.ok(route.includes('shortBuildContinuation'));
-  assert.ok(route.includes('history.slice(-12)'));
+  assert.ok(route.includes('slice(-15)'));
   assert.doesNotMatch(widget, /priorBuildRequest/);
   assert.match(route, /shortBuildContinuation/);
   assert.match(route, /hasRecentBuildRequest/);
