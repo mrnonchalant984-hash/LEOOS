@@ -38,6 +38,8 @@ test('Bram Lite stream has a Flash fallback, empty-stream retry, and five-second
   ]);
   assert.match(catalog, /bram_lite: 'google\/gemini-3\.5-flash'/);
   assert.match(stream, /The selected model returned an empty response stream/);
+  assert.match(stream, /AbortSignal\.timeout\(selectedModel\.includes\('flash-lite'\) \? 30_000 : 75_000\)/);
+  assert.match(stream, /shouldFallbackOnError: \(\) => !abortController\.signal\.aborted && !receivedAnyChunk/);
   assert.match(stream, /setInterval\([\s\S]*5000\)/);
   assert.match(stream, /: keepalive\\n\\n/);
   assert.match(stream, /type: 'error', message, error: message/);
@@ -58,6 +60,7 @@ test('the app locks the composer at quota and handles 429 without duplicating th
   const widget = await read('components/LEOWidget.tsx');
   assert.match(widget, /disabled=\{Boolean\(planQuotaLock\?\.reached\)\}/);
   assert.match(widget, /PLAN_LIMIT_REACHED/);
+  assert.match(widget, /selectedModel === "auto" \|\| selectedModel === "bram_lite"/);
   assert.match(widget, /last\?\.role === "user" && last\.content === next/);
   assert.match(widget, /text-purple-400 hover:text-purple-300 font-semibold underline underline-offset-2/);
   assert.doesNotMatch(widget, /let streamDone = false/);
