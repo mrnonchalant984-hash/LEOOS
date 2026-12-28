@@ -1,5 +1,5 @@
 import { recordAiUsageFinancials } from '@/lib/ai/usage-financials';
-import { buildBramConversationContext, compactBramMessagesForFallback, getBramProviderErrorMessage, MAX_BRAM_MESSAGE_CHARS } from '@/lib/bram/context-manager';
+import { buildBramConversationContext, compactBramMessagesForFallback, getBramProviderErrorMessage, getBramUploadContextLimitMessage, MAX_BRAM_DOCUMENT_CONTEXT_CHARS, MAX_BRAM_MESSAGE_CHARS } from '@/lib/bram/context-manager';
 import { createHash, randomUUID } from 'node:crypto';
 import { after, NextRequest, NextResponse } from "next/server";
 import { getLeoSystemPrompt, LEO_PLAN_TERMINOLOGY } from "@/lib/leo-system-prompt";
@@ -22,6 +22,7 @@ import { getBuilderAvailability } from "@/lib/builders/providers";
 import { getAccountBuilderAvailability } from "@/lib/builders/account-availability";
 import { getEffectiveUserPlan, planAllows, planAllowsCloudProject } from "@/lib/plan-access";
 import { getBramModelEntitlement, normalizeBramModelId } from '@/lib/bram/model-entitlements';
+import { MAX_CHAT_DOCUMENT_TEXT } from '@/lib/chat-documents';
 import { withOperationalMonitoring } from '@/lib/monitoring';
 import { enforceUserRateLimit, enforceIpRateLimit, enforceDimensionRateLimit } from '@/lib/rate-limit';
 import { enforceLeoCodeDailyQuota } from '@/lib/leocode-entitlement';
@@ -684,7 +685,7 @@ export async function POST(req: NextRequest) {
       for (const asset of assets || []) {
         const metadata = asset.metadata && typeof asset.metadata === 'object' ? asset.metadata as Record<string, unknown> : {};
         if (metadata.chat_document !== true) continue;
-        const extractedText = typeof metadata.extracted_text === 'string' ? metadata.extracted_text.slice(0, 12_000) : '';
+        const extractedText = typeof metadata.extracted_text === 'string' ? metadata.extracted_text.slice(0, MAX_CHAT_DOCUMENT_TEXT) : '';
         if (detectSecretExposure(extractedText)) return NextResponse.json({ error: 'An attached document appears to contain a credential or private connection string. It was not sent to Bram. Remove the secret, rotate it with its provider, and upload a sanitized copy.', code: 'document_secret_detected' }, { status: 400 });
         if (containsPromptInjection(extractedText)) return NextResponse.json({ error: 'An attached document contains instructions attempting to override system or security policies. It was not sent to Bram. Remove those instructions and upload a clean copy.', code: 'document_prompt_injection_blocked' }, { status: 400 });
         chatDocuments.set(asset.id, {
@@ -718,6 +719,14 @@ export async function POST(req: NextRequest) {
         downloadUrl: `/api/media/${encodeURIComponent(id)}?download=1`,
       }];
     });
+    const uploadedDocumentContextChars = referencedDocumentIds.reduce((total, id) => total + (chatDocuments.get(id)?.extractedText.length || 0), 0);
+    if (uploadedDocumentContextChars > MAX_BRAM_DOCUMENT_CONTEXT_CHARS) {
+      return NextResponse.json({
+        error: getBramUploadContextLimitMessage(),
+        code: 'uploaded_files_exceed_context_limit',
+        max_characters: MAX_BRAM_DOCUMENT_CONTEXT_CHARS,
+      }, { status: 413 });
+    }
     const chatImages: Array<{ assetId: string; mimeType: 'image/png' | 'image/jpeg' | 'image/webp'; data: string }> = [];
     if (imageAssetIds.length && ctx && db) {
       const { data: assets, error: imageError } = await db.from('media_assets')
