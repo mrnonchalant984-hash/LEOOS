@@ -18,13 +18,13 @@ test('Gemini HTTP 400 request rejections can fall through to another approved mo
 });
 
 test('provider registry accepts approved Gemini and Groq fallback models and rejects unknown providers', () => {
-  assert.deepEqual(resolveModel('google/gemini-3.8-flash'), { provider: 'google', model: 'gemini-3.8-flash' });
-  assert.deepEqual(resolveModel('gemini-3.8-flash'), { provider: 'google', model: 'gemini-3.8-flash' });
-  assert.deepEqual(resolveModel('gemini-3.5-flash-lite'), { provider: 'google', model: 'gemini-3.5-flash-lite' });
+  assert.deepEqual(resolveModel('google/gemini-2.5-flash'), { provider: 'google', model: 'gemini-2.5-flash' });
+  assert.deepEqual(resolveModel('gemini-2.5-flash'), { provider: 'google', model: 'gemini-2.5-flash' });
+  assert.deepEqual(resolveModel('gemini-2.5-flash-lite'), { provider: 'google', model: 'gemini-2.5-flash-lite' });
   assert.throws(() => resolveModel('gemini-3.1-flash-lite'), /free-tier/i);
   assert.throws(() => resolveModel('gemini-2.5-flash'), /free-tier/i);
   assert.deepEqual(resolveModel('openai/gpt-oss-120b'), { provider: 'groq', model: 'openai/gpt-oss-120b' });
-  assert.deepEqual(resolveModel('qwen/qwen3.8-27b'), { provider: 'groq', model: 'qwen/qwen3.8-27b' });
+  assert.deepEqual(resolveModel('qwen/qwen3-32b'), { provider: 'groq', model: 'qwen/qwen3-32b' });
   assert.deepEqual(resolveModel('openai/gpt-oss-20b'), { provider: 'groq', model: 'openai/gpt-oss-20b' });
   assert.throws(() => resolveModel('openai/gpt-4o-mini'), /approved|registry/i);
   assert.throws(() => resolveModel('anthropic/claude-3-5-haiku-latest'), /approved Gemini|only Gemini/i);
@@ -35,11 +35,11 @@ test('provider registry accepts approved Gemini and Groq fallback models and rej
 test('model catalogue lists Gemini primaries followed by the three Groq fallback models', () => {
   const models = getModelProviderStatus();
   assert.deepEqual(models.map(({ model }) => model), [
-    'gemini-3.5-flash-lite',
-    'gemini-3.8-flash',
-    'gemini-4-hydrogen',
+    'gemini-2.5-flash-lite',
+    'gemini-2.5-flash',
+    'gemini-2.5-pro',
     'openai/gpt-oss-120b',
-    'qwen/qwen3.8-27b',
+    'qwen/qwen3-32b',
     'openai/gpt-oss-20b',
   ]);
   assert.deepEqual(models.map(({ name }) => name), [
@@ -70,7 +70,7 @@ test('unsupported configured default falls back to the single Gemini default whe
   try {
     process.env.LEO_CHAT_MODEL = 'provider-model-that-is-not-registered';
     process.env.GEMINI_API_KEY = 'test-key';
-    assert.equal(getDefaultTextModel('chat'), 'google/gemini-3.8-flash');
+    assert.equal(getDefaultTextModel('chat'), 'google/gemini-2.5-flash');
   } finally {
     if (previous === undefined) delete process.env.LEO_CHAT_MODEL;
     else process.env.LEO_CHAT_MODEL = previous;
@@ -94,11 +94,11 @@ test('model defaults ignore local and alternative-provider configuration', () =>
     process.env.LEO_LOCAL_MODEL_URL = 'http://127.0.0.1:11434/v1';
     process.env.LEO_LOCAL_MODEL_NAME = 'qwen-local';
     process.env.GEMINI_API_KEY = 'test-key';
-    assert.equal(getDefaultTextModel(), 'google/gemini-3.8-flash');
-    process.env.LEO_CHAT_MODEL = 'google/gemini-3.5-flash-lite';
-    assert.equal(getDefaultTextModel(), 'google/gemini-3.5-flash-lite');
+    assert.equal(getDefaultTextModel(), 'google/gemini-2.5-flash');
+    process.env.LEO_CHAT_MODEL = 'google/gemini-2.5-flash-lite';
+    assert.equal(getDefaultTextModel(), 'google/gemini-2.5-flash-lite');
     process.env.LEO_CHAT_MODEL = 'openai/gpt-4o-mini';
-    assert.equal(getDefaultTextModel(), 'google/gemini-3.8-flash');
+    assert.equal(getDefaultTextModel(), 'google/gemini-2.5-flash');
   } finally {
     for (const name of names) {
       if (previous[name] === undefined) delete process.env[name];
@@ -126,28 +126,28 @@ test('external-model deployments require GitHub and Vercel but not a LeonardX AI
 test('invalid explicit fallback configuration safely uses configured Gemini for OpenAI chat', () => {
   const configured = provider => provider === 'google' || provider === 'openai';
   assert.equal(
-    getSafeFallbackModel('google/gemini-3.8-flash', 'unsupported/fallback-model', false, configured),
-    'google/gemini-4-hydrogen',
+    getSafeFallbackModel('google/gemini-2.5-flash', 'unsupported/fallback-model', false, configured),
+    'google/gemini-2.5-pro',
   );
 });
 
 test('valid explicit fallback is normalized and requires a configured provider', () => {
   const configured = provider => provider === 'google';
   assert.equal(
-    getSafeFallbackModel('google/gemini-3.8-flash', 'gemini-3.5-flash-lite', false, configured),
-    'google/gemini-3.5-flash-lite',
+    getSafeFallbackModel('google/gemini-2.5-flash', 'gemini-2.5-flash-lite', false, configured),
+    'google/gemini-2.5-flash-lite',
   );
   assert.equal(
-    getSafeFallbackModel('google/gemini-3.8-flash', 'anthropic/claude-3-5-haiku-latest', false, configured),
-    'google/gemini-4-hydrogen',
+    getSafeFallbackModel('google/gemini-2.5-flash', 'anthropic/claude-3-5-haiku-latest', false, configured),
+    'google/gemini-2.5-pro',
   );
 });
 
 test('Groq fallback remains disabled unless its server key is configured', () => {
   const configured = provider => provider === 'google';
-  assert.equal(getSafeFallbackModel('google/gemini-3.8-flash', 'bad/model', true, configured), 'google/gemini-4-hydrogen');
-  assert.equal(getSafeFallbackModel('google/gemini-3.5-flash-lite', 'bad/model', false, configured), 'google/gemini-3.8-flash');
-  assert.equal(getSafeFallbackModel('google/gemini-3.8-flash', undefined, false, configured), 'google/gemini-4-hydrogen');
+  assert.equal(getSafeFallbackModel('google/gemini-2.5-flash', 'bad/model', true, configured), 'google/gemini-2.5-pro');
+  assert.equal(getSafeFallbackModel('google/gemini-2.5-flash-lite', 'bad/model', false, configured), 'google/gemini-2.5-flash');
+  assert.equal(getSafeFallbackModel('google/gemini-2.5-flash', undefined, false, configured), 'google/gemini-2.5-pro');
 });
 
 test('OpenAI credentials alone do not enable a model provider', () => {
@@ -271,18 +271,18 @@ test('Groq tool adapter executes approved tool calls and returns a synthesized a
   };
   try {
     const result = await generateTextWithTools({
-      model: 'groq/qwen/qwen3.8-27b',
+      model: 'groq/qwen/qwen3-32b',
       messages: [{ role: 'user', content: 'Look up record r-1.' }],
       tools: [{ name: 'lookup_record', description: 'Read a record.', inputSchema: { type: 'object', properties: { recordId: { type: 'string' } }, required: ['recordId'] } }],
       executeTool: async (name, args) => ({ text: `${name}:${String(args.recordId)}` }),
       maxToolTurns: 2,
     });
     assert.equal(result.provider, 'groq');
-    assert.equal(result.model, 'qwen/qwen3.8-27b');
+    assert.equal(result.model, 'qwen/qwen3-32b');
     assert.equal(result.text, 'The record is available.');
     assert.deepEqual(result.toolCalls, [{ name: 'lookup_record', success: true }]);
     assert.equal(requestBodies.length, 2);
-    assert.equal(requestBodies[0].model, 'qwen/qwen3.8-27b');
+    assert.equal(requestBodies[0].model, 'qwen/qwen3-32b');
     assert.ok(requestBodies[0].tools.some(tool => tool.function.name === 'lookup_record'));
     assert.ok(requestBodies[1].messages.some(message => message.role === 'tool' && message.tool_call_id === 'call_1'));
   } finally {
