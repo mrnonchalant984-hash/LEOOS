@@ -18,10 +18,10 @@ test('Gemini HTTP 400 request rejections can fall through to another approved mo
 });
 
 test('provider registry accepts approved Gemini and Groq fallback models and rejects unknown providers', () => {
-  assert.deepEqual(resolveModel('google/gemini-2.5-flash'), { provider: 'google', model: 'gemini-2.5-flash' });
-  assert.deepEqual(resolveModel('gemini-2.5-flash'), { provider: 'google', model: 'gemini-2.5-flash' });
-  assert.deepEqual(resolveModel('gemini-2.5-flash-lite'), { provider: 'google', model: 'gemini-2.5-flash-lite' });
-  assert.throws(() => resolveModel('gemini-3.1-flash-lite'), /free-tier/i);
+  assert.deepEqual(resolveModel('google/gemini-3.5-flash-lite'), { provider: 'google', model: 'gemini-3.5-flash-lite' });
+  assert.deepEqual(resolveModel('gemini-2.5-flash'), { provider: 'google', model: 'gemini-3.5-flash-lite' });
+  assert.deepEqual(resolveModel('gemini-3.1-flash-lite'), { provider: 'google', model: 'gemini-3.1-flash-lite' });
+  assert.deepEqual(resolveModel('gemini-2.5-pro'), { provider: 'google', model: 'gemini-3.5-flash-lite' });
   assert.deepEqual(resolveModel('openai/gpt-oss-120b'), { provider: 'groq', model: 'openai/gpt-oss-120b' });
   assert.deepEqual(resolveModel('qwen/qwen3-32b'), { provider: 'groq', model: 'qwen/qwen3-32b' });
   assert.deepEqual(resolveModel('openai/gpt-oss-20b'), { provider: 'groq', model: 'openai/gpt-oss-20b' });
@@ -34,23 +34,21 @@ test('provider registry accepts approved Gemini and Groq fallback models and rej
 test('model catalogue lists Gemini primaries followed by the three Groq fallback models', () => {
   const models = getModelProviderStatus();
   assert.deepEqual(models.map(({ model }) => model), [
-    'gemini-2.5-flash-lite',
-    'gemini-2.5-flash',
-    'gemini-2.5-pro',
+    'gemini-3.5-flash-lite',
+    'gemini-3.1-flash-lite',
     'openai/gpt-oss-120b',
     'qwen/qwen3-32b',
     'openai/gpt-oss-20b',
   ]);
   assert.deepEqual(models.map(({ name }) => name), [
-    'Gemini 2.5 Flash-Lite (Free tier)',
-    'Gemini 2.5 Flash (Free tier)',
-    'Gemini 2.5 Pro (Free tier)',
+    'Gemini 3.5 Flash-Lite (Google free-tier eligible)',
+    'Gemini 3.1 Flash-Lite (secondary fallback)',
     'Groq GPT-OSS 120B (secondary fallback)',
     'Groq Qwen 3 32B (secondary fallback)',
     'Groq GPT-OSS 20B (lightweight fallback)',
   ]);
   assert.equal(new Set(models.map(({ model }) => model)).size, 6);
-  assert.deepEqual(models.map(({ tier }) => tier), ['free', 'free', 'free', 'fallback', 'fallback', 'fallback']);
+  assert.deepEqual(models.map(({ tier }) => tier), ['free', 'free', 'fallback', 'fallback', 'fallback']);
   for (const model of models) {
     assert.deepEqual(resolveModel(model.id), { provider: model.provider, model: model.model });
     assert.ok(model.capabilities.includes('text'));
@@ -69,7 +67,7 @@ test('unsupported configured default falls back to the single Gemini default whe
   try {
     process.env.LEO_CHAT_MODEL = 'provider-model-that-is-not-registered';
     process.env.GEMINI_API_KEY = 'test-key';
-    assert.equal(getDefaultTextModel('chat'), 'google/gemini-2.5-flash');
+    assert.equal(getDefaultTextModel('chat'), 'google/gemini-3.5-flash-lite');
   } finally {
     if (previous === undefined) delete process.env.LEO_CHAT_MODEL;
     else process.env.LEO_CHAT_MODEL = previous;
@@ -80,8 +78,8 @@ test('unsupported configured default falls back to the single Gemini default whe
 
 test('provider status advertises the Gemini and Groq catalog without returning configured secrets', () => {
   const status = getModelProviderStatus();
-  assert.equal(status.length, 6);
-  assert.deepEqual(status.map(({ provider }) => provider), ['google', 'google', 'google', 'groq', 'groq', 'groq']);
+  assert.equal(status.length, 5);
+  assert.deepEqual(status.map(({ provider }) => provider), ['google', 'google', 'groq', 'groq', 'groq']);
   assert.ok(status.every(({ configured }) => typeof configured === 'boolean'));
   assert.doesNotMatch(JSON.stringify(status), /sk-[A-Za-z0-9_-]{12,}|api.?key/i);
 });
@@ -93,9 +91,9 @@ test('model defaults ignore local and alternative-provider configuration', () =>
     process.env.LEO_LOCAL_MODEL_URL = 'http://127.0.0.1:11434/v1';
     process.env.LEO_LOCAL_MODEL_NAME = 'qwen-local';
     process.env.GEMINI_API_KEY = 'test-key';
-    assert.equal(getDefaultTextModel(), 'google/gemini-2.5-flash');
+    assert.equal(getDefaultTextModel(), 'google/gemini-3.5-flash-lite');
     process.env.LEO_CHAT_MODEL = 'google/gemini-2.5-flash-lite';
-    assert.equal(getDefaultTextModel(), 'google/gemini-2.5-flash-lite');
+    assert.equal(getDefaultTextModel(), 'google/gemini-3.5-flash-lite');
     process.env.LEO_CHAT_MODEL = 'openai/gpt-4o-mini';
     assert.equal(getDefaultTextModel(), 'google/gemini-2.5-flash');
   } finally {
@@ -126,7 +124,7 @@ test('invalid explicit fallback configuration safely uses configured Gemini for 
   const configured = provider => provider === 'google' || provider === 'openai';
   assert.equal(
     getSafeFallbackModel('google/gemini-2.5-flash', 'unsupported/fallback-model', false, configured),
-    'google/gemini-2.5-flash-lite',
+    'google/gemini-3.1-flash-lite',
   );
 });
 
@@ -134,19 +132,19 @@ test('valid explicit fallback is normalized and requires a configured provider',
   const configured = provider => provider === 'google';
   assert.equal(
     getSafeFallbackModel('google/gemini-2.5-flash', 'gemini-2.5-flash-lite', false, configured),
-    'google/gemini-2.5-flash-lite',
+    'google/gemini-3.1-flash-lite',
   );
   assert.equal(
     getSafeFallbackModel('google/gemini-2.5-flash', 'anthropic/claude-3-5-haiku-latest', false, configured),
-    'google/gemini-2.5-flash-lite',
+    'google/gemini-3.1-flash-lite',
   );
 });
 
 test('Groq fallback remains disabled unless its server key is configured', () => {
   const configured = provider => provider === 'google';
-  assert.equal(getSafeFallbackModel('google/gemini-2.5-flash', 'bad/model', true, configured), 'google/gemini-2.5-flash-lite');
-  assert.equal(getSafeFallbackModel('google/gemini-2.5-flash-lite', 'bad/model', false, configured), 'google/gemini-2.5-flash');
-  assert.equal(getSafeFallbackModel('google/gemini-2.5-flash', undefined, false, configured), 'google/gemini-2.5-flash-lite');
+  assert.equal(getSafeFallbackModel('google/gemini-2.5-flash', 'bad/model', true, configured), 'google/gemini-3.1-flash-lite');
+  assert.equal(getSafeFallbackModel('google/gemini-2.5-flash-lite', 'bad/model', false, configured), 'google/gemini-3.1-flash-lite');
+  assert.equal(getSafeFallbackModel('google/gemini-2.5-flash', undefined, false, configured), 'google/gemini-3.1-flash-lite');
 });
 
 test('OpenAI credentials alone do not enable a model provider', () => {
