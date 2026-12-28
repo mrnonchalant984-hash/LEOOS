@@ -6,7 +6,7 @@ returns boolean
 language plpgsql
 security definer
 set search_path = public
-as $$
+as $function$
 declare
   payment_row public.payments%rowtype;
   period_months integer;
@@ -104,6 +104,6 @@ begin
   end if;
   return true;
 end;
-$;
+$function$;
 revoke all on function public.apply_verified_subscription_payment(text, timestamptz) from public, anon, authenticated;
 grant execute on function public.apply_verified_subscription_payment(text, timestamptz) to service_role;
