@@ -92,7 +92,7 @@ export async function runPageSpeedAudit(targetUrl: string, strategy: PageSpeedSt
   const endpoint = buildPageSpeedRequestUrl(targetUrl, strategy, apiKey);
   let response: Response;
   try {
-    response = await fetch(endpoint, { cache: 'no-store', signal: AbortSignal.timeout(90_000) });
+    response = await fetch(endpoint, { cache: 'no-store', signal: AbortSignal.timeout(55_000) });
   } catch (cause) {
     throw new PageSpeedInsightsError(cause instanceof Error && cause.name === 'TimeoutError'
       ? 'Google PageSpeed Insights did not finish in time. Try again shortly.'
