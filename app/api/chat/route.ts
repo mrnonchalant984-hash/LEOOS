@@ -1364,13 +1364,13 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
             request.messages.reduce((total, item) => total + new TextEncoder().encode(item.content).byteLength, 0) +
             selectedTools.reduce((total, tool) => total + new TextEncoder().encode(JSON.stringify({ name: tool.name, description: tool.description, inputSchema: tool.inputSchema })).byteLength, 0)
           ) / 3.5);
-        const fallbackModels = buildMode
-          ? getSafeFallbackModels(selectedModel, undefined, false, undefined, undefined, undefined, estimatedInputTokens).filter(candidate => {
-              try { return resolveModel(candidate).provider === 'google'; }
-              catch { return false; }
-            })
-          : customAgent && !owner
-            ? []
+        const fallbackModels = customAgent && !owner
+          ? []
+          : buildMode
+            ? getSafeFallbackModels(selectedModel, undefined, false, undefined, undefined, undefined, estimatedInputTokens).filter(candidate => {
+                try { return resolveModel(candidate).provider === 'google'; }
+                catch { return false; }
+              })
             : getSafeFallbackModels(selectedModel, process.env.LEO_FALLBACK_MODEL?.trim(), false, undefined, undefined, getBramModelPreferenceFallback(selectedModelPreference), estimatedInputTokens);
         let executionPlanReported = false;
         let failedProjectBuildAttempts = 0;
