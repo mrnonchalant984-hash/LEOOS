@@ -1488,10 +1488,10 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         while (!streamDone) {
           const { value, done } = await reader.read();
           buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
-          const frames = buffer.split(/\\r?\\n\\r?\\n/);
+          const frames = buffer.split(/\r?\n\r?\n/);
           buffer = frames.pop() || "";
           for (const frame of frames) {
-            const line = frame.split(/\\r?\\n/).find(part => part.startsWith("data: "));
+            const line = frame.split(/\r?\n/).find(part => part.startsWith("data: "));
             if (!line) continue; // Ignore SSE keepalive comments.
             const event = JSON.parse(line.slice(6));
             if (event.type === "error") {
