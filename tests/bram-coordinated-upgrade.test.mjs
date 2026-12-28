@@ -36,9 +36,9 @@ test('chat and stream routes resolve branded preferences server-side and preserv
   const fallback = read('lib/ai/provider-fallback.ts');
   assert.match(chat, /resolveModel\(selectedModel\)/);
   assert.match(stream, /resolveModel\(body\.model\.trim\(\)\)/);
-  assert.match(catalog, /bram_lite: 'google\/gemini-2\.5-flash-lite'/);
-  assert.match(catalog, /bram_fast: 'google\/gemini-2\.5-flash'/);
-  assert.match(catalog, /bram_pro: 'google\/gemini-2.5-pro'/);
+  assert.match(catalog, /bram_lite: 'google\\/gemini-3\\.5-flash-lite'/);
+  assert.match(catalog, /bram_fast: 'google\\/gemini-3\\.5-flash-lite'/);
+  assert.match(catalog, /bram_pro: 'google\\/gemini-3\\.5-flash-lite'/);
   assert.match(fallback, /getSafeFallbackModels/);
   assert.match(chat, /getSafeFallbackModels\(selectedModel/);
 });
@@ -66,7 +66,7 @@ test('background memory worker summarizes old turns and extracts opt-in durable 
   assert.match(chat, /job_type: 'memory_extraction'/);
   assert.match(chat, /job_type: 'conversation_summary'/);
   assert.match(stream, /bram_memory_jobs/);
-  assert.match(worker, /FAST_MODEL = 'google\/gemini-2\.5-flash-lite'/);
+  assert.match(worker, /FAST_MODEL = 'google\\/gemini-3\\.5-flash-lite'/);
   assert.match(worker, /generateWithExplicitFallback/);
   assert.match(worker, /memory_auto_capture_enabled/);
   assert.match(worker, /conversation_summary/);
