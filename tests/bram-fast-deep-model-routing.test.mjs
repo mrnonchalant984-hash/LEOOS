@@ -34,6 +34,6 @@ test('Fast and Deep thinking levels are forwarded to all Gemini text and tool co
   const provider = await read('lib/ai/provider-registry.ts');
   assert.match(route, /thinkingLevel/);
   assert.match(route, /\? 'MEDIUM'/);
-  assert.match(provider, /thinkingConfig: \{ thinkingLevel \}/);
+  assert.match(provider, /const thinkingConfig = \{ thinkingLevel \} as unknown as GenerateContentConfig\['thinkingConfig'\]/);
   assert.ok((provider.match(/getGeminiThinkingConfig\(request, resolved\.model\)/g) || []).length >= 6);
 });
