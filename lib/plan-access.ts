@@ -101,7 +101,7 @@ export function getPlanMonthlyUsageWindow(subscription: { current_period_start?:
   let start = addMonths(offset);
   if (start > now) { offset -= 1; start = addMonths(offset); }
   const end = addMonths(offset + 1);
-  return { key: start.toISOString().slice(0, 10), ttlSeconds: Math.max(60, Math.ceil((end.getTime() - now.getTime()) / 1000)) };
+  return { key: start.toISOString().slice(0, 10), startAt: start.toISOString(), endAt: end.toISOString(), ttlSeconds: Math.max(60, Math.ceil((end.getTime() - now.getTime()) / 1000)) };
 }
 
 export function planAllows(plan: ReturnType<typeof getPlan>, feature: string) {
