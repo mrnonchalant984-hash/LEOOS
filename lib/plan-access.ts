@@ -86,7 +86,7 @@ export function getPlanMonthlyUsageWindow(subscription: { current_period_start?:
   if (!anchorValue) {
     const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
     const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
-    return { key: start.toISOString().slice(0, 10), ttlSeconds: Math.max(60, Math.ceil((end.getTime() - now.getTime()) / 1000)) };
+    return { key: start.toISOString().slice(0, 10), startAt: start.toISOString(), endAt: end.toISOString(), ttlSeconds: Math.max(60, Math.ceil((end.getTime() - now.getTime()) / 1000)) };
   }
   const anchor = new Date(anchorValue);
   if (!Number.isFinite(anchor.getTime())) return getPlanMonthlyUsageWindow(null, now);
