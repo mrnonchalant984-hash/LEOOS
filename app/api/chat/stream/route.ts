@@ -137,7 +137,8 @@ export async function POST(req: NextRequest) {
   // overlap quota-adjacent image loading instead of extending the pre-stream path.
   const chatQuery = db.from('chats_v2').select('messages,user_id,conversation_summary').eq('id', sessionId).maybeSingle();
   const memoriesQuery = db.from('user_memories').select('content,memory_type,project_id')
-    .eq('user_id', ctx.user.id).is('project_id', null).order('updated_at', { ascending: false }).limit(50);
+    .eq('user_id', ctx.user.id).is('project_id', null).order('updated_at', { ascending: false }).limit(50)
+    .then(result => result);
   const { data: chat, error: chatError } = await chatQuery;
   if (chatError) return NextResponse.json({ error: 'Chat history is temporarily unavailable.' }, { status: 503 });
   if (chat && chat.user_id !== ctx.user.id) return NextResponse.json({ error: 'Chat not found.' }, { status: 404 });
