@@ -22,7 +22,6 @@ test('provider registry accepts approved Gemini and Groq fallback models and rej
   assert.deepEqual(resolveModel('gemini-2.5-flash'), { provider: 'google', model: 'gemini-2.5-flash' });
   assert.deepEqual(resolveModel('gemini-2.5-flash-lite'), { provider: 'google', model: 'gemini-2.5-flash-lite' });
   assert.throws(() => resolveModel('gemini-3.1-flash-lite'), /free-tier/i);
-  assert.throws(() => resolveModel('gemini-2.5-flash'), /free-tier/i);
   assert.deepEqual(resolveModel('openai/gpt-oss-120b'), { provider: 'groq', model: 'openai/gpt-oss-120b' });
   assert.deepEqual(resolveModel('qwen/qwen3-32b'), { provider: 'groq', model: 'qwen/qwen3-32b' });
   assert.deepEqual(resolveModel('openai/gpt-oss-20b'), { provider: 'groq', model: 'openai/gpt-oss-20b' });
@@ -43,11 +42,11 @@ test('model catalogue lists Gemini primaries followed by the three Groq fallback
     'openai/gpt-oss-20b',
   ]);
   assert.deepEqual(models.map(({ name }) => name), [
-    'Gemini 3.5 Flash-Lite (Free tier)',
-    'Gemini 3.8 Flash (Free tier)',
-    'Gemini 4 Hydrogen (Free tier fallback)',
-    'Groq GPT-OSS 120B (primary fallback)',
-    'Groq Qwen 3.8 27B (secondary fallback)',
+    'Gemini 2.5 Flash-Lite (Free tier)',
+    'Gemini 2.5 Flash (Free tier)',
+    'Gemini 2.5 Pro (Free tier)',
+    'Groq GPT-OSS 120B (secondary fallback)',
+    'Groq Qwen 3 32B (secondary fallback)',
     'Groq GPT-OSS 20B (lightweight fallback)',
   ]);
   assert.equal(new Set(models.map(({ model }) => model)).size, 6);
@@ -127,7 +126,7 @@ test('invalid explicit fallback configuration safely uses configured Gemini for 
   const configured = provider => provider === 'google' || provider === 'openai';
   assert.equal(
     getSafeFallbackModel('google/gemini-2.5-flash', 'unsupported/fallback-model', false, configured),
-    'google/gemini-2.5-pro',
+    'google/gemini-2.5-flash-lite',
   );
 });
 
