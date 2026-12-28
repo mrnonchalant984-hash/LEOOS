@@ -17,8 +17,8 @@ test('feature credit RPC sends the exact six named arguments and consumes the st
 test('image generation routes exhausted included monthly credits to the pricing upgrade prompt', () => {
   assert.match(images, /else if \(\(access\.monthlyAllowance \?\? 0\) > 0\)/);
   assert.match(images, /MONTHLY_LIMIT_REACHED/);
-  assert.match(images, /\[View plans\]\(\/pricing\)/);
-  assert.doesNotMatch(images, /if \(\/credit\|plan\|entitled\|subscription\//);
+  assert.match(access, /\[View plans\]\(\/pricing\)/);
+  assert.match(images, /Credit service is temporarily unavailable/);
 });
 
 test('credit migration enforces a locked monthly allowance and reloads the PostgREST schema', () => {
