@@ -9,6 +9,7 @@ const manager = await readFile(new URL('../lib/agents/manager.ts', import.meta.u
 const tools = await readFile(new URL('../lib/ai/tool-orchestrator.ts', import.meta.url), 'utf8');
 const chatRoute = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
 const voiceRoute = await readFile(new URL('../app/api/voice/route.ts', import.meta.url), 'utf8');
+const planMigration = await readFile(new URL('../supabase/migrations/20261228130000_align_plan_credits_and_hosting_renewal_period.sql', import.meta.url), 'utf8');
 
 test('public pricing renders synchronously from the canonical pricing module', () => {
   assert.match(pricingPage, /getPlanPrice\(publicPlanToInternal\[publicKey\], period\)/);
@@ -54,4 +55,16 @@ test('pricing configuration no longer exposes a separate one-time AI service cat
   assert.doesNotMatch(pricingSource, /oneTimeServices/);
   assert.match(pricingSource, /code-review/);
   assert.match(pricingSource, /image-generation/);
+});
+
+
+test('plan allowances and hosting renewal periods match the public catalog', () => {
+  assert.match(pricingSource, /monthlyPriceNgn: 12_500/);
+  assert.match(pricingSource, /monthlyPriceNgn: 31_500/);
+  assert.match(pricingSource, /monthlyPriceNgn: 63_000/);
+  assert.match(pricingSource, /monthlyPriceNgn: 49_000/);
+  assert.match(planMigration, /when 'team' then 100/);
+  assert.match(planMigration, /period_end := period_start \+ interval '1 month'/);
+  assert.match(planMigration, /apply_verified_hosting_renewal_payment/);
+  assert.match(planMigration, /apply_verified_subscription_payment/);
 });
