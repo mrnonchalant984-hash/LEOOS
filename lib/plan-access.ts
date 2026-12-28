@@ -1,5 +1,6 @@
 import { adminSupabase } from '@/lib/auth';
 import { getPlan, type PlanKey, type PlanDefinition } from '@/lib/pricing';
+export { getPlanMonthlyUsageWindow } from '@/lib/pricing';
 
 type EffectiveUserPlan = PlanDefinition & { owner: boolean; subscription: any | null; teamSeat?: boolean; teamOwnerUserId?: string; entitlementOverride?: any };
 
