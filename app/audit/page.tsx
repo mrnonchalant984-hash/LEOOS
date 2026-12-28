@@ -45,6 +45,7 @@ function StrategyCard({ result }: { result: StrategyAudit }) {
       <div><p className="text-xs font-semibold uppercase tracking-[.16em] text-zinc-500">Lighthouse results</p><h2 className="mt-1 text-xl font-semibold">{name}</h2></div>
       <span className="rounded-full border border-white/10 px-3 py-1 text-xs text-zinc-400">{result.lighthouseVersion ? `Lighthouse ${result.lighthouseVersion}` : 'Google Lighthouse'}</span>
     </div>
+    {result.error && <p className="mt-3 rounded-lg border border-amber-300/20 bg-amber-300/[.05] p-3 text-xs text-amber-100">{result.error}</p>}
     <div className="mt-5 grid grid-cols-2 gap-3 xl:grid-cols-4">
       {categories.map(([key, label]) => {
         const value = result.scores[key];
