@@ -1352,7 +1352,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           ? Number.POSITIVE_INFINITY
           : Math.ceil((
             request.messages.reduce((total, item) => total + new TextEncoder().encode(item.content).byteLength, 0) +
-            selectedTools.reduce((total, tool) => total + new TextEncoder().encode(JSON.stringify(tool.inputSchema)).byteLength, 0)
+            selectedTools.reduce((total, tool) => total + new TextEncoder().encode(JSON.stringify({ name: tool.name, description: tool.description, inputSchema: tool.inputSchema })).byteLength, 0)
           ) / 3.5);
         const fallbackModels = customAgent && !owner
           ? []
