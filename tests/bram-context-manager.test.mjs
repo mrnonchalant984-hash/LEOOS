@@ -94,3 +94,10 @@ test('persistent summary is prepended while the last fifteen turns remain verbat
   assert.match(result.recent[0].content, /turn 15/);
   assert.equal(result.currentMessage, 'current instruction');
 });
+
+
+test('provider error mapper only labels explicit token/context-limit diagnostics as context errors', () => {
+  assert.match(getBramProviderErrorMessage(400, 'INVALID_ARGUMENT: unsupported function schema'), /request parameters or tool schema/i);
+  assert.match(getBramProviderErrorMessage(400, 'Input token count exceeds the maximum context window'), /amount of context/i);
+  assert.match(getBramProviderErrorMessage(413, 'payload too large: maximum context length exceeded'), /amount of context/i);
+});

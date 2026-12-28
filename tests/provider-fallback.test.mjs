@@ -20,6 +20,15 @@ test('Gemini 3.5 primary failures advance to the alternate GA Gemini model first
   assert.equal(result.result.text, 'recovered');
 });
 
+test('builder fallback allow-list prevents Groq even when supplied as a candidate', async () => {
+  const calls = [];
+  const result = await generateWithExplicitFallback('google/gemini-3.5-flash-lite', ['google/gemini-3.5-flash', 'groq/openai/gpt-oss-20b'], async model => {
+    calls.push(model); if (model.endsWith('flash-lite')) throw new ModelProviderError('temporary unavailable', 503); return { text: 'Gemini recovery' };
+  }, () => true, { allowedFallbackProviders: ['google'] });
+  assert.deepEqual(calls, ['google/gemini-3.5-flash-lite', 'google/gemini-3.5-flash']);
+  assert.equal(result.model, 'google/gemini-3.5-flash');
+});
+
 test('does not replay a failed model turn after a tool side effect started', async () => {
   const calls = [];
   let sideEffectStarted = false;
