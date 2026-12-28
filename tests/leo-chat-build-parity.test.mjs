@@ -11,7 +11,7 @@ const buildRoute = await readFile(new URL('../app/api/build-deploy/route.ts', im
 test('explicit website build requests activate the existing Leo tool orchestrator from normal chat', () => {
   assert.match(route, /explicitBuildIntent/);
   assert.match(route, /allowBuildActions: buildMode/);
-  assert.match(route, /registerWorkspaceTools: true/);
+  assert.match(route, /registerWorkspaceTools: Boolean\\(hasActiveProject \\|\\| workspaceToolsRequested/);
   assert.match(route, /createUserAssistantTools\(ctx\.user\.id, \{\s*request: req,\s*sessionId: typeof session_id === 'string' \? session_id : undefined,\s*requestId: executionId,\s*userMessage: message,\s*allowBuildActions: buildMode/);
   assert.match(route, /requestedProjectType && projectBuilder && !buildMode/);
 });
