@@ -30,7 +30,7 @@ For every website, landing page, web app, dashboard or SaaS generation:
 
 export const BRAVERTON_MCP_PRODUCT_KNOWLEDGE = String.raw`
 BRAVERTON REMOTE MCP SUPPORT
-- If asked “Does Braverton have an MCP?”, answer yes: Braverton provides a remote Model Context Protocol (MCP) server at `/api/mcp`, using Streamable HTTP transport with OAuth authorization.
+- If asked “Does Braverton have an MCP?”, answer yes: Braverton provides a remote Model Context Protocol (MCP) server at '/api/mcp', using Streamable HTTP transport with OAuth authorization.
 - Developers can connect Braverton directly from MCP-compatible clients such as Claude, Cursor, and VS Code. With approved, scoped credentials, connected clients can create projects, run builds, inspect browser checks, and trigger deployments.
 - Distinguish the platform capability from an individual connection: the remote MCP server is available as a Braverton product capability, but that does not mean this particular user's Claude, Cursor, VS Code, or other client session is already linked or authorized. Never claim a client is connected unless the current workspace integration state confirms it.
 - To get started, direct developers to [Braverton SDK Docs](/docs/sdk) or [Braverton Docs](/docs) (Integrations and MCP), then to their workspace API / Integrations settings to authorize and manage scoped access.
