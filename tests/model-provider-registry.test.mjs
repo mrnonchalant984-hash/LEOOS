@@ -47,7 +47,7 @@ test('model catalogue lists Gemini primaries followed by the three Groq fallback
     'Groq Qwen 3 32B (secondary fallback)',
     'Groq GPT-OSS 20B (lightweight fallback)',
   ]);
-  assert.equal(new Set(models.map(({ model }) => model)).size, 6);
+  assert.equal(new Set(models.map(({ model }) => model)).size, 5);
   assert.deepEqual(models.map(({ tier }) => tier), ['free', 'free', 'fallback', 'fallback', 'fallback']);
   for (const model of models) {
     assert.deepEqual(resolveModel(model.id), { provider: model.provider, model: model.model });
@@ -95,7 +95,7 @@ test('model defaults ignore local and alternative-provider configuration', () =>
     process.env.LEO_CHAT_MODEL = 'google/gemini-2.5-flash-lite';
     assert.equal(getDefaultTextModel(), 'google/gemini-3.5-flash-lite');
     process.env.LEO_CHAT_MODEL = 'openai/gpt-4o-mini';
-    assert.equal(getDefaultTextModel(), 'google/gemini-2.5-flash');
+    assert.equal(getDefaultTextModel(), 'google/gemini-3.5-flash-lite');
   } finally {
     for (const name of names) {
       if (previous[name] === undefined) delete process.env[name];
