@@ -45,6 +45,8 @@ test('Free chat requires a verified email and enforces the monthly message allow
   assert.match(route, /agentPlan\.limits\.monthlyMessages/);
   assert.match(route, /agentPlan\.teamOwnerUserId \|\| ctx\.user\.id/);
   assert.match(route, /enforceUserRateLimit\(ctx\.user\.id, `\$\{bucketPrefix\}-daily`/);
+  assert.match(route, /getPlanMonthlyUsageWindow\(agentPlan\.subscription\)/);
+  assert.match(route, /monthlyWindow\.ttlSeconds/);
   assert.match(route, /\$\{bucketPrefix\}-monthly/);
   assert.match(route, /\$\{bucketPrefix\}-daily/);
 });
@@ -90,6 +92,8 @@ test('Free chat routes keep email verification and apply the shared monthly quot
   assert.match(route, /agentPlan\.teamOwnerUserId \|\| ctx\.user\.id/);
   assert.match(stream, /plan\.limits\.monthlyMessages/);
   assert.match(stream, /plan\.teamOwnerUserId \|\| ctx\.user\.id/);
+  assert.match(stream, /getPlanMonthlyUsageWindow\(plan\.subscription\)/);
+  assert.match(stream, /monthlyWindow\.ttlSeconds/);
   assert.match(route, /email_confirmed_at/);
   assert.match(stream, /email_confirmed_at/);
 });
