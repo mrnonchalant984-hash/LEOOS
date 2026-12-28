@@ -84,6 +84,6 @@ test('plan allowances and hosting renewal periods match the public catalog', () 
   assert.match(planMigration, /period_end := period_start \+ interval '1 month'/);
   assert.match(planMigration, /apply_verified_hosting_renewal_payment/);
   assert.match(planMigration, /apply_verified_subscription_payment/);
-  assert.match(accessSource, /plan\.subscription\?\.current_period_start/);
-  assert.match(accessSource, /allowanceWindowStart/);
+  assert.match(accessSource, /getPlanMonthlyUsageWindow\(plan\.subscription\)/);
+  assert.match(accessSource, /monthlyAllowanceWindowStart: allowanceWindow\.startAt/);
 });
