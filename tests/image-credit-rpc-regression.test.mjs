@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 const access = readFileSync(new URL('../lib/access.ts', import.meta.url), 'utf8');
 const images = readFileSync(new URL('../lib/generation/images.ts', import.meta.url), 'utf8');
 const migration = readFileSync(new URL('../supabase/migrations/20261228182632_consume_user_credit_monthly_window.sql', import.meta.url), 'utf8');
+const usageWindowMigration = readFileSync(new URL('../supabase/migrations/20261228182755_credit_usage_window_refund_alignment.sql', import.meta.url), 'utf8');
 
 test('feature credit RPC sends the exact six named arguments and consumes the structured result', () => {
   for (const name of ['p_user_id', 'p_feature', 'p_cost', 'p_free_monthly_allowance', 'p_usage_window_start', 'p_entitled']) {
@@ -28,4 +29,13 @@ test('credit migration enforces a locked monthly allowance and reloads the Postg
   assert.match(migration, /credits_used/);
   assert.match(migration, /notify pgrst, 'reload schema'/i);
   assert.match(migration, /to authenticated, service_role/i);
+});
+
+
+test('monthly allowance is counted from ai_usage within the supplied billing window and refunds reverse the original window', () => {
+  assert.match(usageWindowMigration, /u\.created_at >= window_start/);
+  assert.match(usageWindowMigration, /sum\(u\.credits_used\)/);
+  assert.match(usageWindowMigration, /job_created_at/);
+  assert.match(usageWindowMigration, /credit_refund/);
+  assert.match(usageWindowMigration, /notify pgrst, 'reload schema'/i);
 });
