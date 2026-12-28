@@ -1,20 +1,25 @@
 export type ModelProvider = 'google' | 'groq';
 export type ModelMessage = { role: 'system' | 'developer' | 'user' | 'assistant'; content: string };
 
+export type ProviderErrorDiagnostic = { provider: ModelProvider; modelId: string; httpStatus: number; errorMessage: string };
+
 export class ModelProviderError extends Error {
   readonly statusCode: number;
   readonly fallbackEligible: boolean;
-  constructor(message: string, statusCode = 503, fallbackEligible = false) {
+  readonly providerDiagnostic?: ProviderErrorDiagnostic;
+  constructor(message: string, statusCode = 503, fallbackEligible = false, providerDiagnostic?: ProviderErrorDiagnostic) {
     super(message);
     this.name = 'ModelProviderError';
     this.statusCode = statusCode;
     this.fallbackEligible = fallbackEligible;
+    this.providerDiagnostic = providerDiagnostic;
   }
 }
 
 const MODEL_PRESETS: Record<string, { name: string; provider: ModelProvider; model: string; capabilities: string[] }> = {
   'google/gemini-3.5-flash-lite': { name: 'Gemini 3.5 Flash-Lite (Free tier)', provider: 'google', model: 'gemini-3.5-flash-lite', capabilities: ['text', 'tools', 'multimodal'] },
   'google/gemini-3.5-flash': { name: 'Gemini 3.5 Flash (Free tier)', provider: 'google', model: 'gemini-3.5-flash', capabilities: ['text', 'tools', 'multimodal'] },
+  'google/gemini-3.8-flash': { name: 'Gemini 3.8 Flash (Google API)', provider: 'google', model: 'gemini-3.8-flash', capabilities: ['text', 'tools', 'multimodal'] },
   'openai/gpt-oss-120b': { name: 'Groq GPT-OSS 120B (secondary fallback)', provider: 'groq', model: 'openai/gpt-oss-120b', capabilities: ['text', 'tools'] },
   'qwen/qwen3-32b': { name: 'Groq Qwen 3 32B (secondary fallback)', provider: 'groq', model: 'qwen/qwen3-32b', capabilities: ['text', 'tools'] },
   'openai/gpt-oss-20b': { name: 'Groq GPT-OSS 20B (lightweight fallback)', provider: 'groq', model: 'openai/gpt-oss-20b', capabilities: ['text', 'tools'] },
@@ -90,7 +95,8 @@ export function getModelProviderStatus() {
   });
 }
 
-const SUPPORTED_GEMINI_TEXT_MODELS = new Set(['gemini-3.5-flash-lite', 'gemini-3.5-flash']);
+// Only real Google Gemini API model IDs are allowed through resolveModel().
+const SUPPORTED_GEMINI_TEXT_MODELS = new Set(['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.8-flash']);
 
 export function resolveModel(modelName: string): { provider: ModelProvider; model: string } {
   const preference = modelName.trim().toLowerCase();
