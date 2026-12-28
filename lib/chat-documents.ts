@@ -2,7 +2,7 @@ import JSZip from 'jszip';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 
 export const MAX_CHAT_DOCUMENT_BYTES = 10 * 1024 * 1024;
-export const MAX_CHAT_DOCUMENT_TEXT = 12_000;
+export const MAX_CHAT_DOCUMENT_TEXT = 320_000;
 
 const MIME_TYPES = {
   pdf: 'application/pdf',
