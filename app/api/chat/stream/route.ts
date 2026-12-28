@@ -110,12 +110,12 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: 'That Bram model preference is not available. Choose one of the branded Bram options.' }, { status: 400 });
   }
-  const thinkingLevel: 'MINIMAL' | 'MEDIUM' | 'HIGH' =
-    requestedBramPreference.trim().toLowerCase() === 'bram_pro' ? 'HIGH'
-      : requestedBramPreference.trim().toLowerCase() === 'bram_fast' ? 'MEDIUM'
+  const thinkingBudget =
+    requestedBramPreference.trim().toLowerCase() === 'bram_pro' ? 8192
+      : requestedBramPreference.trim().toLowerCase() === 'bram_fast' ? 2048
         : requestedBramPreference.trim().toLowerCase() === 'auto'
-          ? bramRoute.complexity === 'high' ? 'HIGH' : bramRoute.complexity === 'medium' ? 'MEDIUM' : 'MINIMAL'
-          : 'MINIMAL';
+          ? bramRoute.complexity === 'high' ? 8192 : bramRoute.complexity === 'medium' ? 2048 : 0
+          : 0;
   const db = adminSupabase();
   const { data: chat, error: chatError } = await db.from('chats_v2').select('messages,user_id,conversation_summary').eq('id', sessionId).maybeSingle();
   if (chatError) return NextResponse.json({ error: 'Chat history is temporarily unavailable.' }, { status: 503 });
@@ -229,7 +229,7 @@ export async function POST(req: NextRequest) {
             model,
             fallbackModels,
             selectedModel => generateTextStream(
-              { model: selectedModel, messages, ...(chatImages.length ? { images: chatImages.map(({ mimeType, data }) => ({ mimeType, data })) } : {}), signal: generationSignal, temperature: 0.7, maxOutputTokens: 8192, thinkingLevel },
+              { model: selectedModel, messages, ...(chatImages.length ? { images: chatImages.map(({ mimeType, data }) => ({ mimeType, data })) } : {}), signal: generationSignal, temperature: 0.7, maxOutputTokens: 8192, thinkingBudget },
               chunk => { receivedAnyChunk = true; safeEmitter.push(chunk); },
             ),
             undefined,
