@@ -6,10 +6,10 @@ import { getBramModelOptions, resolveModel } from '../lib/ai/model-catalog.ts';
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 
 test('Bram model preferences map to the existing approved backend model IDs', () => {
-  assert.deepEqual(resolveModel('bram_lite'), { provider: 'google', model: 'gemini-2.5-flash-lite' });
-  assert.deepEqual(resolveModel('bram_fast'), { provider: 'google', model: 'gemini-2.5-flash' });
-  assert.deepEqual(resolveModel('bram_pro'), { provider: 'google', model: 'gemini-2.5-pro' });
-  assert.equal(resolveModel('google/gemini-2.5-flash').model, 'gemini-2.5-flash');
+  assert.deepEqual(resolveModel('bram_lite'), { provider: 'google', model: 'gemini-3.5-flash-lite' });
+  assert.deepEqual(resolveModel('bram_fast'), { provider: 'google', model: 'gemini-3.5-flash-lite' });
+  assert.deepEqual(resolveModel('bram_pro'), { provider: 'google', model: 'gemini-3.5-flash-lite' });
+  assert.equal(resolveModel('google/gemini-2.5-flash').model, 'gemini-3.5-flash-lite');
   const options = getBramModelOptions();
   assert.deepEqual(options.map(item => item.name), ['Auto', 'Bram Lite', 'Bram Fast', 'Bram Pro']);
   assert.equal(options[0].recommended, true);
