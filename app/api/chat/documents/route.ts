@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { adminSupabase, getProfile } from '@/lib/auth';
+import { getBramUploadContextLimitMessage } from '@/lib/bram/context-manager';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
 import {
   buildChatDocument,
@@ -98,8 +99,9 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     const message = error instanceof Error ? error.message : 'The document could not be read.';
     console.error('Bram chat document upload failed', { userId: auth.user.id, message });
-    const status = /private storage|asset record/i.test(message) ? 502 : 422;
-    return NextResponse.json({ error: message }, { status });
+    const oversizedContext = /maximum context allowance/i.test(message);
+    const status = oversizedContext ? 413 : /private storage|asset record/i.test(message) ? 502 : 422;
+    return NextResponse.json({ error: oversizedContext ? getBramUploadContextLimitMessage() : message, code: oversizedContext ? 'uploaded_file_exceeds_context_limit' : undefined }, { status });
   }
 }
 
