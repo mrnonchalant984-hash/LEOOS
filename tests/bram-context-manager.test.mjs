@@ -6,6 +6,8 @@ import {
   MAX_BRAM_MESSAGE_CHARS,
   compactBramMessagesForFallback,
   MAX_BRAM_FALLBACK_CONTEXT_CHARS,
+  MAX_BRAM_DOCUMENT_CONTEXT_CHARS,
+  getBramUploadContextLimitMessage,
 } from '../lib/bram/context-manager.ts';
 
 test('long current project briefs remain intact while older conversation is summarized', () => {
@@ -54,6 +56,13 @@ test('recent history is retained verbatim and in order', () => {
   const result = buildBramConversationContext(history, 'Continue');
   assert.deepEqual(result.recent, history);
   assert.equal(result.currentMessage, 'Continue');
+});
+
+test('only oversized uploaded document context receives the dedicated 413 service-limit message', () => {
+  assert.equal(MAX_BRAM_DOCUMENT_CONTEXT_CHARS, 320_000);
+  assert.match(getBramUploadContextLimitMessage(), /This request is larger than the current service limit/);
+  assert.match(getBramUploadContextLimitMessage(), /uploaded files exceed the maximum context allowance/);
+  assert.doesNotMatch(getBramProviderErrorMessage(413), /current service limit/);
 });
 
 test('provider errors explain transient availability and preserve save-verification truth', () => {
