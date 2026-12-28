@@ -898,7 +898,7 @@ export async function POST(req: NextRequest) {
         }))
       : [];
     const planKnowledge = [
-      { ...freePlan, pricesNgn: { monthly: 0, quarterly: 0, yearly: 0 }, hosting: "Eligible deployments include a 90-day hosting trial; after the trial, hosting renewal is ₦5,000/month." },
+      { ...freePlan, pricesNgn: { monthly: 0, quarterly: 0, yearly: 0 }, hosting: "Free hosting trial lasts 90 days after the first successful production deployment; afterward, renew for ₦5,000/month or host externally." },
       ...PUBLIC_PAID_PLAN_KEYS.map((publicKey) => {
         const plan = getPlan(publicKey);
         return {
@@ -908,7 +908,7 @@ export async function POST(req: NextRequest) {
           projectTypes: plan.projectTypes,
           limits: plan.limits,
           pricesNgn: Object.fromEntries(BILLING_PERIODS.map((period) => [period, getPlanPriceNgn(publicKey, period)])),
-          hosting: publicKey === "standard" ? "90-day hosting trial, then ₦5,000/month." : "90-day hosting trial, then hosting included with the paid plan.",
+          hosting: publicKey === "standard" ? "90-day hosting trial after first successful production deployment, then ₦5,000/month or external hosting." : "Hosting is included from the first successful production deployment while the paid subscription is active.",
         };
       }),
     ];
