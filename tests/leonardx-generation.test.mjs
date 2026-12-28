@@ -91,3 +91,9 @@ test('environment template documents video credit conversion without secrets', (
   assert.match(envExample, /LEO_GOOGLE_VIDEO_MODEL=/);
   assert.doesNotMatch(envExample, /RUNWAY/i);
 });
+
+test('Team includes the Pro-level specialist agent entitlement', () => {
+  assert.equal(canUseManualAgents('team'), true);
+  assert.equal(agentAllowed('developer', 'team'), true);
+  assert.equal(agentAllowed('deep-research', 'team'), false);
+});
