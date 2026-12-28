@@ -966,7 +966,7 @@ export async function POST(req: NextRequest) {
     try { knowledgeContext = formatKnowledgeContext(await retrieveLeoKnowledge(message, 4)); }
     catch { knowledgeContext = ''; }
     let capabilityContext = '';
-    if (mode === 'tools' || buildMode || repositoryWorkflow || webResearchWorkflow || websiteWriteWorkflow || platformWriteWorkflow || platformOperationsWorkflow || websiteInsightsWorkflow || workspaceContextEnabled === true) {
+    if (mode === 'tools' || buildMode || repositoryWorkflow || webResearchWorkflow || websiteWriteWorkflow || platformWriteWorkflow || platformOperationsWorkflow || websiteInsightsWorkflow || workspaceToolsRequested) {
       try {
         const capabilityUrl = new URL('/api/bram/capabilities', req.url);
         capabilityUrl.searchParams.set('timezone', localTimezone);
