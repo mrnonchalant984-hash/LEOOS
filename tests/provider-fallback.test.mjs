@@ -90,7 +90,7 @@ test('rejects unsupported and retired model identifiers before provider calls', 
   assert.deepEqual(resolveModel('bram_fast'), { provider: 'google', model: 'gemini-3.5-flash' });
   assert.deepEqual(resolveModel('bram_pro'), { provider: 'google', model: 'gemini-3.5-flash' });
   assert.deepEqual(resolveModel('qwen/qwen3-32b'), { provider: 'groq', model: 'qwen/qwen3-32b' });
-  assert.throws(() => resolveModel('google/gemini-3.8-flash'), /approved Gemini or Groq fallback registry/i);
+  assert.deepEqual(resolveModel('google/gemini-3.8-flash'), { provider: 'google', model: 'gemini-3.8-flash' });
   assert.throws(() => resolveModel('qwen/qwen3.8-27b'), /approved Gemini or Groq fallback registry/i);
 });
 

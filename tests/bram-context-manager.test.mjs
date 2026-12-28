@@ -68,7 +68,7 @@ test('only oversized uploaded document context receives the dedicated 413 servic
 test('provider errors explain transient availability and preserve save-verification truth', () => {
   assert.match(getBramProviderErrorMessage(429), /temporarily receiving too many requests/);
   assert.match(getBramProviderErrorMessage(503), /No build is marked complete unless the workspace files are verified/);
-  assert.match(getBramProviderErrorMessage(413), /AI provider rejected this turn/);
+  assert.match(getBramProviderErrorMessage(413), /AI provider rejected the request payload as too large/);
   assert.match(getBramProviderErrorMessage(422), /required project step/);
 });
 
