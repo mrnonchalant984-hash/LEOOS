@@ -31,10 +31,10 @@ export function routeBramRequest(message: string, explicitModel?: string): BramR
     return { intent, complexity, model: resolved.provider + '/' + resolved.model, specialistRole, reasoningFallback: false, reason: 'User-selected approved model' };
   }
   const model = complexity === 'high'
-    ? 'google/gemini-2.5-pro'
+    ? approvedReasoningModel
     : complexity === 'medium'
-      ? 'google/gemini-2.5-flash'
-      : 'google/gemini-2.5-flash-lite';
+      ? approvedFastModel
+      : approvedLiteModel;
   const resolved = resolveModel(model);
   const reasoningFallback = false;
   return { intent, complexity, model: resolved.provider + '/' + resolved.model, specialistRole, reasoningFallback,
