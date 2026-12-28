@@ -82,7 +82,7 @@ test('Leo chat uses Gemini-first fallback chains and enforces the strict Groq pa
   assert.match(route, /generateWithExplicitFallback/);
   assert.match(route, /getSafeFallbackModels/);
   assert.match(route, /estimatedInputTokens/);
-  assert.match(route, /thinkingBudget:/);
+  assert.match(route, /thinkingLevel:/);
   assert.match(fallback, /estimatedInputTokens < 4_500/);
   assert.match(fallback, /secondaryGemini/);
   assert.match(fallback, /gemini-2\.5-flash-lite/);
