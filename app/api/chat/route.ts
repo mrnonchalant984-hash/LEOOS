@@ -279,7 +279,7 @@ export async function POST(req: NextRequest) {
         { error: "Missing session or message" },
         { status: 400 },
       );
-    if (message.length > MAX_BRAM_MESSAGE_CHARS) return NextResponse.json({ error: getBramProviderErrorMessage(413), code: 'message_too_large', max_characters: MAX_BRAM_MESSAGE_CHARS }, { status: 413 });
+    if (message.length > MAX_BRAM_MESSAGE_CHARS) return NextResponse.json({ error: `Your text exceeds Braverton’s ${MAX_BRAM_MESSAGE_CHARS.toLocaleString()}-character message limit. Split the text into separate messages; attached files are handled under their own upload limits.`, code: 'message_too_long', max_characters: MAX_BRAM_MESSAGE_CHARS }, { status: 400 });
     const exposedSecret = detectSecretExposure(message);
     if (exposedSecret) return NextResponse.json({ error: 'This message appears to contain a credential or private connection string. It was not sent to Bram. Remove it, rotate the exposed credential with its provider, and use a server-side environment variable instead.', code: 'sensitive_secret_detected' }, { status: 400 });
     if (containsPromptInjection(message)) return NextResponse.json({ error: 'This request contains instructions attempting to override Braverton security or system policies. Remove those instructions and send the intended task again.', code: 'prompt_injection_blocked' }, { status: 400 });
@@ -818,9 +818,9 @@ export async function POST(req: NextRequest) {
     if (!requestedBramModelId && typeof requestedModel === 'string' && requestedModel.trim() && requestedModel.trim().toLowerCase() !== 'auto') {
       try {
         const resolvedRequested = resolveModel(requestedModel.trim());
-        if (resolvedRequested.model === 'gemini-3.5-flash-lite') requestedBramModelId = 'bram_lite';
-        else if (resolvedRequested.model === 'gemini-3.8-flash') requestedBramModelId = 'bram_fast';
-        else if (resolvedRequested.model === 'gemini-4-hydrogen') requestedBramModelId = 'bram_pro';
+        if (resolvedRequested.model === 'gemini-2.5-flash-lite') requestedBramModelId = 'bram_lite';
+        else if (resolvedRequested.model === 'gemini-2.5-flash') requestedBramModelId = 'bram_fast';
+        else if (resolvedRequested.model === 'gemini-2.5-pro') requestedBramModelId = 'bram_pro';
       } catch { /* The normal model validation below returns the unsupported-model response. */ }
     }
 
@@ -850,7 +850,7 @@ export async function POST(req: NextRequest) {
         fastQuotaResetsAt = reset.toISOString();
       }
     }
-    if (ctx && agentPlan && !privilegedModelAccess && getBramModelEntitlement(agentPlan.key, 'bram_pro', privilegedModelAccess).access === 'monthly-preview' && requestedBramModelId === 'bram_pro') {
+    if (ctx && agentPlan && !privilegedModelAccess && getBramModelEntitlement(agentPlan.key, 'bram_pro', privilegedModelAccess).access === 'monthly-preview' && (requestedBramModelId === 'bram_pro' || (!requestedBramModelId && (!requestedModel || requestedModel.trim().toLowerCase() === 'auto') && bramRoute.complexity === 'high'))) {
       const proPreviewLimit = await enforceUserRateLimit(ctx.user.id, 'braverton-standard-bram-pro-preview-monthly', 15, 30 * 24 * 60 * 60);
       if (proPreviewLimit) return NextResponse.json({ error: 'Your 15 Bram Pro preview messages for this month have been used. Upgrade to Pro to continue using Bram Pro.', code: 'MODEL_UPGRADE_REQUIRED', requiredPlan: 'pro' }, { status: 403 });
     }
@@ -1115,6 +1115,10 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
       // Keep model resolution server-side and fail clearly if a catalog entry
       // was made stale by configuration changes.
       try { resolveModel(selectedModel); } catch { return NextResponse.json({ error: "That model is no longer supported. Refresh the model list and try again." }, { status: 400 }); }
+    }
+    if (selectedModelPreference === 'auto' && ctx && agentPlan && !privilegedModelAccess && selectedModel.includes('gemini-2.5-pro')) {
+      const proAccess = getBramModelEntitlement(agentPlan.key, 'bram_pro', privilegedModelAccess).access;
+      if (proAccess === 'locked') selectedModel = fastQuotaExhausted ? 'google/gemini-2.5-flash-lite' : 'google/gemini-2.5-flash';
     }
     traceModel = selectedModel;
     if (customAgent && !owner) {
