@@ -1325,7 +1325,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             partialResponseRef.current = streamedText;
             setMessages((current) => current.map((item, index) => index === current.length - 1 ? { ...item, content: streamedText } : item));
           } else if (event.type === "error") {
-            throw new Error(event.error || "Bram could not complete the response.");
+            throw new Error(event.message || event.error || "Bram could not complete the response.");
           } else if (event.type === "done") {
             receivedDone = true;
           }
@@ -1478,8 +1478,39 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           headers: { "Content-Type": "application/json", "X-Braverton-Stream": "1", "Idempotency-Key": chatRequestBody.request_id, ...(t ? { Authorization: `Bearer ${t}` } : {}) },
           body: JSON.stringify(chatRequestBody),
         });
-        const parsedResponse = await readJsonResponse(r, "Bram is taking longer than expected. Please retry in a moment.");
-        const d = parsedResponse.data;
+        if (!r.ok || !r.body) throw new Error("Bram is taking longer than expected. Please retry in a moment.");
+        const reader = r.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        let d: any = null;
+        let streamError = "";
+        let streamDone = false;
+        while (!streamDone) {
+          const { value, done } = await reader.read();
+          buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
+          const frames = buffer.split(/\\r?\\n\\r?\\n/);
+          buffer = frames.pop() || "";
+          for (const frame of frames) {
+            const line = frame.split(/\\r?\\n/).find(part => part.startsWith("data: "));
+            if (!line) continue; // Ignore SSE keepalive comments.
+            const event = JSON.parse(line.slice(6));
+            if (event.type === "error") {
+              streamError = typeof event.message === "string"
+                ? event.message
+                : "Bram could not complete this request.";
+              break;
+            }
+            if (event.type === "done") {
+              d = event.data;
+              streamDone = true;
+              break;
+            }
+          }
+          if (streamError || done) break;
+        }
+        if (streamError) throw new Error(streamError);
+        if (!d) throw new Error("Bram's response stream ended before completion. Please retry.");
+        const parsedResponse = { data: d, error: null as string | null };
         const effectiveStatus = typeof d?._httpStatus === 'number' ? d._httpStatus : r.status;
         if (effectiveStatus >= 400 && typeof d?.error === 'string') throw new Error(d.error);
         if (d?.fastQuotaExhausted === true) { setFastQuotaBannerVisible(true); setSelectedModel("bram_lite"); }
