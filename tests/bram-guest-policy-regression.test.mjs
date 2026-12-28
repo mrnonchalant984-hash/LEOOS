@@ -36,7 +36,7 @@ test('Bram keeps Gemini free-tier as the default and uses only configured approv
   assert.match(catalog, /tier: model\.provider === 'google' \? 'free'/);
   assert.match(fallback, /if \(configured\('groq'\)\) candidates\.push\(\.\.\.groqFallbacks\)/);
   const routing = read('lib/bram/routing.ts');
-  assert.match(routing, /approved free-tier chat model/);
+  assert.match(routing, /Standard coding or planning routed to Bram Fast/);
 });
 
 test('Bram policy knowledge and internal route sanitizer match current policy routes', () => {
