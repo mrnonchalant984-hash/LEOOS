@@ -3,6 +3,8 @@ import Link from 'next/link';
 export function BravertonBadge() {
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://braverton.com.ng';
   const href = new URL(siteUrl);
+  href.pathname = '/';
+  href.hash = '';
   href.searchParams.set('ref', 'badge');
   return (
     <Link
