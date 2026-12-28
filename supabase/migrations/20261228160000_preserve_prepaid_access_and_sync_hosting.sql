@@ -73,6 +73,7 @@ begin
   values (payment_row.user_id, payment_row.plan, payment_row.billing_period,
     'active', period_start, period_end, period_start, period_end, p_reference);
 
+  if period_start <= p_paid_at then
   foreach feature_key in array array['image_generation', 'code_generation', 'background_removal', 'website_deployment'] loop
     insert into public.credits (user_id, feature, credits_remaining, credits_used, last_reset)
     values (payment_row.user_id, feature_key, plan_credits, 0, p_paid_at)
@@ -100,8 +101,9 @@ begin
       and project.owner_user_id = payment_row.user_id
       and hosting.status in ('trial', 'active');
   end if;
+  end if;
   return true;
 end;
-$$;
+$;
 revoke all on function public.apply_verified_subscription_payment(text, timestamptz) from public, anon, authenticated;
 grant execute on function public.apply_verified_subscription_payment(text, timestamptz) to service_role;
