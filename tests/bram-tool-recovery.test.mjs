@@ -26,7 +26,7 @@ test('fallback Gemini HTTP 502 is surfaced with both provider failures', async (
   await assert.rejects(generateWithExplicitFallback(PRIMARY, FALLBACK, async model => {
     calls.push(model);
     throw new ModelProviderError(model === PRIMARY ? 'primary unavailable' : 'fallback unavailable', model === PRIMARY ? 503 : 502);
-  }, () => true), /Gemini primary model gemini-2\.5-flash and the available Gemini\\/Groq fallback chain failed/);
+  }, () => true), /Gemini primary model gemini-2\.5-flash and the available Gemini\/Groq fallback chain failed/);
   assert.deepEqual(calls, [PRIMARY, FALLBACK]);
 });
 
