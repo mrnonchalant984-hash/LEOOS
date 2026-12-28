@@ -138,7 +138,7 @@ test('valid explicit fallback is normalized and requires a configured provider',
   );
   assert.equal(
     getSafeFallbackModel('google/gemini-2.5-flash', 'anthropic/claude-3-5-haiku-latest', false, configured),
-    'google/gemini-2.5-pro',
+    'google/gemini-2.5-flash-lite',
   );
 });
 
