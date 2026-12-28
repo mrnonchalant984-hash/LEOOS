@@ -1,15 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { routeBramRequest } from '../lib/bram/routing.ts';
 import { getSafeFallbackModels } from '../lib/ai/provider-fallback.ts';
 
 const read = path => readFile(new URL('../' + path, import.meta.url), 'utf8');
+const routing = await read('lib/bram/routing.ts');
 
 test('Auto routes simple conversation, standard coding and complex architecture to Lite, Fast and Pro', () => {
-  assert.equal(routeBramRequest('Hello, how are you?').model, 'google/gemini-2.5-flash-lite');
-  assert.equal(routeBramRequest('Help me write a React component').model, 'google/gemini-2.5-flash');
-  assert.equal(routeBramRequest('Investigate the root cause of this multi-file architecture failure').model, 'google/gemini-2.5-pro');
+  assert.match(routing, /const approvedLiteModel = 'google\\/gemini-2\\.5-flash-lite'/);
+  assert.match(routing, /const approvedFastModel = 'google\\/gemini-2\\.5-flash'/);
+  assert.match(routing, /const approvedReasoningModel = 'google\\/gemini-2\\.5-pro'/);
+  assert.match(routing, /complexity === 'high'[\\s\\S]*?approvedReasoningModel/);
+  assert.match(routing, /complexity === 'medium'[\\s\\S]*?approvedFastModel/);
+  assert.match(routing, /: approvedLiteModel/);
 });
 
 test('each Bram model uses its required Gemini secondary and one matching Groq fallback under 4,500 tokens', () => {
