@@ -205,6 +205,7 @@ async function executeProviderTool(
     if (!browserIntent.ok) return failed(browserIntent.reason);
   }
   const retrySafe = name === 'web_research' || /(?:^|_)(?:get|list|read|search|inspect|fetch|check|lookup|find|view|load|query|compare)(?:_|$)/i.test(name);
+  const toolStartedAt = Date.now();
   try {
     const result = await executeToolOnce(executionState, name, args, () => executeTool(name, args, signal), maxExecutions, retrySafe);
     console.info(JSON.stringify({
@@ -212,6 +213,7 @@ async function executeProviderTool(
       request_id: executionState.requestId,
       tool_name: name,
       status: result.isError ? 'failed' : 'succeeded',
+      duration_ms: Date.now() - toolStartedAt,
       ...(result.isError ? { error_summary: safeSummary(result.text) } : {}),
     }));
     return result;
@@ -226,6 +228,7 @@ async function executeProviderTool(
       request_id: executionState.requestId,
       tool_name: name,
       status: 'failed',
+      duration_ms: Date.now() - toolStartedAt,
       error_type: error instanceof Error ? error.name : 'unknown',
       error_summary: safeSummary(error),
     }));
