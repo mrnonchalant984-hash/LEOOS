@@ -44,6 +44,7 @@ export async function getEffectiveUserPlan(userId: string, isOwner = false, incl
     .eq('user_id', userId)
     .eq('status', 'active')
     .or('starts_at.is.null,starts_at.lte.' + now)
+    .or('current_period_start.is.null,current_period_start.lte.' + now)
     .order('created_at', { ascending: false })
     .limit(1)
     .maybeSingle();
