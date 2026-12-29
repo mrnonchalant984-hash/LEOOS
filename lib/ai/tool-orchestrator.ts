@@ -1198,7 +1198,8 @@ export async function createUserAssistantTools(
       const inspectionTask = /\b(open|inspect|audit|review|check|describe|summari[sz]e|tell me about)\b/i.test(task)
         ? task + '\nFor this inspection, report the final URL, page title, visible headings, readable rendered text, navigation labels, and major page sections/structure. Do not use web search as a substitute.'
         : task;
-      const queued = await postAsUser(options.request, '/api/agents/computer-use', { task: inspectionTask, url, projectId, allowedDomains, assertions, viewport });
+      try {
+        const queued = await postAsUser(options.request, '/api/agents/computer-use', { task: inspectionTask, url, projectId, allowedDomains, assertions, viewport });
         const jobId = typeof queued.job_id === 'string' ? queued.job_id : typeof queued.id === 'string' ? queued.id : '';
         if (!jobId) return { text: JSON.stringify({ ...queued, message: 'The browser task was accepted, but no job identifier was returned. Do not claim the inspection is complete.' }) };
         const result = await waitForBrowserJobInChat(options.request, jobId);
