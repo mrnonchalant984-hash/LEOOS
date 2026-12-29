@@ -635,7 +635,10 @@ export async function POST(req: NextRequest) {
     // New web projects are created and bound atomically by save_project_files; no intake-only detour.
     const repositoryWorkflow = Boolean(ctx && !customAgent && isRepositoryTask(message));
     const websiteWriteWorkflow = Boolean(ctx && !customAgent && isWebsiteWriteIntent(message));
-    const webResearchWorkflow = Boolean(ctx && !customAgent && !disableWebSearchTools && (isWebsiteResearchIntent(message) || websiteWriteWorkflow || requestedWebSearch === true || shouldUseWebSearch(message)));
+    const explicitLiveLookupRequested = requestedWebSearch === true || isWebsiteResearchIntent(message) || shouldUseWebSearch(message);
+    const webResearchWorkflow = Boolean(ctx && !customAgent && !disableWebSearchTools && (buildMode
+      ? explicitLiveLookupRequested
+      : (isWebsiteResearchIntent(message) || websiteWriteWorkflow || explicitLiveLookupRequested)));
     const repositoryWriteWorkflow = Boolean(repositoryWorkflow && isRepositoryWriteIntent(message));
     // Enable approved remote MCP write tools for explicit platform operations,
     // not only website-content edits. The remote executor still rechecks the
@@ -1338,11 +1341,13 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           },
         };
         const buildToolNames = new Set([
-          'report_execution_plan', 'web_research', 'get_workspace_source_manifest', 'read_workspace_source_file',
+          'report_execution_plan', 'get_workspace_source_manifest', 'read_workspace_source_file',
           'get_project_files', 'get_project_status', 'create_project_preview', 'get_project_preview_status',
           'run_project_operation', 'get_project_operation_status', 'review_project_source',
           'write_workspace_source_file', 'save_project_files', 'bram_computer_use', 'bram_computer_use_status',
         ]);
+        if (buildMode && explicitLiveLookupRequested) buildToolNames.add('web_research');
+        if (isFounder) buildToolNames.add('get_founder_metrics');
         const researchOnlyWorkflow = webResearchWorkflow && !buildMode && !websiteWriteWorkflow && !browserWorkflow && !repositoryWorkflow;
         const taskScopedTools = selectedTool ? [selectedTool]
           : buildMode ? agentTools.filter(tool => buildToolNames.has(tool.name))
@@ -1398,7 +1403,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
             : request;
           return generateTextWithTools({
           ...providerRequest,
-          signal: AbortSignal.any([req.signal, AbortSignal.timeout(25_000)]),
+          signal: AbortSignal.any([req.signal, AbortSignal.timeout(55_000)]),
           executionState: toolExecutionState,
           model,
           tools: selectedTools,
