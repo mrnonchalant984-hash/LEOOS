@@ -2422,6 +2422,8 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
     const ai = new GoogleGenAI({ apiKey: session.token, httpOptions: { apiVersion: "v1alpha" } });
     const liveConfig = {
       responseModalities: [Modality.AUDIO],
+      inputAudioTranscription: {},
+      outputAudioTranscription: {},
       speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: session.voice || "Kore" } } },
       systemInstruction: LIVE_VOICE_SYSTEM_INSTRUCTION,
     };
