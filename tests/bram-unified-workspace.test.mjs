@@ -44,7 +44,8 @@ test('multi-image prompts persist separate outputs and render every returned ass
   assert.match(imageService, /Math\.min\(4, options\.count\)/);
   assert.match(imageService, /requestKey: `\$\{requestKey\}:\$\{index \+ 1\}`/);
   assert.match(chatRoute, /generatedImages = batch\.results\.map/);
-  assert.match(widget, /m\.generatedImages\.map/);
+  assert.match(widget, /Array\.isArray\(m\.generatedImages\)/);
+  assert.match(widget, /m\.generatedImages\.filter\([\s\S]*?\)\.map\(image/);
 });
 
 test('workspace file saves require exact persisted-content read-back', () => {
