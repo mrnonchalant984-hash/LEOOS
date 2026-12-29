@@ -116,9 +116,11 @@ function isRepositoryTask(message: string) {
 
 
 function isBrowserTaskIntent(message: string, hasProjectContext = false) {
-  const explicitBrowserAction = /\b(browser|browse|website|webpage|navigate|click|interact|computer use|web snapshot|website snapshot|snapshot|screenshot|capture|inspect this site|analyze this site)\b/i.test(message);
-  const hasPublicUrl = /https?:\/\//i.test(message);
-  return (hasPublicUrl && !isWebsiteWriteIntent(message)) || (explicitBrowserAction && hasProjectContext && !isWebsiteWriteIntent(message));
+  const explicitBrowserAction = /\\b(browser|browse|website|webpage|navigate|click|interact|computer use|web snapshot|website snapshot|snapshot|screenshot|capture|inspect this site|analyze this site|open (?:the )?(?:live )?(?:site|website|url|page))\\b/i.test(message);
+  const hasPublicUrl = /https?:\\/\\//i.test(message);
+  const hasPublicDomainTarget = /\\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,}(?:\\/[^\\s]*)?/i.test(message);
+  return ((hasPublicUrl || (explicitBrowserAction && hasPublicDomainTarget)) && !isWebsiteWriteIntent(message) && !/\\b(?:search|web search|google search)\\b/i.test(message)) ||
+    (explicitBrowserAction && hasProjectContext && !isWebsiteWriteIntent(message));
 }
 function isWebsiteResearchIntent(message: string) {
   const url = /https?:\/\/[^\s<>()]+/i.test(message);
@@ -1036,7 +1038,7 @@ export async function POST(req: NextRequest) {
 BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. For this substantive task, call run_specialist_team with a concise, bounded task. Omit agent_ids unless you know a valid available specialist ID; when omitted, the server selects specialists allowed by this user's plan. Wait for actual results, review their evidence and failures, and synthesize one response. Specialist work is read-only; after reviewing it, use your own currently available and authorized tools to perform only the actions explicitly requested by the user. Never claim a specialist or follow-up action succeeded without its returned result.` : '') +
       (productivityWorkflow ? '\nPRODUCTIVITY: The signed-in user explicitly asked to manage a private reminder or calendar event. Use the account-scoped Bram reminder/calendar tools. Create, update, or delete only when the current message explicitly requests that action. Use an ISO-8601 timestamp and valid IANA timezone; if the time or timezone is ambiguous, ask one concise clarification. Confirm persistence only when the tool returns persisted=true.' : '') +
       (accountReadWorkflow ? '\nACCOUNT BILLING READ: Use get_my_account_billing to answer the signed-in user’s own account, subscription, or payment-history question. Do not query another account or infer missing payment details.' : '') +
-      (browserWorkflow ? '\nIN-CHAT BROWSER OPERATOR: Use bram_computer_use when the user explicitly asks you to interact with a public website or the active project preview. For research-only requests, fetch_public_url can retrieve bounded readable page content through the Braverton DNS-pinned public fetcher; do not use third-party URL proxies. The browser can navigate approved public hosts, inspect pages, search, scroll, open menus, click ordinary controls, enter non-sensitive text, and capture screenshots. It pauses for explicit owner approval before consequential changes or visiting an additional public hostname, then resumes the same job after approval. Do not log in, enter credentials, access private records, upload or download files, solve CAPTCHAs, accept legal terms, perform financial transactions, or interact with age-restricted services. If still running, call bram_computer_use_status with the same job ID; never start a duplicate. Report only actions and results verified by the browser.' : '') +
+      (browserWorkflow ? '\\nIN-CHAT BROWSER OPERATOR: For an explicit request to open, inspect, audit, or describe a live URL, invoke bram_computer_use even when the user says not to use web search. Convert a bare public domain such as arena.ai to an https:// URL. Inspect the rendered page and report the final URL, document title, visible headings, readable on-page text, navigation and major page structure; distinguish observed content from anything not verified. Do not replace a requested browser inspection with web search. Use fetch_public_url only when the user asks for text-only URL retrieval or research rather than browser inspection. The browser can navigate public hosts, inspect pages, search, scroll, open menus, click ordinary controls, enter non-sensitive text, and capture screenshots. It pauses for explicit owner approval before consequential changes or visiting an additional public hostname, then resumes the same job after approval. Do not log in, enter credentials, access private records, upload or download files, solve CAPTCHAs, accept legal terms, perform financial transactions, or interact with age-restricted services. If still running, call bram_computer_use_status with the same job ID; never start a duplicate. Report only actions and results verified by the browser.' : '') +
       (websiteInsightsWorkflow ? '\nWEBSITE SEO AND PERFORMANCE: Use bram_website_insights for measured technical SEO audits, mobile and desktop Lighthouse reports, Search Console query performance, historical keyword trends, public technical comparisons, and source-aware SEO fixes. Distinguish measured Search Console average position from a live ranking. For a fix request, call seo_fix_plan first, show the exact files and fix IDs, then ask the user to approve those exact changes. Do not call seo_apply_fixes until the user explicitly approves in a later turn; pass the returned workspace revision and only the approved IDs. After applying, report persistence/read-back separately from the fresh SEO and mobile/desktop Lighthouse measurements. Never invent image alt text, remove noindex directives, or change dependencies automatically. Do not promise ranking outcomes or claim a fix worked without fresh verification. If the insights service declines a topic, stop; do not rephrase the request to get around that restriction.' : '') +
       (localContextBlock ? `\nUSER-APPROVED LOCAL CONTEXT:\n${localContextBlock}\n` : '') +
       selectedElementContext +
@@ -1369,8 +1371,10 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           if (planTool && !selectedTools.some(tool => tool.name === 'report_execution_plan')) selectedTools.unshift(planTool);
         }
         if (browserWorkflow) {
-          const publicUrlTool = available.tools.find(tool => tool.name === 'fetch_public_url');
-          if (publicUrlTool && !selectedTools.some(tool => tool.name === 'fetch_public_url')) selectedTools.unshift(publicUrlTool);
+          for (const toolName of ['bram_computer_use', 'bram_computer_use_status']) {
+            const browserTool = available.tools.find(tool => tool.name === toolName);
+            if (browserTool && !selectedTools.some(tool => tool.name === toolName)) selectedTools.unshift(browserTool);
+          }
         }
         // Ground the model in the exact request-scoped tool registry. A capability
         // summary is descriptive; only these registered tools can actually execute.
@@ -1630,7 +1634,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
             return toolResult;
           },
           maxToolCalls: selectedTool ? 1 : buildMode ? 10 : 8,
-          ...((selectedTool?.name || explicitDeploymentIntent && (project_id || activeProjectId) || buildMode || webResearchWorkflow || previewCreateWorkflow || previewStatusWorkflow || integrationStatusWorkflow) ? { requiredToolName: selectedTool?.name || (explicitDeploymentIntent && (project_id || activeProjectId) ? 'deploy_project' : buildMode && requestedProjectType === 'game' && !project_id ? 'create_project' : buildMode ? 'save_project_files' : browserWorkflow ? 'bram_computer_use' : webResearchWorkflow ? 'web_research' : previewCreateWorkflow ? 'create_project_preview' : previewStatusWorkflow ? 'get_project_preview_status' : 'get_project_integrations') } : {}),
+          ...((selectedTool?.name || explicitDeploymentIntent && (project_id || activeProjectId) || buildMode || browserWorkflow || webResearchWorkflow || previewCreateWorkflow || previewStatusWorkflow || integrationStatusWorkflow) ? { requiredToolName: selectedTool?.name || (explicitDeploymentIntent && (project_id || activeProjectId) ? 'deploy_project' : buildMode && requestedProjectType === 'game' && !project_id ? 'create_project' : buildMode ? 'save_project_files' : browserWorkflow ? 'bram_computer_use' : webResearchWorkflow ? 'web_research' : previewCreateWorkflow ? 'create_project_preview' : previewStatusWorkflow ? 'get_project_preview_status' : 'get_project_integrations') } : {}),
         });
         }, undefined, {
           shouldFallbackOnError: () => !request.signal?.aborted && toolExecutionState.toolCallCount === 0,
