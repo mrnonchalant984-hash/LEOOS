@@ -22,7 +22,7 @@ export default function AppError({
         digest: error.digest || '',
         boundary: 'app-route',
       }),
-    }).catch((reportError) => console.error('[Braverton /app error report failed]', reportError));
+    }).then((response) => { if (!response.ok) console.error('[Braverton /app error report rejected]', response.status); }).catch((reportError) => console.error('[Braverton /app error report failed]', reportError));
   }, [error]);
 
   return (
