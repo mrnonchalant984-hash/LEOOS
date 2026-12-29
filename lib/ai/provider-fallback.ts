@@ -41,6 +41,7 @@ export function getSafeFallbackModels(
   requiredCapability?: string,
   preferredFallbackModel?: string | null,
   estimatedInputTokens = Number.POSITIVE_INFINITY,
+  maxGroqFallbackInputTokens = 4_500,
 ): string[] {
   const primary = resolveModel(primaryModel);
   if (!configured('google') && !configured('groq')) return [];
@@ -61,7 +62,7 @@ export function getSafeFallbackModels(
   };
   const candidates: string[] = [
     ...(secondaryGemini[primaryGemini] || ['google/gemini-3.5-flash', 'google/gemini-3.5-flash-lite']),
-    ...(Number.isFinite(estimatedInputTokens) && estimatedInputTokens < 4_500 && configured('groq')
+    ...(Number.isFinite(estimatedInputTokens) && estimatedInputTokens < Math.max(0, Math.trunc(maxGroqFallbackInputTokens)) && configured('groq')
       ? [preferredFallbackModel || groqByPrimary[primaryGemini] || configuredFallback || 'openai/gpt-oss-20b']
       : []),
   ];
