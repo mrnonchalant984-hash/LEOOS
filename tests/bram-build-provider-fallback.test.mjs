@@ -75,4 +75,5 @@ test('chat route keeps Groq fallback bounded and forbids replay after tool execu
   assert.match(route, /allowedFallbackProviders: \['google', 'groq'\]/);
   assert.match(route, /shouldFallbackOnError: \(\) => !request\.signal\?\.aborted && toolExecutionState\.toolCallCount === 0/);
   assert.match(route, /maxOutputTokens: buildMode \? 8192/);
+  assert.match(route, /browserWorkflow \|\| webResearchWorkflow \? BUILD_GROQ_FALLBACK_MAX_INPUT_TOKENS : 4_500/);
 });
