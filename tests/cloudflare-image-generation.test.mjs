@@ -91,7 +91,8 @@ test('existing Bram chat response path returns generated private images in the c
   assert.match(route, /generateAndPersistImage\(/);
   assert.match(route, /image: generatedImage\.image/);
   assert.match(widget, /typeof d\.image === "string"/);
-  assert.match(widget, /m\.assetId && m\.image && !\(Array\.isArray\(m\.generatedImages\)/);\n  assert.match(widget, /<ChatGeneratedImage src=\{image\.image\} assetId=\{image\.assetId\}\/\>/);
+  assert.match(widget, /m\.assetId && m\.image && !\(Array\.isArray\(m\.generatedImages\)/);
+  assert.match(widget, /<ChatGeneratedImage src=\{image\.image\} assetId=\{image\.assetId\}\/\>/);
   assert.match(widget, /src=\{m\.image\}/);
   assert.match(imageService, /getCloudflareImageConfig\(\)/);
   assert.match(imageService, /generateCloudflareImage\(prompt, cloudflare\)/);
