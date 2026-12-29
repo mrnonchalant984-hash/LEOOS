@@ -19,7 +19,9 @@ export class ModelProviderError extends Error {
 const MODEL_PRESETS: Record<string, { name: string; provider: ModelProvider; model: string; capabilities: string[] }> = {
   'google/gemini-3.5-flash-lite': { name: 'Gemini 3.5 Flash-Lite (Free tier)', provider: 'google', model: 'gemini-3.5-flash-lite', capabilities: ['text', 'tools', 'multimodal'] },
   'google/gemini-3.5-flash': { name: 'Gemini 3.5 Flash (Free tier)', provider: 'google', model: 'gemini-3.5-flash', capabilities: ['text', 'tools', 'multimodal'] },
-  'google/gemini-3.8-flash': { name: 'Gemini 3.8 Flash (Google API)', provider: 'google', model: 'gemini-3.8-flash', capabilities: ['text', 'tools', 'multimodal'] },
+  'google/gemini-3.8-flash': { name: 'Gemini 3.8 Flash (Free tier)', provider: 'google', model: 'gemini-3.8-flash', capabilities: ['text', 'tools', 'multimodal'] },
+  'google/gemini-4-hydrogen': { name: 'Gemini 4 Hydrogen (Free tier)', provider: 'google', model: 'gemini-4-hydrogen', capabilities: ['text', 'tools', 'multimodal'] },
+  'google/gemini-helium': { name: 'Gemini Helium (Free tier)', provider: 'google', model: 'gemini-helium', capabilities: ['text', 'tools', 'multimodal'] },
   'openai/gpt-oss-120b': { name: 'Groq GPT-OSS 120B (secondary fallback)', provider: 'groq', model: 'openai/gpt-oss-120b', capabilities: ['text', 'tools'] },
   'qwen/qwen3-32b': { name: 'Groq Qwen 3 32B (secondary fallback)', provider: 'groq', model: 'qwen/qwen3-32b', capabilities: ['text', 'tools'] },
   'openai/gpt-oss-20b': { name: 'Groq GPT-OSS 20B (lightweight fallback)', provider: 'groq', model: 'openai/gpt-oss-20b', capabilities: ['text', 'tools'] },
@@ -35,15 +37,14 @@ function configuredProvider(provider: ModelProvider): boolean {
 
 const BRAM_MODEL_PREFERENCES: Record<string, string> = {
   bram_lite: 'google/gemini-3.5-flash-lite',
-  bram_fast: 'google/gemini-3.5-flash',
-  // Pro uses GA Flash with a higher thinking level for complex work.
-  bram_pro: 'google/gemini-3.5-flash',
+  bram_fast: 'google/gemini-3.8-flash',
+  bram_pro: 'google/gemini-4-hydrogen',
 };
 
 const BRAM_MODEL_PREFERENCE_FALLBACKS: Record<string, string> = {
-  bram_lite: 'google/gemini-3.5-flash',
-  bram_fast: 'qwen/qwen3-32b',
-  bram_pro: 'openai/gpt-oss-120b',
+  bram_lite: 'google/gemini-3.8-flash',
+  bram_fast: 'google/gemini-helium',
+  bram_pro: 'google/gemini-helium',
 };
 
 export function getBramModelPreferenceFallback(value: string): string | null {
@@ -96,7 +97,7 @@ export function getModelProviderStatus() {
 }
 
 // Only real Google Gemini API model IDs are allowed through resolveModel().
-const SUPPORTED_GEMINI_TEXT_MODELS = new Set(['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.8-flash']);
+const SUPPORTED_GEMINI_TEXT_MODELS = new Set(['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.8-flash', 'gemini-4-hydrogen', 'gemini-helium']);
 
 export function resolveModel(modelName: string): { provider: ModelProvider; model: string } {
   const preference = modelName.trim().toLowerCase();
