@@ -455,7 +455,7 @@ async function generateTextWithToolsUnchecked(
   }
 
   const apiKey = process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim() || '';
-  const client = getGeminiClient(apiKey, 30_000);
+  const client = getGeminiClient(apiKey, 50_000);
   const system = request.messages.filter(message => message.role === 'system' || message.role === 'developer').map(message => message.content).join('\n\n');
   const systemConfig = await getGeminiSystemInstructionConfig(resolved.model, system);
   const executionState = request.executionState || createToolExecutionState('untracked');
@@ -794,7 +794,7 @@ async function generateTextStreamUnchecked(
   if (!isProviderConfigured('google')) throw new ModelProviderError('Gemini is not configured. Set GEMINI_API_KEY on the server.', 503);
 
   const apiKey = process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim() || '';
-  const client = getGeminiClient(apiKey, 30_000);
+  const client = getGeminiClient(apiKey, 50_000);
   const system = request.messages.filter(message => message.role === 'system' || message.role === 'developer').map(message => message.content).join('\n\n');
   const systemConfig = await getGeminiSystemInstructionConfig(resolved.model, system);
   const maxOutputTokens = Math.max(64, Math.min(20_000, Math.trunc(request.maxOutputTokens || 1200)));
@@ -861,7 +861,7 @@ async function generateTextUnchecked(request: TextGenerationRequest): Promise<Te
   }
 
   const apiKey = process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim() || '';
-  const client = getGeminiClient(apiKey, 30_000);
+  const client = getGeminiClient(apiKey, 50_000);
   const system = request.messages.filter(message => message.role === 'system' || message.role === 'developer').map(message => message.content).join('\n\n');
   const systemConfig = await getGeminiSystemInstructionConfig(resolved.model, system);
   const maxOutputTokens = Math.max(64, Math.min(20_000, Math.trunc(request.maxOutputTokens || 1200)));
