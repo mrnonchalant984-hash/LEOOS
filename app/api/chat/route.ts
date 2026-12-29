@@ -116,10 +116,10 @@ function isRepositoryTask(message: string) {
 
 
 function isBrowserTaskIntent(message: string, hasProjectContext = false) {
-  const explicitBrowserAction = /\\b(browser|browse|website|webpage|navigate|click|interact|computer use|web snapshot|website snapshot|snapshot|screenshot|capture|inspect this site|analyze this site|open (?:the )?(?:live )?(?:site|website|url|page))\\b/i.test(message);
-  const hasPublicUrl = /https?:\\/\\//i.test(message);
-  const hasPublicDomainTarget = /\\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,}(?:\\/[^\\s]*)?/i.test(message);
-  return ((hasPublicUrl || (explicitBrowserAction && hasPublicDomainTarget)) && !isWebsiteWriteIntent(message) && !/\\b(?:search|web search|google search)\\b/i.test(message)) ||
+  const explicitBrowserAction = /\b(browser|browse|website|webpage|navigate|click|interact|computer use|web snapshot|website snapshot|snapshot|screenshot|capture|inspect this site|analyze this site|open (?:the )?(?:live )?(?:site|website|url|page))\b/i.test(message);
+  const hasPublicUrl = /https?:\/\//i.test(message);
+  const hasPublicDomainTarget = /\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}(?:\/[^\s]*)?/i.test(message);
+  return ((hasPublicUrl || (explicitBrowserAction && hasPublicDomainTarget)) && !isWebsiteWriteIntent(message)) ||
     (explicitBrowserAction && hasProjectContext && !isWebsiteWriteIntent(message));
 }
 function isWebsiteResearchIntent(message: string) {
