@@ -3407,8 +3407,8 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
                   <div className="mx-auto flex h-24 w-24 items-center justify-center rounded-full border border-[var(--gold)]/30 bg-[var(--gold)]/10 shadow-[0_0_45px_rgba(232,190,94,0.12)]">
                     <div className="h-14 w-14 animate-pulse rounded-full bg-[var(--gold)]/60 blur-sm shadow-[0_0_30px_rgba(232,190,94,0.7)]" />
                   </div>
-                  <h2 className="mt-6 text-2xl font-black">Bram Voice</h2>
-                  <p className="mt-2 text-sm font-semibold text-[var(--gold)]" aria-live="polite">{voiceStatus === "Listening" || voiceStatus === "Thinking" || voiceStatus === "Speaking" ? `${voiceStatus}…` : voiceStatus}</p>
+                  <p className="mt-3 text-sm font-semibold text-[var(--gold)]" aria-live="polite">{voiceStatus === "Listening" || voiceStatus === "Thinking" || voiceStatus === "Speaking" ? `${voiceStatus}…` : voiceStatus}</p>
+                  <h2 className="mt-2 text-2xl font-black">Bram Voice</h2>
                   {voiceCaption && <p className="mx-auto mt-2 max-h-16 max-w-sm overflow-y-auto text-xs leading-5 text-zinc-300" aria-live="polite">{voiceCaption}</p>}
                   <div className="mt-6 flex items-center justify-center gap-2">
                     <label className="flex items-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-xs text-zinc-400">
