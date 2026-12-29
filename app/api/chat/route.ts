@@ -51,6 +51,7 @@ import { formatProjectEvidence, retrieveProjectContext } from '@/lib/bram/projec
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
+const BUILD_GROQ_FALLBACK_MAX_INPUT_TOKENS = 18_000;
 const PROJECT_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const CHAT_REQUEST_ID_RE = /^[A-Za-z0-9._:-]{1,128}$/;
 
@@ -1227,7 +1228,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         messages,
         signal: AbortSignal.timeout(85_000),
         temperature: mode === "deep" ? 0.3 : 0.7,
-        maxOutputTokens: buildMode || workspaceWriteRequest || explicitDeploymentIntent ? 16384 : mode === "deep" ? 4096 : 2048,
+        maxOutputTokens: buildMode ? 8192 : workspaceWriteRequest || explicitDeploymentIntent ? 16384 : mode === "deep" ? 4096 : 2048,
         thinkingBudget: buildMode && mode !== 'deep'
           ? 0
           : mode === 'deep'
@@ -1393,10 +1394,10 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         const fallbackModels = customAgent && !owner
           ? []
           : buildMode
-            ? getSafeFallbackModels(selectedModel, undefined, false, undefined, undefined, undefined, estimatedInputTokens).filter(candidate => {
-                try { return resolveModel(candidate).provider === 'google'; }
-                catch { return false; }
-              })
+            ? getSafeFallbackModels(
+                selectedModel, undefined, false, undefined, undefined, undefined,
+                estimatedInputTokens, BUILD_GROQ_FALLBACK_MAX_INPUT_TOKENS,
+              )
             : getSafeFallbackModels(selectedModel, process.env.LEO_FALLBACK_MODEL?.trim(), false, undefined, undefined, getBramModelPreferenceFallback(selectedModelPreference), estimatedInputTokens);
         let executionPlanReported = false;
         let failedProjectBuildAttempts = 0;
@@ -1640,7 +1641,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         });
         }, undefined, {
           shouldFallbackOnError: () => !request.signal?.aborted && toolExecutionState.toolCallCount === 0,
-          allowedFallbackProviders: buildMode ? ['google'] : ['google', 'groq'],
+          allowedFallbackProviders: ['google', 'groq'],
         });
         const response = outcome.result;
         citations = (response.sources || []).flatMap(source => {
