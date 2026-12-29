@@ -482,7 +482,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
   const timeGreeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   // Reuse the conversation list already loaded for the sidebar; greeting must not
   // trigger a second request or an extra model generation.
-  const returningTopic = chatHistory.find(item => item.id !== sidRef.current && item.title.trim() && !/^new chat$/i.test(item.title.trim()))?.title.trim().slice(0, 72) || "";
+  const returningTopic = chatHistory.find(item => item && typeof item.id === 'string' && item.id !== sidRef.current && typeof item.title === 'string' && item.title.trim() && !/^new chat$/i.test(item.title.trim()))?.title.trim().slice(0, 72) || "";
   useEffect(() => {
     if (!workProject?.id) return;
     let cancelled = false;
@@ -3121,7 +3121,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
               </button>;
             })}
           </div>}
-          {m.generatedImages?.length ? <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">{m.generatedImages.map(image => <div key={image.assetId} className="min-w-0"><ChatGeneratedImage src={image.image} assetId={image.assetId}/><div className="mt-2 flex flex-wrap gap-2"><a href={`/api/media/${encodeURIComponent(image.assetId)}?download=1`} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-200 hover:bg-white/5"><Download size={13}/> Download image</a><button type="button" disabled={Boolean(sharingAssetId)} onClick={() => void shareImage(image.image, image.assetId)} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-200 hover:bg-white/5 disabled:opacity-50"><Share2 size={13}/>{sharingAssetId === image.assetId ? "Sharing…" : "Share image"}</button></div></div>)}</div> : m.image && <ChatGeneratedImage src={m.image} assetId={m.assetId} />}
+          {Array.isArray(m.generatedImages) && m.generatedImages.some(image => image && typeof image.image === 'string' && typeof image.assetId === 'string') ? <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">{m.generatedImages.filter(image => image && typeof image.image === 'string' && typeof image.assetId === 'string').map(image => <div key={image.assetId} className="min-w-0"><ChatGeneratedImage src={image.image} assetId={image.assetId}/><div className="mt-2 flex flex-wrap gap-2"><a href={`/api/media/${encodeURIComponent(image.assetId)}?download=1`} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-200 hover:bg-white/5"><Download size={13}/> Download image</a><button type="button" disabled={Boolean(sharingAssetId)} onClick={() => void shareImage(image.image, image.assetId)} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-200 hover:bg-white/5 disabled:opacity-50"><Share2 size={13}/>{sharingAssetId === image.assetId ? "Sharing…" : "Share image"}</button></div></div>)}</div> : m.image && <ChatGeneratedImage src={m.image} assetId={m.assetId} />}
           {m.video && <video src={m.video} controls playsInline preload="metadata" className="mt-3 max-h-72 w-full rounded-2xl border border-white/10" aria-label="Generated video" />}
           {m.assetId && m.image && (
             <div className="mt-3 flex flex-wrap items-center gap-2">
