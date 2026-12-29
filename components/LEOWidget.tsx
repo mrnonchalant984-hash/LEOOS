@@ -2772,7 +2772,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             <span className="min-w-0 flex-1 text-xs font-semibold text-zinc-200">
               {recording ? "Recording" : "Finishing"} {Math.floor(dictationElapsed / 60).toString().padStart(2, "0")}:{(dictationElapsed % 60).toString().padStart(2, "0")}
             </span>
-            <button type="button" onClick={cancelDictation} aria-label="Cancel dictation" className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 text-zinc-300 hover:bg-white/10"><X size={15}/></button>
+            <button type="button" onClick={cancelDictation} disabled={!recording} aria-label="Cancel dictation" className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 text-zinc-300 hover:bg-white/10 disabled:opacity-40"><X size={15}/></button>
             <button type="button" onClick={stopRecording} disabled={!recording} aria-label="Finish dictation" className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--gold)] text-black disabled:opacity-40"><CheckCircle2 size={15}/></button>
           </div>
         ) : (
