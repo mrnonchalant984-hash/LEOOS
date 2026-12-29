@@ -91,6 +91,9 @@ test('rejects unsupported and retired model identifiers before provider calls', 
   assert.deepEqual(resolveModel('bram_pro'), { provider: 'google', model: 'gemini-4-hydrogen' });
   assert.deepEqual(resolveModel('qwen/qwen3-32b'), { provider: 'groq', model: 'qwen/qwen3-32b' });
   assert.deepEqual(resolveModel('google/gemini-3.8-flash'), { provider: 'google', model: 'gemini-3.8-flash' });
+  assert.deepEqual(resolveModel('google/gemini-4-neon'), { provider: 'google', model: 'gemini-4-neon' });
+  assert.deepEqual(resolveModel('google/gemini-4-carbon'), { provider: 'google', model: 'gemini-4-carbon' });
+  assert.ok(getSafeFallbackModels('google/gemini-4-hydrogen', undefined, false, () => true).every(model => !/gemini-4-(?:neon|carbon)/.test(model)));
   assert.throws(() => resolveModel('qwen/qwen3.8-27b'), /approved Gemini or Groq fallback registry/i);
 });
 
