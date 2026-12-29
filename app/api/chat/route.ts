@@ -117,10 +117,14 @@ function isRepositoryTask(message: string) {
 
 function isBrowserTaskIntent(message: string, hasProjectContext = false) {
   const explicitBrowserAction = /\b(browser|browse|open|visit|inspect|check|audit|look at|website|webpage|navigate|click|interact|computer use|web snapshot|website snapshot|snapshot|screenshot|capture|inspect this site|analyze this site)\b/i.test(message);
+  const explicitComputerUseRequest = /\bcomputer use\b/i.test(message) &&
+    /\b(?:open|visit|inspect|check|audit|navigate|click|interact|capture|screenshot|snapshot)\b/i.test(message) &&
+    !/\b(?:do not|don't|never|without)\b.{0,48}\bcomputer use\b/i.test(message);
   const hasPublicUrl = /https?:\/\//i.test(message);
   const hasDomain = /(?:^|\s)(?:www\.)?[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9-]+)+(?::\d+)?(?:\/[^\s]*)?/i.test(message);
   return ((hasPublicUrl || (hasDomain && explicitBrowserAction)) && !isWebsiteWriteIntent(message)) ||
-    (explicitBrowserAction && hasProjectContext && !isWebsiteWriteIntent(message));
+    (explicitBrowserAction && hasProjectContext && !isWebsiteWriteIntent(message)) ||
+    (explicitComputerUseRequest && !isWebsiteWriteIntent(message));
 }
 function isWebsiteResearchIntent(message: string) {
   const url = /https?:\/\/[^\s<>()]+/i.test(message);
