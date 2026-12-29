@@ -45,6 +45,20 @@ export function validatePublicPreviewUrl(value: unknown) {
     return /(?:^|\.)(?:workers\.dev|vercel\.app|pages\.dev|braverton\.app)$/.test(host);
   } catch { return false; }
 }
+/** Accept public DNS hostnames for the isolated Computer Use runner, not private or IP-literal targets. */
+export function validatePublicBrowserUrl(value: unknown) {
+  if (typeof value !== 'string' || value.length > 2048) return false;
+  try {
+    const url = new URL(value);
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.port) return false;
+    const host = url.hostname.toLowerCase().replace(/\\.$/, '');
+    if (!host.includes('.') || host === 'localhost' || host.endsWith('.localhost') ||
+        host.endsWith('.local') || host.endsWith('.internal') || host.endsWith('.test') ||
+        host.includes(':') || /^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(host) ||
+        !/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$/i.test(host)) return false;
+    return true;
+  } catch { return false; }
+}
 export function validateBrowserCheckIntent(value: string) {
   if (/\b(?:login|log in|sign in|authenticate|password|payment|purchase|checkout|delete|destroy|remove account|submit form|send message)\b/i.test(value)) {
     return { ok: false as const, reason: 'Browser checks are limited to public preview inspection and non-destructive assertions.' };
