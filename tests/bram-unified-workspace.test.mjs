@@ -29,8 +29,11 @@ test('Bram follows persisted project source changes while a build is running', (
 
 test('voice turns remain linked to their transcript, response, and audio playback state', () => {
   assert.match(widget, /voicePlaybackState\?: "preparing" \| "playing" \| "ended" \| "failed"/);
-  assert.match(widget, /Transcribing voice message…/);
-  assert.match(widget, /Bram is preparing a response…/);
+  assert.doesNotMatch(widget, /Transcribing voice message…/);
+  assert.doesNotMatch(widget, /Bram is preparing a response…/);
+  assert.match(widget, /voiceAwaitingTap/);
+  assert.match(widget, /audioBlob\.size < 2048/);
+  assert.match(widget, /Tap mic to speak/);
   assert.match(widget, /voicePlaybackTimer\.current = window\.setInterval/);
   assert.match(widget, /context\.currentTime - voicePlaybackStartedAt\.current/);
   assert.match(widget, /updateVoiceMessage\(\{ voicePlaybackState: "playing" \}\)/);

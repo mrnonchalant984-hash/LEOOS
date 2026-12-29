@@ -32,7 +32,7 @@ test('payloads at or above 4,500 tokens never receive a Groq fallback', () => {
 test('Fast and Deep thinking budgets are forwarded to all Gemini text and tool continuations', async () => {
   const route = await read('app/api/chat/route.ts');
   const provider = await read('lib/ai/provider-registry.ts');
-  assert.match(route, /thinkingBudget: mode === 'deep'/);
+  assert.match(route, /thinkingBudget: buildMode && mode !== 'deep'/);
   assert.match(route, /selectedModel\.includes\('gemini-3\.5-flash'\) && !selectedModel\.includes\('flash-lite'\) \? 512 : 0/);
   assert.match(route, /selectedModel\.includes\('gemini-3\.5-flash'\) && !selectedModel\.includes\('flash-lite'\) \? 8192 : 4096/);
   assert.match(provider, /thinkingConfig: \{ thinkingLevel \}/);

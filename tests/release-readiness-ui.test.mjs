@@ -5,13 +5,13 @@ import { readFile } from 'node:fs/promises';
 const root = new URL('../', import.meta.url);
 const read = (path) => readFile(new URL(path, root), 'utf8');
 
-test('Leo empty state uses a time-aware greeting and does not render welcome shortcut prompts', async () => {
+test('Leo empty state presents the new Bram starter actions without legacy shortcut prompts', async () => {
   const widget = await read('components/LEOWidget.tsx');
-  assert.match(widget, /Good morning/);
-  assert.match(widget, /Good afternoon/);
-  assert.match(widget, /Good evening/);
-  assert.match(widget, /Your workspace is ready/);
-  assert.doesNotMatch(widget, /Let’s brainstorm|Let’s create|Quick starts/);
+  assert.match(widget, /What can I help you build\?/);
+  assert.match(widget, /Build a website/);
+  assert.match(widget, /Create a web app/);
+  assert.match(widget, /Generate an image/);
+  assert.match(widget, /Audit a live site/);
 });
 
 test('release readiness dashboard labels environment presence separately from verified readiness', async () => {

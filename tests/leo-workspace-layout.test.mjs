@@ -7,12 +7,12 @@ const source = await readFile(new URL('../components/LEOWidget.tsx', import.meta
 test('Leo empty state shows welcome, starter prompts, and an available composer', () => {
   assert.match(source, /min-h-\[52vh\].*max-w-2xl/s);
   assert.match(source, /\{composer\}/);
-  assert.match(source, /\$\{timeGreeting\}, \$\{welcomeName\}/);
-  assert.match(source, /const returningTopic = chatHistory\.find/);
-  assert.match(source, /Last time, we were discussing/);
-  assert.match(source, /returningTopic \? `Welcome back/);
-  assert.match(source, /Suggested ways to work/);
-  assert.match(source, /Review project files/);
+  assert.match(source, /What can I help you build\?/);
+  assert.match(source, /Build a website/);
+  assert.match(source, /Create a web app/);
+  assert.match(source, /Generate an image/);
+  assert.match(source, /Audit a live site/);
+  assert.match(source, /\/favicon\.svg/);
   assert.match(source, /messages\.length === 0 \?/);
 });
 

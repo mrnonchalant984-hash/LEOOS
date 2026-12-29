@@ -392,6 +392,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
   const [speakingMessageIndex, setSpeakingMessageIndex] = useState<number | null>(null);
   const [speechPlaybackError, setSpeechPlaybackError] = useState("");
   const [voiceCaption, setVoiceCaption] = useState("");
+  const [voiceAwaitingTap, setVoiceAwaitingTap] = useState(false);
   const dictationCancelled = useRef(false);
   const [selectedPreviewElement, setSelectedPreviewElement] = useState<{ selector: string; tag: string; id: string; classes: string; text: string; color: string; backgroundColor: string; fontSize: string; fontFamily: string; margin: string; padding: string } | null>(null);
   const [platformCredits, setPlatformCredits] = useState<number | null>(null);
@@ -2235,6 +2236,8 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       const chunks: Blob[] = [];
       let speechStartedAt = 0;
       let silenceStartedAt = 0;
+      let consecutiveSpeechFrames = 0;
+      let speechEnergyMs = 0;
       let finished = false;
       const samples = new Uint8Array(voiceLoopAnalyser.current?.fftSize || 1024);
       const stopMonitor = () => {
@@ -2247,20 +2250,20 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         stopMonitor();
         if (!voiceLoopActive.current || finished) return;
         finished = true;
-        if (!speechStartedAt || !chunks.length) {
-          window.setTimeout(() => { void captureHandsFreeVoiceTurn(); }, 250);
+        const audioBlob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
+        if (!speechStartedAt || audioBlob.size < 2048 || speechEnergyMs < 300) {
+          setVoiceStatus("Listening");
+          setVoiceCaption("Tap mic to speak");
+          setVoiceAwaitingTap(true);
           return;
         }
+        setVoiceAwaitingTap(false);
         setVoiceStatus("Thinking");
         setVoiceCaption("Processing your voice message…");
-        const voiceTurnId = crypto.randomUUID();
-        setMessages(current => [...current,
-          { role: "user", content: "Transcribing voice message…", voiceTurnId },
-          { role: "assistant", content: "Bram is preparing a response…", voiceTurnId, voicePlaybackState: "preparing" },
-        ]);
+        let voiceTurnId: string | null = null;
         try {
           const form = new FormData();
-          form.append("audio", new Blob(chunks, { type: recorder.mimeType || "audio/webm" }), "bram-voice.webm");
+          form.append("audio", audioBlob, "bram-voice.webm");
           form.append("mode", "chat");
           form.append("session_id", sidRef.current);
           const accessToken = await token();
@@ -2280,10 +2283,11 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           if (!response.ok) throw new Error(result.error || "Bram could not process that voice turn.");
           if (!result.transcript?.trim()) throw new Error("No speech was detected. Please try again.");
           if (!result.assistantReply?.trim()) throw new Error("Bram received your transcript but did not return an answer.");
-          setVoiceCaption(result.transcript);
-          setMessages(current => current.map(item => item.voiceTurnId !== voiceTurnId ? item : item.role === "user"
-            ? { ...item, content: result.transcript! }
-            : { ...item, content: result.assistantReply!, voicePlaybackState: result.audio?.data ? "preparing" : "ended" }));
+          voiceTurnId = crypto.randomUUID();
+          setMessages(current => [...current,
+            { role: "user", content: result.transcript!, voiceTurnId: voiceTurnId! },
+            { role: "assistant", content: result.assistantReply!, voiceTurnId: voiceTurnId!, voicePlaybackState: result.audio?.data ? "preparing" : "ended" },
+          ]);
           setVoiceCaption(result.assistantReply);
           if (result.audio?.data) {
             const binary = atob(result.audio.data);
@@ -2299,7 +2303,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             playback.buffer = decoded;
             playback.connect(context.destination);
             voiceLoopPlaybackSource.current = playback;
-            const updateVoiceMessage = (patch: Partial<Msg>) => setMessages(current => current.map(item => item.voiceTurnId === voiceTurnId && item.role === "assistant" ? { ...item, ...patch } : item));
+            const updateVoiceMessage = (patch: Partial<Msg>) => setMessages(current => current.map(item => item.voiceTurnId !== voiceTurnId || item.role !== "assistant" ? item : { ...item, ...patch }));
             updateVoiceMessage({ voiceDuration: decoded.duration });
             playback.onended = () => {
               if (voicePlaybackTimer.current !== null) window.clearInterval(voicePlaybackTimer.current);
@@ -2309,6 +2313,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
               if (voiceLoopPlaybackSource.current === playback) voiceLoopPlaybackSource.current = null;
               if (voiceLoopActive.current) {
                 setVoiceStatus("Listening");
+                setVoiceAwaitingTap(false);
                 window.setTimeout(() => { void captureHandsFreeVoiceTurn(); }, 250);
               }
             };
@@ -2328,11 +2333,13 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             utterance.onend = () => {
               if (!voiceLoopActive.current) return;
               setVoiceStatus("Listening");
+              setVoiceAwaitingTap(false);
               window.setTimeout(() => { void captureHandsFreeVoiceTurn(); }, 250);
             };
             utterance.onerror = () => {
               if (!voiceLoopActive.current) return;
               setVoiceStatus("Listening");
+              setVoiceAwaitingTap(false);
               window.setTimeout(() => { void captureHandsFreeVoiceTurn(); }, 500);
             };
             window.speechSynthesis.cancel();
@@ -2340,15 +2347,21 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             window.speechSynthesis.speak(utterance);
           } else {
             setVoiceStatus("Listening");
+            setVoiceAwaitingTap(false);
             window.setTimeout(() => { void captureHandsFreeVoiceTurn(); }, 250);
           }
         } catch (error) {
-          setMessages(current => current.map(item => item.voiceTurnId === voiceTurnId ? { ...item, content: item.role === "user" && item.content === "Transcribing voice message…" ? "Voice message could not be transcribed." : item.role === "assistant" ? "Bram could not complete this voice response." : item.content, ...(item.role === "assistant" ? { voicePlaybackState: "failed" as const } : {}) } : item));
+          if (voiceTurnId) {
+            setMessages(current => current.map(item => item.voiceTurnId === voiceTurnId && item.role === "assistant"
+              ? { ...item, content: "Bram could not complete this voice response.", voicePlaybackState: "failed" as const }
+              : item));
+          }
           if (!(error instanceof DOMException && error.name === "AbortError")) {
             setError(error instanceof Error ? error.message : "Voice chat failed.");
             setVoiceStatus("Listening");
+            setVoiceCaption("Tap mic to speak");
+            setVoiceAwaitingTap(true);
           }
-          if (voiceLoopActive.current) window.setTimeout(() => { void captureHandsFreeVoiceTurn(); }, 900);
         } finally {
           voiceTurnAbort.current = null;
         }
@@ -2377,10 +2390,15 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         const rms = Math.sqrt(sum / samples.length);
         const now = Date.now();
         if (rms > 0.025) {
-          if (!speechStartedAt) speechStartedAt = now;
+          consecutiveSpeechFrames += 1;
+          if (consecutiveSpeechFrames >= 3) {
+            if (!speechStartedAt) speechStartedAt = now - 200;
+            speechEnergyMs += 100;
+          }
           silenceStartedAt = 0;
-        } else if (speechStartedAt && !silenceStartedAt) {
-          silenceStartedAt = now;
+        } else {
+          consecutiveSpeechFrames = 0;
+          if (speechStartedAt && !silenceStartedAt) silenceStartedAt = now;
         }
         if ((speechStartedAt && silenceStartedAt && now - silenceStartedAt >= 1500) ||
             (!speechStartedAt && now - (recorder as MediaRecorder & { startedAt?: number }).startedAt! >= 12000) ||
@@ -2399,6 +2417,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
 
   async function startHandsFreeVoiceLoop() {
     voiceLoopActive.current = true;
+    setVoiceAwaitingTap(false);
     setVoiceStatus("Listening");
     await captureHandsFreeVoiceTurn();
   }
@@ -2817,7 +2836,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
               <button type="button" onClick={() => { if (dictationActive) stopRecording(); else void openMicrophoneMenu(); }} aria-label={dictationActive ? "Finish dictation" : "Voice to text"} aria-expanded={microphoneMenuOpen} className={"flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#333333] " + (dictationActive ? "bg-red-500 text-white" : "bg-[#1E1E1E] text-[#F2F2F0] hover:bg-[#2A2A2A]")}>
                 {dictationActive ? <span className="text-[10px] font-bold">STOP</span> : <Mic size={18}/>}
               </button>
-              {microphoneMenuOpen && <div className="absolute bottom-[calc(100%+8px)] left-0 z-50 w-64 rounded-xl border border-white/15 bg-[#191919] p-2 shadow-2xl"><p className="px-2 py-1 text-[10px] uppercase tracking-[.14em] text-zinc-600">Microphone</p><button type="button" onClick={() => { setMicrophoneMenuOpen(false); void startVoiceInput(); }} className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-xs text-zinc-300 hover:bg-white/5"><Mic size={14}/> Dictate into composer</button><button type="button" onClick={() => { setMicrophoneMenuOpen(false); void startVoiceChat(); }} className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-xs text-zinc-300 hover:bg-white/5"><Volume2 size={14}/> Bram Voice conversation</button><div className="my-1 border-t border-white/10"/><p className="px-2 py-1 text-[10px] text-zinc-600">Audio input</p>{audioDevices.length ? audioDevices.map((device, index) => <button key={device.deviceId} type="button" onClick={() => setSelectedAudioDevice(device.deviceId)} className={"block w-full truncate rounded-lg px-2 py-1.5 text-left text-[11px] " + (selectedAudioDevice === device.deviceId ? "bg-white/10 text-white" : "text-zinc-500 hover:bg-white/5")}>{device.label || "Microphone " + (index + 1)}</button>) : <p className="px-2 py-1 text-[11px] text-zinc-600">Device names appear after permission is granted.</p>}</div>}
+              {microphoneMenuOpen && <div className="absolute bottom-[calc(100%+8px)] left-0 z-50 w-64 rounded-xl border border-white/15 bg-[#191919] p-2 shadow-2xl"><p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-[.14em] text-zinc-500">VOICE &amp; AUDIO</p><button type="button" onClick={() => { setMicrophoneMenuOpen(false); void startVoiceInput(); }} className="flex w-full items-start gap-2 rounded-lg px-2 py-2 text-left text-xs text-zinc-200 hover:bg-white/5"><Mic size={14} className="mt-0.5 shrink-0"/><span><span className="block font-medium">Audio recording</span><span className="mt-0.5 block text-[11px] text-zinc-500">Record voice to text</span></span></button><button type="button" onClick={() => { setMicrophoneMenuOpen(false); void startVoiceChat(); }} className="flex w-full items-start gap-2 rounded-lg px-2 py-2 text-left text-xs text-zinc-200 hover:bg-white/5"><Volume2 size={14} className="mt-0.5 shrink-0"/><span><span className="block font-medium">Voice chat</span><span className="mt-0.5 block text-[11px] text-zinc-500">Speak live with Bram</span></span></button><div className="my-1 border-t border-white/10"/><p className="px-2 py-1 text-[10px] font-semibold text-zinc-500">Audio input</p><button type="button" aria-pressed={!selectedAudioDevice} onClick={() => setSelectedAudioDevice("")} className={"block w-full rounded-lg px-2 py-1.5 text-left text-[11px] " + (!selectedAudioDevice ? "bg-white/10 text-white" : "text-zinc-500 hover:bg-white/5")}>Default</button>{audioDevices.filter(device => device.deviceId !== "default").map((device, index) => { const label = /speakerphone|speaker/i.test(device.label) ? "Speakerphone" : /headset|earpiece/i.test(device.label) ? "Headset earpiece" : device.label || "Microphone " + (index + 1); return <button key={device.deviceId} type="button" aria-pressed={selectedAudioDevice === device.deviceId} onClick={() => setSelectedAudioDevice(device.deviceId)} className={"block w-full truncate rounded-lg px-2 py-1.5 text-left text-[11px] " + (selectedAudioDevice === device.deviceId ? "bg-white/10 text-white" : "text-zinc-500 hover:bg-white/5")}>{label}</button>; })}</div>}
             </div>
           </div>
           <div className="flex min-w-0 shrink items-center gap-1">
@@ -3349,20 +3368,16 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
               setShowJumpToLatest(distanceFromBottom > 120 && messages.length > 0);
             }} className="leo-chat-scroll relative mx-auto min-h-0 w-full max-w-3xl flex-1 overflow-y-auto px-4 pt-2 pb-5 md:px-8 md:pt-8 md:pb-8">
               {settingsOpen ? <div className="mx-auto max-w-2xl"><div className="mb-6"><h1 className="text-2xl font-bold text-white">Settings</h1><p className="mt-1 text-sm text-zinc-400">Control the information Bram can use in your conversations.</p></div>{localContextSettings}</div> : memoryOpen ? <div className="mx-auto max-w-2xl"><div className="mb-6 flex items-start gap-3"><div className="rounded-2xl bg-[var(--gold)]/10 p-3 text-[var(--gold)]"><Brain size={22}/></div><div><h1 className="text-2xl font-bold">Bram memory</h1><p className="mt-1 text-sm text-zinc-400">Review, correct and control the context Bram keeps for your account.</p></div></div><section className="mb-5 rounded-2xl border border-white/10 bg-black/20 p-4"><div className="flex items-center justify-between gap-3"><div><p className="text-sm font-semibold text-zinc-100">Automatic memory</p><p className="mt-1 text-xs leading-5 text-zinc-400">When enabled, Bram can save clear, durable details you state in text or voice chats. Sensitive details are excluded. This does not train the AI model.</p></div><button type="button" disabled={memoryBusy} aria-pressed={memoryAutoCapture} onClick={() => void toggleMemoryAutoCapture()} className={`rounded-full px-4 py-2 text-xs font-semibold ${memoryAutoCapture ? "bg-emerald-400 text-black" : "border border-white/15 text-zinc-300"} disabled:opacity-50`}>{memoryAutoCapture ? "On" : "Off"}</button></div></section><form onSubmit={(event) => { event.preventDefault(); void addMemory(); }} className="mb-6 flex gap-2"><input value={memoryDraft} onChange={(event) => setMemoryDraft(event.target.value)} placeholder="Remember that I prefer…" maxLength={1000} className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/40 px-3 py-3 text-sm outline-none focus:border-[var(--gold)]"/><button disabled={memoryBusy || !memoryDraft.trim()} className="rounded-xl bg-[var(--gold)] px-4 py-3 text-sm font-bold text-black disabled:opacity-50">Save</button></form>{memoryBusy ? <p className="text-sm text-zinc-500">Loading memories…</p> : memories.length ? <div className="space-y-2">{memories.map((memory) => <article key={memory.id} className="rounded-2xl border border-white/10 bg-black/20 p-4"><div className="flex items-start justify-between gap-3"><div className="min-w-0 flex-1">{editingMemoryId === memory.id ? <><textarea value={editingMemoryDraft} onChange={event => setEditingMemoryDraft(event.target.value)} maxLength={3000} rows={3} className="w-full rounded-xl border border-white/10 bg-black/40 p-3 text-sm text-zinc-100 outline-none focus:border-[var(--gold)]"/><div className="mt-2 flex gap-2"><button type="button" disabled={memoryBusy || !editingMemoryDraft.trim()} onClick={() => void saveMemoryEdit(memory.id)} className="rounded-lg bg-[var(--gold)] px-3 py-2 text-xs font-semibold text-black">Save changes</button><button type="button" onClick={() => { setEditingMemoryId(null); setEditingMemoryDraft(""); }} className="rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-300">Cancel</button></div></> : <p className="whitespace-pre-wrap text-sm text-zinc-200">{memory.memory}</p>}<p className="mt-2 text-[10px] uppercase tracking-wider text-zinc-600">{memory.source || "saved"}</p></div><div className="flex shrink-0 gap-1">{editingMemoryId !== memory.id && <button type="button" onClick={() => { setEditingMemoryId(memory.id); setEditingMemoryDraft(memory.memory); }} className="rounded-lg px-2 py-2 text-xs text-zinc-400 hover:bg-white/5">Edit</button>}<button type="button" onClick={() => void deleteMemory(memory.id)} className="rounded-lg p-2 text-zinc-500 hover:bg-red-500/10 hover:text-red-300" aria-label="Delete memory"><Trash size={15}/></button></div></div></article>)}</div> : <div className="rounded-2xl border border-dashed border-white/10 p-8 text-center"><Bookmark className="mx-auto mb-3 text-zinc-500"/><p className="text-sm text-zinc-300">No saved memories yet</p><p className="mt-1 text-xs text-zinc-500">Add preferences, project context or instructions you want to keep.</p></div>}</div> : messages.length === 0 ? (
-                <div className="mx-auto flex min-h-[52vh] max-w-2xl flex-col justify-center py-10 text-center">
-                  <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--gold)]/40 text-[var(--gold)]">
-                    <Bot size={22} />
+                <div className="mx-auto flex min-h-[52vh] max-w-2xl flex-col items-center justify-center gap-7 py-10 text-center">
+                  <Image src="/favicon.svg" alt="Braverton" width={52} height={52} priority className="rounded-2xl shadow-lg shadow-cyan-400/10"/>
+                  <h1 className="text-2xl font-semibold tracking-tight text-zinc-100 md:text-4xl">What can I help you build?</h1>
+                  <div className="flex max-w-xl flex-wrap justify-center gap-2.5">
+                    <button type="button" onClick={() => void send("Build a polished, responsive website. Start with a complete working MVP and show me the live preview.")} className="rounded-full border border-white/10 bg-white/[.045] px-4 py-2.5 text-xs font-medium text-zinc-200 transition hover:border-violet-400/50 hover:bg-violet-400/10">Build a website</button>
+                    <button type="button" onClick={() => void send("Create a responsive web app with a clear user flow and polished interface. Start with a complete working MVP.")} className="rounded-full border border-white/10 bg-white/[.045] px-4 py-2.5 text-xs font-medium text-zinc-200 transition hover:border-violet-400/50 hover:bg-violet-400/10">Create a web app</button>
+                    <button type="button" onClick={() => void send("Generate an image. Ask me for the visual direction if anything essential is unclear.")} className="rounded-full border border-white/10 bg-white/[.045] px-4 py-2.5 text-xs font-medium text-zinc-200 transition hover:border-violet-400/50 hover:bg-violet-400/10">Generate an image</button>
+                    <button type="button" onClick={() => void send("I want to audit a live site. Ask me for its public URL, then inspect the rendered page directly with Computer Use without web search.")} className="rounded-full border border-white/10 bg-white/[.045] px-4 py-2.5 text-xs font-medium text-zinc-200 transition hover:border-violet-400/50 hover:bg-violet-400/10">Audit a live site</button>
                   </div>
-                  <p className="mb-2 text-xs font-semibold uppercase tracking-[.2em] text-[var(--gold)]">{workspaceMode === "work" ? "Bram workspace" : "Your workspace is ready"}</p>
-                  <h1 className="text-2xl font-semibold tracking-tight text-zinc-100 md:text-4xl">
-                    {workspaceMode === "work" ? "What should we work on?" : returningTopic ? `Welcome back, ${welcomeName}.` : `${timeGreeting}, ${welcomeName}.`}
-                  </h1>
-                  <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-zinc-400">
-                    {workspaceMode === "work" ? "Upload a ZIP archive or source files to create a persistent project workspace. Edit and review the same project with Bram in this conversation." : returningTopic ? `Last time, we were discussing “${returningTopic}”. Want to continue, or start something new?` : "Tell Bram what you want to work on. Your projects, tools and conversation context stay connected as you go."}
-                  </p>
-                  {workspaceMode === "work" && <div className="mx-auto mt-8 w-full max-w-2xl text-left"><p className="mb-3 text-xs font-medium text-zinc-500">Suggested ways to work</p><div className="flex flex-wrap gap-2">{[{label:"Review project files",prompt:"Inspect the uploaded project files. Explain the architecture, current state, and the highest-priority improvements."},{label:"Debug an issue",prompt:"Help me investigate and fix the issue described here. Start by inspecting the available files and evidence."},{label:"Improve a document",prompt:"Review the uploaded document and help me improve it while preserving its purpose and structure."},{label:"Analyse a dataset",prompt:"Inspect the uploaded data, explain its structure, identify quality issues, and summarize useful findings."}].map(item => <button key={item.label} type="button" onClick={() => setInput(item.prompt)} className="rounded-xl border border-white/10 bg-white/[.035] px-3 py-2.5 text-xs text-zinc-300 transition hover:border-[var(--gold)]/40 hover:bg-white/[.07]">{item.label}</button>)}</div><div className="mt-5 rounded-2xl border border-white/10 bg-white/[.025] p-4"><div className="flex items-start gap-3"><Paperclip size={17} className="mt-0.5 text-[var(--gold)]"/><div><p className="text-sm font-medium text-zinc-200">Bring your project files</p><p className="mt-1 text-xs leading-5 text-zinc-500">Upload a ZIP project archive or source files to create a durable, private workspace. Files are saved to your project, can be listed and edited, and remain available when you return. Uploads exclude secrets and generated dependency folders.</p><button type="button" onClick={() => { if (isGuest) { setSignInPromptOpen(true); return; } fileRef.current?.click(); }} className="mt-3 rounded-lg border border-white/10 px-3 py-2 text-xs font-semibold text-zinc-200 hover:bg-white/5">Upload files</button>{workUploading && <p className="mt-2 text-xs text-[var(--gold)]">Saving project files…</p>}{workProject && <div className="mt-3 rounded-lg bg-white/[.04] p-3"><p className="text-xs font-semibold text-zinc-200">{workProject.name}</p><p className="mt-1 text-[11px] text-zinc-500">{workManifest ? `${workManifest.files.length} files · ${(workManifest.totalBytes / 1024 / 1024).toFixed(2)} MB · revision ${workManifest.revision}` : "Workspace created"}</p><div className="mt-2 flex flex-wrap items-center gap-3"><a href={`/api/workspaces/${encodeURIComponent(workProject.id)}/source?download=1`} className="text-[11px] font-semibold text-[var(--gold)] underline underline-offset-4">Download project ZIP</a><button type="button" onClick={() => void loadWorkspaceHistory()} disabled={workspaceHistoryBusy} className="text-[11px] font-semibold text-zinc-300 underline underline-offset-4 disabled:cursor-not-allowed disabled:text-white/50">{workspaceHistoryBusy ? "Loading history…" : "Version history"}</button></div>{workspaceRevisions.length > 0 && <div className="mt-2 max-h-28 space-y-1 overflow-auto rounded-lg border border-white/10 p-2">{workspaceRevisions.map(item => <div key={item.revision} className="flex items-center justify-between gap-2 text-[10px]"><span className="text-zinc-400">Revision {item.revision}{item.current ? " · Current" : ""}</span>{!item.current && <button type="button" disabled={workspaceFileBusy || !workManifest} onClick={() => void restoreWorkspaceVersion(item.revision)} className="text-[var(--gold)] underline disabled:cursor-not-allowed disabled:text-white/50">Restore</button>}</div>)}</div>}<div className="mt-3 border-t border-white/10 pt-3"><p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-400">GitHub sync</p><div className="flex gap-2"><input value={githubRepository} onChange={event => setGithubRepository(event.target.value)} placeholder="owner/repository (optional)" className="min-w-0 flex-1 rounded-lg border border-white/10 bg-black/30 px-2.5 py-2 text-[11px] text-zinc-200 outline-none focus:border-[var(--gold)]"/><button type="button" onClick={() => void syncWorkspaceToGithub()} disabled={githubSyncBusy || !workManifest?.files.length} className="rounded-lg bg-[var(--gold)] px-3 py-2 text-[11px] font-semibold text-black disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-white/50">{githubSyncBusy ? "Syncing…" : "Sync"}</button><button type="button" onClick={() => void pullWorkspaceFromGithub()} disabled={githubSyncBusy} className="rounded-lg border border-white/10 px-3 py-2 text-[11px] font-semibold text-zinc-200 disabled:cursor-not-allowed disabled:text-white/50">Pull</button></div><p className="mt-1 text-[10px] leading-4 text-zinc-500">Requires your verified Braverton GitHub App connection. Sync creates a feature branch; it does not overwrite the default branch. Leave blank to create a private repository.</p>{githubSyncResult && <div className="mt-2 rounded-lg border border-white/10 bg-black/20 p-2 text-[10px]"><p className="font-semibold text-emerald-400">{githubSyncResult.verified ? "GitHub sync verified" : "GitHub sync completed"}</p><a href={githubSyncResult.url} target="_blank" rel="noreferrer" className="mt-1 block break-all text-[var(--gold)] underline">{githubSyncResult.repository}</a><p className="mt-1 text-zinc-400">Branch: {githubSyncResult.branch} · {githubSyncResult.changedFiles} files</p><p className="break-all text-zinc-500">Commit: {githubSyncResult.commit}</p></div>}</div><div className="mt-3 border-t border-white/10 pt-3"><p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-400">GitHub Actions runtime</p><div className="flex flex-wrap gap-2">{([ ["Inspect", "inspect"], ["Install", "install"], ["Test", "test"], ["Typecheck", "typecheck"], ["Lint", "lint"], ["Build", "build"], ["Git status", "git_status"], ["Git diff", "git_diff"] ] as const).map(([label, operation]) => <button key={operation} type="button" disabled={Boolean(workspaceRuntimeBusy) || !workManifest?.files.length} onClick={() => void runWorkspaceOperation(operation)} className="rounded-lg border border-white/10 px-2.5 py-1.5 text-[11px] text-zinc-300 hover:border-[var(--gold)]/40 disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-white/50">{workspaceRuntimeBusy === operation ? "Running…" : label}</button>)}</div><p className="mt-2 text-[10px] leading-4 text-zinc-500">Runs Node, Python/Django, PHP/Laravel, Java/Spring, Go, Rust and .NET build/test checks on a fresh runner. These are finite jobs, not persistent application hosting.</p>{workspaceRuntimeResult && <div className="mt-3 rounded-lg border border-white/10 bg-black/20 p-3"><p className={`text-xs font-semibold ${workspaceRuntimeResult.ok ? "text-emerald-400" : "text-amber-400"}`}>{workspaceRuntimeResult.operation} · {workspaceRuntimeResult.status === "queued" ? "Queued" : workspaceRuntimeResult.ok ? "Completed" : `Failed (${workspaceRuntimeResult.exit_code ?? "unknown"})`}</p>{workspaceRuntimeResult.message && <p className="mt-1 text-[11px] leading-4 text-zinc-400">{workspaceRuntimeResult.message}</p>}{workspaceRuntimeResult.job_id && <p className="mt-1 break-all text-[10px] text-zinc-500">Job ID: {workspaceRuntimeResult.job_id}</p>}{(workspaceRuntimeResult.stdout || workspaceRuntimeResult.stderr) && <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-words text-[10px] leading-4 text-zinc-400">{[workspaceRuntimeResult.stdout, workspaceRuntimeResult.stderr].filter(Boolean).join("\n")}</pre>}</div>}</div><div className="mt-2 max-h-36 overflow-auto text-[11px] text-zinc-400">{workManifest?.files.slice(0, 40).map(file => <button key={file.path} type="button" disabled={file.kind !== "text" || workspaceFileBusy} onClick={() => void openWorkspaceFile(file.path)} className="block w-full truncate rounded px-1 py-1 text-left hover:bg-white/[.06] disabled:opacity-50">{file.kind === "text" ? "▤ " : "◇ "}{file.path}</button>)}</div>{editingWorkspaceFile && <div className="mt-3 border-t border-white/10 pt-3"><div className="mb-2 flex items-center justify-between gap-2"><p className="truncate text-xs font-semibold text-zinc-200">{editingWorkspaceFile}</p><button type="button" onClick={() => setEditingWorkspaceFile("")} className="text-xs text-zinc-500">Close</button></div><textarea value={workspaceFileContent} onChange={event => setWorkspaceFileContent(event.target.value)} spellCheck={false} className="min-h-48 w-full resize-y rounded-lg border border-white/10 bg-black/30 p-3 font-mono text-[11px] leading-5 text-zinc-200 outline-none focus:border-[var(--gold)]"/><button type="button" disabled={workspaceFileBusy} onClick={() => void saveWorkspaceFile()} className="mt-2 rounded-lg bg-[var(--gold)] px-3 py-2 text-xs font-semibold text-black disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-white/50">{workspaceFileBusy ? "Saving…" : "Save file"}</button></div>}</div>}</div></div></div><p className="mt-4 text-[11px] text-zinc-600"><Link href="/engineering" className="text-zinc-400 underline underline-offset-4 hover:text-white">Open Engineering workflow</Link> if you specifically want the dedicated engineering pipeline.</p></div>}
-                </div>
-              ) : (
+                </div>              ) : (
                 messagesView
               )}
               {showJumpToLatest && !memoryOpen && <button type="button" onClick={() => {
@@ -3412,6 +3427,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
                   <p className="mt-3 text-sm font-semibold text-[var(--gold)]" aria-live="polite">{voiceStatus === "Listening" || voiceStatus === "Thinking" || voiceStatus === "Speaking" ? `${voiceStatus}…` : voiceStatus}</p>
                   <h2 className="mt-2 text-2xl font-black">Bram Voice</h2>
                   {voiceCaption && <p className="mx-auto mt-2 max-h-16 max-w-sm overflow-y-auto text-xs leading-5 text-zinc-300" aria-live="polite">{voiceCaption}</p>}
+                  {voiceAwaitingTap && <button type="button" onClick={() => { setVoiceAwaitingTap(false); setVoiceCaption(""); void captureHandsFreeVoiceTurn(); }} className="mt-4 rounded-full border border-white/15 px-4 py-2 text-xs font-semibold text-zinc-200 transition hover:bg-white/10"><Mic size={14} className="mr-2 inline-block" /> Tap mic to speak</button>}
                   <div className="mt-6 flex items-center justify-center gap-2">
                     <label className="flex items-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-xs text-zinc-400">
                       <Settings2 size={14} />
