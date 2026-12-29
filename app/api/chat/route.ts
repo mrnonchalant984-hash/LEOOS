@@ -116,10 +116,10 @@ function isRepositoryTask(message: string) {
 
 
 function isBrowserTaskIntent(message: string, hasProjectContext = false) {
-  const explicitBrowserAction = /\b(browser|browse|website|webpage|navigate|click|interact|computer use|web snapshot|website snapshot|snapshot|screenshot|capture|inspect this site|analyze this site|open (?:the )?(?:live )?(?:site|website|url|page))\b/i.test(message);
+  const explicitBrowserAction = /\b(browser|browse|open|visit|inspect|check|audit|look at|website|webpage|navigate|click|interact|computer use|web snapshot|website snapshot|snapshot|screenshot|capture|inspect this site|analyze this site)\b/i.test(message);
   const hasPublicUrl = /https?:\/\//i.test(message);
-  const hasPublicDomainTarget = /\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}(?:\/[^\s]*)?/i.test(message);
-  return ((hasPublicUrl || (explicitBrowserAction && hasPublicDomainTarget)) && !isWebsiteWriteIntent(message)) ||
+  const hasDomain = /(?:^|\s)(?:www\.)?[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9-]+)+(?::\d+)?(?:\/[^\s]*)?/i.test(message);
+  return ((hasPublicUrl || (hasDomain && explicitBrowserAction)) && !isWebsiteWriteIntent(message)) ||
     (explicitBrowserAction && hasProjectContext && !isWebsiteWriteIntent(message));
 }
 function isWebsiteResearchIntent(message: string) {
@@ -637,10 +637,12 @@ export async function POST(req: NextRequest) {
     // New web projects are created and bound atomically by save_project_files; no intake-only detour.
     const repositoryWorkflow = Boolean(ctx && !customAgent && isRepositoryTask(message));
     const websiteWriteWorkflow = Boolean(ctx && !customAgent && isWebsiteWriteIntent(message));
-    const explicitLiveLookupRequested = requestedWebSearch === true || isWebsiteResearchIntent(message);
+    const browserWorkflow = Boolean(ctx && !customAgent && isBrowserTaskIntent(message, typeof project_id === 'string' && PROJECT_ID_RE.test(project_id)));
+    const explicitWebSearchIntent = /\b(?:web search|search (?:the )?web|search online|google (?:it|this|that)|look up online|research online)\b/i.test(message);
+    const explicitLiveLookupRequested = requestedWebSearch === true || (isWebsiteResearchIntent(message) && (!browserWorkflow || explicitWebSearchIntent));
     const webResearchWorkflow = Boolean(ctx && !customAgent && !disableWebSearchTools && (buildMode
       ? explicitLiveLookupRequested
-      : (isWebsiteResearchIntent(message) || websiteWriteWorkflow || requestedWebSearch === true || shouldUseWebSearch(message))));
+      : (websiteWriteWorkflow || requestedWebSearch === true || ((!browserWorkflow || explicitWebSearchIntent) && (isWebsiteResearchIntent(message) || shouldUseWebSearch(message))))));
     const repositoryWriteWorkflow = Boolean(repositoryWorkflow && isRepositoryWriteIntent(message));
     // Enable approved remote MCP write tools for explicit platform operations,
     // not only website-content edits. The remote executor still rechecks the
@@ -661,7 +663,6 @@ export async function POST(req: NextRequest) {
     const accountReadWorkflow = Boolean(ctx && !customAgent && /\b(my account|my subscription|subscription status|billing history|payment history|my payments|my plan|what plan am i on|transaction history|renewal status)\b/i.test(message));
     const productivityWorkflow = Boolean(ctx && !customAgent && (/\b(calendar|meeting|appointment|reminder|remind me|workflows?)\b/i.test(message) || /\b(schedule|book|reschedule|cancel|move)\b.{0,48}\b(meeting|appointment|event|reminder)\b/i.test(message)));
     const pricingWorkflow = Boolean(ctx && !customAgent && /\b(pric(?:e|ing)|plan|subscription|billing|cost|how much|promo|promotion)\b/i.test(message));
-    const browserWorkflow = Boolean(ctx && !customAgent && isBrowserTaskIntent(message, typeof project_id === 'string' && PROJECT_ID_RE.test(project_id)));
     const websiteInsightsWorkflow = Boolean(ctx && !customAgent && /\b(seo|lighthouse|page speed|pagespeed|search console|ranking|rankings|search visibility|website performance|competitor)\b/i.test(message));
     const recoveredProjectBrowserWorkflow = Boolean(ctx && !customAgent && hasActiveProject && isBrowserTaskIntent(message, true));
     // Explicit research and the user's Web Search toggle use the authenticated
@@ -1414,6 +1415,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           model,
           tools: selectedTools,
           requiredToolSequence: [
+            ...(browserWorkflow && selectedTools.some(tool => tool.name === 'bram_computer_use') ? ['bram_computer_use'] : []),
             ...(webResearchWorkflow && selectedTools.some(tool => tool.name === 'web_research') ? ['web_research'] : []),
             ...(buildMode ? [
               ...(workspaceContextEnabled && selectedTools.some(tool => tool.name === 'report_execution_plan') ? ['report_execution_plan'] : []),
