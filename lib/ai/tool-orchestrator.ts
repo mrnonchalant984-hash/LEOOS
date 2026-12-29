@@ -1189,17 +1189,16 @@ export async function createUserAssistantTools(
       if (!options?.request || !options.allowComputerUse || (agentPolicy?.agentId && agentPolicy.agentId !== 'bram') || args.confirm === true) return { text: 'Gemini browser execution is available to Bram for an explicit browser task requested by the signed-in user.', isError: true };
       const task = typeof args.task === 'string' ? args.task.trim().slice(0,4000) : '';
       const suppliedUrl = typeof args.url === 'string' ? args.url.trim() : '';
-      const url = suppliedUrl && !/^https?:\\/\\//i.test(suppliedUrl) ? 'https://' + suppliedUrl : suppliedUrl;
+      const url = suppliedUrl && !/^https?:\/\//i.test(suppliedUrl) ? 'https://' + suppliedUrl : suppliedUrl;
       const projectId = typeof args.project_id === 'string' && args.project_id.trim() ? args.project_id.trim() : options.activeProjectId || '';
       const allowedDomains = Array.isArray(args.allowed_domains) ? args.allowed_domains.slice(0,20) : [];
       const assertions = Array.isArray(args.assertions) ? args.assertions.slice(0,20) : [];
       const viewport = args.viewport && typeof args.viewport === 'object' ? args.viewport : undefined;
       if (!task || (!projectId && !url)) return { text: 'Provide a browser task and either a project_id for its saved preview or a public starting URL.', isError: true };
-      const inspectionTask = /\\b(open|inspect|audit|review|check|describe|summari[sz]e|tell me about)\\b/i.test(task)
-        ? task + '\\nFor this inspection, report the final URL, page title, visible headings, readable rendered text, navigation labels, and major page sections/structure. Do not use web search as a substitute.'
+      const inspectionTask = /\b(open|inspect|audit|review|check|describe|summari[sz]e|tell me about)\b/i.test(task)
+        ? task + '\nFor this inspection, report the final URL, page title, visible headings, readable rendered text, navigation labels, and major page sections/structure. Do not use web search as a substitute.'
         : task;
-      try {
-        const queued = await postAsUser(options.request, '/api/agents/computer-use', { task: inspectionTask, url, projectId, allowedDomains, assertions, viewport });
+      const queued = await postAsUser(options.request, '/api/agents/computer-use', { task: inspectionTask, url, projectId, allowedDomains, assertions, viewport });
         const jobId = typeof queued.job_id === 'string' ? queued.job_id : typeof queued.id === 'string' ? queued.id : '';
         if (!jobId) return { text: JSON.stringify({ ...queued, message: 'The browser task was accepted, but no job identifier was returned. Do not claim the inspection is complete.' }) };
         const result = await waitForBrowserJobInChat(options.request, jobId);
