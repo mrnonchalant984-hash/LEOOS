@@ -663,7 +663,6 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
   const partialResponseRef = useRef("");
   const [sharingAssetId, setSharingAssetId] = useState("");
   const [sharedAssetStatus, setSharedAssetStatus] = useState<{ id: string; message: string } | null>(null);
-  const sidRef = useRef("");
   const lastWorkspaceSaveEventIdRef = useRef(0);
   const lastPreviewUpdateEventIdRef = useRef(0);
   const chatAbortController = useRef<AbortController | null>(null);
