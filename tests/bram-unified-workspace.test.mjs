@@ -32,7 +32,7 @@ test('voice turns remain linked to their transcript, response, and audio playbac
   assert.doesNotMatch(widget, /Transcribing voice message…/);
   assert.doesNotMatch(widget, /Bram is preparing a response…/);
   assert.match(widget, /voiceAwaitingTap/);
-  assert.match(widget, /audioBlob\.size >= 2048/);
+  assert.match(widget, /audioBlob\.size < 2048/);
   assert.match(widget, /Tap mic to speak/);
   assert.match(widget, /voicePlaybackTimer\.current = window\.setInterval/);
   assert.match(widget, /context\.currentTime - voicePlaybackStartedAt\.current/);
