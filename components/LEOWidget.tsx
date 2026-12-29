@@ -27,7 +27,6 @@ import {
   Brain,
   Globe2,
   Loader2,
-  PhoneOff,
   Settings2,
   MessageSquare,
   PlusCircle,
@@ -378,6 +377,8 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
     [uploadingDocument, setUploadingDocument] = useState(false),
     [documentBusy, setDocumentBusy] = useState(""),
     [recording, setRecording] = useState(false),
+    [dictationActive, setDictationActive] = useState(false),
+    [dictationElapsed, setDictationElapsed] = useState(0),
     [voiceStatus, setVoiceStatus] = useState<VoiceStatus>("Idle"),
     [welcomeName, setWelcomeName] = useState("there"),
     [plan, setPlan] = useState<string | null>(null),
@@ -390,6 +391,8 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
   const [designPreset, setDesignPreset] = useState<DesignPresetId>("dark-obsidian");
   const [speakingMessageIndex, setSpeakingMessageIndex] = useState<number | null>(null);
   const [speechPlaybackError, setSpeechPlaybackError] = useState("");
+  const [voiceCaption, setVoiceCaption] = useState("");
+  const dictationCancelled = useRef(false);
   const [selectedPreviewElement, setSelectedPreviewElement] = useState<{ selector: string; tag: string; id: string; classes: string; text: string; color: string; backgroundColor: string; fontSize: string; fontFamily: string; margin: string; padding: string } | null>(null);
   const [platformCredits, setPlatformCredits] = useState<number | null>(null);
   const [activityLabel, setActivityLabel] = useState("Thinking");
@@ -698,6 +701,11 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
   const chatScrollRef = useRef<HTMLDivElement | null>(null);
   const chatPinnedToBottom = useRef(true);
   const [showJumpToLatest, setShowJumpToLatest] = useState(false);
+  useEffect(() => {
+    if (!dictationActive) return;
+    const timer = window.setInterval(() => setDictationElapsed(value => value + 1), 1000);
+    return () => window.clearInterval(timer);
+  }, [dictationActive]);
   useEffect(() => {
     const textarea = document.getElementById("bram-message-input") as HTMLTextAreaElement | null;
     if (!textarea) return;
@@ -2075,12 +2083,23 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       media.current.stop();
     setRecording(false);
   }
+  function cancelDictation() {
+    dictationCancelled.current = true;
+    chunks.current = [];
+    if (media.current && media.current.state !== "inactive") media.current.stop();
+    else setDictationActive(false);
+    setRecording(false);
+    setDictationActive(false);
+  }
   async function startVoiceInput() {
     if (recording) {
       stopRecording();
       return;
     }
     try {
+      dictationCancelled.current = false;
+      setDictationElapsed(0);
+      setDictationActive(true);
       // Unlock the output context synchronously from the microphone button gesture.
       // Mobile browsers may reject HTMLMediaElement.play() after the async upload completes.
       const outputContext = voiceLoopAudioContext.current || new AudioContext();
@@ -2093,6 +2112,12 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       rec.ondataavailable = (e) => chunks.current.push(e.data);
       rec.onstop = async () => {
         s.getTracks().forEach((t) => t.stop());
+        if (dictationCancelled.current) {
+          chunks.current = [];
+          setDictationActive(false);
+          setRecording(false);
+          return;
+        }
         setLoading(true);
         setError("");
         try {
@@ -2146,12 +2171,14 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           setError(e instanceof Error ? e.message : "Transcription failed");
         } finally {
           setLoading(false);
+          setDictationActive(false);
         }
       };
       media.current = rec;
       rec.start();
       setRecording(true);
     } catch {
+      setDictationActive(false);
       setError("Microphone permission was denied or unavailable.");
     }
   }
@@ -2192,13 +2219,13 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         stream.current = local;
       }
       if (!voiceLoopActive.current) return;
-      if (!voiceLoopAudioContext.current) {
-        const context = new AudioContext();
-        await context.resume();
+      if (!voiceLoopAudioContext.current) voiceLoopAudioContext.current = new AudioContext();
+      const context = voiceLoopAudioContext.current;
+      if (context.state !== "running") await context.resume();
+      if (!voiceLoopAnalyser.current) {
         const analyser = context.createAnalyser();
         analyser.fftSize = 1024;
         context.createMediaStreamSource(local).connect(analyser);
-        voiceLoopAudioContext.current = context;
         voiceLoopAnalyser.current = analyser;
       }
       const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
@@ -2225,6 +2252,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           return;
         }
         setVoiceStatus("Thinking");
+        setVoiceCaption("Processing your voice message…");
         const voiceTurnId = crypto.randomUUID();
         setMessages(current => [...current,
           { role: "user", content: "Transcribing voice message…", voiceTurnId },
@@ -2252,9 +2280,11 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           if (!response.ok) throw new Error(result.error || "Bram could not process that voice turn.");
           if (!result.transcript?.trim()) throw new Error("No speech was detected. Please try again.");
           if (!result.assistantReply?.trim()) throw new Error("Bram received your transcript but did not return an answer.");
+          setVoiceCaption(result.transcript);
           setMessages(current => current.map(item => item.voiceTurnId !== voiceTurnId ? item : item.role === "user"
             ? { ...item, content: result.transcript! }
             : { ...item, content: result.assistantReply!, voicePlaybackState: result.audio?.data ? "preparing" : "ended" }));
+          setVoiceCaption(result.assistantReply);
           if (result.audio?.data) {
             const binary = atob(result.audio.data);
             const bytes = new Uint8Array(binary.length);
@@ -2291,6 +2321,23 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
               updateVoiceMessage({ voiceCurrentTime: elapsed, voiceDuration: decoded.duration });
             }, 200);
             playback.start();
+          } else if ("speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined") {
+            const utterance = new SpeechSynthesisUtterance(result.assistantReply);
+            utterance.lang = "en-NG";
+            utterance.rate = 0.98;
+            utterance.onend = () => {
+              if (!voiceLoopActive.current) return;
+              setVoiceStatus("Listening");
+              window.setTimeout(() => { void captureHandsFreeVoiceTurn(); }, 250);
+            };
+            utterance.onerror = () => {
+              if (!voiceLoopActive.current) return;
+              setVoiceStatus("Listening");
+              window.setTimeout(() => { void captureHandsFreeVoiceTurn(); }, 500);
+            };
+            window.speechSynthesis.cancel();
+            setVoiceStatus("Speaking");
+            window.speechSynthesis.speak(utterance);
           } else {
             setVoiceStatus("Listening");
             window.setTimeout(() => { void captureHandsFreeVoiceTurn(); }, 250);
@@ -2335,7 +2382,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         } else if (speechStartedAt && !silenceStartedAt) {
           silenceStartedAt = now;
         }
-        if ((speechStartedAt && silenceStartedAt && now - silenceStartedAt >= 1200) ||
+        if ((speechStartedAt && silenceStartedAt && now - silenceStartedAt >= 1500) ||
             (!speechStartedAt && now - (recorder as MediaRecorder & { startedAt?: number }).startedAt! >= 12000) ||
             (speechStartedAt && now - speechStartedAt >= 25000)) {
           stopMonitor();
@@ -2369,9 +2416,9 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           },
         });
     stream.current = local;
-    const context = new AudioContext();
+    const context = voiceLoopAudioContext.current || new AudioContext();
     liveAudioContext.current = context;
-    await context.resume();
+    if (context.state !== "running") await context.resume();
     const ai = new GoogleGenAI({ apiKey: session.token, httpOptions: { apiVersion: "v1alpha" } });
     const liveConfig = {
       responseModalities: [Modality.AUDIO],
@@ -2386,6 +2433,14 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         onopen: () => setVoiceStatus("Listening"),
         onmessage: (message) => {
           const content = message.serverContent;
+          const transcriptionContent = content as unknown as {
+            inputTranscription?: { text?: string };
+            outputTranscription?: { text?: string };
+          } | undefined;
+          const userPhrase = transcriptionContent?.inputTranscription?.text?.trim();
+          const bramPhrase = transcriptionContent?.outputTranscription?.text?.trim();
+          if (userPhrase) { setVoiceCaption(userPhrase); setVoiceStatus("Thinking"); }
+          if (bramPhrase) { setVoiceCaption(bramPhrase); setVoiceStatus("Speaking"); }
           if (content?.interrupted) {
             livePlaybackSources.current.forEach((source) => { try { source.stop(); } catch {} });
             livePlaybackSources.current.clear();
@@ -2405,14 +2460,19 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             source.buffer = buffer;
             source.connect(outputContext.destination);
             livePlaybackSources.current.add(source);
-            source.onended = () => livePlaybackSources.current.delete(source);
+            source.onended = () => {
+              livePlaybackSources.current.delete(source);
+              if (liveSessionActive.current && livePlaybackSources.current.size === 0) setVoiceStatus("Listening");
+            };
             const startAt = Math.max(outputContext.currentTime + 0.02, livePlaybackAt.current);
             source.start(startAt);
             livePlaybackAt.current = startAt + buffer.duration;
             setVoiceLocked(true);
             setVoiceStatus("Speaking");
           }
-          if (content?.turnComplete || content?.waitingForInput) {
+          if ((content?.turnComplete || content?.waitingForInput) &&
+              livePlaybackSources.current.size === 0 &&
+              livePlaybackAt.current <= (liveAudioContext.current?.currentTime || 0) + 0.05) {
             setVoiceStatus("Listening");
           }
         },
@@ -2464,6 +2524,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
     }
     setVoiceOpen(true);
     setVoiceLocked(false);
+    setVoiceCaption("");
     setVoiceStatus("Connecting");
     setError("");
     try {
@@ -2509,6 +2570,11 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       setVoiceStatus("Error");
       setError(e instanceof Error ? e.message : "Voice chat could not connect");
       setVoiceOpen(false);
+      stream.current?.getTracks().forEach(track => track.stop());
+      stream.current = null;
+      void voiceLoopAudioContext.current?.close().catch(() => {});
+      voiceLoopAudioContext.current = null;
+      setVoiceCaption("");
     }
   }
   function endVoiceChat() {
@@ -2549,6 +2615,8 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
     setMuted(false);
     setVoiceLocked(false);
     setVoiceStatus("Ended");
+    setVoiceCaption("");
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
   }
   function toggleMute() {
     stream.current?.getAudioTracks().forEach((t) => (t.enabled = muted));
@@ -2698,31 +2766,42 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           setSkillSlashOpen(false);
           setSkillSlashQuery("");
         }} />}
-        <textarea
-          id="bram-message-input"
-          value={input}
-          rows={1}
-          disabled={Boolean(planQuotaLock?.reached)}
-          onChange={(event) => {
-            const value = event.target.value;
-            setInput(value);
-            const slash = /(?:^|\s)\/([a-z0-9-]*)$/i.exec(value);
-            setSkillSlashOpen(Boolean(slash));
-            setSkillSlashQuery(slash?.[1] || "");
-            event.currentTarget.style.height = "auto";
-            event.currentTarget.style.height = Math.min(event.currentTarget.scrollHeight, 180) + "px";
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "Escape" && skillSlashOpen) { event.preventDefault(); setSkillSlashOpen(false); return; }
-            if (event.key === "Enter" && !event.shiftKey) {
-              if (skillSlashOpen) { event.preventDefault(); return; }
-              event.preventDefault();
-              send();
-            }
-          }}
-          className="min-h-[44px] max-h-[180px] w-full resize-none overflow-y-auto bg-transparent px-2 py-2 text-sm leading-6 outline-none placeholder:text-zinc-500 transition-[height] duration-150 ease-out"
-          placeholder="Message Bram..."
-        />
+        {dictationActive ? (
+          <div className="flex min-h-11 items-center gap-3 rounded-xl border border-red-400/20 bg-red-500/[.06] px-3 py-2" role="status" aria-live="polite">
+            <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-red-400" />
+            <span className="min-w-0 flex-1 text-xs font-semibold text-zinc-200">
+              {recording ? "Recording" : "Finishing"} {Math.floor(dictationElapsed / 60).toString().padStart(2, "0")}:{(dictationElapsed % 60).toString().padStart(2, "0")}
+            </span>
+            <button type="button" onClick={cancelDictation} aria-label="Cancel dictation" className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 text-zinc-300 hover:bg-white/10"><X size={15}/></button>
+            <button type="button" onClick={stopRecording} disabled={!recording} aria-label="Finish dictation" className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--gold)] text-black disabled:opacity-40"><CheckCircle2 size={15}/></button>
+          </div>
+        ) : (
+          <textarea
+            id="bram-message-input"
+            value={input}
+            rows={1}
+            disabled={Boolean(planQuotaLock?.reached)}
+            onChange={(event) => {
+              const value = event.target.value;
+              setInput(value);
+              const slash = /(?:^|\s)\/([a-z0-9-]*)$/i.exec(value);
+              setSkillSlashOpen(Boolean(slash));
+              setSkillSlashQuery(slash?.[1] || "");
+              event.currentTarget.style.height = "auto";
+              event.currentTarget.style.height = Math.min(event.currentTarget.scrollHeight, 180) + "px";
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Escape" && skillSlashOpen) { event.preventDefault(); setSkillSlashOpen(false); return; }
+              if (event.key === "Enter" && !event.shiftKey) {
+                if (skillSlashOpen) { event.preventDefault(); return; }
+                event.preventDefault();
+                send();
+              }
+            }}
+            className="min-h-[44px] max-h-[180px] w-full resize-none overflow-y-auto bg-transparent px-2 py-2 text-sm leading-6 outline-none placeholder:text-zinc-500 transition-[height] duration-150 ease-out"
+            placeholder="Message Bram..."
+          />
+        )}
         {(selectedTool || selectedAgent || workspaceMode === "work") && (
           <div className="mb-2 flex flex-wrap items-center gap-2 px-1">
             {(selectedTool || selectedAgent) && <button type="button" onClick={() => { setSelectedTool(null); setSelectedAgent(null); }} aria-label="Remove selected tool or agent" className="inline-flex max-w-[60%] items-center gap-1 rounded-full border border-white/10 px-2 py-1 text-[10px] text-zinc-300"><Wrench size={11}/><span className="truncate">{selectedAgent ? "Agent: " + selectedAgent.name : selectedTool?.name}</span><X size={11}/></button>}
@@ -2733,8 +2812,8 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           <div className="flex min-w-0 items-center gap-1">
             <button type="button" onClick={() => setMenu((value) => !value)} aria-label="Open Bram tools" aria-expanded={menu} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#333333] bg-[#1E1E1E] text-[#F2F2F0] hover:bg-[#2A2A2A]"><Plus size={19}/></button>
             <div className="relative">
-              <button type="button" onClick={() => void openMicrophoneMenu()} aria-label="Voice to text" aria-expanded={microphoneMenuOpen} className={"flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#333333] " + (recording ? "bg-red-500 text-white" : "bg-[#1E1E1E] text-[#F2F2F0] hover:bg-[#2A2A2A]")}>
-                {recording ? <span className="text-[10px] font-bold">STOP</span> : <Mic size={18}/>}
+              <button type="button" onClick={() => { if (dictationActive) stopRecording(); else void openMicrophoneMenu(); }} aria-label={dictationActive ? "Finish dictation" : "Voice to text"} aria-expanded={microphoneMenuOpen} className={"flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#333333] " + (dictationActive ? "bg-red-500 text-white" : "bg-[#1E1E1E] text-[#F2F2F0] hover:bg-[#2A2A2A]")}>
+                {dictationActive ? <span className="text-[10px] font-bold">STOP</span> : <Mic size={18}/>}
               </button>
               {microphoneMenuOpen && <div className="absolute bottom-[calc(100%+8px)] left-0 z-50 w-64 rounded-xl border border-white/15 bg-[#191919] p-2 shadow-2xl"><p className="px-2 py-1 text-[10px] uppercase tracking-[.14em] text-zinc-600">Microphone</p><button type="button" onClick={() => { setMicrophoneMenuOpen(false); void startVoiceInput(); }} className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-xs text-zinc-300 hover:bg-white/5"><Mic size={14}/> Dictate into composer</button><button type="button" onClick={() => { setMicrophoneMenuOpen(false); void startVoiceChat(); }} className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-xs text-zinc-300 hover:bg-white/5"><Volume2 size={14}/> Bram Voice conversation</button><div className="my-1 border-t border-white/10"/><p className="px-2 py-1 text-[10px] text-zinc-600">Audio input</p>{audioDevices.length ? audioDevices.map((device, index) => <button key={device.deviceId} type="button" onClick={() => setSelectedAudioDevice(device.deviceId)} className={"block w-full truncate rounded-lg px-2 py-1.5 text-left text-[11px] " + (selectedAudioDevice === device.deviceId ? "bg-white/10 text-white" : "text-zinc-500 hover:bg-white/5")}>{device.label || "Microphone " + (index + 1)}</button>) : <p className="px-2 py-1 text-[11px] text-zinc-600">Device names appear after permission is granted.</p>}</div>}
             </div>
@@ -3123,7 +3202,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           </div>}
           {Array.isArray(m.generatedImages) && m.generatedImages.some(image => image && typeof image.image === 'string' && typeof image.assetId === 'string') ? <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">{m.generatedImages.filter(image => image && typeof image.image === 'string' && typeof image.assetId === 'string').map(image => <div key={image.assetId} className="min-w-0"><ChatGeneratedImage src={image.image} assetId={image.assetId}/><div className="mt-2 flex flex-wrap gap-2"><a href={`/api/media/${encodeURIComponent(image.assetId)}?download=1`} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-200 hover:bg-white/5"><Download size={13}/> Download image</a><button type="button" disabled={Boolean(sharingAssetId)} onClick={() => void shareImage(image.image, image.assetId)} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-200 hover:bg-white/5 disabled:opacity-50"><Share2 size={13}/>{sharingAssetId === image.assetId ? "Sharing…" : "Share image"}</button></div></div>)}</div> : m.image && <ChatGeneratedImage src={m.image} assetId={m.assetId} />}
           {m.video && <video src={m.video} controls playsInline preload="metadata" className="mt-3 max-h-72 w-full rounded-2xl border border-white/10" aria-label="Generated video" />}
-          {m.assetId && m.image && (
+          {m.assetId && m.image && !(Array.isArray(m.generatedImages) && m.generatedImages.some(image => image && typeof image.image === "string" && typeof image.assetId === "string")) && (
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <a href={`/api/media/${encodeURIComponent(m.assetId)}?download=1`} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-200 hover:bg-white/5">
                 <Download size={13} /> Download image
@@ -3325,11 +3404,12 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             {voiceOpen && (
               <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xl">
                 <div className="w-full max-w-md rounded-3xl border border-white/10 bg-[#101011] p-6 text-center shadow-2xl">
-                  <div className="mx-auto flex h-24 w-24 items-center justify-center rounded-full border border-[var(--gold)]/30 bg-[var(--gold)]/10">
-                    <div className="h-14 w-14 rounded-full bg-[var(--gold)]/60 blur-sm" />
+                  <div className="mx-auto flex h-24 w-24 items-center justify-center rounded-full border border-[var(--gold)]/30 bg-[var(--gold)]/10 shadow-[0_0_45px_rgba(232,190,94,0.12)]">
+                    <div className="h-14 w-14 animate-pulse rounded-full bg-[var(--gold)]/60 blur-sm shadow-[0_0_30px_rgba(232,190,94,0.7)]" />
                   </div>
                   <h2 className="mt-6 text-2xl font-black">Bram Voice</h2>
-                  <p className="mt-2 text-sm text-zinc-500">{voiceStatus}</p>
+                  <p className="mt-2 text-sm font-semibold text-[var(--gold)]" aria-live="polite">{["Listening", "Thinking", "Speaking"].includes(voiceStatus) ? `${voiceStatus}…` : voiceStatus}</p>
+                  {voiceCaption && <p className="mx-auto mt-2 max-h-16 max-w-sm overflow-y-auto text-xs leading-5 text-zinc-300" aria-live="polite">{voiceCaption}</p>}
                   <div className="mt-6 flex items-center justify-center gap-2">
                     <label className="flex items-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-xs text-zinc-400">
                       <Settings2 size={14} />
@@ -3347,7 +3427,6 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
                       </select>
                     </label>
                   </div>
-                  {voiceFallbackMode && <p className="mt-5 rounded-xl border border-white/10 bg-white/[.04] px-4 py-3 text-sm leading-6 text-zinc-300">Just speak naturally; Bram replies automatically. Bram detects when you finish, shows your transcript, answers aloud, and then listens for your next message. You do not need to press a stop-speaking button.</p>}
                   <div className="mt-7 flex justify-center gap-3">
                     {!voiceFallbackMode && <button
                       onClick={toggleMute}
@@ -3359,7 +3438,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
                       onClick={endVoiceChat}
                       className="inline-flex items-center gap-2 rounded-xl bg-red-500 px-4 py-3 text-sm font-bold text-white"
                     >
-                      <PhoneOff size={16} /> End Voice Chat
+                      <X size={16} /> End Voice Chat
                     </button>
                   </div>
                   <audio ref={audio} autoPlay />
