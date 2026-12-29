@@ -1398,7 +1398,11 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
                 selectedModel, undefined, false, undefined, undefined, undefined,
                 estimatedInputTokens, BUILD_GROQ_FALLBACK_MAX_INPUT_TOKENS,
               )
-            : getSafeFallbackModels(selectedModel, process.env.LEO_FALLBACK_MODEL?.trim(), false, undefined, undefined, getBramModelPreferenceFallback(selectedModelPreference), estimatedInputTokens);
+            : getSafeFallbackModels(
+                selectedModel, process.env.LEO_FALLBACK_MODEL?.trim(), false, undefined, undefined,
+                getBramModelPreferenceFallback(selectedModelPreference), estimatedInputTokens,
+                browserWorkflow || webResearchWorkflow ? BUILD_GROQ_FALLBACK_MAX_INPUT_TOKENS : 4_500,
+              );
         let executionPlanReported = false;
         let failedProjectBuildAttempts = 0;
         const countedFailedProjectJobs = new Set<string>();
