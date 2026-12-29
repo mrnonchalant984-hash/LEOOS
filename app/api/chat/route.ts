@@ -1384,20 +1384,20 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           if (workspaceContextEnabled) messages[0].content += `\\nFor a project implementation, call report_execution_plan first with the real ordered steps, before any source-file write or build operation. Then execute the work; never present a plan as completed work.`;
         }
         if (customAgent) customAgentProviderStarted = true;
-        const estimatedInputTokens = chatImages.length
+        const estimatedInputTokens = chatImages.length || webSearchRequested
           ? Number.POSITIVE_INFINITY
           : Math.ceil((
             request.messages.reduce((total, item) => total + new TextEncoder().encode(item.content).byteLength, 0) +
             selectedTools.reduce((total, tool) => total + new TextEncoder().encode(JSON.stringify({ name: tool.name, description: tool.description, inputSchema: tool.inputSchema })).byteLength, 0)
           ) / 3.5);
-        const fallbackModels = customAgent && !owner
+        // Build and browser tool prompts need a larger but still bounded independent-provider budget.
+        // Ordinary chat retains the existing conservative 4,500-token fallback ceiling.
+        const maxGroqFallbackInputTokens = buildMode || browserWorkflow ? 16_000 : 4_500;
+        const fallbackModels = customAgent && !owner/
           ? []
           : buildMode
-            ? getSafeFallbackModels(selectedModel, undefined, false, undefined, undefined, undefined, estimatedInputTokens).filter(candidate => {
-                try { return resolveModel(candidate).provider === 'google'; }
-                catch { return false; }
-              })
-            : getSafeFallbackModels(selectedModel, process.env.LEO_FALLBACK_MODEL?.trim(), false, undefined, undefined, getBramModelPreferenceFallback(selectedModelPreference), estimatedInputTokens);
+            ? getSafeFallbackModels(selectedModel, undefined, false, undefined, undefined, undefined, estimatedInputTokens, maxGroqFallbackInputTokens)
+            : getSafeFallbackModels(selectedModel, process.env.LEO_FALLBACK_MODEL?.trim(), false, undefined, undefined, getBramModelPreferenceFallback(selectedModelPreference), estimatedInputTokens, maxGroqFallbackInputTokens);
         let executionPlanReported = false;
         let failedProjectBuildAttempts = 0;
         const countedFailedProjectJobs = new Set<string>();
@@ -1639,8 +1639,11 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           ...((selectedTool?.name || explicitDeploymentIntent && (project_id || activeProjectId) || buildMode || browserWorkflow || webResearchWorkflow || previewCreateWorkflow || previewStatusWorkflow || integrationStatusWorkflow) ? { requiredToolName: selectedTool?.name || (explicitDeploymentIntent && (project_id || activeProjectId) ? 'deploy_project' : buildMode && requestedProjectType === 'game' && !project_id ? 'create_project' : buildMode ? 'save_project_files' : browserWorkflow ? 'bram_computer_use' : webResearchWorkflow ? 'web_research' : previewCreateWorkflow ? 'create_project_preview' : previewStatusWorkflow ? 'get_project_preview_status' : 'get_project_integrations') } : {}),
         });
         }, undefined, {
+          // Never switch providers after a tool operation starts: a timeout may hide a committed side effect.
           shouldFallbackOnError: () => !request.signal?.aborted && toolExecutionState.toolCallCount === 0,
-          allowedFallbackProviders: buildMode ? ['google'] : ['google', 'groq'],
+          // Groq cannot process image attachments or Google-grounded web search.
+          allowedFallbackProviders: chatImages.length || webSearchRequested ? ['google'] : ['google', 'groq'],
+          preferCrossProviderOnRateLimit: buildMode || browserWorkflow,
         });
         const response = outcome.result;
         citations = (response.sources || []).flatMap(source => {

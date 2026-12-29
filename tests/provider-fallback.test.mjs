@@ -115,3 +115,59 @@ test('keeps primary provider diagnostics out of fallback logs', async () => {
     assert.ok(logs.every(line => !line.includes('do-not-log-this')));
   } finally { console.info = originalInfo; }
 });
+
+
+test('only explicitly widened requests can use Groq beyond the ordinary 4,500-token ceiling', () => {
+  const configured = () => true;
+  assert.deepEqual(
+    getSafeFallbackModels('google/gemini-3.5-flash-lite', undefined, false, configured, undefined, 'openai/gpt-oss-20b', 4_500),
+    ['google/gemini-3.8-flash', 'google/gemini-helium'],
+  );
+  assert.deepEqual(
+    getSafeFallbackModels('google/gemini-3.5-flash-lite', undefined, false, configured, undefined, 'openai/gpt-oss-20b', 15_999, 16_000),
+    ['google/gemini-3.8-flash', 'google/gemini-helium', 'groq/openai/gpt-oss-20b'],
+  );
+  assert.deepEqual(
+    getSafeFallbackModels('google/gemini-3.5-flash-lite', undefined, false, configured, undefined, 'openai/gpt-oss-20b', 16_000, 16_000),
+    ['google/gemini-3.8-flash', 'google/gemini-helium'],
+  );
+  assert.deepEqual(
+    getSafeFallbackModels('google/gemini-3.5-flash-lite', undefined, false, configured, undefined, 'openai/gpt-oss-20b', 20_000, 30_000),
+    ['google/gemini-3.8-flash', 'google/gemini-helium'],
+  );
+});
+
+test('a Gemini 429 prefers the independent Groq provider before retrying Gemini models', async () => {
+  const calls = [];
+  const outcome = await generateWithExplicitFallback(
+    'google/gemini-3.5-flash-lite',
+    ['google/gemini-3.8-flash', 'groq/openai/gpt-oss-20b'],
+    async model => {
+      calls.push(model);
+      if (model === 'google/gemini-3.5-flash-lite') throw new ModelProviderError('Gemini quota reached', 429, true);
+      return { text: 'recovered through independent provider' };
+    },
+    () => true,
+    { preferCrossProviderOnRateLimit: true },
+  );
+  assert.deepEqual(calls, ['google/gemini-3.5-flash-lite', 'groq/openai/gpt-oss-20b']);
+  assert.equal(outcome.model, 'groq/openai/gpt-oss-20b');
+  assert.equal(outcome.result.text, 'recovered through independent provider');
+});
+
+test('a Gemini 503 keeps the existing Gemini-first fallback order', async () => {
+  const calls = [];
+  const outcome = await generateWithExplicitFallback(
+    'google/gemini-3.5-flash-lite',
+    ['google/gemini-3.8-flash', 'groq/openai/gpt-oss-20b'],
+    async model => {
+      calls.push(model);
+      if (model === 'google/gemini-3.5-flash-lite') throw new ModelProviderError('Gemini unavailable', 503, true);
+      return { text: 'recovered' };
+    },
+    () => true,
+    { preferCrossProviderOnRateLimit: true },
+  );
+  assert.deepEqual(calls, ['google/gemini-3.5-flash-lite', 'google/gemini-3.8-flash']);
+  assert.equal(outcome.model, 'google/gemini-3.8-flash');
+});

@@ -41,8 +41,12 @@ export function getSafeFallbackModels(
   requiredCapability?: string,
   preferredFallbackModel?: string | null,
   estimatedInputTokens = Number.POSITIVE_INFINITY,
+  maxGroqFallbackInputTokens = 4_500,
 ): string[] {
   const primary = resolveModel(primaryModel);
+  const groqFallbackInputLimit = Number.isFinite(maxGroqFallbackInputTokens)
+    ? Math.max(0, Math.min(16_000, Math.trunc(maxGroqFallbackInputTokens)))
+    : 4_500;
   if (!configured('google') && !configured('groq')) return [];
   const primaryGemini = primary.provider === 'google' ? primary.model : '';
   const secondaryGemini: Record<string, string[]> = {
@@ -61,7 +65,7 @@ export function getSafeFallbackModels(
   };
   const candidates: string[] = [
     ...(secondaryGemini[primaryGemini] || ['google/gemini-3.5-flash', 'google/gemini-3.5-flash-lite']),
-    ...(Number.isFinite(estimatedInputTokens) && estimatedInputTokens < 4_500 && configured('groq')
+    ...(Number.isFinite(estimatedInputTokens) && estimatedInputTokens < groqFallbackInputLimit && configured('groq')
       ? [preferredFallbackModel || groqByPrimary[primaryGemini] || configuredFallback || 'openai/gpt-oss-20b']
       : []),
   ];
@@ -107,8 +111,10 @@ export async function generateWithExplicitFallback<T>(
   options: {
     maxFallbackAttempts?: number;
     shouldFallbackOnError?: (error: unknown) => boolean;
-    /** Hard allow-list for fallback providers; builder runs must stay on Google. */
+    /** Optional allow-list for fallback providers. */
     allowedFallbackProviders?: Array<ReturnType<typeof resolveModel>['provider']>;
+    /** On a primary-provider 429, try an independent provider before same-provider models. */
+    preferCrossProviderOnRateLimit?: boolean;
   } = {},
 ) {
   const primary = resolveModel(primaryModel);
@@ -129,9 +135,10 @@ export async function generateWithExplicitFallback<T>(
     } catch { /* Ignore unsupported fallback IDs; never send unvalidated model names upstream. */ }
   }
   const maxFallbackAttempts = Math.max(0, Math.min(6, Math.trunc(options.maxFallbackAttempts ?? (Array.isArray(fallbackModel) ? candidates.length : 1))));
-  const candidateAttempts = Array.isArray(fallbackModel)
-    ? candidates.slice(0, maxFallbackAttempts)
-    : Array.from({ length: candidates.length ? maxFallbackAttempts : 0 }, () => candidates[0]);
+  const getCandidateAttempts = (orderedCandidates: string[]) => Array.isArray(fallbackModel)
+    ? orderedCandidates.slice(0, maxFallbackAttempts)
+    : Array.from({ length: orderedCandidates.length ? maxFallbackAttempts : 0 }, () => orderedCandidates[0]);
+  const candidateAttempts = getCandidateAttempts(candidates);
   // Each provider adapter owns its bounded retry policy. Do not retry a
   // timed-out model again here; advance to the next provider instead.
   const runModel = (modelId: string): Promise<T> => generate(modelId);
@@ -159,7 +166,14 @@ export async function generateWithExplicitFallback<T>(
     if (!candidates.length || maxFallbackAttempts === 0 ||
         !isRetryableProviderFailure(primaryError) || !shouldFallbackOnError(primaryError)) throw primaryError;
     let lastError: unknown = primaryError;
-    for (const candidate of candidateAttempts) {
+    const rateLimitFallbackOrder = options.preferCrossProviderOnRateLimit && providerStatus(primaryError) === 429
+      ? [
+          ...candidates.filter(candidate => resolveModel(candidate).provider !== primary.provider),
+          ...candidates.filter(candidate => resolveModel(candidate).provider === primary.provider),
+        ]
+      : candidates;
+    const primaryFallbackAttempts = getCandidateAttempts(rateLimitFallbackOrder);
+    for (const candidate of primaryFallbackAttempts) {
       const resolved = resolveModel(candidate);
       logFallbackEvent('bram.ai.fallback.start', {
         primary_model: primary.model,
