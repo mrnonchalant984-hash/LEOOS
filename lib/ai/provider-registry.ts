@@ -702,7 +702,7 @@ async function generateTextWithToolsUnchecked(
     requiredToolRetryCount = 0;
 
     // Persist the provider's function-call turn before starting any external operation.
-    if (content) contents.push(content);
+    if (rawModelContent) contents.push(rawModelContent);
     executionState.conversation = contents;
     executionState.pendingToolCalls = calls.map(call => ({
       name: call.name || '',
