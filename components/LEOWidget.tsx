@@ -702,10 +702,10 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
   const chatPinnedToBottom = useRef(true);
   const [showJumpToLatest, setShowJumpToLatest] = useState(false);
   useEffect(() => {
-    if (!dictationActive) return;
+    if (!dictationActive || !recording) return;
     const timer = window.setInterval(() => setDictationElapsed(value => value + 1), 1000);
     return () => window.clearInterval(timer);
-  }, [dictationActive]);
+  }, [dictationActive, recording]);
   useEffect(() => {
     const textarea = document.getElementById("bram-message-input") as HTMLTextAreaElement | null;
     if (!textarea) return;
