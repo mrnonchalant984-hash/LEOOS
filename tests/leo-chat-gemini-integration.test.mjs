@@ -86,12 +86,12 @@ test('Leo chat uses Gemini-first fallback chains and enforces the strict Groq pa
   assert.match(fallback, /estimatedInputTokens < 4_500/);
   assert.match(fallback, /secondaryGemini/);
   assert.match(fallback, /gemini-3\.5-flash-lite/);
-  assert.match(fallback, /gemini-3\.8-flash/);\n  assert.match(fallback, /gemini-helium/);
-  assert.match(fallback, /gemini-3\.8-flash/);\n  assert.match(fallback, /gemini-helium/);
+  assert.match(fallback, /gemini-3\.8-flash/);
+  assert.match(fallback, /gemini-helium/);
   assert.match(fallback, /openai\/gpt-oss-20b/);
   assert.match(fallback, /qwen\/qwen3-32b/);
   const catalog = await readFile(new URL('../lib/ai/model-catalog.ts', import.meta.url), 'utf8');
-  assert.match(catalog, /bram_pro: 'google\/gemini-3\.5-flash'/);
+  assert.match(catalog, /bram_pro: 'google\/gemini-4-hydrogen'/);
   assert.match(catalog, /openai\/gpt-oss-120b/);
   assert.doesNotMatch(fallback, /qwen\/qwen3\.8-27b/);
   assert.match(route, /slice\(-15\)/);
