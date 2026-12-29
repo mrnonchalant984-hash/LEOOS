@@ -42,9 +42,9 @@ const BRAM_MODEL_PREFERENCES: Record<string, string> = {
 };
 
 const BRAM_MODEL_PREFERENCE_FALLBACKS: Record<string, string> = {
-  bram_lite: 'google/gemini-3.8-flash',
-  bram_fast: 'google/gemini-helium',
-  bram_pro: 'google/gemini-helium',
+  bram_lite: 'openai/gpt-oss-20b',
+  bram_fast: 'qwen/qwen3-32b',
+  bram_pro: 'openai/gpt-oss-120b',
 };
 
 export function getBramModelPreferenceFallback(value: string): string | null {
