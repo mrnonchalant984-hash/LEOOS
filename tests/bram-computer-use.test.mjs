@@ -110,3 +110,13 @@ test('browser approval remains scoped and rejects credential or payment-data act
   assert.match(route, /Number\.isFinite\(expiresAt\)/);
   assert.match(orchestrator, /pauses for explicit owner approval/);
 });
+
+
+test('Bram routes bare public domains to Computer Use without silently enabling web search', async () => {
+  const chat = await read('app/api/chat/route.ts');
+  assert.match(chat, /const hasDomain =/);
+  assert.match(chat, /const browserWorkflow = Boolean\(ctx && !customAgent && isBrowserTaskIntent/);
+  assert.match(chat, /for \(const toolName of \['bram_computer_use', 'bram_computer_use_status'\]\)/);
+  assert.match(chat, /browserWorkflow && selectedTools\.some\(tool => tool\.name === 'bram_computer_use'\)/);
+  assert.match(chat, /!browserWorkflow \|\| explicitWebSearchIntent/);
+});
