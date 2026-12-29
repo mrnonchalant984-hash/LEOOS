@@ -5,7 +5,7 @@ import { retryProviderRequest, retryStreamBeforeFirstChunk } from './provider-re
 import { createToolExecutionState, consumeProviderCall, executeToolOnce, type PendingToolCall, type ToolExecutionState } from './tool-execution-state.ts';
 import { createToolExecutionBatches, isParallelSafeTool } from './tool-execution-batch.ts';
 import { getGeminiSystemInstructionConfig } from '../bram/gemini-context-cache.ts';
-import { validateToolInput, validatePublicPreviewUrl, validateBrowserCheckIntent } from '../bram/guardrails.ts';
+import { validateToolInput, validatePublicPreviewUrl, validatePublicBrowserUrl, validateBrowserCheckIntent } from '../bram/guardrails.ts';
 
 export { getDefaultTextModel, getModelProviderStatus, ModelProviderError, resolveModel } from './model-catalog.ts';
 export type { ModelMessage, ModelProvider } from './model-catalog.ts';
@@ -252,8 +252,13 @@ async function executeProviderTool(
   if (!tool) return failed('A requested capability is not available for this request. Please retry with a supported action.');
   const schemaResult = validateToolInput(tool.inputSchema, args);
   if (!schemaResult.ok) return failed('Tool arguments failed schema validation: ' + schemaResult.errors.slice(0, 4).join('; '));
-  if (/(?:computer_use|browser_check)/i.test(name)) {
-    const rawUrl = Object.values(args).find(value => typeof value === 'string' && /^https?:\/\//i.test(value)) as string | undefined;
+  if (name === 'bram_computer_use') {
+    const rawUrl = typeof args.url === 'string' ? args.url : undefined;
+    if (rawUrl && !validatePublicBrowserUrl(rawUrl)) return failed('Computer Use requires a public DNS website URL; private, local, IP-literal, and non-standard-port targets are blocked.');
+    const browserIntent = validateBrowserCheckIntent(JSON.stringify(args));
+    if (!browserIntent.ok) return failed(browserIntent.reason);
+  } else if (/browser_check/i.test(name)) {
+    const rawUrl = Object.values(args).find(value => typeof value === 'string' && /^https?:\\/\\//i.test(value)) as string | undefined;
     if (rawUrl && !validatePublicPreviewUrl(rawUrl)) return failed('Browser checks are restricted to public Braverton preview URLs.');
     const browserIntent = validateBrowserCheckIntent(JSON.stringify(args));
     if (!browserIntent.ok) return failed(browserIntent.reason);
