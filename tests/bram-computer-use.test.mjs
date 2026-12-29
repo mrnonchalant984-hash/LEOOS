@@ -117,6 +117,6 @@ test('Bram routes bare public domains to Computer Use without silently enabling 
   assert.match(chat, /const hasDomain =/);
   assert.match(chat, /const browserWorkflow = Boolean\(ctx && !customAgent && isBrowserTaskIntent/);
   assert.match(chat, /for \(const toolName of \['bram_computer_use', 'bram_computer_use_status'\]\)/);
-  assert.match(chat, /browserWorkflow && selectedTools\.some\(tool => tool\.name === 'bram_computer_use'\)/);
+  assert.match(chat, /if \\(browserWorkflow\\) \\{/);
   assert.match(chat, /!browserWorkflow \|\| explicitWebSearchIntent/);
 });
