@@ -19,19 +19,31 @@ test('Gemini INVALID_ARGUMENT HTTP 400 is not eligible for model fallback', () =
   assert.equal(isGoogleProviderFallbackEligible('groq', 400), false);
 });
 
-test('Gemini function schemas strip unsupported JSON Schema keywords and normalize nullable unions recursively', () => {
-  const schema = sanitizeGeminiFunctionSchema({ $schema: 'draft', additionalProperties: false, default: {}, type: 'object', properties: {
-    files: { type: 'array', items: { type: 'object', additionalProperties: false, properties: { path: { type: ['string', 'null'], default: 'index.html' } }, required: ['path', 'missing'] } },
-  }, required: ['files'] });
-  assert.equal('$schema' in schema, false);
-  assert.equal('additionalProperties' in schema, false);
-  const path = schema.properties.files.items.properties.path;
-  assert.equal(path.type, 'string');
-  assert.equal(path.nullable, true);
-  assert.equal('default' in path, false);
-  assert.deepEqual(schema.properties.files.items.required, ['path']);
+test('Gemini function schemas strip complexity-heavy keywords and normalize nullable unions recursively', () => {
+  const schema = sanitizeGeminiFunctionSchema({
+    $schema: 'draft', $id: 'x', $ref: '#/defs/x', $defs: {}, definitions: {},
+    additionalProperties: false, default: {}, examples: [], title: 'root', const: 'x',
+    patternProperties: {}, minLength: 1, maxLength: 9, minimum: 0, maximum: 9,
+    minItems: 1, maxItems: 9, uniqueItems: true, pattern: '^x', format: 'date-time',
+    type: 'object',
+    properties: {
+      startsAt: { type: 'string', format: 'date-time', minLength: 1, pattern: '^2026' },
+      amount: { type: 'number', minimum: 0, maximum: 10 },
+      tags: { type: 'array', minItems: 1, maxItems: 5, items: { type: ['string', 'null'], maxLength: 24 } },
+    },
+    required: ['startsAt', 'amount', 'missing'],
+  });
+  assert.deepEqual(schema.properties.startsAt, { type: 'string' });
+  assert.deepEqual(schema.properties.amount, { type: 'number' });
+  assert.deepEqual(schema.properties.tags, { type: 'array', items: { type: 'string', nullable: true } });
+  assert.deepEqual(schema.required, ['startsAt', 'amount']);
+  for (const key of ['$schema', '$id', '$ref', '$defs', 'definitions', 'additionalProperties', 'default', 'examples', 'title', 'const', 'patternProperties', 'minLength', 'maxLength', 'minimum', 'maximum', 'minItems', 'maxItems', 'uniqueItems', 'pattern', 'format']) {
+    assert.equal(key in schema, false, `unexpected root schema key: ${key}`);
+  }
+  const openObject = sanitizeGeminiFunctionSchema({ type: 'object', additionalProperties: { type: 'number', minimum: 0 } });
+  assert.equal(openObject.type, 'array');
+  assert.deepEqual(openObject.items.properties.value, { type: 'number' });
 });
-
 test('provider registry accepts approved Gemini and Groq fallback models and rejects unknown providers', () => {
   assert.deepEqual(resolveModel('google/gemini-3.5-flash'), { provider: 'google', model: 'gemini-3.5-flash' });
   assert.deepEqual(resolveModel('gemini-3.5-flash'), { provider: 'google', model: 'gemini-3.5-flash' });
