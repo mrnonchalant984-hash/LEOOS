@@ -11,9 +11,11 @@ test('global error boundary uses the Next.js reset callback for recovery', () =>
   assert.doesNotMatch(source, /retry/);
 });
 
-test('global error boundary reports the boundary and digest to Sentry', () => {
-  assert.match(source, /Sentry\.captureException\(error,\s*\{/);
-  assert.match(source, /boundary: 'global'/);
-  assert.match(source, /route: 'app-shell'/);
-  assert.match(source, /errorDigest: error\.digest/);
+test('global error boundary logs and submits readable runtime diagnostics', () => {
+  assert.match(source, /console\.error/);
+  assert.match(source, /message: error\.message/);
+  assert.match(source, /digest: error\.digest/);
+  assert.match(source, /fetch\('\/api\/observability'/);
+  assert.match(source, /<summary[^>]*>Technical details<\/summary>/);
+  assert.doesNotMatch(source, /@sentry\/nextjs/);
 });
