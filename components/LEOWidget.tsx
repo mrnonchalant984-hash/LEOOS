@@ -2099,7 +2099,6 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
     try {
       dictationCancelled.current = false;
       setDictationElapsed(0);
-      setDictationActive(true);
       // Unlock the output context synchronously from the microphone button gesture.
       // Mobile browsers may reject HTMLMediaElement.play() after the async upload completes.
       const outputContext = voiceLoopAudioContext.current || new AudioContext();
@@ -2177,6 +2176,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       media.current = rec;
       rec.start();
       setRecording(true);
+      setDictationActive(true);
     } catch {
       setDictationActive(false);
       setError("Microphone permission was denied or unavailable.");
