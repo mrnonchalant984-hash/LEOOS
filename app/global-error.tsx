@@ -1,6 +1,5 @@
 'use client';
 
-import * as Sentry from '@sentry/nextjs';
 import { useEffect } from 'react';
 
 type GlobalErrorProps = {
@@ -10,11 +9,7 @@ type GlobalErrorProps = {
 
 export default function GlobalError({ error, reset }: GlobalErrorProps) {
   useEffect(() => {
-    console.error('[Braverton global runtime error]', error, { digest: error.digest });
-    Sentry.captureException(error, {
-      tags: { boundary: 'global', route: 'app-shell' },
-      extra: error.digest ? { errorDigest: error.digest } : undefined,
-    });
+    console.error('[Braverton global runtime error]', { message: error.message, digest: error.digest, stack: error.stack });
     void fetch('/api/observability', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
