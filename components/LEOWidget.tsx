@@ -423,6 +423,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
   const [selectedAgent, setSelectedAgent] = useState<CustomAgentOption | null>(null);
   const [toolOptionsError, setToolOptionsError] = useState("");
   const [loadingToolOptions, setLoadingToolOptions] = useState(false);
+  const sidRef = useRef("");
   const [chatHistory, setChatHistory] = useState<ChatHistoryItem[]>([]);
   const [memoryOpen, setMemoryOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -663,7 +664,6 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
   const partialResponseRef = useRef("");
   const [sharingAssetId, setSharingAssetId] = useState("");
   const [sharedAssetStatus, setSharedAssetStatus] = useState<{ id: string; message: string } | null>(null);
-  const sidRef = useRef("");
   const lastWorkspaceSaveEventIdRef = useRef(0);
   const lastPreviewUpdateEventIdRef = useRef(0);
   const chatAbortController = useRef<AbortController | null>(null);
