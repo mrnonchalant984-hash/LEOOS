@@ -1225,9 +1225,11 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         signal: AbortSignal.timeout(85_000),
         temperature: mode === "deep" ? 0.3 : 0.7,
         maxOutputTokens: buildMode || workspaceWriteRequest || explicitDeploymentIntent ? 16384 : mode === "deep" ? 4096 : 2048,
-        thinkingBudget: mode === 'deep'
-          ? (selectedModel.includes('gemini-3.5-flash') && !selectedModel.includes('flash-lite') ? 8192 : 4096)
-          : selectedModel.includes('gemini-3.5-flash') && !selectedModel.includes('flash-lite') ? 512 : 0,
+        thinkingBudget: buildMode && mode !== 'deep'
+          ? 0
+          : mode === 'deep'
+            ? (selectedModel.includes('gemini-3.5-flash') && !selectedModel.includes('flash-lite') ? 8192 : 4096)
+            : selectedModel.includes('gemini-3.5-flash') && !selectedModel.includes('flash-lite') ? 512 : 0,
         maxToolTurns: 8,
         maxToolCalls: 8,
         onProviderError: async (diagnostic: BramProviderDiagnostic) => {
