@@ -98,6 +98,12 @@ function safeErrorStatus(error: unknown) {
   return status === null ? undefined : status;
 }
 
+function isCrossProviderFirstFailure(error: unknown) {
+  const status = providerStatus(error);
+  return status === 408 || status === 429 || (status !== null && status >= 500) ||
+    (status === null && isTransientNetworkError(error));
+}
+
 function logFallbackEvent(event: string, fields: Record<string, string | number | boolean | undefined>) {
   // Intentionally log metadata only: never include prompts, headers, or secrets.
   console.info(JSON.stringify({ time: new Date().toISOString(), level: 'info', event, ...fields }));
@@ -113,8 +119,8 @@ export async function generateWithExplicitFallback<T>(
     shouldFallbackOnError?: (error: unknown) => boolean;
     /** Optional allow-list for fallback providers. */
     allowedFallbackProviders?: Array<ReturnType<typeof resolveModel>['provider']>;
-    /** On a primary-provider 429, try an independent provider before same-provider models. */
-    preferCrossProviderOnRateLimit?: boolean;
+    /** On transient provider outages/timeouts, try an independent provider before same-provider models. */
+    preferCrossProviderOnTransientFailure?: boolean;
   } = {},
 ) {
   const primary = resolveModel(primaryModel);
@@ -166,7 +172,7 @@ export async function generateWithExplicitFallback<T>(
     if (!candidates.length || maxFallbackAttempts === 0 ||
         !isRetryableProviderFailure(primaryError) || !shouldFallbackOnError(primaryError)) throw primaryError;
     let lastError: unknown = primaryError;
-    const rateLimitFallbackOrder = options.preferCrossProviderOnRateLimit && providerStatus(primaryError) === 429
+    const rateLimitFallbackOrder = options.preferCrossProviderOnTransientFailure && isCrossProviderFirstFailure(primaryError)
       ? [
           ...candidates.filter(candidate => resolveModel(candidate).provider !== primary.provider),
           ...candidates.filter(candidate => resolveModel(candidate).provider === primary.provider),

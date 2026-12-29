@@ -148,26 +148,44 @@ test('a Gemini 429 prefers the independent Groq provider before retrying Gemini 
       return { text: 'recovered through independent provider' };
     },
     () => true,
-    { preferCrossProviderOnRateLimit: true },
+    { preferCrossProviderOnTransientFailure: true },
   );
   assert.deepEqual(calls, ['google/gemini-3.5-flash-lite', 'groq/openai/gpt-oss-20b']);
   assert.equal(outcome.model, 'groq/openai/gpt-oss-20b');
   assert.equal(outcome.result.text, 'recovered through independent provider');
 });
 
-test('a Gemini 503 keeps the existing Gemini-first fallback order', async () => {
+test('a Gemini 413 keeps the existing Gemini-first fallback order', async () => {
   const calls = [];
   const outcome = await generateWithExplicitFallback(
     'google/gemini-3.5-flash-lite',
     ['google/gemini-3.8-flash', 'groq/openai/gpt-oss-20b'],
     async model => {
       calls.push(model);
-      if (model === 'google/gemini-3.5-flash-lite') throw new ModelProviderError('Gemini unavailable', 503, true);
+      if (model === 'google/gemini-3.5-flash-lite') throw new ModelProviderError('Gemini rejected the payload size', 413, true);
       return { text: 'recovered' };
     },
     () => true,
-    { preferCrossProviderOnRateLimit: true },
+    { preferCrossProviderOnTransientFailure: true },
   );
   assert.deepEqual(calls, ['google/gemini-3.5-flash-lite', 'google/gemini-3.8-flash']);
   assert.equal(outcome.model, 'google/gemini-3.8-flash');
+});
+
+
+test('a Gemini timeout prefers the independent provider before same-provider retries', async () => {
+  const calls = [];
+  const outcome = await generateWithExplicitFallback(
+    'google/gemini-3.5-flash-lite',
+    ['google/gemini-3.8-flash', 'groq/openai/gpt-oss-20b'],
+    async model => {
+      calls.push(model);
+      if (model === 'google/gemini-3.5-flash-lite') throw new ModelProviderError('Gemini request timed out', 504, true);
+      return { text: 'recovered after timeout' };
+    },
+    () => true,
+    { preferCrossProviderOnTransientFailure: true },
+  );
+  assert.deepEqual(calls, ['google/gemini-3.5-flash-lite', 'groq/openai/gpt-oss-20b']);
+  assert.equal(outcome.model, 'groq/openai/gpt-oss-20b');
 });

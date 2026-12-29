@@ -1643,7 +1643,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           shouldFallbackOnError: () => !request.signal?.aborted && toolExecutionState.toolCallCount === 0,
           // Groq cannot process image attachments or Google-grounded web search.
           allowedFallbackProviders: chatImages.length || webSearchRequested ? ['google'] : ['google', 'groq'],
-          preferCrossProviderOnRateLimit: buildMode || browserWorkflow,
+          preferCrossProviderOnTransientFailure: buildMode || browserWorkflow,
         });
         const response = outcome.result;
         citations = (response.sources || []).flatMap(source => {
