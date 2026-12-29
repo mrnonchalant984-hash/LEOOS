@@ -72,7 +72,7 @@ test('Bram routes public URL research through the DNS-pinned fetcher before inte
   assert.match(tools, /restrictedResearchTopic\.test\(query\)/);
   assert.match(tools, /urls\.some\(url => restrictedResearchTopic\.test\(url\)\)/);
   assert.match(tools, /publicResourceToMarkdown\(fetched\.html, contentType\)/);
-  assert.match(chat, /tool\.name === 'fetch_public_url'/);
-  assert.match(chat, /For research-only requests, fetch_public_url can retrieve/);
+  assert.match(chat, /tool\.name === 'bram_computer_use'/);
+  assert.match(chat, /Use fetch_public_url only when the user asks for text-only URL retrieval/);
   assert.doesNotMatch(tools, /r\.jina\.ai/);
 });
