@@ -21,7 +21,7 @@ test('Leo chat sends its server-generated system prompt and bounded conversation
   assert.match(route, /getLeoSystemPrompt\(/);
   assert.match(route, /slice\(-15\)/);
   assert.ok(route.includes('return generateText({ ...providerRequest, model, webSearch: webSearchRequested })'));
-  assert.match(route, /requestedWebSearch === true \|\| shouldUseWebSearch\(message\)/);
+  assert.match(route, /requestedWebSearch === true \|\| \(\(!browserWorkflow \|\| explicitWebSearchIntent\) && shouldUseWebSearch\(message\)\)/);
 });
 
 test('Bram sends browser date, time, timezone and only permission-approved coordinates into the streamed model context', () => {
