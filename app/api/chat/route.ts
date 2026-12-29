@@ -635,10 +635,10 @@ export async function POST(req: NextRequest) {
     // New web projects are created and bound atomically by save_project_files; no intake-only detour.
     const repositoryWorkflow = Boolean(ctx && !customAgent && isRepositoryTask(message));
     const websiteWriteWorkflow = Boolean(ctx && !customAgent && isWebsiteWriteIntent(message));
-    const explicitLiveLookupRequested = requestedWebSearch === true || isWebsiteResearchIntent(message) || shouldUseWebSearch(message);
+    const explicitLiveLookupRequested = requestedWebSearch === true || isWebsiteResearchIntent(message);
     const webResearchWorkflow = Boolean(ctx && !customAgent && !disableWebSearchTools && (buildMode
       ? explicitLiveLookupRequested
-      : (isWebsiteResearchIntent(message) || websiteWriteWorkflow || explicitLiveLookupRequested)));
+      : (isWebsiteResearchIntent(message) || websiteWriteWorkflow || requestedWebSearch === true || shouldUseWebSearch(message))));
     const repositoryWriteWorkflow = Boolean(repositoryWorkflow && isRepositoryWriteIntent(message));
     // Enable approved remote MCP write tools for explicit platform operations,
     // not only website-content edits. The remote executor still rechecks the
@@ -665,7 +665,7 @@ export async function POST(req: NextRequest) {
     // Explicit research and the user's Web Search toggle use the authenticated
     // Tavily tool even inside build/repository workflows; they are not rejected
     // merely because the request also asks Bram to perform other work.
-    const webSearchRequested = !disableWebSearchTools && !webResearchWorkflow && mode !== 'tools' && (requestedWebSearch === true || shouldUseWebSearch(message));
+    const webSearchRequested = !disableWebSearchTools && !webResearchWorkflow && mode !== 'tools' && (!buildMode || explicitLiveLookupRequested) && (requestedWebSearch === true || shouldUseWebSearch(message));
     if (mode === "tools" || requestedCustomAgentId || buildMode || repositoryWorkflow || webResearchWorkflow || websiteWriteWorkflow || platformWriteWorkflow || platformOperationsWorkflow || integrationStatusWorkflow || websiteInsightsWorkflow || pricingWorkflow || browserWorkflow || recoveredProjectBrowserWorkflow) {
       if (!ctx) return NextResponse.json({ error: "Sign in to use account and approved MCP tools." }, { status: 401 });
       const limited = await enforceUserRateLimit(ctx.user.id, requestedCustomAgentId ? 'leo-custom-agent-run' : buildMode ? 'leo-chat-build' : repositoryWorkflow ? 'leo-chat-repository' : 'leo-chat-tools', 10, 60);
