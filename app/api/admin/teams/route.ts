@@ -99,7 +99,7 @@ export async function PATCH(req: NextRequest) {
     let userId = typeof body.userId === 'string' ? body.userId.trim() : '';
     if (body.action === 'member_add' && !userId && typeof body.memberEmail === 'string') {
       const email = body.memberEmail.trim().toLowerCase();
-      if (email.length > 254 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+      if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         return NextResponse.json({ error: 'Enter a valid Braverton account email.' }, { status: 400 });
       }
       const { data: profile, error: profileError } = await db.from('profiles').select('id').eq('email', email).maybeSingle();
