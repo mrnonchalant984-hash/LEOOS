@@ -34,6 +34,8 @@ test('Bram build and Computer Use requests can use bounded Groq recovery without
   assert.match(chatRoute, /allowedFallbackProviders: chatImages\.length \|\| webSearchRequested \? \['google'\] : \['google', 'groq'\]/);
   assert.match(chatRoute, /preferCrossProviderOnTransientFailure: buildMode \|\| browserWorkflow/);
   assert.match(chatRoute, /shouldFallbackOnError: \(\) => !request\.signal\?\.aborted && toolExecutionState\.toolCallCount === 0/);
+  assert.match(chatRoute, /providerTimeoutMs: 25_000/);
+  assert.match(provider, /getGeminiClient\(apiKey, providerTimeoutMs\)/);
 });
 
 test('a Computer Use audit is routed as browser work even before the user supplies its URL', () => {

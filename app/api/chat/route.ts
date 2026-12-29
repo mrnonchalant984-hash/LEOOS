@@ -1230,6 +1230,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         model: selectedModel,
         messages,
         signal: AbortSignal.timeout(85_000),
+        ...(buildMode || browserWorkflow ? { providerTimeoutMs: 25_000 } : {}),
         temperature: mode === "deep" ? 0.3 : 0.7,
         maxOutputTokens: buildMode || workspaceWriteRequest || explicitDeploymentIntent ? 16384 : mode === "deep" ? 4096 : 2048,
         thinkingBudget: buildMode && mode !== 'deep'
