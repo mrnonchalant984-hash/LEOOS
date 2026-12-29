@@ -1,6 +1,5 @@
 'use client';
 
-import * as Sentry from '@sentry/nextjs';
 import { useEffect } from 'react';
 
 export default function AppError({
@@ -11,11 +10,7 @@ export default function AppError({
   reset: () => void;
 }) {
   useEffect(() => {
-    console.error('[Braverton /app runtime error]', error, { digest: error.digest });
-    Sentry.captureException(error, {
-      tags: { boundary: 'app-route', route: '/app' },
-      extra: error.digest ? { errorDigest: error.digest } : undefined,
-    });
+    console.error('[Braverton /app runtime error]', { message: error.message, digest: error.digest, stack: error.stack });
     void fetch('/api/observability', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -40,7 +35,8 @@ export default function AppError({
         <div className="mt-3 space-y-2">
           <p className="break-words"><strong>Message:</strong> {error.message || 'Unknown error'}</p>
           <p className="break-all font-mono text-zinc-400"><strong>Digest:</strong> {error.digest || 'Not provided by Next.js'}</p>
-          {error.stack && <pre className="max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-black/30 p-2 text-[10px] leading-5">{error.stack}</pre>}
+          {error.stack && <><p className="text-zinc-500">Stack trace</p><pre className="max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-black/30 p-2 text-[10px] leading-5">{error.stack}</pre></>}
+          <button type="button" onClick={() => { void navigator.clipboard?.writeText(`Message: ${error.message}\nDigest: ${error.digest || 'none'}\nStack: ${error.stack || 'unavailable'}`).catch((copyError) => console.error('[Braverton diagnostic copy failed]', copyError)); }} className="rounded-md border border-white/15 px-3 py-2 font-medium text-zinc-200">Copy diagnostic</button>
         </div>
       </details>
       <button type="button" onClick={reset} className="mt-7 w-fit rounded-lg bg-violet-300 px-4 py-2.5 text-sm font-semibold text-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300">Try again</button>
