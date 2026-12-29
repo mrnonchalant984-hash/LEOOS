@@ -3408,7 +3408,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
                     <div className="h-14 w-14 animate-pulse rounded-full bg-[var(--gold)]/60 blur-sm shadow-[0_0_30px_rgba(232,190,94,0.7)]" />
                   </div>
                   <h2 className="mt-6 text-2xl font-black">Bram Voice</h2>
-                  <p className="mt-2 text-sm font-semibold text-[var(--gold)]" aria-live="polite">{["Listening", "Thinking", "Speaking"].includes(voiceStatus) ? `${voiceStatus}…` : voiceStatus}</p>
+                  <p className="mt-2 text-sm font-semibold text-[var(--gold)]" aria-live="polite">{voiceStatus === "Listening" || voiceStatus === "Thinking" || voiceStatus === "Speaking" ? `${voiceStatus}…` : voiceStatus}</p>
                   {voiceCaption && <p className="mx-auto mt-2 max-h-16 max-w-sm overflow-y-auto text-xs leading-5 text-zinc-300" aria-live="polite">{voiceCaption}</p>}
                   <div className="mt-6 flex items-center justify-center gap-2">
                     <label className="flex items-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-xs text-zinc-400">
