@@ -1589,9 +1589,39 @@ export async function createUserAssistantTools(
         (!profileError && profile?.role === 'founder')
       );
       if (!verifiedFounder) return { text: 'Platform-wide metrics are available only to the verified Braverton founder.', isError: true };
-      const { data: metrics, error: metricsError } = await db.rpc('get_founder_metrics');
+      const [{ data: metrics, error: metricsError }, { data: recentFailures, error: failuresError }] = await Promise.all([
+        db.rpc('get_founder_metrics'),
+        db.from('bram_executions')
+          .select('status,error_code,error_message,metadata,updated_at')
+          .or('status.eq.FAILED,error_code.not.is.null')
+          .order('updated_at', { ascending: false })
+          .limit(3),
+      ]);
       if (metricsError || !metrics) return { text: 'Founder analytics are temporarily unavailable. No account-level records were exposed.', isError: true };
-      return { text: JSON.stringify(metrics) };
+      const recentExecutionErrors = (recentFailures || []).map(row => {
+        const metadata = row.metadata && typeof row.metadata === 'object' && !Array.isArray(row.metadata)
+          ? row.metadata as Record<string, unknown> : {};
+        const nestedTrace = metadata.bram_trace && typeof metadata.bram_trace === 'object' && !Array.isArray(metadata.bram_trace)
+          ? metadata.bram_trace as Record<string, unknown> : {};
+        const diagnostic = metadata.provider_error && typeof metadata.provider_error === 'object' && !Array.isArray(metadata.provider_error)
+          ? metadata.provider_error as Record<string, unknown>
+          : nestedTrace.provider_error && typeof nestedTrace.provider_error === 'object' && !Array.isArray(nestedTrace.provider_error)
+            ? nestedTrace.provider_error as Record<string, unknown> : {};
+        return {
+          status: row.status,
+          errorCode: row.error_code,
+          provider: typeof diagnostic.provider === 'string' ? diagnostic.provider : null,
+          modelId: typeof diagnostic.modelId === 'string' ? diagnostic.modelId.slice(0, 160) : null,
+          httpStatus: typeof diagnostic.httpStatus === 'number' ? diagnostic.httpStatus : null,
+          errorMessage: typeof diagnostic.errorMessage === 'string'
+            ? diagnostic.errorMessage.slice(0, 1000)
+            : typeof row.error_message === 'string' ? row.error_message.slice(0, 1000) : null,
+          updatedAt: row.updated_at,
+        };
+      });
+      const metricsPayload = metrics && typeof metrics === 'object' && !Array.isArray(metrics)
+        ? metrics as Record<string, unknown> : { metrics };
+      return { text: JSON.stringify({ ...metricsPayload, recent_execution_errors: recentExecutionErrors, recent_execution_errors_partial: Boolean(failuresError) }) };
     }
     if (reference.kind === 'get_platform_status') {
       if (!configuredOwner || !options?.allowPlatformStatusRead || agentPolicy?.agentId && agentPolicy.agentId !== 'bram') return { text: 'Platform-wide status is restricted to the configured Braverton owner.', isError: true };
