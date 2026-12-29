@@ -51,14 +51,52 @@ export function isGoogleProviderFallbackEligible(provider: ModelProvider, status
 }
 
 const GEMINI_SCHEMA_KEYS = new Set([
-  'type', 'format', 'description', 'nullable', 'enum', 'items', 'properties', 'required',
-  'minimum', 'maximum', 'minItems', 'maxItems', 'minLength', 'maxLength', 'pattern', 'propertyOrdering',
+  'type', 'description', 'nullable', 'enum', 'items', 'properties', 'required', 'propertyOrdering',
 ]);
+const GEMINI_SCHEMA_UNIONS = ['anyOf', 'oneOf', 'allOf'] as const;
 
-/** Convert arbitrary tool JSON Schema into Gemini's supported function-declaration subset. */
+function isGeminiSchemaObject(value: unknown): value is Record<string, unknown> {
+  return Boolean(value && typeof value === 'object' && !Array.isArray(value));
+}
+
+function isGeminiNullSchema(value: unknown): boolean {
+  if (!isGeminiSchemaObject(value)) return false;
+  return value.type === 'null' ||
+    (Array.isArray(value.type) && value.type.includes('null'));
+}
+
+function geminiKeyValueEntries(valueSchema: Record<string, unknown>): Record<string, unknown> {
+  return {
+    type: 'array',
+    items: {
+      type: 'object',
+      properties: {
+        key: { type: 'string' },
+        value: sanitizeGeminiFunctionSchema(valueSchema),
+      },
+      required: ['key', 'value'],
+    },
+  };
+}
+
+/** Convert arbitrary JSON Schema into Gemini's constrained function-declaration subset. */
 export function sanitizeGeminiFunctionSchema(input: unknown): Record<string, unknown> {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) return { type: 'object' };
-  const source = input as Record<string, unknown>;
+  if (!isGeminiSchemaObject(input)) {
+    return geminiKeyValueEntries({ type: 'string' });
+  }
+
+  let source = { ...input };
+  let nullable = source.nullable === true;
+
+  for (const unionKey of GEMINI_SCHEMA_UNIONS) {
+    const branches = source[unionKey];
+    if (!Array.isArray(branches)) continue;
+    nullable ||= branches.some(isGeminiNullSchema);
+    const selected = branches.find(branch => !isGeminiNullSchema(branch));
+    delete source[unionKey];
+    if (isGeminiSchemaObject(selected)) source = { ...source, ...selected };
+  }
+
   const output: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(source)) {
     if (!GEMINI_SCHEMA_KEYS.has(key)) continue;
@@ -66,15 +104,15 @@ export function sanitizeGeminiFunctionSchema(input: unknown): Record<string, unk
       const types = value.filter((item): item is string => typeof item === 'string');
       const nonNull = types.find(type => type !== 'null');
       if (nonNull) output.type = nonNull;
-      if (types.includes('null')) output.nullable = true;
+      nullable ||= types.includes('null');
       continue;
     }
-    if (key === 'properties' && value && typeof value === 'object' && !Array.isArray(value)) {
-      output.properties = Object.fromEntries(Object.entries(value as Record<string, unknown>)
+    if (key === 'properties' && isGeminiSchemaObject(value)) {
+      output.properties = Object.fromEntries(Object.entries(value)
         .map(([name, child]) => [name, sanitizeGeminiFunctionSchema(child)]));
       continue;
     }
-    if (key === 'items' && value && typeof value === 'object' && !Array.isArray(value)) {
+    if (key === 'items' && isGeminiSchemaObject(value)) {
       output.items = sanitizeGeminiFunctionSchema(value);
       continue;
     }
@@ -82,11 +120,27 @@ export function sanitizeGeminiFunctionSchema(input: unknown): Record<string, unk
       output.required = value.filter((item): item is string => typeof item === 'string');
       continue;
     }
+    // format and all unsupported JSON Schema keywords are intentionally omitted.
     output[key] = value;
   }
-  if (Array.isArray(output.required) && output.properties && typeof output.properties === 'object') {
-    const names = new Set(Object.keys(output.properties as Record<string, unknown>));
-    output.required = (output.required as string[]).filter(name => names.has(name));
+
+  if (nullable) output.nullable = true;
+
+  if (output.type === 'object') {
+    const properties = isGeminiSchemaObject(output.properties) ? output.properties : {};
+    if (Object.keys(properties).length === 0) {
+      const additional = source.additionalProperties;
+      const valueSchema = isGeminiSchemaObject(additional) ? additional : { type: 'string' };
+      return {
+        ...geminiKeyValueEntries(valueSchema),
+        ...(nullable ? { nullable: true } : {}),
+      };
+    }
+    output.properties = properties;
+    if (Array.isArray(output.required)) {
+      const names = new Set(Object.keys(properties));
+      output.required = (output.required as string[]).filter(name => names.has(name));
+    }
   }
   return output;
 }
@@ -595,15 +649,17 @@ async function generateTextWithToolsUnchecked(
     }
     addUsage(response);
     const candidate = response.candidates?.[0];
-    const content = candidate?.content;
-    const parts: Part[] = content?.parts || [];
+    // Preserve Gemini's complete raw model turn, including thoughtSignature and
+    // thought metadata attached to function-call parts in Gemini 3.x responses.
+    const rawModelContent = candidate?.content;
+    const parts: Part[] = rawModelContent?.parts || [];
     const text = parts.filter(part => typeof part.text === 'string').map(part => part.text || '').join('').trim();
     const calls = parts.filter(part => part.functionCall).map(part => part.functionCall!).filter(call => typeof call.name === 'string');
 
     if (candidate?.finishReason === 'MAX_TOKENS' && !calls.length && !nextRequiredToolName()) {
       if (request.signal?.aborted) throw new ModelProviderError('The response was interrupted before it could continue.', 504);
       const continuationParts = [text].filter(Boolean);
-      if (content) contents.push(content);
+      if (rawModelContent) contents.push(rawModelContent);
       let continuationFinishReason: string | undefined = candidate.finishReason;
       let continuationCount = 0;
       while (continuationFinishReason === 'MAX_TOKENS' && continuationCount < 3 && !request.signal?.aborted) {
