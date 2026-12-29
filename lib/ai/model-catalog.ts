@@ -22,6 +22,8 @@ const MODEL_PRESETS: Record<string, { name: string; provider: ModelProvider; mod
   'google/gemini-3.8-flash': { name: 'Gemini 3.8 Flash (Free tier)', provider: 'google', model: 'gemini-3.8-flash', capabilities: ['text', 'tools', 'multimodal'] },
   'google/gemini-4-hydrogen': { name: 'Gemini 4 Hydrogen (Free tier)', provider: 'google', model: 'gemini-4-hydrogen', capabilities: ['text', 'tools', 'multimodal'] },
   'google/gemini-helium': { name: 'Gemini Helium (Free tier)', provider: 'google', model: 'gemini-helium', capabilities: ['text', 'tools', 'multimodal'] },
+  'google/gemini-4-neon': { name: 'Gemini 4 Neon (Paid tier)', provider: 'google', model: 'gemini-4-neon', capabilities: ['text', 'tools', 'multimodal'] },
+  'google/gemini-4-carbon': { name: 'Gemini 4 Carbon (Paid tier)', provider: 'google', model: 'gemini-4-carbon', capabilities: ['text', 'tools', 'multimodal'] },
   'openai/gpt-oss-120b': { name: 'Groq GPT-OSS 120B (secondary fallback)', provider: 'groq', model: 'openai/gpt-oss-120b', capabilities: ['text', 'tools'] },
   'qwen/qwen3-32b': { name: 'Groq Qwen 3 32B (secondary fallback)', provider: 'groq', model: 'qwen/qwen3-32b', capabilities: ['text', 'tools'] },
   'openai/gpt-oss-20b': { name: 'Groq GPT-OSS 20B (lightweight fallback)', provider: 'groq', model: 'openai/gpt-oss-20b', capabilities: ['text', 'tools'] },
@@ -91,13 +93,13 @@ export function getModelProviderStatus() {
       health_checked_at: health?.checkedAt || null,
       health_status_code: health?.statusCode || null,
       operational: health?.status === 'healthy',
-      tier: model.provider === 'google' ? 'free' as const : 'fallback' as const,
+      tier: model.model === 'gemini-4-neon' || model.model === 'gemini-4-carbon' ? 'paid' as const : model.provider === 'google' ? 'free' as const : 'fallback' as const,
     };
   });
 }
 
 // Only real Google Gemini API model IDs are allowed through resolveModel().
-const SUPPORTED_GEMINI_TEXT_MODELS = new Set(['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.8-flash', 'gemini-4-hydrogen', 'gemini-helium']);
+const SUPPORTED_GEMINI_TEXT_MODELS = new Set(['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.8-flash', 'gemini-4-hydrogen', 'gemini-helium', 'gemini-4-neon', 'gemini-4-carbon']);
 
 export function resolveModel(modelName: string): { provider: ModelProvider; model: string } {
   const preference = modelName.trim().toLowerCase();
