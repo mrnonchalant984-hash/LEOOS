@@ -392,6 +392,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
   const [speakingMessageIndex, setSpeakingMessageIndex] = useState<number | null>(null);
   const [speechPlaybackError, setSpeechPlaybackError] = useState("");
   const [voiceCaption, setVoiceCaption] = useState("");
+  const [voiceAwaitingTap, setVoiceAwaitingTap] = useState(false);
   const dictationCancelled = useRef(false);
   const [selectedPreviewElement, setSelectedPreviewElement] = useState<{ selector: string; tag: string; id: string; classes: string; text: string; color: string; backgroundColor: string; fontSize: string; fontFamily: string; margin: string; padding: string } | null>(null);
   const [platformCredits, setPlatformCredits] = useState<number | null>(null);
@@ -2235,6 +2236,8 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       const chunks: Blob[] = [];
       let speechStartedAt = 0;
       let silenceStartedAt = 0;
+      let consecutiveSpeechFrames = 0;
+      let speechEnergyMs = 0;
       let finished = false;
       const samples = new Uint8Array(voiceLoopAnalyser.current?.fftSize || 1024);
       const stopMonitor = () => {
@@ -2247,20 +2250,20 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         stopMonitor();
         if (!voiceLoopActive.current || finished) return;
         finished = true;
-        if (!speechStartedAt || !chunks.length) {
-          window.setTimeout(() => { void captureHandsFreeVoiceTurn(); }, 250);
+        const audioBlob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
+        if (!speechStartedAt || audioBlob.size < 2048 || speechEnergyMs < 300) {
+          setVoiceStatus("Listening");
+          setVoiceCaption("Tap mic to speak");
+          setVoiceAwaitingTap(true);
           return;
         }
+        setVoiceAwaitingTap(false);
         setVoiceStatus("Thinking");
         setVoiceCaption("Processing your voice message…");
-        const voiceTurnId = crypto.randomUUID();
-        setMessages(current => [...current,
-          { role: "user", content: "Transcribing voice message…", voiceTurnId },
-          { role: "assistant", content: "Bram is preparing a response…", voiceTurnId, voicePlaybackState: "preparing" },
-        ]);
+        let voiceTurnId: string | null = null;
         try {
           const form = new FormData();
-          form.append("audio", new Blob(chunks, { type: recorder.mimeType || "audio/webm" }), "bram-voice.webm");
+          form.append("audio", audioBlob, "bram-voice.webm");
           form.append("mode", "chat");
           form.append("session_id", sidRef.current);
           const accessToken = await token();
@@ -2280,10 +2283,11 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           if (!response.ok) throw new Error(result.error || "Bram could not process that voice turn.");
           if (!result.transcript?.trim()) throw new Error("No speech was detected. Please try again.");
           if (!result.assistantReply?.trim()) throw new Error("Bram received your transcript but did not return an answer.");
-          setVoiceCaption(result.transcript);
-          setMessages(current => current.map(item => item.voiceTurnId !== voiceTurnId ? item : item.role === "user"
-            ? { ...item, content: result.transcript! }
-            : { ...item, content: result.assistantReply!, voicePlaybackState: result.audio?.data ? "preparing" : "ended" }));
+          voiceTurnId = crypto.randomUUID();
+          setMessages(current => [...current,
+            { role: "user", content: result.transcript!, voiceTurnId: voiceTurnId! },
+            { role: "assistant", content: result.assistantReply!, voiceTurnId: voiceTurnId!, voicePlaybackState: result.audio?.data ? "preparing" : "ended" },
+          ]);
           setVoiceCaption(result.assistantReply);
           if (result.audio?.data) {
             const binary = atob(result.audio.data);
@@ -2299,7 +2303,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             playback.buffer = decoded;
             playback.connect(context.destination);
             voiceLoopPlaybackSource.current = playback;
-            const updateVoiceMessage = (patch: Partial<Msg>) => setMessages(current => current.map(item => item.voiceTurnId === voiceTurnId && item.role === "assistant" ? { ...item, ...patch } : item));
+            const updateVoiceMessage = (patch: Partial<Msg>) => setMessages(current => current.map(item => item.voiceTurnId !== voiceTurnId || item.role !== "assistant" ? item : { ...item, ...patch }));
             updateVoiceMessage({ voiceDuration: decoded.duration });
             playback.onended = () => {
               if (voicePlaybackTimer.current !== null) window.clearInterval(voicePlaybackTimer.current);
@@ -2309,6 +2313,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
               if (voiceLoopPlaybackSource.current === playback) voiceLoopPlaybackSource.current = null;
               if (voiceLoopActive.current) {
                 setVoiceStatus("Listening");
+                setVoiceAwaitingTap(false);
                 window.setTimeout(() => { void captureHandsFreeVoiceTurn(); }, 250);
               }
             };
@@ -2328,11 +2333,13 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             utterance.onend = () => {
               if (!voiceLoopActive.current) return;
               setVoiceStatus("Listening");
+              setVoiceAwaitingTap(false);
               window.setTimeout(() => { void captureHandsFreeVoiceTurn(); }, 250);
             };
             utterance.onerror = () => {
               if (!voiceLoopActive.current) return;
               setVoiceStatus("Listening");
+              setVoiceAwaitingTap(false);
               window.setTimeout(() => { void captureHandsFreeVoiceTurn(); }, 500);
             };
             window.speechSynthesis.cancel();
@@ -2340,15 +2347,21 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             window.speechSynthesis.speak(utterance);
           } else {
             setVoiceStatus("Listening");
+            setVoiceAwaitingTap(false);
             window.setTimeout(() => { void captureHandsFreeVoiceTurn(); }, 250);
           }
         } catch (error) {
-          setMessages(current => current.map(item => item.voiceTurnId === voiceTurnId ? { ...item, content: item.role === "user" && item.content === "Transcribing voice message…" ? "Voice message could not be transcribed." : item.role === "assistant" ? "Bram could not complete this voice response." : item.content, ...(item.role === "assistant" ? { voicePlaybackState: "failed" as const } : {}) } : item));
+          if (voiceTurnId) {
+            setMessages(current => current.map(item => item.voiceTurnId === voiceTurnId && item.role === "assistant"
+              ? { ...item, content: "Bram could not complete this voice response.", voicePlaybackState: "failed" as const }
+              : item));
+          }
           if (!(error instanceof DOMException && error.name === "AbortError")) {
             setError(error instanceof Error ? error.message : "Voice chat failed.");
             setVoiceStatus("Listening");
+            setVoiceCaption("Tap mic to speak");
+            setVoiceAwaitingTap(true);
           }
-          if (voiceLoopActive.current) window.setTimeout(() => { void captureHandsFreeVoiceTurn(); }, 900);
         } finally {
           voiceTurnAbort.current = null;
         }
@@ -2377,10 +2390,15 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         const rms = Math.sqrt(sum / samples.length);
         const now = Date.now();
         if (rms > 0.025) {
-          if (!speechStartedAt) speechStartedAt = now;
+          consecutiveSpeechFrames += 1;
+          if (consecutiveSpeechFrames >= 3) {
+            if (!speechStartedAt) speechStartedAt = now - 200;
+            speechEnergyMs += 100;
+          }
           silenceStartedAt = 0;
-        } else if (speechStartedAt && !silenceStartedAt) {
-          silenceStartedAt = now;
+        } else {
+          consecutiveSpeechFrames = 0;
+          if (speechStartedAt && !silenceStartedAt) silenceStartedAt = now;
         }
         if ((speechStartedAt && silenceStartedAt && now - silenceStartedAt >= 1500) ||
             (!speechStartedAt && now - (recorder as MediaRecorder & { startedAt?: number }).startedAt! >= 12000) ||
@@ -2399,6 +2417,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
 
   async function startHandsFreeVoiceLoop() {
     voiceLoopActive.current = true;
+    setVoiceAwaitingTap(false);
     setVoiceStatus("Listening");
     await captureHandsFreeVoiceTurn();
   }
@@ -3412,6 +3431,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
                   <p className="mt-3 text-sm font-semibold text-[var(--gold)]" aria-live="polite">{voiceStatus === "Listening" || voiceStatus === "Thinking" || voiceStatus === "Speaking" ? `${voiceStatus}…` : voiceStatus}</p>
                   <h2 className="mt-2 text-2xl font-black">Bram Voice</h2>
                   {voiceCaption && <p className="mx-auto mt-2 max-h-16 max-w-sm overflow-y-auto text-xs leading-5 text-zinc-300" aria-live="polite">{voiceCaption}</p>}
+                  {voiceAwaitingTap && <button type="button" onClick={() => { setVoiceAwaitingTap(false); setVoiceCaption(""); void captureHandsFreeVoiceTurn(); }} className="mt-4 rounded-full border border-white/15 px-4 py-2 text-xs font-semibold text-zinc-200 transition hover:bg-white/10"><Mic size={14} className="mr-2 inline-block" /> Tap mic to speak</button>}
                   <div className="mt-6 flex items-center justify-center gap-2">
                     <label className="flex items-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-xs text-zinc-400">
                       <Settings2 size={14} />
