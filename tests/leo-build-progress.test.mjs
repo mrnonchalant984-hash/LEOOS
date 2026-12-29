@@ -16,6 +16,7 @@ test('build progress uses terminal states instead of an endless busy indicator',
 });
 
 test('Gemini provider requests have a bounded HTTP timeout', () => {
-  assert.equal((provider.match(/getGeminiClient\(apiKey, 50_000\)/g) || []).length, 3);
+  assert.equal((provider.match(/getGeminiClient\(apiKey, 50_000\)/g) || []).length, 2);
+  assert.match(provider, /getGeminiClient\(apiKey, providerTimeoutMs\)/);
   assert.match(provider, /timed out before completing the request/);
 });
