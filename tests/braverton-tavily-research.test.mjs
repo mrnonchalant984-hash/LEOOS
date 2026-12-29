@@ -8,7 +8,7 @@ test('Bram treats a supplied URL as a read-only research request without requiri
   const route = await read('../app/api/chat/route.ts');
   assert.match(route, /if \(url\) return true/);
   assert.match(route, /const disableWebSearchTools = false/);
-  assert.match(route, /const webResearchWorkflow = Boolean\(ctx && !customAgent && !disableWebSearchTools && \(isWebsiteResearchIntent\(message\) \|\| websiteWriteWorkflow \|\| requestedWebSearch === true \|\| shouldUseWebSearch\(message\)\)\)/);
+  assert.match(route, /const explicitLiveLookupRequested = requestedWebSearch === true \|\| isWebsiteResearchIntent\(message\)/);
 });
 
 test('URL-only research is accepted by the central web_research tool', async () => {

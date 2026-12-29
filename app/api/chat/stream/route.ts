@@ -6,7 +6,7 @@ import { isDesignPresetId } from '@/lib/design-presets';
 import { sanitizeBramLinks } from '@/lib/bram/guardrails';
 import { routeBramRequest } from '@/lib/bram/routing';
 import { generateTextStream, getDefaultTextModel, ModelProviderError, type ModelMessage } from '@/lib/ai/provider-registry';
-import { getBramModelPreferenceFallback, resolveModel } from '@/lib/ai/model-catalog';
+import { getBramModelPreferenceFallback, isProviderConfigured, resolveModel } from '@/lib/ai/model-catalog';
 import { getBramProviderErrorMessage } from '@/lib/bram/context-manager';
 import { generateWithExplicitFallback, getSafeFallbackModels } from '@/lib/ai/provider-fallback';
 import { getProfile, adminSupabase, isPlatformOwner } from '@/lib/auth';
@@ -52,8 +52,17 @@ function createSafeDeltaEmitter(controller: ReadableStreamDefaultController<Uint
 const sanitizeBramOutput = (text: string, verifiedToolUrls: string[] = []) => sanitizeBramLinks(text, verifiedToolUrls);
 
 export async function POST(req: NextRequest) {
+  const requestStartedAt = Date.now();
+  const stageTimings: Record<string, number> = {};
+  let stageStartedAt = requestStartedAt;
+  const markStage = (name: string) => {
+    const now = Date.now();
+    stageTimings[name] = Math.max(0, now - stageStartedAt);
+    stageStartedAt = now;
+  };
   const ctx = await getProfile(req).catch(() => null);
   if (!ctx) return NextResponse.json({ requiresAuth: true, code: 'AUTH_REQUIRED', message: 'Sign in free to use streamed Bram chat and unlock project work.' }, { status: 200, headers: { 'Cache-Control': 'no-store' } });
+  markStage('authentication');
   try {
     const quota = await enforceLeoCodeDailyQuota(ctx.user.id);
     if (quota.response) return quota.response;
@@ -90,8 +99,9 @@ export async function POST(req: NextRequest) {
   const owner = isPlatformOwner(ctx.profile);
   const founderBypass = owner || isBramQuotaFounder(ctx.profile, ctx.user.email, ctx.user.id);
   const plan = await getEffectiveUserPlan(ctx.user.id, founderBypass);
+  markStage('plan_resolution');
   let model: string;
-  try { model = getDefaultTextModel(); } catch { return NextResponse.json({ error: 'Bram is temporarily unavailable. Please try again shortly.' }, { status: 503 }); }
+  try { model = requestedBramPreference.trim().toLowerCase() === 'auto' && isProviderConfigured('google') ? bramRoute.model : getDefaultTextModel(); } catch { return NextResponse.json({ error: 'Bram is temporarily unavailable. Please try again shortly.' }, { status: 503 }); }
   try {
     if (typeof body.model === 'string' && body.model.length <= 160 && body.model.trim().toLowerCase() !== 'auto') {
       const resolved = resolveModel(body.model.trim());
@@ -123,7 +133,13 @@ export async function POST(req: NextRequest) {
     }
   }
   const db = adminSupabase();
-  const { data: chat, error: chatError } = await db.from('chats_v2').select('messages,user_id,conversation_summary').eq('id', sessionId).maybeSingle();
+  // Start the independent history and memory reads together; the memory read can
+  // overlap quota-adjacent image loading instead of extending the pre-stream path.
+  const chatQuery = db.from('chats_v2').select('messages,user_id,conversation_summary').eq('id', sessionId).maybeSingle();
+  const memoriesQuery = db.from('user_memories').select('content,memory_type,project_id')
+    .eq('user_id', ctx.user.id).is('project_id', null).order('updated_at', { ascending: false }).limit(50)
+    .then(result => result);
+  const { data: chat, error: chatError } = await chatQuery;
   if (chatError) return NextResponse.json({ error: 'Chat history is temporarily unavailable.' }, { status: 503 });
   if (chat && chat.user_id !== ctx.user.id) return NextResponse.json({ error: 'Chat not found.' }, { status: 404 });
   const imageAssetIds = body.image_asset_ids === undefined ? [] : body.image_asset_ids;
@@ -167,8 +183,8 @@ export async function POST(req: NextRequest) {
     boundedHistory.unshift({ role: item.role, content });
     historyBudget -= content.length;
   }
-  const { data: savedMemories, error: memoryError } = await db.from('user_memories').select('content,memory_type,project_id')
-    .eq('user_id', ctx.user.id).is('project_id', null).order('updated_at', { ascending: false }).limit(50);
+  const { data: savedMemories, error: memoryError } = await memoriesQuery;
+  markStage('history_and_memory_load');
   if (memoryError) return NextResponse.json({ error: 'Saved Bram context is temporarily unavailable.' }, { status: 503 });
   const isFounder = ctx.user.email?.toLowerCase() === 'leonardudoh5@gmail.com' || ctx.profile?.role === 'founder';
   const memoryTerms = new Set(message.toLocaleLowerCase().match(/[a-z0-9]{3,}/g) || []);
@@ -202,6 +218,8 @@ export async function POST(req: NextRequest) {
     { role: 'user', content: message },
   ];
 
+  markStage('context_preparation');
+  console.info(JSON.stringify({ event: 'bram.chat.stream.prepared', request_id: requestId, model, preflight_ms: Date.now() - requestStartedAt, stage_timings_ms: { ...stageTimings }, history_messages: boundedHistory.length, saved_memories: injectedMemories.length }));
   const abortController = new AbortController();
   if (req.signal.aborted) abortController.abort(req.signal.reason);
   else req.signal.addEventListener('abort', () => abortController.abort(req.signal.reason), { once: true });
@@ -233,6 +251,10 @@ export async function POST(req: NextRequest) {
             ? Number.POSITIVE_INFINITY
             : Math.ceil(messages.reduce((total, item) => total + new TextEncoder().encode(item.content).byteLength, 0) / 3.5);
           const fallbackModels = getSafeFallbackModels(model, process.env.LEO_FALLBACK_MODEL?.trim(), false, undefined, undefined, getBramModelPreferenceFallback(requestedBramPreference), estimatedInputTokens);
+          const providerStartedAt = Date.now();
+          let firstTokenMs: number | null = null;
+          let requestFirstTokenMs: number | null = null;
+          markStage('provider_start');
           const outcome = await generateWithExplicitFallback(
             model,
             fallbackModels,
@@ -242,7 +264,12 @@ export async function POST(req: NextRequest) {
                 { model: selectedModel, messages, ...(chatImages.length ? { images: chatImages.map(({ mimeType, data }) => ({ mimeType, data })) } : {}), signal: AbortSignal.any([abortController.signal, AbortSignal.timeout(selectedModel.includes('flash-lite') ? 30_000 : 75_000)]), temperature: 0.7, maxOutputTokens: 8192, thinkingBudget },
                 chunk => {
                   modelStreamText += chunk;
-                  if (chunk.trim()) receivedAnyChunk = true;
+                  if (chunk.trim() && !receivedAnyChunk) {
+                    receivedAnyChunk = true;
+                    firstTokenMs = Date.now() - providerStartedAt;
+                    requestFirstTokenMs = Date.now() - requestStartedAt;
+                    console.info(JSON.stringify({ event: 'bram.chat.stream.first_token', request_id: requestId, model: selectedModel, provider_ttft_ms: firstTokenMs, request_ttft_ms: requestFirstTokenMs }));
+                  }
                   safeEmitter.push(chunk);
                 },
               );
@@ -252,15 +279,18 @@ export async function POST(req: NextRequest) {
             undefined,
             { shouldFallbackOnError: () => !abortController.signal.aborted && !receivedAnyChunk },
           );
+          markStage('provider_generation');
           const result = outcome.result;
           if (abortController.signal.aborted) return;
           if (outcome.fallback_used) console.info(JSON.stringify({ event: 'bram.chat.stream_fallback', request_id: requestId, model: outcome.model }));
           const safeText = safeEmitter.flush();
           await persistAssistant(safeText);
+          markStage('response_persistence');
           if (result.usage) {
-            const { data: usageRow } = await db.from('ai_usage').insert({ user_id: ctx.user.id, feature: 'chat', model: `${result.provider}/${result.model}`, prompt_tokens: result.usage.inputTokens, completion_tokens: result.usage.outputTokens, total_tokens: result.usage.totalTokens, credits_used: 0, metadata: { session_id: sessionId, streamed: true, provider: result.provider, request_status: 'completed' } }).select('id').single();
+            const { data: usageRow } = await db.from('ai_usage').insert({ user_id: ctx.user.id, feature: 'chat', model: `${result.provider}/${result.model}`, prompt_tokens: result.usage.inputTokens, completion_tokens: result.usage.outputTokens, total_tokens: result.usage.totalTokens, credits_used: 0, metadata: { session_id: sessionId, streamed: true, provider: result.provider, request_status: 'completed', request_id: requestId, provider_ttft_ms: firstTokenMs, request_ttft_ms: requestFirstTokenMs, total_latency_ms: Date.now() - requestStartedAt, stage_timings_ms: { ...stageTimings } } }).select('id').single();
             if (usageRow) await recordAiUsageFinancials({ aiUsageId: usageRow.id, provider: result.provider, model: result.model, inputTokens: result.usage.inputTokens, outputTokens: result.usage.outputTokens });
           }
+          console.info(JSON.stringify({ event: 'bram.chat.stream.completed', request_id: requestId, model: `${result.provider}/${result.model}`, fallback_used: outcome.fallback_used, provider_ttft_ms: firstTokenMs, request_ttft_ms: requestFirstTokenMs, total_latency_ms: Date.now() - requestStartedAt, stage_timings_ms: { ...stageTimings } }));
           event(controller, { type: 'done', usage: result.usage, model: `${result.provider}/${result.model}` });
         } catch (error) {
           if (!abortController.signal.aborted) {

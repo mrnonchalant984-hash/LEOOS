@@ -4,10 +4,15 @@ import { readFile } from 'node:fs/promises';
 
 const provider = await readFile(new URL('../lib/ai/provider-registry.ts', import.meta.url), 'utf8');
 const route = await readFile(new URL('../app/api/chat/stream/route.ts', import.meta.url), 'utf8');
+const fullRoute = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
+const telemetry = await readFile(new URL('../lib/bram/telemetry.ts', import.meta.url), 'utf8');
 const widget = await readFile(new URL('../components/LEOWidget.tsx', import.meta.url), 'utf8');
 
 test('Gemini streaming uses provider chunks and captures final usage without faking token reveal', () => {
   assert.match(provider, /generateContentStream\(/);
+  assert.match(provider, /getGeminiClient\(apiKey, 50_000\)/);
+  assert.doesNotMatch(provider, /new GoogleGenAI\(/);
+  assert.match(provider, /duration_ms: Date\.now\(\) - toolStartedAt/);
   assert.match(provider, /for await \(const chunk of stream\)/);
   assert.match(provider, /retryStreamBeforeFirstChunk/);
   assert.match(provider, /emit\(text\)/);
@@ -21,7 +26,18 @@ test('stream endpoint authenticates, rate limits, checks chat ownership, persist
   assert.match(route, /chat\.user_id !== ctx\.user\.id/);
   assert.match(route, /generateTextStream\(/);
   assert.match(route, /generateWithExplicitFallback/);
-  assert.match(route, /modelStreamText \+= chunk;[\s\S]*if \(chunk\.trim\(\)\) receivedAnyChunk = true;[\s\S]*safeEmitter\.push\(chunk\);/);
+  assert.match(route, /modelStreamText \+= chunk;/);
+  assert.match(route, /if \(chunk\.trim\(\) && !receivedAnyChunk\)/);
+  assert.match(route, /bram\.chat\.stream\.first_token/);
+  assert.match(route, /provider_ttft_ms/);
+  assert.match(route, /request_ttft_ms/);
+  assert.match(route, /preflight_ms/);
+  assert.match(route, /safeEmitter\.push\(chunk\)/);
+  assert.match(route, /requestedBramPreference\.trim\(\)\.toLowerCase\(\) === 'auto' && isProviderConfigured\('google'\) \? bramRoute\.model/);
+  assert.match(route, /const chatQuery = db\.from\('chats_v2'\)/);
+  assert.match(route, /const memoriesQuery = db\.from\('user_memories'\)/);
+  assert.match(route, /\.limit\(50\)\s*\.then\(result => result\)/);
+  assert.match(route, /stage_timings_ms/);
   assert.match(route, /AbortSignal\.timeout\(selectedModel\.includes\('flash-lite'\) \? 30_000 : 75_000\)/);
   assert.match(route, /shouldFallbackOnError: \(\) => !abortController\.signal\.aborted && !receivedAnyChunk/);
   assert.match(route, /partial_text_preserved: partialSaved/);
@@ -69,4 +85,15 @@ test('Groq fallback uses real SSE deltas rather than emitting a completed respon
   assert.match(groqBranch, /streaming response ended before its completion marker/);
   assert.match(groqBranch, /recordModelHealth\(resolved\.model, true\)/);
   assert.doesNotMatch(groqBranch, /generateText\(request\)/);
+});
+
+test('full Bram chat measures orchestration stages, overlaps independent retrieval, and defers telemetry writes', () => {
+  assert.match(fullRoute, /const traceStageTimings: Record<string, number>/);
+  assert.match(fullRoute, /Promise\.all\(\[projectContextTask, knowledgeContextTask\]\)/);
+  assert.match(fullRoute, /markTraceStage\('tool_registry_setup'\)/);
+  assert.match(fullRoute, /markTraceStage\('provider_generation'\)/);
+  assert.match(fullRoute, /stage_timings_ms: traceStageTimings/);
+  assert.match(fullRoute, /after\(async \(\) => \{[\s\S]*recordBramTrace\(completedTrace\)/);
+  assert.match(fullRoute, /recordBramExecutionEvent\(completedEvent\)/);
+  assert.match(telemetry, /stage_timings_ms:Object\.fromEntries/);
 });

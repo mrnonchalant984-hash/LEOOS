@@ -46,12 +46,18 @@ export function getSafeFallbackModels(
   if (!configured('google') && !configured('groq')) return [];
   const primaryGemini = primary.provider === 'google' ? primary.model : '';
   const secondaryGemini: Record<string, string[]> = {
-    'gemini-3.5-flash-lite': ['google/gemini-3.5-flash'],
+    'gemini-3.5-flash-lite': ['google/gemini-3.8-flash', 'google/gemini-helium'],
     'gemini-3.5-flash': ['google/gemini-3.5-flash-lite'],
+    'gemini-3.8-flash': ['google/gemini-helium', 'google/gemini-3.5-flash-lite'],
+    'gemini-4-hydrogen': ['google/gemini-helium', 'google/gemini-3.8-flash'],
+    'gemini-helium': ['google/gemini-3.8-flash', 'google/gemini-3.5-flash-lite'],
   };
   const groqByPrimary: Record<string, string> = {
     'gemini-3.5-flash-lite': 'openai/gpt-oss-20b',
     'gemini-3.5-flash': 'qwen/qwen3-32b',
+    'gemini-3.8-flash': 'qwen/qwen3-32b',
+    'gemini-4-hydrogen': 'openai/gpt-oss-120b',
+    'gemini-helium': 'openai/gpt-oss-20b',
   };
   const candidates: string[] = [
     ...(secondaryGemini[primaryGemini] || ['google/gemini-3.5-flash', 'google/gemini-3.5-flash-lite']),
