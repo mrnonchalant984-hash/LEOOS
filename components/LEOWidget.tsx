@@ -423,6 +423,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
   const [selectedAgent, setSelectedAgent] = useState<CustomAgentOption | null>(null);
   const [toolOptionsError, setToolOptionsError] = useState("");
   const [loadingToolOptions, setLoadingToolOptions] = useState(false);
+  const sidRef = useRef("");
   const [chatHistory, setChatHistory] = useState<ChatHistoryItem[]>([]);
   const [memoryOpen, setMemoryOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
