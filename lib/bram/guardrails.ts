@@ -49,13 +49,14 @@ export function validatePublicPreviewUrl(value: unknown) {
 export function validatePublicBrowserUrl(value: unknown) {
   if (typeof value !== 'string' || value.length > 2048) return false;
   try {
-    const url = new URL(value);
+    const candidate = /^https?:\/\//i.test(value) ? value : 'https://' + value;
+    const url = new URL(candidate);
     if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.port) return false;
-    const host = url.hostname.toLowerCase().replace(/\\.$/, '');
+    const host = url.hostname.toLowerCase().replace(/\.$/, '');
     if (!host.includes('.') || host === 'localhost' || host.endsWith('.localhost') ||
         host.endsWith('.local') || host.endsWith('.internal') || host.endsWith('.test') ||
-        host.includes(':') || /^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(host) ||
-        !/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$/i.test(host)) return false;
+        host.includes(':') || /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) ||
+        !/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i.test(host)) return false;
     return true;
   } catch { return false; }
 }
