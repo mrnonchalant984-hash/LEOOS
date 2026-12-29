@@ -41,8 +41,10 @@ test('Bram composer uses a stacked expanding textarea with utility and model con
   assert.match(widget, /<textarea[\s\S]*?placeholder="Message Bram..."/);
   assert.match(widget, /Math\.min\(event\.currentTarget\.scrollHeight, 180\)/);
   assert.match(widget, /aria-label="Open Bram tools"/);
-  assert.match(widget, /aria-label=\{dictationActive \? "Finish dictation" : "Voice to text"\}/);\n  assert.match(widget, /aria-label="Cancel dictation"/);\n  assert.match(widget, /aria-label="Finish dictation"/);\n  assert.match(widget, /Recording/);
-  assert.match(widget, /aria-label="Voice to text"/);
+  assert.match(widget, /aria-label=\{dictationActive \? "Finish dictation" : "Voice to text"\}/);
+  assert.match(widget, /aria-label="Cancel dictation"/);
+  assert.match(widget, /aria-label="Finish dictation"/);
+  assert.match(widget, /Recording/);
   assert.ok(widget.includes('modelOptions.find(item => item.id === selectedModel)?.name'));
   assert.ok(widget.includes('Response speed'));
   assert.match(widget, /Response speed/);
