@@ -33,7 +33,7 @@ test('Bram keeps Gemini free-tier as the default and uses only configured approv
   const catalog = read('lib/ai/model-catalog.ts');
   const fallback = read('lib/ai/provider-fallback.ts');
   assert.match(catalog, /return 'google\/gemini-3\.5-flash'/);
-  assert.match(catalog, /tier: model\.model === 'gemini-4-neon' \|\| model\.model === 'gemini-4-carbon' \? 'paid' : model\.provider === 'google' \? 'free'/);
+  assert.match(catalog, /tier: model\.model === 'gemini-4-neon' \|\| model\.model === 'gemini-4-carbon' \? 'paid' as const : model\.provider === 'google' \? 'free' as const/);
   assert.match(fallback, /estimatedInputTokens < 4_500/);
   const routing = read('lib/bram/routing.ts');
   assert.match(routing, /Standard coding or planning routed to Bram Fast/);
