@@ -43,7 +43,7 @@ test('browser tests can target only an accessible project with a successful save
   assert.match(route, /projectId \? \[url\.hostname\.toLowerCase\(\)\]/);
   assert.match(route, /project_id: workspaceId/);
   assert.match(orchestrator, /project_id: \{ type: "string" \}/);
-  assert.match(orchestrator, /either a project_id for its saved preview or a valid public starting URL/);
+  assert.match(orchestrator, /either a project_id for its saved preview or a public starting URL/);
   assert.match(orchestrator, /\{ task, url, projectId, allowedDomains, assertions, viewport \}/);
   assert.match(route, /validateBrowserAssertions\(body\?\.assertions\)/);
   assert.match(route, /at most 20 browser assertions/);
