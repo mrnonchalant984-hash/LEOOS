@@ -7,8 +7,9 @@ const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8'
 
 test('Bram model preferences map to the existing approved backend model IDs', () => {
   assert.deepEqual(resolveModel('bram_lite'), { provider: 'google', model: 'gemini-3.5-flash-lite' });
-  assert.deepEqual(resolveModel('bram_fast'), { provider: 'google', model: 'gemini-3.5-flash' });
-  assert.deepEqual(resolveModel('bram_pro'), { provider: 'google', model: 'gemini-3.5-flash' });
+  assert.deepEqual(resolveModel('bram_fast'), { provider: 'google', model: 'gemini-3.8-flash' });
+  assert.deepEqual(resolveModel('bram_pro'), { provider: 'google', model: 'gemini-4-hydrogen' });
+  assert.equal(resolveModel('google/gemini-helium').model, 'gemini-helium');
   assert.equal(resolveModel('google/gemini-3.5-flash').model, 'gemini-3.5-flash');
   const options = getBramModelOptions();
   assert.deepEqual(options.map(item => item.name), ['Auto', 'Bram Lite', 'Bram Fast', 'Bram Pro']);
@@ -37,8 +38,9 @@ test('chat and stream routes resolve branded preferences server-side and preserv
   assert.match(chat, /resolveModel\(selectedModel\)/);
   assert.match(stream, /resolveModel\(body\.model\.trim\(\)\)/);
   assert.match(catalog, /bram_lite: 'google\/gemini-3\.5-flash-lite'/);
-  assert.match(catalog, /bram_fast: 'google\/gemini-3\.5-flash'/);
-  assert.match(catalog, /bram_pro: 'google\/gemini-3.5-flash'/);
+  assert.match(catalog, /bram_fast: 'google\/gemini-3\.8-flash'/);
+  assert.match(catalog, /bram_pro: 'google\/gemini-4-hydrogen'/);
+  assert.match(catalog, /'google\/gemini-helium'/);
   assert.match(fallback, /getSafeFallbackModels/);
   assert.match(chat, /getSafeFallbackModels\(selectedModel/);
 });
