@@ -258,7 +258,7 @@ async function executeProviderTool(
     const browserIntent = validateBrowserCheckIntent(JSON.stringify(args));
     if (!browserIntent.ok) return failed(browserIntent.reason);
   } else if (/browser_check/i.test(name)) {
-    const rawUrl = Object.values(args).find(value => typeof value === 'string' && /^https?:\\/\\//i.test(value)) as string | undefined;
+    const rawUrl = Object.values(args).find(value => typeof value === 'string' && /^https?:\/\//i.test(value)) as string | undefined;
     if (rawUrl && !validatePublicPreviewUrl(rawUrl)) return failed('Browser checks are restricted to public Braverton preview URLs.');
     const browserIntent = validateBrowserCheckIntent(JSON.stringify(args));
     if (!browserIntent.ok) return failed(browserIntent.reason);
