@@ -7,7 +7,7 @@ test('Gemini 3.5 primary failures advance to the alternate GA Gemini model first
   const calls = [];
   const result = await generateWithExplicitFallback(
     'google/gemini-3.5-flash-lite',
-    ['google/gemini-3.5-flash', 'groq/openai/gpt-oss-20b'],
+    ['google/gemini-3.8-flash', 'google/gemini-helium', 'groq/openai/gpt-oss-20b'],
     async model => {
       calls.push(model);
       if (model.endsWith('flash-lite')) throw new ModelProviderError('request too large', 413);
@@ -16,17 +16,17 @@ test('Gemini 3.5 primary failures advance to the alternate GA Gemini model first
     () => true,
   );
   assert.deepEqual(calls, ['google/gemini-3.5-flash-lite', 'google/gemini-3.5-flash']);
-  assert.equal(result.model, 'google/gemini-3.5-flash');
+  assert.equal(result.model, 'google/gemini-3.8-flash');
   assert.equal(result.result.text, 'recovered');
 });
 
 test('builder fallback allow-list prevents Groq even when supplied as a candidate', async () => {
   const calls = [];
-  const result = await generateWithExplicitFallback('google/gemini-3.5-flash-lite', ['google/gemini-3.5-flash', 'groq/openai/gpt-oss-20b'], async model => {
+  const result = await generateWithExplicitFallback('google/gemini-3.5-flash-lite', ['google/gemini-3.8-flash', 'google/gemini-helium', 'groq/openai/gpt-oss-20b'], async model => {
     calls.push(model); if (model.endsWith('flash-lite')) throw new ModelProviderError('temporary unavailable', 503); return { text: 'Gemini recovery' };
   }, () => true, { allowedFallbackProviders: ['google'] });
   assert.deepEqual(calls, ['google/gemini-3.5-flash-lite', 'google/gemini-3.5-flash']);
-  assert.equal(result.model, 'google/gemini-3.5-flash');
+  assert.equal(result.model, 'google/gemini-3.8-flash');
 });
 
 test('does not replay a failed model turn after a tool side effect started', async () => {
@@ -43,7 +43,7 @@ test('does not replay a failed model turn after a tool side effect started', asy
     () => true,
     { shouldFallbackOnError: () => !sideEffectStarted },
   ), /response failed after tool call/);
-  assert.deepEqual(calls, ['google/gemini-3.5-flash']);
+  assert.deepEqual(calls, ['google/gemini-3.8-flash', 'google/gemini-helium']);
 });
 
 test('treats 413, 429, 503, 504 and network timeouts as retryable fallback triggers', () => {
@@ -60,15 +60,15 @@ test('enforces the strict under-4,500-token Groq fallback threshold and Gemini-f
   const alwaysConfigured = () => true;
   assert.deepEqual(
     getSafeFallbackModels('google/gemini-3.5-flash-lite', undefined, false, alwaysConfigured, undefined, 'openai/gpt-oss-20b', 4499),
-    ['google/gemini-3.5-flash', 'groq/openai/gpt-oss-20b'],
+    ['google/gemini-3.8-flash', 'google/gemini-helium', 'groq/openai/gpt-oss-20b'],
   );
   assert.deepEqual(
     getSafeFallbackModels('google/gemini-3.5-flash-lite', undefined, false, alwaysConfigured, undefined, 'openai/gpt-oss-20b', 4500),
-    ['google/gemini-3.5-flash'],
+    ['google/gemini-3.8-flash', 'google/gemini-helium'],
   );
   assert.deepEqual(
     getSafeFallbackModels('google/gemini-3.5-flash-lite', undefined, false, alwaysConfigured),
-    ['google/gemini-3.5-flash'],
+    ['google/gemini-3.8-flash', 'google/gemini-helium'],
   );
 });
 
@@ -82,13 +82,13 @@ test('uses the requested per-model Groq fallback only after its Gemini secondary
     getSafeFallbackModels('google/gemini-3.5-flash', undefined, false, configured, undefined, 'openai/gpt-oss-120b', 1200),
     ['google/gemini-3.5-flash-lite', 'groq/openai/gpt-oss-120b'],
   );
-  assert.equal(getSafeFallbackModel('google/gemini-3.5-flash-lite', undefined, false, configured), 'google/gemini-3.5-flash');
+  assert.equal(getSafeFallbackModel('google/gemini-3.5-flash-lite', undefined, false, configured), 'google/gemini-3.8-flash');
 });
 
 test('rejects unsupported and retired model identifiers before provider calls', () => {
   assert.deepEqual(resolveModel('bram_lite'), { provider: 'google', model: 'gemini-3.5-flash-lite' });
-  assert.deepEqual(resolveModel('bram_fast'), { provider: 'google', model: 'gemini-3.5-flash' });
-  assert.deepEqual(resolveModel('bram_pro'), { provider: 'google', model: 'gemini-3.5-flash' });
+  assert.deepEqual(resolveModel('bram_fast'), { provider: 'google', model: 'gemini-3.8-flash' });
+  assert.deepEqual(resolveModel('bram_pro'), { provider: 'google', model: 'gemini-4-hydrogen' });
   assert.deepEqual(resolveModel('qwen/qwen3-32b'), { provider: 'groq', model: 'qwen/qwen3-32b' });
   assert.deepEqual(resolveModel('google/gemini-3.8-flash'), { provider: 'google', model: 'gemini-3.8-flash' });
   assert.throws(() => resolveModel('qwen/qwen3.8-27b'), /approved Gemini or Groq fallback registry/i);
