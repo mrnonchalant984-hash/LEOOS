@@ -10,25 +10,16 @@ export default function WhatsNewPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    (async () => {
-      const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-      const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-      if (!url || !key) { setLoading(false); return; }
-
-      const supabase = createBrowserClient(url, key);
-      const { data: { session } } = await supabase.auth.getSession();
-
-      try {
-      const r = await fetch('/api/whats-new', {
-        headers: session ? { Authorization: `Bearer ${session.access_token}` } : undefined,
-      });
-      const json = await r.json();
-
-      if (r.ok) {
-        setItems(json.announcements || []);
-      }
-      } finally { setLoading(false); }
-    })().catch(() => setLoading(false));
+    let active = true;
+    fetch('/api/whats-new', { cache: 'no-store' })
+      .then(async response => {
+        const json = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(json.error || 'Announcements could not be loaded.');
+        if (active) setItems(json.announcements || []);
+      })
+      .catch(() => { if (active) setItems([]); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, []);
 
   async function markSeen(id: string) {
