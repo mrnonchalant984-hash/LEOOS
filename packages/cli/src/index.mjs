@@ -59,7 +59,7 @@ async function main(args) {
     if (!response.ok) throw new Error(body?.error?.message || `Credential validation failed (${response.status}).`);
     saveConfig({ apiKey, baseUrl: normalizedBaseUrl }); process.stdout.write(`Authenticated as ${body?.data?.email || 'LEO OS API user'}. Credentials saved locally.\n`); return;
   }
-  if (command === 'logout') { if (existsSync(configFile)) { const current = readConfig(); saveConfig({ ...current, apiKey: '' }); } process.stdout.write('Credentials removed.\n'); return; }
+  if (command === 'logout') { if (existsSync(configFile) || existsSync(legacyConfigFile)) { const current = readConfig(); saveConfig({ ...current, apiKey: '' }); } process.stdout.write('Credentials removed.\n'); return; }
   if (command === 'init') {
     const workspaceId = resource;
     if (!workspaceId || !/^[\w-]{1,80}$/.test(workspaceId)) throw new Error('Provide a valid workspace id: braverton init <workspace-id>');
