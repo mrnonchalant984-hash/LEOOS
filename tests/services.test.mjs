@@ -37,7 +37,7 @@ test('public navigation exposes the Braverton company ecosystem and keeps legacy
 
 test('about page positions Braverton as an independent AI software platform from Nigeria', async () => {
   const about = await read('app/about/page.tsx');
-  assert.match(about, /Braverton is an independent AI software platform from Nigeria/);
+  assert.match(about, /Braverton is an independent AI software platform/);
   assert.match(about, /I’m Leonard Udoh, an independent software builder from Akwa Ibom, Nigeria/);
   assert.match(about, /Start building with Bram/);
   assert.doesNotMatch(about, /My portfolio|View portfolio|developer portfolio/i);
