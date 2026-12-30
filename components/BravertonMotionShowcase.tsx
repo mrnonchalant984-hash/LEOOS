@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import BravertonGoldField from "@/components/BravertonGoldField";
 import Link from "next/link";
 import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
-import { ArrowDownRight, ArrowUpRight, Blocks, Braces, Check, Code2, Database, Layers3, Sparkles } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, Blocks, Braces, Check, Code2, Database, Sparkles } from "lucide-react";
 
 const layers = [
   { label: "Product brief", detail: "The idea and the outcome", icon: Sparkles, tone: "violet" },
