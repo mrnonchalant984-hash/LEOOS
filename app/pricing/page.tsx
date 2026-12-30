@@ -405,6 +405,7 @@ export default function Pricing() {
           </table>
         </div>
         <p className="mt-3 text-xs text-zinc-500">Quarterly billing is 5% below three monthly payments. Yearly billing charges the equivalent of 10 months for 12 months of access. Prepaid plans do not auto-renew.</p>
+        <p className="mt-2 text-xs text-zinc-500">After the 90-day trial, Free and Standard hosting renews at ₦5,000 per month.</p>
       </section>
       <section className="mx-auto mt-10 max-w-4xl">
         <p className="text-sm text-zinc-400">Refund terms are available in the <Link href="/refund-policy" className="text-white underline underline-offset-4">Braverton refund policy</Link>.</p>
