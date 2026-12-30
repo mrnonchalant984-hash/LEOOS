@@ -93,7 +93,8 @@ export default function BravertonLandingExperience() {
   const router = useRouter();
   const reduced = useReducedMotion() ?? false;
   const [showNavCta, setShowNavCta] = useState(false);
-  useEffect(() => { const update = () => setShowNavCta(window.scrollY > 420); update(); window.addEventListener("scroll", update, { passive: true }); return () => window.removeEventListener("scroll", update); }, []);
+  const [glowWide, setGlowWide] = useState(false);
+  useEffect(() => { const update = () => { setShowNavCta(window.scrollY > 420); setGlowWide(window.scrollY > 900); }; update(); window.addEventListener("scroll", update, { passive: true }); return () => window.removeEventListener("scroll", update); }, []);
 
   function openWorkspaceWithPrompt(value: string) {
     const brief = value.trim();
@@ -116,7 +117,7 @@ export default function BravertonLandingExperience() {
   }
 
   return (
-    <main data-lx-preserve-contrast="true" className="braverton-landing-page overflow-hidden bg-white text-[#0b1d3a] selection:bg-blue-200/50 selection:text-[#0b1d3a]">
+    <main data-lx-preserve-contrast="true" data-glow-wide={glowWide ? "true" : "false"} className="braverton-landing-page overflow-hidden bg-white text-[#0b1d3a] selection:bg-blue-200/50 selection:text-[#0b1d3a]">
       <header className="braverton-landing-nav" aria-label="Main navigation"><Link href="/" className="braverton-landing-brand"><span className="braverton-landing-brand-mark">B</span><span>Braverton</span></Link><nav className="braverton-landing-links" aria-label="Primary"><a href="#workflow">How it works</a><a href="#capabilities">Features</a><Link href="/integrations">Integrations</Link><Link href="/pricing">Pricing</Link></nav><div className="braverton-landing-nav-actions"><Link href="/auth" className="braverton-landing-login">Login</Link><Link href="/app" className={"braverton-landing-nav-cta"+(showNavCta?" is-visible":"")}>Build with Bram <i aria-hidden="true">↗</i></Link></div></header>
       <div className="relative isolate">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
