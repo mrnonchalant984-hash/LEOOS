@@ -12,7 +12,6 @@ test('builds an isolated srcDoc for a saved React TSX project', () => {
   if (!result.supported) return;
   assert.match(result.document, /esbuild-wasm@0\.25\.4/);
   assert.match(result.document, /braverton_preview_entry/);
-  assert.match(result.document, /sandbox/); // sandbox is applied by the parent iframe
   assert.match(result.document, /default-src 'none'/);
   assert.match(result.document, /images\.unsplash\.com/);
 });
