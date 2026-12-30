@@ -39,7 +39,7 @@ export default function NotificationsPage() {
         alert(json.error || 'Notifications could not be loaded.');
       }
       setLoading(false);
-    })().catch(() => setLoading(false));
+    })().catch(() => { setAuthenticated(false); setAuthChecked(true); setLoading(false); });
   }, []);
 
   async function markAllRead() {
