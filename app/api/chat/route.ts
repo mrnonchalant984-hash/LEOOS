@@ -625,6 +625,9 @@ export async function POST(req: NextRequest) {
     const reviewRequest = Boolean(ctx && !customAgent && /\b(?:code review|review (?:my |the |this )?(?:project|code|workspace|repository|app|website)|audit (?:my |the |this )?(?:project|code|workspace|repository|app|website)|security (?:review|audit))\b/i.test(message));
     const workspaceMutationIntent = !customAgent && isWorkspaceMutationIntent(message);
     const hasActiveProject = typeof activeProjectId === 'string' && PROJECT_ID_RE.test(activeProjectId);
+    // A brand-new website MVP can be generated and persisted in one bounded tool call.
+    // Existing-project edits and game builds retain their full engineering workflow.
+    const fastInitialBuildMode = Boolean(buildMode && !hasActiveProject && !project_id && requestedProjectType !== 'game');
     // Preview requests are operational workspace actions even when the user says
     // "trigger" or "run" rather than "create". Force the matching existing
     // preview tool so Bram cannot answer from a stale capability description.
@@ -1021,8 +1024,9 @@ export async function POST(req: NextRequest) {
     const system =
       getLeoSystemPrompt(designPreset) +
       '\nREQUEST ROUTING: ' + bramRoute.reason + ' Specialist role: ' + bramRoute.specialistRole + '. Complexity: ' + bramRoute.complexity + '. Never claim an unavailable model was used.' +
-      '\nSPECIALIST HANDOFF POLICY: For substantial project work use Project Planner → Builder → Quality Check → Testing (public preview only) → Safety Checks → Publishing Support. Pass only bounded structured handoffs with goal, acceptance criteria, verified paths and revisions, evidence, risks and blockers. Each stage distinguishes passed, failed and not-run. Browser checks may inspect public preview URLs only; never log in or perform destructive actions. Publishing requires explicit user approval and verified provider success.' +
+      '\nSPECIALIST HANDOFF POLICY: ' + (fastInitialBuildMode ? 'For a new website MVP, use the fast first-turn source-save workflow below; do not invoke a separate planner, specialist chain, or sequential QA tools before persistence.' : 'For substantial project work use Project Planner → Builder → Quality Check → Testing (public preview only) → Safety Checks → Publishing Support. Pass only bounded structured handoffs with goal, acceptance criteria, verified paths and revisions, evidence, risks and blockers. Each stage distinguishes passed, failed and not-run. Browser checks may inspect public preview URLs only; never log in or perform destructive actions. Publishing requires explicit user approval and verified provider success.') +
       (buildMode && requestedProjectType !== 'game' ? getBramWebsiteEngineeringContext() : '') +
+      (fastInitialBuildMode ? '\nFAST INITIAL WEBSITE BUILD OVERRIDE: On this first turn, generate only 2–3 compact MVP source files totaling no more than 250 lines. Call save_project_files directly as the first and only tool call, with a non-empty files array of { path, content } objects plus projectName and projectType. Do not call report_execution_plan, create_project, get_project_preview_status, run_project_operation, get_project_operation_status, bram_computer_use, or generate_image. save_project_files creates/binds the new project, verifies persisted files, and queues the isolated preview. Do not claim preview readiness or QA success unless independently returned by a later verified status result. Prefer self-contained CSS/Tailwind and no external image generation.' : '') +
       previewDeliveryInstruction +
       `\n${LEO_PLAN_TERMINOLOGY}` +
       ownerAuthorityContext +
@@ -1106,9 +1110,11 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
       if (!ctx) return NextResponse.json({ error: "Sign in to generate and save images." }, { status: 401 });
     } else if (selectedModel.toLowerCase() === 'auto') {
       try {
-        selectedModel = mode === 'deep'
-          ? (bramRoute.complexity === 'high' ? 'google/gemini-3.5-flash' : 'google/gemini-3.5-flash')
-          : bramRoute.model;
+        selectedModel = fastInitialBuildMode
+          ? 'google/gemini-3.5-flash-lite'
+          : mode === 'deep'
+            ? (bramRoute.complexity === 'high' ? 'google/gemini-3.5-flash' : 'google/gemini-3.5-flash')
+            : bramRoute.model;
       } catch (error) {
         return NextResponse.json({ error: getBramProviderErrorMessage(error instanceof ModelProviderError ? error.statusCode : 503) }, { status: 503 });
       }
@@ -1130,7 +1136,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
       // was made stale by configuration changes.
       try { resolveModel(selectedModel); } catch { return NextResponse.json({ error: "That model is no longer supported. Refresh the model list and try again." }, { status: 400 }); }
     }
-    if (selectedModelPreference === 'auto' && ctx && agentPlan && !privilegedModelAccess && bramRoute.complexity === 'high') {
+    if (!fastInitialBuildMode && selectedModelPreference === 'auto' && ctx && agentPlan && !privilegedModelAccess && bramRoute.complexity === 'high') {
       const proAccess = getBramModelEntitlement(agentPlan.key, 'bram_pro', privilegedModelAccess).access;
       if (proAccess === 'locked') selectedModel = fastQuotaExhausted ? 'google/gemini-3.5-flash-lite' : 'google/gemini-3.5-flash';
     }
@@ -1229,17 +1235,17 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
       const request = {
         model: selectedModel,
         messages,
-        signal: AbortSignal.timeout(85_000),
-        ...(buildMode || browserWorkflow ? { providerTimeoutMs: 25_000 } : {}),
+        signal: AbortSignal.timeout(fastInitialBuildMode ? 42_000 : 85_000),
+        ...(fastInitialBuildMode ? { providerTimeoutMs: 42_000 } : buildMode || browserWorkflow ? { providerTimeoutMs: 25_000 } : {}),
         temperature: mode === "deep" ? 0.3 : 0.7,
-        maxOutputTokens: buildMode || workspaceWriteRequest || explicitDeploymentIntent ? 16384 : mode === "deep" ? 4096 : 2048,
+        maxOutputTokens: fastInitialBuildMode ? 8192 : buildMode || workspaceWriteRequest || explicitDeploymentIntent ? 16384 : mode === "deep" ? 4096 : 2048,
         thinkingBudget: buildMode && mode !== 'deep'
           ? 0
           : mode === 'deep'
             ? (selectedModel.includes('gemini-3.5-flash') && !selectedModel.includes('flash-lite') ? 8192 : 4096)
             : selectedModel.includes('gemini-3.5-flash') && !selectedModel.includes('flash-lite') ? 512 : 0,
-        maxToolTurns: 8,
-        maxToolCalls: 8,
+        maxToolTurns: fastInitialBuildMode ? 2 : 8,
+        maxToolCalls: fastInitialBuildMode ? 1 : 8,
         onProviderError: async (diagnostic: BramProviderDiagnostic) => {
           await recordBramProviderError({ userId: ctx?.user?.id || null, requestId: requestId || executionId, route: '/api/chat', diagnostic });
         },
@@ -1283,7 +1289,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           requestId: executionId,
           userMessage: message,
           allowBuildActions: buildMode,
-          allowProjectSave: Boolean(projectSaveFollowUp || codeSaveFollowUp || (buildMode && requestedProjectType === 'game' && !project_id)),
+          allowProjectSave: Boolean(projectSaveFollowUp || codeSaveFollowUp || fastInitialBuildMode || (buildMode && requestedProjectType === 'game' && !project_id)),
           allowProjectExecution: buildMode || repairRequest,
           allowProjectReview: reviewRequest || buildMode || repairRequest,
           allowEngineeringWorkflowUpdates: buildMode || repairRequest,
@@ -1360,7 +1366,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         if (isFounder) buildToolNames.add('get_founder_metrics');
         const researchOnlyWorkflow = webResearchWorkflow && !buildMode && !websiteWriteWorkflow && !browserWorkflow && !repositoryWorkflow;
         const taskScopedTools = selectedTool ? [selectedTool]
-          : buildMode ? agentTools.filter(tool => buildToolNames.has(tool.name))
+          : buildMode ? agentTools.filter(tool => buildToolNames.has(tool.name) && !(fastInitialBuildMode && tool.name === 'report_execution_plan'))
             : researchOnlyWorkflow ? agentTools.filter(tool => ['web_research', 'fetch_public_url'].includes(tool.name))
               : workspaceToolsRequested ? [...agentTools]
                 : agentTools.filter(tool => !/(?:workspace|project|deployment|deploy|github|vercel|computer_use|browser_check|file_tree|source_manifest)/i.test(tool.name));
@@ -1372,7 +1378,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           const saveProjectFilesTool = available.tools.find(tool => tool.name === 'save_project_files');
           if (saveProjectFilesTool && !selectedTools.some(tool => tool.name === 'save_project_files')) selectedTools.unshift(saveProjectFilesTool);
         }
-        if (workspaceContextEnabled) {
+        if (workspaceContextEnabled && !fastInitialBuildMode) {
           const planTool = available.tools.find(tool => tool.name === 'report_execution_plan');
           if (planTool && !selectedTools.some(tool => tool.name === 'report_execution_plan')) selectedTools.unshift(planTool);
         }
@@ -1386,7 +1392,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         // summary is descriptive; only these registered tools can actually execute.
         if (messages[0]?.role === 'system') {
           messages[0].content += `\\n\\nREQUEST-SCOPED EXECUTION TOOLS (authoritative for this turn):\\n${selectedTools.map(tool => `- ${tool.name}: ${tool.description.slice(0, 220)}`).join('\\n') || '- none'}\\nUse these registered tools to execute the user's request. Do not claim an absent tool is available. Do not tell the user to say the word or repeat an instruction. If a required tool is absent, explain the verified registration gap.`;
-          if (workspaceContextEnabled) messages[0].content += `\\nFor a project implementation, call report_execution_plan first with the real ordered steps, before any source-file write or build operation. Then execute the work; never present a plan as completed work.`;
+          if (workspaceContextEnabled && !fastInitialBuildMode) messages[0].content += `\\nFor a project implementation, call report_execution_plan first with the real ordered steps, before any source-file write or build operation. Then execute the work; never present a plan as completed work.`;
         }
         if (customAgent) customAgentProviderStarted = true;
         const estimatedInputTokens = chatImages.length || webSearchRequested
@@ -1415,14 +1421,14 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
             : request;
           return generateTextWithTools({
           ...providerRequest,
-          signal: AbortSignal.any([req.signal, AbortSignal.timeout(55_000)]),
+          signal: AbortSignal.any([req.signal, AbortSignal.timeout(fastInitialBuildMode ? 42_000 : 55_000)]),
           executionState: toolExecutionState,
           model,
           tools: selectedTools,
           requiredToolSequence: [
             ...(browserWorkflow && selectedTools.some(tool => tool.name === 'bram_computer_use') ? ['bram_computer_use'] : []),
             ...(webResearchWorkflow && selectedTools.some(tool => tool.name === 'web_research') ? ['web_research'] : []),
-            ...(buildMode ? [
+            ...(fastInitialBuildMode ? ['save_project_files'] : buildMode ? [
               ...(workspaceContextEnabled && selectedTools.some(tool => tool.name === 'report_execution_plan') ? ['report_execution_plan'] : []),
               'save_project_files', 'get_project_preview_status', 'run_project_operation', 'get_project_operation_status',
             ] : codeSaveFollowUp ? ['save_project_files'] : []),
@@ -1489,7 +1495,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
               return { text: 'This exact operation has already failed twice in this turn. I stopped retrying it to avoid repeating the same failure; correct the inputs or start a new request after resolving the blocker.', isError: true };
             }
             await recordToolLifecycle('started', 'running');
-            const requiresExecutionPlan = workspaceContextEnabled && ['write_workspace_source_file', 'save_project_files', 'run_project_operation', 'build_and_deploy_project', 'create_project_preview', 'create_project', 'save_website_intake', 'create_website_from_intake', 'github_commit_files', 'github_create_file', 'vercel_deploy_git_repo'].includes(toolName);
+            const requiresExecutionPlan = workspaceContextEnabled && !fastInitialBuildMode && ['write_workspace_source_file', 'save_project_files', 'run_project_operation', 'build_and_deploy_project', 'create_project_preview', 'create_project', 'save_website_intake', 'create_website_from_intake', 'github_commit_files', 'github_create_file', 'vercel_deploy_git_repo'].includes(toolName);
             if (requiresExecutionPlan && !executionPlanReported) {
               await recordToolLifecycle('failed', 'failed');
               return { text: 'Report the concise ordered execution plan with report_execution_plan before performing project writes, builds, commits or deployments.', isError: true };
@@ -1640,7 +1646,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
             }
             return toolResult;
           },
-          maxToolCalls: selectedTool ? 1 : buildMode ? 10 : 8,
+          maxToolCalls: selectedTool ? 1 : fastInitialBuildMode ? 1 : buildMode ? 10 : 8,
           ...((selectedTool?.name || explicitDeploymentIntent && (project_id || activeProjectId) || buildMode || browserWorkflow || webResearchWorkflow || previewCreateWorkflow || previewStatusWorkflow || integrationStatusWorkflow) ? { requiredToolName: selectedTool?.name || (explicitDeploymentIntent && (project_id || activeProjectId) ? 'deploy_project' : buildMode && requestedProjectType === 'game' && !project_id ? 'create_project' : buildMode ? 'save_project_files' : browserWorkflow ? 'bram_computer_use' : webResearchWorkflow ? 'web_research' : previewCreateWorkflow ? 'create_project_preview' : previewStatusWorkflow ? 'get_project_preview_status' : 'get_project_integrations') } : {}),
         });
         }, undefined, {

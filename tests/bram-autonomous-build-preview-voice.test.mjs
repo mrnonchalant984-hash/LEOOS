@@ -10,7 +10,7 @@ test('new Bram web builds persist through the atomic project-and-files tool', as
   const tools = await read('lib/ai/tool-orchestrator.ts');
   assert.match(chat, /registerWorkspaceTools: Boolean\(hasActiveProject \|\| workspaceToolsRequested/);
   assert.match(tools, /name: 'save_project_files'/);
-  assert.match(chat, /allowProjectSave: Boolean\(projectSaveFollowUp \|\| codeSaveFollowUp \|\| \(buildMode && requestedProjectType === 'game' && !project_id\)\)/);
+  assert.match(chat, /allowProjectSave: Boolean\(projectSaveFollowUp \|\| codeSaveFollowUp \|\| fastInitialBuildMode \|\|/);
 });
 
 test('Bram accepts yes only after it explicitly offered production deployment', async () => {
@@ -45,17 +45,21 @@ test('website engineering contract requires automatic persistence and verified C
   assert.match(tools, /await postAsUser\(options\.request!, `\/api\/workspaces\/\$\{encodeURIComponent\(sourceId\)\}\/preview`/);
 });
 
-test('build turns require preview status, test execution, and test status after source persistence', async () => {
+test('new website MVPs save in one bounded tool call while full workflows retain preview and QA tools', async () => {
   const chat = await read('app/api/chat/route.ts');
   const tools = await read('lib/ai/tool-orchestrator.ts');
   assert.match(chat, /requiredToolSequence: \[/);
   assert.match(chat, /webResearchWorkflow && selectedTools\.some\(tool => tool\.name === 'web_research'\)/);
-  assert.match(chat, /'save_project_files'/);
+  assert.match(chat, /fastInitialBuildMode \? \['save_project_files'\]/);
   assert.match(chat, /'get_project_preview_status'/);
   assert.match(chat, /'run_project_operation'/);
   assert.match(chat, /'get_project_operation_status'/);
-  assert.match(chat, /maxToolTurns: 8/);
-  assert.match(chat, /maxToolCalls: 8/);
+  assert.match(chat, /maxToolTurns: fastInitialBuildMode \? 2 : 8/);
+  assert.match(chat, /maxToolCalls: fastInitialBuildMode \? 1 : 8/);
+  assert.match(chat, /providerTimeoutMs: 42_000/);
+  assert.match(chat, /AbortSignal\.timeout\(fastInitialBuildMode \? 42_000 : 55_000\)/);
+  assert.match(chat, /selectedModel = fastInitialBuildMode[\s\S]{0,80}'google\/gemini-3\.5-flash-lite'/);
+  assert.match(chat, /totaling no more than 250 lines/);
   assert.match(tools, /If files are omitted, the server reads the verified workspace source/);
 });
 
@@ -101,6 +105,13 @@ test('inspection requests use the tool-capable chat route and keep findings when
   const chat = await read('app/api/chat/route.ts');
   assert.match(chat, /to: 'VERIFYING'/);
   assert.match(chat, /errorCode: undefined/);
+});
+
+test('Bram Voice reports microphone readiness promptly and explains blocked Chrome permissions', async () => {
+  const widget = await read('components/LEOWidget.tsx');
+  assert.match(widget, /setVoiceStatus\("Listening"\);\s*setVoiceCaption\("Microphone ready\. Connecting to Bram/);
+  assert.match(widget, /Microphone permission is blocked/);
+  assert.match(widget, /No microphone was found/);
 });
 
 test('Bram response audio exposes playback state and handles long mobile speech in chunks', async () => {

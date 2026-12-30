@@ -52,6 +52,7 @@ test('chat completion guard consumes the structured persistence verifier', () =>
   const route = fs.readFileSync(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
   assert.match(route, /isVerifiedWorkspacePersistence\(result\.tool_name, result\.result\)/);
   assert.match(route, /requiredToolSequence: \[/);
+  assert.match(route, /fastInitialBuildMode \? \['save_project_files'\] : buildMode \?/);
   assert.match(route, /'get_project_preview_status', 'run_project_operation', 'get_project_operation_status'/);
   assert.match(route, /'report_execution_plan'/);
   assert.match(route, /'save_project_files'/);
