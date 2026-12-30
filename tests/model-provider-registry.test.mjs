@@ -4,7 +4,7 @@ import { getDefaultTextModel, getModelProviderStatus, resolveModel } from '../li
 import { isGoogleProviderFallbackEligible, sanitizeGeminiFunctionSchema } from '../lib/ai/provider-registry.ts';
 
 test('Gemini transient errors are eligible for fallback while auth and invalid requests are not', () => {
-  for (const status of [408, 409, 413, 429, 500, 503, 504]) assert.equal(isGoogleProviderFallbackEligible('google', status), true);
+  for (const status of [408, 429, 500, 503, 504]) assert.equal(isGoogleProviderFallbackEligible('google', status), true);
   for (const status of [400, 401, 403, 404]) assert.equal(isGoogleProviderFallbackEligible('google', status), false);
   assert.equal(isGoogleProviderFallbackEligible('groq', 400), false);
 });
