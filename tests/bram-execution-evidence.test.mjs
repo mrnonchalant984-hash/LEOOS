@@ -79,7 +79,7 @@ test('new website builds use the authenticated source-write path instead of an i
   assert.match(systemPrompt, /fabricated IDs/);
   assert.doesNotMatch(chatRoute, /requireWebsiteIntakeTool/);
   assert.ok(chatRoute.includes("registerWorkspaceTools: Boolean(hasActiveProject || workspaceToolsRequested"));
-  assert.ok(chatRoute.includes("allowProjectSave: Boolean(projectSaveFollowUp || codeSaveFollowUp || (buildMode && requestedProjectType === 'game' && !project_id))"));
+  assert.ok(chatRoute.includes("allowProjectSave: Boolean(projectSaveFollowUp || codeSaveFollowUp || fastInitialBuildMode"));
   assert.match(websiteBuilder, /Never ask the user to say "save"/);
   assert.match(websiteBuilder, /call save_project_files with files and optional projectName/);
   assert.match(tools, /name: 'save_website_intake'/);
