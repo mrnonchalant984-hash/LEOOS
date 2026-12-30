@@ -33,8 +33,8 @@ export default function BravertonGoldField() {
         float phase=scroll*3.0;
         vec3 color=vec3(0.0);
         float glow=0.0;
-        for(int i=0;i<150;i++){
-          float id=float(i)/149.0;
+        for(int i=0;i<300;i++){
+          float id=float(i)/299.0;
           float wave=sin(u_time*0.18+id*15.0)*0.008;
           vec2 a,b;
           float d=1.0;
