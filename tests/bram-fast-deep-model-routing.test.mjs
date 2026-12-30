@@ -9,7 +9,7 @@ const routing = await read('lib/bram/routing.ts');
 test('Auto routes lightweight chat to Flash-Lite and coding or complex work to Gemini 2.5 Flash', () => {
   assert.ok(routing.includes("const approvedLiteModel = 'google/gemini-2.5-flash-lite';"));
   assert.ok(routing.includes("const approvedFastModel = 'google/gemini-2.5-flash';"));
-  assert.ok(routing.includes("const approvedReasoningModel = 'google/gemini-2.5-flash';"));
+  assert.ok(routing.includes("const approvedReasoningModel = 'google/gemini-2.5-pro';"));
 });
 
 test('each speed mode has a supported Gemini secondary and Groq fallback', () => {
