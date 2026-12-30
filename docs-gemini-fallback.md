@@ -11,7 +11,7 @@ Set `GEMINI_API_KEY` (or `GOOGLE_API_KEY`) only in server-side environment varia
 
 ## Provider recovery
 
-Transient upstream failures (HTTP 408, 409, 413, 429 and 5xx, plus bounded network timeouts) can advance to an approved fallback. Bram prioritizes an independent provider on quota, availability and timeout failures when the request is compatible. Groq is not used for image attachments or Google-grounded search. The estimated input budget is capped at 16,000 tokens for Groq eligibility.
+Transient upstream failures (HTTP 408, 409, 413, 429 and 5xx, plus bounded network timeouts) can advance to an approved fallback. Bram prioritizes an independent provider on quota, availability and timeout failures when the request is compatible. Groq is not used for image attachments or Google-grounded search. The estimated input budget is capped at 64,000 tokens for Groq eligibility.
 
 ## Production checks
 
