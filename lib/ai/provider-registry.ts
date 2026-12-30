@@ -13,6 +13,8 @@ export type TextGenerationRequest = {
   model: string;
   messages: ModelMessage[];
   signal?: AbortSignal;
+  /** Per-provider-call timeout; shorter values leave room for controlled fallback in long-running routes. */
+  providerTimeoutMs?: number;
   maxOutputTokens?: number;
   /** Legacy internal reasoning budget, translated to Gemini 3 thinking levels. */
   thinkingBudget?: number;
@@ -514,7 +516,10 @@ async function generateTextWithToolsUnchecked(
   }
 
   const apiKey = process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim() || '';
-  const client = getGeminiClient(apiKey, 50_000);
+  const providerTimeoutMs = Number.isFinite(request.providerTimeoutMs)
+    ? Math.max(5_000, Math.min(50_000, Math.trunc(request.providerTimeoutMs!)))
+    : 50_000;
+  const client = getGeminiClient(apiKey, providerTimeoutMs);
   const system = request.messages.filter(message => message.role === 'system' || message.role === 'developer').map(message => message.content).join('\n\n');
   const systemConfig = await getGeminiSystemInstructionConfig(resolved.model, system);
   const executionState = request.executionState || createToolExecutionState('untracked');
