@@ -15,6 +15,7 @@ const layers = [
 function ScrambleHeading({ text, delay = 0 }: { text: string; delay?: number }) {
   const [value, setValue] = useState(text);
   useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { setValue(text); return; }
     const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ0123456789";
     let frame = 0;
     let interval: ReturnType<typeof setInterval> | undefined;
