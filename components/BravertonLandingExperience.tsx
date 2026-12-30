@@ -195,7 +195,7 @@ export default function BravertonLandingExperience() {
             <div className="relative overflow-hidden rounded-[28px] border border-white/15 bg-[#0c1425] shadow-[0_35px_110px_rgba(0,0,0,.42)]">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-5 py-4">
                 <div><p className="text-[9px] font-bold uppercase tracking-[.18em] text-slate-500">Project activity</p><p className="mt-1 text-sm font-semibold text-white">A clear trail from idea to release</p></div>
-                <span className="rounded-full border border-violet-200/20 bg-violet-200/[.08] px-3 py-1.5 text-[9px] font-bold uppercase tracking-wider text-violet-100">Workspace walkthrough</span>
+                <span className="rounded-full border border-violet-200/20 bg-violet-200/[.08] px-3 py-1.5 text-[9px] font-bold uppercase tracking-wider text-violet-100">PRODUCT WORKFLOW</span>
               </div>
               <div className="grid gap-0 md:grid-cols-[.78fr_1.22fr]">
                 <div className="border-b border-white/10 bg-[#080e1b] p-5 md:border-b-0 md:border-r">
@@ -207,13 +207,13 @@ export default function BravertonLandingExperience() {
                   </div>
                 </div>
                 <div className="p-5 sm:p-6">
-                  <div className="flex items-center justify-between"><p className="text-[9px] font-bold uppercase tracking-[.16em] text-slate-500">Example execution trail</p><Activity size={14} className="text-cyan-200" /></div>
+                  <div className="flex items-center justify-between"><p className="text-[9px] font-bold uppercase tracking-[.16em] text-slate-500">Project lifecycle</p><Activity size={14} className="text-cyan-200" /></div>
                   <div className="mt-5 space-y-0">
                     {[
-                      { title: "Source files saved", detail: "Changes attached to the selected project", state: "Example event", tone: "border-cyan-300/30 bg-cyan-300" },
-                      { title: "Preview prepared", detail: "Preview remains separate from production", state: "Example event", tone: "border-blue-300/30 bg-blue-300" },
-                      { title: "Browser checks recorded", detail: "Assertions and diagnostics linked to a run", state: "Evidence step", tone: "border-emerald-300/30 bg-emerald-300" },
-                      { title: "Production release", detail: "Requires an explicit approval step", state: "Approval gate", tone: "border-violet-300/30 bg-violet-300" },
+                      { title: "Saved source files", detail: "Changes remain attached to the selected project", state: "Project files", tone: "border-cyan-300/30 bg-cyan-300" },
+                      { title: "Preview environment", detail: "Review the result before publication", state: "Preview", tone: "border-blue-300/30 bg-blue-300" },
+                      { title: "Browser verification", detail: "Assertions and diagnostics are linked to a run", state: "Verification", tone: "border-emerald-300/30 bg-emerald-300" },
+                      { title: "Production release", detail: "Requires your explicit approval", state: "Approval required", tone: "border-violet-300/30 bg-violet-300" },
                     ].map((event, index) => <div key={event.title} className="relative flex gap-3 pb-5 last:pb-0">
                       {index < 3 ? <span aria-hidden="true" className="absolute left-[7px] top-4 h-full w-px bg-white/10" /> : null}
                       <span className={"relative mt-1.5 h-3.5 w-3.5 shrink-0 rounded-full border " + event.tone} />
@@ -225,7 +225,7 @@ export default function BravertonLandingExperience() {
                   </div>
                 </div>
               </div>
-              <div className="border-t border-white/10 bg-white/[.02] px-5 py-3 text-[9px] leading-5 text-slate-500">Interface walkthrough. For project-specific results, use the activity and verification records in your workspace.</div>
+              <div className="border-t border-white/10 bg-white/[.02] px-5 py-3 text-[9px] leading-5 text-slate-500">Preview, verification and production release remain separate steps.</div>
             </div>
           </motion.div>
         </div>
