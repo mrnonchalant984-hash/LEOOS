@@ -82,7 +82,7 @@ test('Bram uses active Gemini 2.5 models and an independent Groq fallback', asyn
   assert.ok(route.includes('generateWithExplicitFallback'));
   assert.ok(route.includes('getSafeFallbackModels'));
   assert.ok(route.includes('estimatedInputTokens'));
-  assert.ok(route.includes('maxGroqFallbackInputTokens = 16_000'));
+  assert.ok(route.includes('maxGroqFallbackInputTokens = 64_000'));
   assert.ok(route.includes('preferCrossProviderOnTransientFailure: true'));
   assert.ok(fallback.includes('gemini-2.5-flash-lite'));
   assert.ok(fallback.includes('gemini-2.5-flash'));
