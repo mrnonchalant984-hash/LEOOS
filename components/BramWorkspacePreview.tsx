@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createBrowserClient } from '@supabase/ssr';
 import { ExternalLink, FlaskConical, History, Monitor, RefreshCw, Smartphone } from 'lucide-react';
+import { buildInstantTsxPreview } from '@/lib/ide/tsx-browser-preview';
 
 type SelectedElement = { selector: string; tag: string; id: string; classes: string; text: string; color: string; backgroundColor: string; fontSize: string; fontFamily: string; margin: string; padding: string; width: string; height: string; textAlign: string; borderRadius: string; display: string; alignItems: string; justifyContent: string; gap: string; opacity: string; objectFit: string };
 type BrowserHistoryRow = { id: string; status: string; task_summary: string; created_at: string; result: { summary?: string; assertions?: { total: number; passed: number; failed: number }; diagnostics?: { console_errors?: unknown[]; page_errors?: unknown[]; http_errors?: unknown[] } } | null; screenshot: { url: string; created_at: string } | null; steps: Array<{ step: number; action: string; status: string; url: string; title?: string }>; project_id: string | null };
@@ -60,6 +61,10 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
   const [githubConnection, setGithubConnection] = useState<{ repository_full_name: string; repository_url: string; default_branch: string; sync_branch?: string | null; last_synced_revision: number | null } | null>(null);
   const autoCreateAfterRef = useRef('');
   const [autoCreateVersion, setAutoCreateVersion] = useState(0);
+  const [instantDocument, setInstantDocument] = useState<string | null>(null);
+  const [instantStatus, setInstantStatus] = useState<'loading' | 'ready' | 'unsupported' | 'error'>('loading');
+  const [instantError, setInstantError] = useState('');
+  const instantIframeRef = useRef<HTMLIFrameElement>(null);
 
   useEffect(() => {
     const handleSelection = (event: MessageEvent) => {
@@ -334,6 +339,56 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
     return () => window.removeEventListener('bram:workspace-saved', handleWorkspaceSaved);
   }, [projectId]);
 
+  const refreshInstantPreview = useCallback(async () => {
+    setInstantStatus('loading');
+    setInstantError('');
+    try {
+      const accessToken = await getAccessToken();
+      const response = await fetch(`/api/workspaces/${encodeURIComponent(projectId)}/files`, {
+        headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+        cache: 'no-store',
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Saved project source could not be loaded.');
+      const files = data.data?.files;
+      if (!files || typeof files !== 'object' || Array.isArray(files)) throw new Error('Saved project files were not returned.');
+      const result = buildInstantTsxPreview(files as Record<string, string>);
+      if (!result.supported) {
+        setInstantDocument(null);
+        setInstantStatus('unsupported');
+        setInstantError(result.reason);
+        return;
+      }
+      setInstantDocument(result.document);
+      setInstantStatus('ready');
+    } catch (cause) {
+      setInstantStatus('error');
+      setInstantError(cause instanceof Error ? cause.message : 'Instant preview could not load saved source.');
+    }
+  }, [projectId]);
+
+  useEffect(() => { void refreshInstantPreview(); }, [refreshInstantPreview]);
+
+  useEffect(() => {
+    const handleSavedSource = (event: Event) => {
+      const detail = (event as CustomEvent<{ projectId?: string }>).detail;
+      if (detail?.projectId === projectId) void refreshInstantPreview();
+    };
+    window.addEventListener('bram:workspace-saved', handleSavedSource);
+    return () => window.removeEventListener('bram:workspace-saved', handleSavedSource);
+  }, [projectId, refreshInstantPreview]);
+
+  useEffect(() => {
+    const receive = (event: MessageEvent) => {
+      if (event.source !== instantIframeRef.current?.contentWindow || !event.data) return;
+      if (event.data.type === 'braverton:instant-preview-error' && typeof event.data.message === 'string') {
+        setInstantError(event.data.message.slice(0, 300));
+      }
+    };
+    window.addEventListener('message', receive);
+    return () => window.removeEventListener('message', receive);
+  }, []);
+
   useEffect(() => {
     const clearRedoAfterEdit = (event: Event) => {
       const detail = (event as CustomEvent<{ projectId?: string; historyOperation?: string }>).detail;
@@ -526,25 +581,25 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
       {error && <div role="alert" className="border-b border-amber-400/20 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">{error}</div>}
       {shareUrl && <div className="border-b border-emerald-400/20 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200"><span className="font-semibold">Share link created:</span> <a className="break-all underline" href={shareUrl} target="_blank" rel="noreferrer">{shareUrl}</a></div>}
       <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-3 sm:p-4">
-        {url ? (
+        {instantDocument ? (
+          <div className={'h-full min-h-[180px] overflow-hidden rounded-xl border border-slate-300 bg-white shadow-lg ' + (viewport === 'mobile' ? 'w-[390px] max-w-full' : 'w-full')}>
+            <iframe ref={instantIframeRef} title={projectName + ' instant live preview'} srcDoc={instantDocument} sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" className="h-full min-h-[180px] w-full bg-white"/>
+          </div>
+        ) : url ? (
           <div className={'h-full min-h-[180px] overflow-hidden rounded-xl border border-slate-300 bg-white shadow-lg ' + (viewport === 'mobile' ? 'w-[390px] max-w-full' : 'w-full')}>
             <iframe ref={iframeRef} title={projectName + ' live preview'} src={url} loading="lazy" onLoad={() => void sendPreviewDataCapability()} sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" className="h-full min-h-[180px] w-full bg-white"/>
           </div>
         ) : (
           <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#0F1320] p-6 text-center text-zinc-200">
             <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-white/[.06] text-zinc-300"><Monitor size={22}/></div>
-            <h3 className="mt-4 text-sm font-semibold text-zinc-200">{pending ? 'Preparing your preview' : preview?.status === 'failed' ? 'Preview build failed' : 'Preview your project here'}</h3>
-            <p className="mt-2 text-xs leading-5 text-zinc-400">
-              {pending
-                ? 'The preview worker is processing your saved project. This panel will refresh automatically.'
-                : 'The preview service supports static projects and Next.js builds deployed as isolated Cloudflare Workers. Server-side routes and database integrations still depend on configured runtime bindings and staging verification.'}
-            </p>
+            <h3 className="mt-4 text-sm font-semibold text-zinc-200">{instantStatus === 'loading' ? 'Preparing instant preview' : pending ? 'Preparing your hosted preview' : preview?.status === 'failed' ? 'Preview build failed' : 'Preview your project here'}</h3>
+            <p className="mt-2 text-xs leading-5 text-zinc-400">{instantError || (pending ? 'The remote preview worker is processing your saved project in the background.' : 'This project will use the hosted preview path.')}</p>
             {!pending && <button type="button" onClick={() => void createPreview()} disabled={busy} className="mt-4 rounded-full border border-white/10 bg-white/10 px-4 py-2.5 text-xs font-semibold text-zinc-100 hover:bg-white/15 disabled:opacity-50">{busy ? 'Queueing…' : 'Create project preview'}</button>}
           </div>
         )}
       </div>
       <footer className="border-t border-white/10 bg-[#0F1320] px-3 py-2 text-[10px] text-zinc-500">
-        {pending ? 'Build status: ' + preview?.status : preview?.status ? 'Build status: ' + preview.status : 'Preview runs in a sandboxed frame without same-origin access.'}
+        {instantDocument ? 'Instant browser preview · remote build ' + (preview?.status || 'pending') : pending ? 'Build status: ' + preview?.status : preview?.status ? 'Build status: ' + preview.status : 'Preview runs in a sandboxed frame without same-origin access.'}
       </footer>
     </aside>
   );
