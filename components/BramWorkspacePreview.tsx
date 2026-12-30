@@ -79,9 +79,9 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
   }, [projectId]);
 
   useEffect(() => {
-    let active = true;
-    void loadSavedFiles().catch(cause => { if (active) setError(cause instanceof Error ? cause.message : 'Saved project source could not be loaded.'); });
-    return () => { active = false; };
+    void loadSavedFiles().catch(() => {
+      // The hosted preview remains available if the source endpoint is temporarily unavailable.
+    });
   }, [loadSavedFiles]);
 
   useEffect(() => {
