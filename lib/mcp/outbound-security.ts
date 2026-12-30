@@ -28,7 +28,7 @@ export function validateMcpEndpointUrl(endpoint: string, allowlist = allowedHost
       parsed.port && parsed.port !== '443' || isIP(hostname.replace(/^\[|\]$/g, '')) ||
       !/^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/.test(hostname) ||
       !allowlist.has(hostname)) {
-    throw new Error('MCP endpoints must use HTTPS on an operator-allowlisted public hostname, without credentials, query, or fragment.');
+    throw new Error('MCP endpoints must use HTTPS on an approved HTTPS MCP server endpoint hostname, without credentials, query, or fragment.');
   }
   return parsed;
 }
