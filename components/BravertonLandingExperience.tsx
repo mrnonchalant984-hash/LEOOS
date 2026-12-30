@@ -176,7 +176,9 @@ export default function BravertonLandingExperience() {
       <BravertonSocialProof />
       <BravertonMotionShowcase />
 
-      <div className="braverton-proof-pin"><section id="proof" className="relative overflow-hidden border-b border-white/10 bg-[#0a1020] px-5 py-24 sm:px-8 lg:px-12 lg:py-32">
+      <section className="braverton-pinned-statement" aria-label="The Braverton standard"><div className="braverton-pinned-statement-inner"><p>THE BRAVERTON STANDARD</p><h2>Progress you can verify.</h2><span>Proof, not progress theatre.</span></div></section>
+
+      <section id="proof" className="relative overflow-hidden border-b border-white/10 bg-[#0a1020] px-5 py-24 sm:px-8 lg:px-12 lg:py-32">
         <div aria-hidden="true" className="pointer-events-none absolute -left-40 top-10 h-[420px] w-[420px] rounded-full bg-cyan-500/10 blur-[120px]" />
         <div className="relative mx-auto grid max-w-[1440px] gap-12 lg:grid-cols-[.82fr_1.18fr] lg:items-center">
           <motion.div {...reveal(reduced)}>
@@ -227,7 +229,7 @@ export default function BravertonLandingExperience() {
             </div>
           </motion.div>
         </div>
-      </section></div>
+      </section>
 
       <section id="workflow" className="mx-auto max-w-[1440px] px-5 py-24 sm:px-8 lg:px-12 lg:py-32">
         <motion.div {...reveal(reduced)} className="mx-auto max-w-3xl text-center"><p className="text-[10px] font-bold uppercase tracking-[.22em] text-cyan-200">A better way to build</p><h2 className="mt-5 text-4xl font-semibold tracking-[-.055em] sm:text-5xl lg:text-6xl">One idea. <span className="bg-gradient-to-r from-cyan-200 via-blue-300 to-fuchsia-300 bg-clip-text text-transparent">Every step connected.</span></h2><p className="mx-auto mt-5 max-w-2xl text-sm leading-7 text-slate-400 sm:text-base">Move from a product brief to a maintainable codebase without losing the context, decisions, or evidence along the way.</p></motion.div>
