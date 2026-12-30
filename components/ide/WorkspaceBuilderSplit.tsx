@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { createBrowserClient } from '@supabase/ssr';
 import { ArrowUp, Code2, ExternalLink, LoaderCircle, Monitor, Smartphone, Wrench } from 'lucide-react';
 import { StylePresetSelector } from '@/components/preview/StylePresetSelector';
@@ -23,30 +23,18 @@ export function WorkspaceBuilderSplit({ projectId, projectName, previewUrl, prev
   const [frameError, setFrameError] = useState('');
   const [previewFiles, setPreviewFiles] = useState(workspaceFiles);
   const [activeSubTab, setActiveSubTab] = useState<'preview' | 'code'>('preview');
-  const [instantDocument, setInstantDocument] = useState<string | null>(null);
-  const [instantStatus, setInstantStatus] = useState<'loading' | 'ready' | 'unsupported' | 'error'>('loading');
+  const [failedInstantDocument, setFailedInstantDocument] = useState<string | null>(null);
+  const instantPreview = useMemo(() => buildInstantTsxPreview(previewFiles), [previewFiles]);
   const [designPreset, setDesignPreset] = useState<DesignPresetId>('dark-obsidian');
   useEffect(() => {
     const timer = window.setTimeout(() => setPreviewFiles(workspaceFiles), 220);
     return () => window.clearTimeout(timer);
   }, [workspaceFiles]);
 
-  const onInstantPreviewError = useCallback((message: string) => { setFrameError(message); setInstantDocument(null); }, []);
-  useEffect(() => {
-    try {
-      const result = buildInstantTsxPreview(previewFiles);
-      if (!result.supported) {
-        setInstantDocument(null);
-        setInstantStatus('unsupported');
-        return;
-      }
-      setInstantDocument(result.document);
-      setInstantStatus('ready');
-    } catch (cause) {
-      setInstantStatus('error');
-      setFrameError(cause instanceof Error ? cause.message : 'Instant TSX preview could not compile.');
-    }
-  }, [previewFiles]);
+  const onInstantPreviewError = useCallback((message: string) => {
+    setFrameError(message);
+    if (instantPreview.supported) setFailedInstantDocument(instantPreview.document);
+  }, [instantPreview]);
   useEffect(() => {
     const handleSaved = async (event: Event) => {
       const detail = (event as CustomEvent<{ projectId?: string }>).detail;
@@ -181,7 +169,7 @@ export function WorkspaceBuilderSplit({ projectId, projectName, previewUrl, prev
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-3"><div className="flex items-center gap-2"><button type="button" onClick={() => setActiveSubTab('preview')} aria-pressed={activeSubTab === 'preview'} className={'rounded-full px-3 py-1.5 text-xs ' + (activeSubTab === 'preview' ? 'bg-white text-neutral-950 font-semibold shadow-sm' : 'text-slate-500 hover:bg-slate-100')}>Preview</button><button type="button" onClick={() => { setActiveSubTab('code'); onOpenCode(); }} aria-pressed={activeSubTab === 'code'} className={'inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs ' + (activeSubTab === 'code' ? 'bg-white text-neutral-950 font-semibold shadow-sm' : 'text-slate-500 hover:bg-slate-100')}><Code2 size={13}/> Code</button></div><div className="flex items-center gap-1"><button onClick={()=>setViewport('desktop')} aria-pressed={viewport==='desktop'} className={'rounded-lg p-2 '+(viewport==='desktop'?'bg-slate-100':'text-slate-400')}><Monitor size={15}/></button><button onClick={()=>setViewport('mobile')} aria-pressed={viewport==='mobile'} className={'rounded-lg p-2 '+(viewport==='mobile'?'bg-slate-100':'text-slate-400')}><Smartphone size={15}/></button>{previewUrl&&<a href={previewUrl} target="_blank" rel="noreferrer" aria-label="Open preview in a new tab" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><ExternalLink size={15}/></a>}</div></header>
       {effectivePreviewError&&<div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-200 bg-amber-50 px-4 py-3 text-amber-950"><div><p className="text-xs font-semibold">Preview needs attention</p><p className="mt-1 text-xs">{effectivePreviewError}</p></div><button onClick={()=>void send(repairText,'repair')} disabled={busy} className="inline-flex items-center gap-2 rounded-full bg-amber-900 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"><Wrench size={13}/> Fix error · 0 credits</button></div>}
       <div className="flex flex-1 items-center justify-center overflow-auto p-3 sm:p-5">
-        {instantDocument ? <div className={'h-full min-h-[460px] overflow-hidden rounded-xl border border-slate-300 bg-white shadow-lg '+(viewport==='mobile'?'w-[390px] max-w-full':'w-full')}><div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-3 py-2 text-[10px] text-slate-500"><span>Instant TSX preview · local bundle</span><span>Sandboxed browser runtime</span></div><InstantPreviewFrame document={instantDocument} title={projectName+' instant TSX preview'} onError={onInstantPreviewError}/></div> : previewUrl ? <div className={'h-full min-h-[460px] overflow-hidden rounded-xl border border-slate-300 bg-white shadow-lg '+(viewport==='mobile'?'w-[390px] max-w-full':'w-full')}><iframe title={projectName+' hosted preview'} src={previewUrl} sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" className="h-full min-h-[460px] w-full bg-white" onError={()=>setFrameError('The hosted preview frame could not load. Check its URL and build status.')}/></div> : <div className="max-w-md text-center"><div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-indigo-100 text-indigo-600"><Monitor size={24}/></div><h3 className="mt-4 text-base font-semibold">{instantStatus === 'loading' ? 'Preparing instant preview…' : 'Preview needs the hosted runtime'}</h3><p className="mt-2 text-sm leading-6 text-slate-500">{instantStatus === 'error' ? frameError : instantStatus === 'unsupported' ? 'This project uses runtime features not supported by the instant browser compiler. The isolated hosted preview remains available.' : 'Compiling saved TSX and local imports in your browser.'}</p><button onClick={onCreatePreview} className="mt-4 rounded-full bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white">Create hosted preview</button></div>}
+        {instantPreview.supported && failedInstantDocument !== instantPreview.document ? <div className={'h-full min-h-[460px] overflow-hidden rounded-xl border border-slate-300 bg-white shadow-lg '+(viewport==='mobile'?'w-[390px] max-w-full':'w-full')}><div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-3 py-2 text-[10px] text-slate-500"><span>Instant TSX preview · local bundle</span><span>Sandboxed browser runtime</span></div><InstantPreviewFrame document={instantPreview.document} title={projectName+' instant TSX preview'} onError={onInstantPreviewError}/></div> : previewUrl ? <div className={'h-full min-h-[460px] overflow-hidden rounded-xl border border-slate-300 bg-white shadow-lg '+(viewport==='mobile'?'w-[390px] max-w-full':'w-full')}><iframe title={projectName+' hosted preview'} src={previewUrl} sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" className="h-full min-h-[460px] w-full bg-white" onError={()=>setFrameError('The hosted preview frame could not load. Check its URL and build status.')}/></div> : <div className="max-w-md text-center"><div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-indigo-100 text-indigo-600"><Monitor size={24}/></div><h3 className="mt-4 text-base font-semibold">Preview needs the hosted runtime</h3><p className="mt-2 text-sm leading-6 text-slate-500">{failedInstantDocument === instantPreview.document ? frameError : instantPreview.supported ? 'Instant preview is unavailable for this source. The isolated hosted preview remains available.' : instantPreview.reason}</p><button onClick={onCreatePreview} className="mt-4 rounded-full bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white">Create hosted preview</button></div>}
       </div>
     </section>
   </section>;
