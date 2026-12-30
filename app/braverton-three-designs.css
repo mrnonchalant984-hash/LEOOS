@@ -378,3 +378,5 @@
 .braverton-demo-gallery img { border-bottom:1px solid rgba(11,29,58,.08); }
 .braverton-demo-gallery a,.braverton-ecosystem-overview a { color:#496bdc!important; }
 .braverton-ecosystem-overview article>span { border-color:rgba(91,124,240,.16)!important; background:rgba(91,124,240,.08)!important; color:#496bdc!important; }
+
+.braverton-dashboard-shell .leo-sidebar { top:14px!important; height:calc(100dvh - 28px)!important; }
