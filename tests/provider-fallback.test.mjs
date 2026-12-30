@@ -55,11 +55,11 @@ test('recognizes retryable provider failures but not authentication or invalid-m
 test('Groq fallback is available for normal prompt sizes below the 16k budget', () => {
   const configured = () => true;
   assert.deepEqual(
-    getSafeFallbackModels('google/gemini-2.5-flash', undefined, false, configured, undefined, 'qwen/qwen3-32b', 15_999, 16_000),
+    getSafeFallbackModels('google/gemini-2.5-flash', undefined, false, configured, undefined, 'qwen/qwen3-32b', 63_999, 64_000),
     ['google/gemini-2.5-flash-lite', 'groq/qwen/qwen3-32b'],
   );
   assert.deepEqual(
-    getSafeFallbackModels('google/gemini-2.5-flash', undefined, false, configured, undefined, 'qwen/qwen3-32b', 16_000, 16_000),
+    getSafeFallbackModels('google/gemini-2.5-flash', undefined, false, configured, undefined, 'qwen/qwen3-32b', 64_000, 64_000),
     ['google/gemini-2.5-flash-lite'],
   );
 });
