@@ -342,3 +342,15 @@
   .braverton-dashboard-shell .leo-app-main { width:auto!important; flex:1!important; min-width:0!important; }
 }
 .braverton-motion-showcase .braverton-motion-stage-body { perspective:1100px; }
+
+.braverton-landing-page .braverton-browser-section { color:#0b1d3a!important; }
+.braverton-landing-page .braverton-browser-section :where(h2,h3) { color:#0b1d3a!important; font-weight:400!important; letter-spacing:-.055em!important; }
+.braverton-landing-page .braverton-browser-section p { color:#5c6b82!important; }
+.braverton-landing-page .braverton-browser-section>div:last-child>div:last-child { border-color:rgba(11,29,58,.1)!important; background:#f7faff!important; box-shadow:0 24px 70px rgba(11,29,58,.08)!important; }
+.braverton-landing-page .braverton-browser-section>div:last-child>div:last-child :where(strong,span) { color:#0b1d3a!important; }
+.braverton-landing-page .braverton-browser-section>div:last-child>div:last-child p { color:#60708a!important; }
+.braverton-landing-page .braverton-landing-cta { color:#fff!important; }
+.braverton-landing-page .braverton-landing-cta :where(h2,p) { color:#fff!important; }
+.braverton-landing-page .braverton-landing-cta a { background:#fff!important; color:#0e1f3d!important; }
+.braverton-dashboard-shell .leo-sidebar { flex:0 0 68px!important; }
+@media(max-width:760px) { .braverton-dashboard-shell .leo-sidebar { flex:0 0 52px!important; } }
