@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
@@ -92,6 +92,8 @@ export default function BravertonLandingExperience() {
   const socialProofLabel = "Independent AI software platform from Nigeria";
   const router = useRouter();
   const reduced = useReducedMotion() ?? false;
+  const [showNavCta, setShowNavCta] = useState(false);
+  useEffect(() => { const update = () => setShowNavCta(window.scrollY > 420); update(); window.addEventListener("scroll", update, { passive: true }); return () => window.removeEventListener("scroll", update); }, []);
 
   function openWorkspaceWithPrompt(value: string) {
     const brief = value.trim();
@@ -114,7 +116,8 @@ export default function BravertonLandingExperience() {
   }
 
   return (
-    <main data-lx-preserve-contrast="true" className="overflow-hidden bg-[#080b18] text-white selection:bg-fuchsia-300/30 selection:text-white">
+    <main data-lx-preserve-contrast="true" className="braverton-landing-page overflow-hidden bg-white text-[#0b1d3a] selection:bg-blue-200/50 selection:text-[#0b1d3a]">
+      <header className="braverton-landing-nav" aria-label="Main navigation"><Link href="/" className="braverton-landing-brand"><span className="braverton-landing-brand-mark">B</span><span>Braverton</span></Link><nav className="braverton-landing-links" aria-label="Primary"><a href="#workflow">How it works</a><a href="#capabilities">Features</a><Link href="/integrations">Integrations</Link><Link href="/pricing">Pricing</Link></nav><div className="braverton-landing-nav-actions"><Link href="/auth" className="braverton-landing-login">Login</Link><Link href="/app" className={"braverton-landing-nav-cta"+(showNavCta?" is-visible":"")}>Build with Bram <i aria-hidden="true">↗</i></Link></div></header>
       <div className="relative isolate">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
           <div className="absolute inset-0 opacity-60 [background-image:linear-gradient(rgba(255,255,255,.045)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.045)_1px,transparent_1px)] [background-size:44px_44px] [mask-image:linear-gradient(to_bottom,black,transparent_92%)]" />
@@ -125,11 +128,11 @@ export default function BravertonLandingExperience() {
 
 
 
-        <section className="relative mx-auto max-w-[1440px] px-5 pb-24 pt-16 text-center sm:px-8 md:pb-28 md:pt-20 lg:px-12 lg:pt-24">
+        <section className="braverton-landing-hero relative mx-auto max-w-[1440px] px-5 pb-24 pt-16 text-center sm:px-8 md:pb-28 md:pt-20 lg:px-12 lg:pt-24">
           <motion.div {...reveal(reduced)} className="mx-auto flex max-w-5xl flex-col items-center">
             <div role="note" aria-label={socialProofLabel} className="mb-8 inline-flex max-w-full items-center gap-2 rounded-full border border-white/15 bg-white/[.055] px-4 py-2.5 text-xs font-medium text-slate-200 shadow-[0_12px_50px_rgba(0,0,0,.25)] backdrop-blur-xl"><span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-cyan-300" />{socialProofLabel}</div>
-            <h1 className="max-w-5xl text-balance text-[clamp(3rem,8vw,7.1rem)] font-semibold leading-[.98] tracking-[-.075em] text-white">
-              Build what you <span className="bg-gradient-to-r from-cyan-200 via-blue-300 to-fuchsia-300 bg-clip-text text-transparent">imagine.</span>
+            <h1 className="max-w-5xl text-balance text-[clamp(3rem,8vw,7.1rem)] font-semibold leading-[.98] tracking-[-.075em] text-white" aria-label="Build what you imagine.">
+              {Array.from("Build what you ").map((character, index) => <span key={"base-"+index} aria-hidden="true" className="brv-letter" style={{ animationDelay: (index * 24) + "ms" }}>{character === " " ? "\u00a0" : character}</span>)}<span className="braverton-title-accent">{Array.from("imagine.").map((character,index)=><span key={"accent-"+index} aria-hidden="true" className="brv-letter" style={{ animationDelay: ((index+15)*24) + "ms" }}>{character}</span>)}</span>
             </h1>
             <p className="mx-auto mt-6 max-w-2xl text-sm leading-7 text-slate-300 sm:text-base sm:leading-8">From your first idea to a project you can shape, review and share—with Bram guiding the way.</p>
             <form onSubmit={start} className="mt-9 w-full max-w-4xl rounded-[26px] border border-white/15 bg-[#10172a]/80 p-3 text-left shadow-[0_25px_100px_rgba(0,0,0,.38)] backdrop-blur-2xl transition focus-within:border-cyan-200/40 focus-within:shadow-[0_25px_100px_rgba(34,211,238,.09)]">
@@ -172,7 +175,7 @@ export default function BravertonLandingExperience() {
       <BravertonSocialProof />
       <BravertonMotionShowcase />
 
-      <section id="proof" className="relative overflow-hidden border-b border-white/10 bg-[#0a1020] px-5 py-24 sm:px-8 lg:px-12 lg:py-32">
+      <div className="braverton-proof-pin"><section id="proof" className="relative overflow-hidden border-b border-white/10 bg-[#0a1020] px-5 py-24 sm:px-8 lg:px-12 lg:py-32">
         <div aria-hidden="true" className="pointer-events-none absolute -left-40 top-10 h-[420px] w-[420px] rounded-full bg-cyan-500/10 blur-[120px]" />
         <div className="relative mx-auto grid max-w-[1440px] gap-12 lg:grid-cols-[.82fr_1.18fr] lg:items-center">
           <motion.div {...reveal(reduced)}>
@@ -223,7 +226,7 @@ export default function BravertonLandingExperience() {
             </div>
           </motion.div>
         </div>
-      </section>
+      </section></div>
 
       <section id="workflow" className="mx-auto max-w-[1440px] px-5 py-24 sm:px-8 lg:px-12 lg:py-32">
         <motion.div {...reveal(reduced)} className="mx-auto max-w-3xl text-center"><p className="text-[10px] font-bold uppercase tracking-[.22em] text-cyan-200">A better way to build</p><h2 className="mt-5 text-4xl font-semibold tracking-[-.055em] sm:text-5xl lg:text-6xl">One idea. <span className="bg-gradient-to-r from-cyan-200 via-blue-300 to-fuchsia-300 bg-clip-text text-transparent">Every step connected.</span></h2><p className="mx-auto mt-5 max-w-2xl text-sm leading-7 text-slate-400 sm:text-base">Move from a product brief to a maintainable codebase without losing the context, decisions, or evidence along the way.</p></motion.div>
