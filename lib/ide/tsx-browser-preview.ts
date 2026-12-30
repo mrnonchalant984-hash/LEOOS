@@ -4,7 +4,7 @@ const ESBUILD_VERSION = '0.25.12';
 const ESBUILD_MODULE = 'https://cdn.jsdelivr.net/npm/esbuild-wasm@' + ESBUILD_VERSION + '/esm/browser.min.js';
 const ESBUILD_WASM = 'https://cdn.jsdelivr.net/npm/esbuild-wasm@' + ESBUILD_VERSION + '/esbuild.wasm';
 function jsonForScript(value: unknown) { return JSON.stringify(value).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026'); }
-function findTsxEntry(files: Record<string, string>) { return ['src/App.tsx','src/App.jsx','src/app.tsx','src/main.tsx','App.tsx','app/page.tsx'].find(path => typeof files[path] === 'string'); }
+function findTsxEntry(files: Record<string, string>) { return ['src/App.tsx','src/App.jsx','src/app.tsx','App.tsx'].find(path => typeof files[path] === 'string'); }
 export function buildInstantTsxPreview(files: Record<string, string>) {
   const entries = Object.entries(files), entry = findTsxEntry(files);
   if (!entry) return { supported: false as const, reason: 'No supported React TSX entry file was found.' };
