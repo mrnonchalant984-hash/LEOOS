@@ -26,7 +26,7 @@ function HostingRenewalContent() {
   const [busyId, setBusyId] = useState('');
 
   useEffect(() => {
-    if (directHostingId && directToken) { setLoading(false); return; }
+    if (directHostingId && directToken) return;
     let active = true;
     (async () => {
       const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
