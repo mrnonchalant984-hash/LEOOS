@@ -25,12 +25,17 @@ test('instant TSX preview emits a sandbox document for saved multi-file React so
 test('instant TSX preview declines projects without a supported React entry', () => {
   assert.equal(buildInstantTsxPreview({ 'index.html': '<h1>Static</h1>' }).supported, false);
 });
-test('workspace preview refreshes on saved events and exposes active tab contrast', () => {
-  const source = fs.readFileSync(new URL('../components/ide/WorkspaceBuilderSplit.tsx', import.meta.url), 'utf8');
+test('Bram workspace renders saved TSX instantly and refreshes after project saves', () => {
+  const source = fs.readFileSync(new URL('../components/BramWorkspacePreview.tsx', import.meta.url), 'utf8');
   assert.ok(source.includes('bram:workspace-saved'));
-  assert.ok(source.includes('setPreviewFiles(next as Record<string,string>)'));
-  assert.ok(source.includes('bg-white text-neutral-950 font-semibold'));
-  assert.ok(source.includes('buildInstantTsxPreview(previewFiles)'));
+  assert.ok(source.includes('loadSavedFiles'));
+  assert.ok(source.includes('srcDoc={instantPreview.document}'));
+  assert.ok(source.includes('sandbox="allow-scripts allow-forms"'));
+});
+test('Preview and Code active pills use high-contrast text', () => {
+  const source = fs.readFileSync(new URL('../components/LEOWidget.tsx', import.meta.url), 'utf8');
+  assert.ok(source.includes('workspacePanelView === "preview" ? "bg-white text-neutral-950 font-semibold"'));
+  assert.ok(source.includes('workspacePanelView === "code" ? "bg-white text-neutral-950 font-semibold"'));
 });
 test('initial website builds target a cohesive 4–5 file implementation', () => {
   const source = fs.readFileSync(new URL('../lib/agents/website-builder.ts', import.meta.url), 'utf8');
