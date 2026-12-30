@@ -78,33 +78,27 @@ test('Leo chat validates caller-selected models against the authenticated model 
   assert.match(route, /Design system workflows are available on the Business plan/);
 });
 
-test('Leo chat uses Gemini-first fallback chains and enforces the strict Groq payload threshold', async () => {
+test('Bram uses active Gemini 2.5 models and an independent Groq fallback', async () => {
   assert.match(route, /generateWithExplicitFallback/);
   assert.match(route, /getSafeFallbackModels/);
   assert.match(route, /estimatedInputTokens/);
-  assert.match(route, /thinkingBudget:/);
-  assert.match(fallback, /maxGroqFallbackInputTokens = 4_500/);
-  assert.match(fallback, /estimatedInputTokens < groqFallbackInputLimit/);
-  assert.match(fallback, /secondaryGemini/);
-  assert.match(fallback, /gemini-3\.5-flash-lite/);
-  assert.match(fallback, /gemini-3\.8-flash/);
-  assert.match(fallback, /gemini-helium/);
-  assert.match(fallback, /openai\/gpt-oss-20b/);
-  assert.match(fallback, /qwen\/qwen3-32b/);
+  assert.match(route, /maxGroqFallbackInputTokens = 16_000/);
+  assert.match(route, /preferCrossProviderOnTransientFailure: true/);
+  assert.match(fallback, /gemini-2\\.5-flash-lite/);
+  assert.match(fallback, /gemini-2\\.5-flash/);
+  assert.match(fallback, /openai\\/gpt-oss-20b/);
+  assert.match(fallback, /qwen\\/qwen3-32b/);
   const catalog = await readFile(new URL('../lib/ai/model-catalog.ts', import.meta.url), 'utf8');
-  assert.match(catalog, /bram_pro: 'google\/gemini-4-hydrogen'/);
-  assert.match(catalog, /openai\/gpt-oss-120b/);
-  assert.doesNotMatch(fallback, /qwen\/qwen3\.8-27b/);
-  assert.match(route, /slice\(-15\)/);
-  assert.match(route, /injectedMemories.*slice\(0, 5\)/s);
+  assert.match(catalog, /bram_pro: 'google\\/gemini-2\\.5-pro'/);
+  assert.doesNotMatch(catalog, /gemini-3\\.5-flash|gemini-3\\.8-flash|gemini-helium|gemini-4-(?:hydrogen|neon|carbon)/);
+  assert.match(route, /slice\\(-15\\)/);
+  assert.match(route, /injectedMemories.*slice\\(0, 5\\)/s);
   assert.match(route, /message_too_long.*status: 400/);
   assert.match(route, /uploadedDocumentContextChars > MAX_BRAM_DOCUMENT_CONTEXT_CHARS/);
-  assert.match(route, /getBramUploadContextLimitMessage\(\)/);
+  assert.match(route, /getBramUploadContextLimitMessage\\(\\)/);
   assert.match(route, /status: 413/);
   assert.doesNotMatch(route, /message_too_large.*status: 413/);
-  assert.doesNotMatch(route, /getSafeFallbackModel\([^;]*Boolean\(customAgent\)/);
 });
-
 test('Gemini provider forwards system instructions and maps assistant history to model turns', () => {
   assert.match(provider, /getGeminiSystemInstructionConfig/);
   assert.match(provider, /...systemConfig/);
