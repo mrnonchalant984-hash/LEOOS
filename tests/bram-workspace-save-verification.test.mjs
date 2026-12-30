@@ -58,3 +58,23 @@ test('chat completion guard consumes the structured persistence verifier', () =>
   assert.match(route, /'save_project_files'/);
   assert.match(route, /if \(buildMode\) \{\s*const saveProjectFilesTool = available\.tools\.find/);
 });
+
+test('initial builds return after verified file persistence without another provider synthesis call', () => {
+  const route = fs.readFileSync(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
+  const provider = fs.readFileSync(new URL('../lib/ai/provider-registry.ts', import.meta.url), 'utf8');
+  assert.match(route, /maxToolTurns: fastInitialBuildMode \? 1 : 8/);
+  assert.match(route, /skipToolResultSynthesis: fastInitialBuildMode/);
+  assert.match(route, /completedBuildResult = \{ projectId: sourceId, projectName, savedFiles \}/);
+  assert.match(route, /Your MVP files are saved and ready in the Preview tab/);
+  assert.match(route, /savedFiles: completedBuildResult\.savedFiles/);
+  assert.match(provider, /if \(!finalText && !request\.skipToolResultSynthesis && \(callsMade > 0 \|\| executionState\.toolResults\.length > 0\)\)/);
+  assert.match(provider, /if \(!finalText && !request\.skipToolResultSynthesis\)/);
+});
+
+test('the workspace binds the saved project and loads its source manifest on save events', () => {
+  const widget = fs.readFileSync(new URL('../components/LEOWidget.tsx', import.meta.url), 'utf8');
+  assert.match(widget, /setMobileWorkspaceTab\("preview"\)/);
+  assert.match(widget, /window\.addEventListener\("bram:workspace-saved", handleWorkspaceSaved\)/);
+  assert.match(widget, /setWorkProject\(project\)/);
+  assert.match(widget, /\/api\/workspaces\/\$\{encodeURIComponent\(project\.id\)\}\/source/);
+});
