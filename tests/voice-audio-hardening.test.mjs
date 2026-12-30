@@ -12,7 +12,7 @@ test('voice validates audio size and supported content types before provider pro
 test('voice extracts dedicated audio transcription parts and uses the free-tier Gemini model', () => {
   assert.match(route, /audioTranscription\?\.text/);
   assert.match(route, /audio_transcription\?\.text/);
-  assert.match(route, /const audioModel = 'gemini-3\.1-flash-lite'/);
+  assert.match(route, /const audioModel = 'gemini-2\.5-flash'/);
   assert.doesNotMatch(route, /const audioModel = 'gemini-3\.5-transcribe'/);
 });
 
