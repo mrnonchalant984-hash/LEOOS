@@ -200,7 +200,7 @@ export function McpConnectionManager({ configuredBravertonMcpUrl, showTechnicalD
             {tinyFishConnected ? 'Account connection enabled' : 'Account connection required'}
           </span>
         </div>
-        <ul className="mt-3 grid gap-2 text-xs leading-5 text-zinc-400">
+        <ul className="mt-3 grid list-disc gap-2 pl-4 text-xs leading-5 text-zinc-400">
           <li>Read-only tasks can inspect pages and collect information. The browser connection does not automatically grant access to your signed-in accounts.</li>
           <li>Connecting TinyFish may require access to the pages or services you choose. Review the requested permissions and approve only the tools you intend to use.</li>
           <li>Actions that submit, edit, publish or otherwise change information require your confirmation before they run. Never approve a request you do not recognize.</li>
