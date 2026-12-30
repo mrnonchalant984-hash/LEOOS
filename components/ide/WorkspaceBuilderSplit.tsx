@@ -33,7 +33,6 @@ export function WorkspaceBuilderSplit({ projectId, projectName, previewUrl, prev
 
   const onInstantPreviewError = useCallback((message: string) => { setFrameError(message); setInstantDocument(null); }, []);
   useEffect(() => {
-    setInstantStatus('loading');
     try {
       const result = buildInstantTsxPreview(previewFiles);
       if (!result.supported) {
