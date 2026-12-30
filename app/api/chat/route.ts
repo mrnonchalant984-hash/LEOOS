@@ -257,6 +257,7 @@ export async function POST(req: NextRequest) {
   let traceExecutionId: string | null = null;
   let traceRequestId: string | null = null;
   let traceUserId: string | null = null;
+  let traceCanSeeProviderDiagnostics = process.env.NODE_ENV !== 'production';
   let traceProjectId: string | null = null;
   let traceSpecialistRole = 'bram';
   let traceModel: string | null = null;
@@ -361,6 +362,7 @@ export async function POST(req: NextRequest) {
     }
     const ctx = await getProfile(req).catch(() => null);
     traceUserId = ctx?.user?.id || null;
+    traceCanSeeProviderDiagnostics = traceCanSeeProviderDiagnostics || Boolean(ctx && (isPlatformOwner(ctx.profile) || ['admin', 'support_admin'].includes(String(ctx.profile?.role || '').toLowerCase())));
     if (!ctx) {
       const authRequired = { requiresAuth: true, code: 'AUTH_REQUIRED', message: 'Sign in free to save your chat, generate project files, and launch live previews.' };
       const ipLimit = await enforceIpRateLimit(req, 'bram-guest-chat', 5, 60 * 60);
@@ -380,7 +382,7 @@ export async function POST(req: NextRequest) {
       }
       try {
         const guestRoute = routeBramRequest(message);
-        const guestPrimary = guestRoute.complexity === 'high' ? 'google/gemini-3.5-flash' : guestRoute.model;
+        const guestPrimary = guestRoute.complexity === 'high' ? 'google/gemini-2.5-flash' : guestRoute.model;
         const guestMessages: ModelMessage[] = [
           { role: 'system', content: getLeoSystemPrompt() + '\n\nGUEST TRIAL: Answer ordinary informational questions only. Do not create, save, edit, upload, preview, deploy, connect integrations, or claim to have changed a project. For those requests, explain that signing in unlocks project work. Keep answers concise, honest, and grounded.' },
           { role: 'user', content: message.trim() },
@@ -855,8 +857,8 @@ export async function POST(req: NextRequest) {
     if (!requestedBramModelId && typeof requestedModel === 'string' && requestedModel.trim() && requestedModel.trim().toLowerCase() !== 'auto') {
       try {
         const resolvedRequested = resolveModel(requestedModel.trim());
-        if (resolvedRequested.model === 'gemini-3.5-flash-lite') requestedBramModelId = 'bram_lite';
-        else if (resolvedRequested.model === 'gemini-3.5-flash') requestedBramModelId = 'bram_fast';
+        if (resolvedRequested.model === 'gemini-2.5-flash-lite') requestedBramModelId = 'bram_lite';
+        else if (resolvedRequested.model === 'gemini-2.5-flash') requestedBramModelId = 'bram_fast';
       } catch { /* The normal model validation below returns the unsupported-model response. */ }
     }
 
@@ -1112,9 +1114,9 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
     } else if (selectedModel.toLowerCase() === 'auto') {
       try {
         selectedModel = fastInitialBuildMode
-          ? 'google/gemini-3.5-flash-lite'
+          ? 'google/gemini-2.5-flash-lite'
           : mode === 'deep'
-            ? (bramRoute.complexity === 'high' ? 'google/gemini-3.5-flash' : 'google/gemini-3.5-flash')
+            ? (bramRoute.complexity === 'high' ? 'google/gemini-2.5-flash' : 'google/gemini-2.5-flash')
             : bramRoute.model;
       } catch (error) {
         return NextResponse.json({ error: getBramProviderErrorMessage(error instanceof ModelProviderError ? error.statusCode : 503) }, { status: 503 });
@@ -1139,7 +1141,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
     }
     if (!fastInitialBuildMode && selectedModelPreference === 'auto' && ctx && agentPlan && !privilegedModelAccess && bramRoute.complexity === 'high') {
       const proAccess = getBramModelEntitlement(agentPlan.key, 'bram_pro', privilegedModelAccess).access;
-      if (proAccess === 'locked') selectedModel = fastQuotaExhausted ? 'google/gemini-3.5-flash-lite' : 'google/gemini-3.5-flash';
+      if (proAccess === 'locked') selectedModel = fastQuotaExhausted ? 'google/gemini-2.5-flash-lite' : 'google/gemini-2.5-flash';
     }
     traceModel = selectedModel;
     if (customAgent && !owner) {
@@ -1243,8 +1245,8 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         thinkingBudget: buildMode && mode !== 'deep'
           ? 0
           : mode === 'deep'
-            ? (selectedModel.includes('gemini-3.5-flash') && !selectedModel.includes('flash-lite') ? 8192 : 4096)
-            : selectedModel.includes('gemini-3.5-flash') && !selectedModel.includes('flash-lite') ? 512 : 0,
+            ? (selectedModel.includes('gemini-2.5-flash') && !selectedModel.includes('flash-lite') ? 8192 : 4096)
+            : selectedModel.includes('gemini-2.5-flash') && !selectedModel.includes('flash-lite') ? 512 : 0,
         maxToolTurns: fastInitialBuildMode ? 1 : 8,
         skipToolResultSynthesis: fastInitialBuildMode,
         maxToolCalls: fastInitialBuildMode ? 1 : 8,
@@ -1774,9 +1776,30 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
       }
       reportFailure(error);
       const providerFailureMessage = error instanceof Error ? error.message.slice(0, 500) : 'Unknown provider execution failure';
+      const upstreamError = error && typeof error === 'object' ? error as Record<string, unknown> : {};
       const providerFailureCause = error instanceof Error && error.cause instanceof Error
-        ? { type: error.cause.name, message: error.cause.message.slice(0, 300) }
+        ? { type: error.cause.name, message: error.cause.message.slice(0, 1000), stack: error.cause.stack }
         : undefined;
+      const upstreamDetails = {
+        status: providerStatus,
+        code: typeof upstreamError.code === 'string' || typeof upstreamError.code === 'number' ? upstreamError.code : undefined,
+        message: providerFailureMessage,
+        stack: error instanceof Error ? error.stack : undefined,
+        cause: providerFailureCause,
+        providerDiagnostic: error instanceof ModelProviderError ? error.providerDiagnostic : undefined,
+      };
+      const diagnosticText = [providerFailureMessage, String(upstreamError.code || ''), String(providerStatus || '')].join(' ').toLowerCase();
+      const diagnosticHint = /api.?key|credential|unauthorized|permission|401|403/.test(diagnosticText)
+        ? 'Gemini authentication failed. Check GEMINI_API_KEY or GOOGLE_API_KEY in the Production environment.'
+        : /model.*(not found|invalid|unsupported)|404/.test(diagnosticText)
+          ? 'The configured Gemini model ID is invalid or unavailable. Use an active Gemini model ID.'
+          : /quota|rate.?limit|resource.?exhausted|429/.test(diagnosticText)
+            ? 'Gemini quota or rate limit was reached. Check the Google AI project quota and billing limits.'
+            : /timeout|timed out|deadline|504|abort/.test(diagnosticText)
+              ? 'The Gemini request timed out. Check upstream latency and request size.'
+              : /checkpoint|supabase|database|persist/.test(diagnosticText)
+                ? 'The AI response may have succeeded but checkpoint persistence failed. Check Supabase connectivity and Bram checkpoint tables.'
+                : 'Inspect the upstream Gemini response and Bram checkpoint persistence logs.';
       console.error(JSON.stringify({
         event: 'bram.chat.provider_failure',
         request_id: requestId,
@@ -1785,6 +1808,8 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
         error_type: error instanceof Error ? error.name : 'unknown',
         error_message: providerFailureMessage,
         error_cause: providerFailureCause,
+        upstream_error: upstreamDetails,
+        diagnostic_hint: diagnosticHint,
         selected_model: selectedModel,
         completed_tool_count: toolExecutionState.toolResults.length,
         failed_tool_count: toolExecutionState.toolResults.filter(result => !result.success).length,
@@ -1806,6 +1831,7 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
         if (checkpointId && ctx) await releaseCheckpoint(false).catch(() => undefined);
         return NextResponse.json({
           error: getBramProviderErrorMessage(error.statusCode, error.message),
+          ...(traceCanSeeProviderDiagnostics ? { diagnostic: { ...upstreamDetails, hint: diagnosticHint, selected_model: selectedModel } } : {}),
           code: 'bram_provider_error',
           request_id: requestId,
           resumable: Boolean(checkpointId),
@@ -1845,7 +1871,7 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
         const [provider, ...modelParts] = selectedModel.split('/');
         await recordAiUsageFinancials({ aiUsageId: usageRow.id, provider: provider || 'unknown', model: modelParts.join('/') || selectedModel, inputTokens: usage.inputTokens, outputTokens: usage.outputTokens });
       }
-      if (agentPlan?.key === 'free' && !privilegedModelAccess && bramRoute.complexity === 'medium' && selectedModel === 'google/gemini-3.5-flash') {
+      if (agentPlan?.key === 'free' && !privilegedModelAccess && bramRoute.complexity === 'medium' && selectedModel === 'google/gemini-2.5-flash') {
         const now = new Date();
         const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
         const reset = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
