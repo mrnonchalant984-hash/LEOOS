@@ -1405,7 +1405,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           ) / 3.5);
         // Build and browser tool prompts need a larger but still bounded independent-provider budget.
         // Ordinary chat retains the existing conservative 4,500-token fallback ceiling.
-        const maxGroqFallbackInputTokens = buildMode || browserWorkflow ? 16_000 : 4_500;
+        const maxGroqFallbackInputTokens = 16_000;
         const fallbackModels = customAgent && !owner
           ? []
           : buildMode
@@ -1662,7 +1662,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           shouldFallbackOnError: () => !request.signal?.aborted && toolExecutionState.toolCallCount === 0,
           // Groq cannot process image attachments or Google-grounded web search.
           allowedFallbackProviders: chatImages.length || webSearchRequested ? ['google'] : ['google', 'groq'],
-          preferCrossProviderOnTransientFailure: buildMode || browserWorkflow,
+          preferCrossProviderOnTransientFailure: true,
         });
         const response = outcome.result;
         citations = (response.sources || []).flatMap(source => {
@@ -1702,7 +1702,13 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
             ? { ...request, messages: compactBramMessagesForFallback(request.messages) }
             : request;
           return generateText({ ...providerRequest, model, webSearch: webSearchRequested });
-        }, undefined, { shouldFallbackOnError: () => !request.signal?.aborted });
+        }, undefined, {
+          shouldFallbackOnError: () => !request.signal?.aborted,
+          // Gemini 429/5xx failures should move to the independent Groq provider first.
+          // Groq is not eligible for image attachments or Google-grounded search.
+          allowedFallbackProviders: chatImages.length || webSearchRequested ? ['google'] : ['google', 'groq'],
+          preferCrossProviderOnTransientFailure: true,
+        });
         const response = outcome.result;
         citations = (response.sources || []).flatMap(source => {
           try {
