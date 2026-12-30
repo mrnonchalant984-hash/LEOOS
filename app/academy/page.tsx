@@ -17,6 +17,7 @@ const learningPaths = [
     level: 'Foundations',
     duration: '2–3 hours',
     skills: ["AI literacy","Prompt design","Responsible use"],
+    skills: ["AI literacy","Prompt design","Responsible use"],
     description: 'Understand what modern AI systems can and cannot do, how to work effectively with AI assistants, and how to evaluate outputs responsibly.',
     icon: BrainCircuit,
     topics: ['How AI assistants work', 'Writing clear instructions and context', 'Evaluating accuracy and limitations', 'Privacy, safety and responsible use'],
@@ -27,6 +28,7 @@ const learningPaths = [
     slug: 'build-with-bram',
     level: 'Practical workflow',
     duration: '4–6 hours',
+    skills: ["Project planning","Source review","Build verification"],
     skills: ["Project planning","Source review","Build verification"],
     description: 'Move from a product idea to a structured project, understand the build workflow, review generated work and verify what is ready to publish.',
     icon: Rocket,
@@ -39,6 +41,7 @@ const learningPaths = [
     level: 'Engineering',
     duration: '6–8 hours',
     skills: ["Architecture","APIs","Authentication"],
+    skills: ["Architecture","APIs","Authentication"],
     description: 'Develop a practical understanding of web application architecture, source control, APIs, data, authentication and maintainable software.',
     icon: Code2,
     topics: ['Web application architecture', 'Frontend and backend responsibilities', 'APIs, data and authentication', 'Source control and engineering quality'],
@@ -50,6 +53,7 @@ const learningPaths = [
     level: 'Developer',
     duration: '3–4 hours',
     skills: ["API integration","Webhooks","CLI and SDK"],
+    skills: ["API integration","Webhooks","CLI and SDK"],
     description: 'Learn how to integrate with Braverton using scoped credentials, API requests, webhooks and the supported developer tools.',
     icon: BookOpen,
     topics: ['API authentication and scopes', 'Making and inspecting requests', 'Webhook events and signature verification', 'SDK and command-line workflows'],
@@ -60,6 +64,7 @@ const learningPaths = [
     slug: 'deployment-operations',
     level: 'Advanced practice',
     duration: '4–6 hours',
+    skills: ["Deployment","Security","Operations"],
     skills: ["Deployment","Security","Operations"],
     description: 'Learn to prepare software for release, distinguish previews from production, understand deployment evidence and apply security-minded operating practices.',
     icon: ShieldCheck,
@@ -93,11 +98,12 @@ export default function AcademyPage() {
           </div>
           <div className="mt-10 grid max-w-3xl gap-4 sm:grid-cols-3">
             <div className="rounded-2xl border border-white/10 bg-white/[.035] p-5"><BookOpen size={18} className="text-cyan-200"/><strong className="mt-3 block text-sm">Structured paths</strong><span className="mt-1 block text-xs leading-5 text-slate-400">Follow topics in a useful learning sequence.</span></div>
-            <div className="rounded-2xl border border-white/10 bg-white/[.035] p-4"><Code2 size={18} className="text-violet-200"/><strong className="mt-3 block text-sm">Practical work</strong><span className="mt-1 block text-xs leading-5 text-slate-400">Connect concepts to real engineering workflows.</span></div>
+            <div className="rounded-2xl border border-white/10 bg-white/[.035] p-5"><Code2 size={18} className="text-violet-200"/><strong className="mt-3 block text-sm">Practical work</strong><span className="mt-1 block text-xs leading-5 text-slate-400">Connect concepts to real engineering workflows.</span></div>
             <div className="rounded-2xl border border-white/10 bg-white/[.035] p-4"><ShieldCheck size={18} className="text-emerald-200"/><strong className="mt-3 block text-sm">Honest progress</strong><span className="mt-1 block text-xs leading-5 text-slate-400">Use real tutorials and documentation, not simulated credentials.</span></div>
           </div>
         </div>
       </section>
+      <section className="mx-auto mt-8 max-w-7xl px-5 sm:px-8 lg:px-12"><div className="rounded-2xl border border-violet-200/15 bg-violet-200/[.035] px-5 py-4 sm:flex sm:items-center sm:justify-between sm:gap-6"><p className="text-sm text-slate-300">University students can access a <strong className="text-white">40% discount</strong> through Studid on eligible plans.</p><Link href="/pricing" className="mt-3 inline-flex text-sm font-semibold text-violet-200 underline underline-offset-4 sm:mt-0">View student discount details <ArrowRight size={14}/></Link></div></section>
       <section className="mx-auto mt-8 max-w-7xl px-5 sm:px-8 lg:px-12"><div className="rounded-2xl border border-violet-200/15 bg-violet-200/[.035] px-5 py-4 sm:flex sm:items-center sm:justify-between sm:gap-6"><p className="text-sm text-slate-300">University students can access a <strong className="text-white">40% discount</strong> through Studid on eligible plans.</p><Link href="/pricing" className="mt-3 inline-flex text-sm font-semibold text-violet-200 underline underline-offset-4 sm:mt-0">View student discount details <ArrowRight size={14}/></Link></div></section>
       <section id="learning-paths" className="mx-auto max-w-7xl px-5 py-16 sm:px-8 lg:px-12 lg:py-20">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -112,6 +118,7 @@ export default function AcademyPage() {
               <div className="mt-6 flex flex-wrap items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-slate-500"><span>{path.level}</span><span aria-hidden="true">·</span><span>{path.duration}</span></div>
               <h3 className="mt-2 text-xl font-semibold tracking-tight">{path.title}</h3>
               <p className="mt-3 text-sm leading-7 text-slate-400">{path.description}</p>
+              <div className="mt-4 flex flex-wrap gap-2">{path.skills.map(skill => <span key={skill} className="rounded-full border border-white/10 bg-white/[.035] px-2.5 py-1 text-[10px] font-medium text-slate-300">{skill}</span>)}</div>
               <div className="mt-4 flex flex-wrap gap-2">{path.skills.map(skill => <span key={skill} className="rounded-full border border-white/10 bg-white/[.035] px-2.5 py-1 text-[10px] font-medium text-slate-300">{skill}</span>)}</div>
               <Link href={`/academy/${path.slug}`} className="mt-4 inline-flex items-center gap-2 text-xs font-bold text-cyan-100 transition hover:text-white">Open course curriculum <ArrowRight size={13}/></Link>
               <ul className="mt-5 grid gap-2 sm:grid-cols-2">{path.topics.map(topic => <li key={topic} className="flex items-start gap-2 text-xs leading-5 text-slate-300"><span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-cyan-200"/>{topic}</li>)}</ul>
