@@ -218,7 +218,7 @@ function providerContents(messages: ModelMessage[], images: TextGenerationReques
   // constructing the provider contents while preserving assistant turn boundaries.
   const userMessages = asProviderMessages(messages).reduce<Array<{ role: 'user' | 'assistant'; content: string }>>((turns, message) => {
     const previous = turns[turns.length - 1];
-    if (message.role === 'user' && previous?.role === 'user') previous.content += '\\n\\n' + message.content;
+    if (message.role === 'user' && previous?.role === 'user') previous.content += '\n\n' + message.content;
     else turns.push({ ...message });
     return turns;
   }, []);
