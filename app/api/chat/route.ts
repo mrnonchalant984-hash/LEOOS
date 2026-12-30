@@ -1407,7 +1407,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           ) / 3.5);
         // Build and browser tool prompts need a larger but still bounded independent-provider budget.
         // Ordinary chat retains the existing conservative 4,500-token fallback ceiling.
-        const maxGroqFallbackInputTokens = 16_000;
+        const maxGroqFallbackInputTokens = 64_000;
         const fallbackModels = customAgent && !owner
           ? []
           : buildMode
