@@ -33,19 +33,20 @@ export function WorkspaceBuilderSplit({ projectId, projectName, previewUrl, prev
 
   const onInstantPreviewError = useCallback((message: string) => setFrameError(message), []);
   useEffect(() => {
-    let active = true;
     setInstantStatus('loading');
-    void buildInstantTsxPreview(previewFiles).then(result => {
-      if (!active) return;
-      if (!result.supported) { setInstantStatus('unsupported'); setInstantDocument(null); return; }
+    try {
+      const result = buildInstantTsxPreview(previewFiles);
+      if (!result.supported) {
+        setInstantDocument(null);
+        setInstantStatus('unsupported');
+        return;
+      }
       setInstantDocument(result.document);
       setInstantStatus('ready');
-    }).catch(cause => {
-      if (!active) return;
+    } catch (cause) {
       setInstantStatus('error');
       setFrameError(cause instanceof Error ? cause.message : 'Instant TSX preview could not compile.');
-    });
-    return () => { active = false; };
+    }
   }, [previewFiles]);
   useEffect(() => {
     const handleSaved = async (event: Event) => {
