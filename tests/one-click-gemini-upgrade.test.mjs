@@ -33,6 +33,6 @@ test('provider status exposes only the three supported Gemini models and approve
 
 test('Gemini secondary and Groq fallback routing respect the 16k input budget', () => {
   const configured = () => true;
-  assert.deepEqual(getSafeFallbackModels('google/gemini-2.5-flash', undefined, false, configured, undefined, 'qwen/qwen3-32b', 15_999, 16_000), ['google/gemini-2.5-flash-lite', 'groq/qwen/qwen3-32b']);
-  assert.deepEqual(getSafeFallbackModels('google/gemini-2.5-flash', undefined, false, configured, undefined, 'qwen/qwen3-32b', 16_000, 16_000), ['google/gemini-2.5-flash-lite']);
+  assert.deepEqual(getSafeFallbackModels('google/gemini-2.5-flash', undefined, false, configured, undefined, 'qwen/qwen3-32b', 63_999, 64_000), ['google/gemini-2.5-flash-lite', 'groq/qwen/qwen3-32b']);
+  assert.deepEqual(getSafeFallbackModels('google/gemini-2.5-flash', undefined, false, configured, undefined, 'qwen/qwen3-32b', 64_000, 64_000), ['google/gemini-2.5-flash-lite']);
 });
