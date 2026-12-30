@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import BravertonGoldField from "@/components/BravertonGoldField";
 import Link from "next/link";
 import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
@@ -11,6 +11,28 @@ const layers = [
   { label: "Experience layer", detail: "Pages, components and motion", icon: Blocks, tone: "blue" },
   { label: "Application logic", detail: "Data, actions and connections", icon: Braces, tone: "cyan" },
 ];
+
+function ScrambleHeading({ text, delay = 0 }: { text: string; delay?: number }) {
+  const [value, setValue] = useState(text);
+  useEffect(() => {
+    const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ0123456789";
+    let frame = 0;
+    let interval: ReturnType<typeof setInterval> | undefined;
+    const timeout = setTimeout(() => {
+      interval = setInterval(() => {
+        frame += 1;
+        const settled = Math.floor((frame / 16) * text.length);
+        setValue(Array.from(text).map((character, index) => {
+          if (character === " " || index < settled) return character;
+          return alphabet[Math.floor(Math.random() * alphabet.length)];
+        }).join(""));
+        if (frame >= 16) { if (interval) clearInterval(interval); setValue(text); }
+      }, 38);
+    }, delay);
+    return () => { clearTimeout(timeout); if (interval) clearInterval(interval); };
+  }, [text, delay]);
+  return <span aria-label={text}>{value}</span>;
+}
 
 export default function BravertonMotionShowcase() {
   const sceneRef = useRef<HTMLElement>(null);
@@ -33,14 +55,19 @@ export default function BravertonMotionShowcase() {
         <motion.div style={{ y: drift }} className="relative z-10">
           <p className="braverton-motion-eyebrow"><span /> A workspace that takes shape as you think</p>
           <h2 className="mt-6 max-w-xl text-4xl font-semibold leading-[1.04] tracking-[-.055em] text-white sm:text-5xl lg:text-6xl">
-            Ideas don’t just appear. <span className="braverton-motion-gradient-text">They assemble.</span>
+            <ScrambleHeading text="Ideas don’t just appear." /> <span className="braverton-motion-gradient-text"><ScrambleHeading text="They assemble." delay={180} /></span>
           </h2>
           <p className="mt-6 max-w-lg text-sm leading-7 text-slate-300 sm:text-base">
             Bram connects the brief, interface, application logic and review into one continuous workspace. Each layer has a purpose, and every action stays connected to the project.
           </p>
-          <div className="mt-9 flex flex-wrap items-center gap-3">
-            <Link href="/app" className="braverton-motion-primary">Build with Bram <ArrowUpRight size={15} /></Link>
-            <span className="text-xs text-slate-500">One connected flow. Your decisions stay in control.</span>
+          <div className="braverton-gold-second mt-8 max-w-lg">
+            <p className="text-[9px] font-bold uppercase tracking-[.2em] text-amber-300">Proof, not progress theatre</p>
+            <h3 className="mt-3 text-2xl font-medium leading-tight tracking-[-.045em] text-white"><ScrambleHeading text="Every step stays accountable." delay={260} /></h3>
+            <p className="mt-3 text-sm leading-7 text-slate-400">Keep project files, previews, browser checks and publishing decisions connected to the work they describe.</p>
+          </div>
+          <div className="mt-8 flex flex-wrap items-center gap-3">
+            <Link href="/app" className="braverton-motion-primary"><span className="braverton-gold-plus">+</span> Build with Bram <ArrowUpRight size={15} /></Link>
+            <Link href="/pricing" className="braverton-gold-secondary">Explore plans</Link>
           </div>
           <div className="mt-12 grid max-w-lg grid-cols-3 gap-3">
             <div><strong className="block text-lg text-white">01</strong><span className="text-[10px] text-slate-500">Shape</span></div>
@@ -82,11 +109,14 @@ export default function BravertonMotionShowcase() {
                 aria-label="Braverton product preview concept"
               >
                 <div className="braverton-motion-preview-head"><span><span className="braverton-motion-preview-dot" /> braverton / preview</span><span>PRODUCT PREVIEW</span></div>
-                <div className="braverton-motion-preview-content">
-                  <div className="braverton-motion-preview-nav"><span className="braverton-motion-mini-mark">B</span><span>Workspace</span><span>Projects</span><span>About</span><i /></div>
-                  <div className="braverton-motion-preview-copy"><span>YOUR NEXT IDEA</span><strong>Build beyond<br />the expected.</strong><small>A connected space for ambitious work.</small><b>Explore workspace <ArrowUpRight size={11} /></b></div>
-                  <div className="braverton-motion-preview-orbit orbit-a" /><div className="braverton-motion-preview-orbit orbit-b" />
-                  <div className="braverton-motion-preview-tile"><Layers3 size={18} /><span>Interface system</span><i /></div>
+                <div className="braverton-motion-preview-content braverton-gold-dashboard">
+                  <div className="braverton-gold-dashboard-rail"><b>B</b><i/><i/><i/><i/><i/></div>
+                  <div className="braverton-gold-dashboard-main">
+                    <div className="braverton-gold-dashboard-top"><span>Workspace overview</span><small>BRAVERTON</small></div>
+                    <div className="braverton-gold-dashboard-stats"><i/><i/><i/><i/></div>
+                    <div className="braverton-gold-dashboard-lower"><div className="braverton-gold-dashboard-chart"><b>Project activity</b><span/><span/><span/><span/><span/><span/><span/></div><div className="braverton-gold-dashboard-updates"><b>Recent updates</b><i/><i/><i/></div></div>
+                    <div className="braverton-gold-dashboard-cards"><i/><i/><i/><i/></div>
+                  </div>
                 </div>
               </motion.div>
               <div className="braverton-motion-stage-footer"><span><Database size={13} /> Connected project context</span><span><Code2 size={13} /> Real source files</span><span><Check size={13} /> Review before publish</span></div>
@@ -96,6 +126,7 @@ export default function BravertonMotionShowcase() {
           <div className="braverton-motion-float-label float-label-two"><ArrowDownRight size={13} /> Scroll to assemble</div>
         </motion.div>
       </div>
+      <motion.div initial={reduced?false:{opacity:0,y:34}} whileInView={{opacity:1,y:0}} viewport={{once:true,amount:.4}} transition={{duration:reduced?0:.75,ease:[.22,1,.36,1]}} className="braverton-gold-final"><p className="text-[9px] font-bold uppercase tracking-[.22em] text-amber-300">Braverton</p><h3><ScrambleHeading text="Build what you imagine." delay={160} /></h3><p>One connected workspace for shaping, building, reviewing and improving your digital products.</p><Link href="/app" className="braverton-gold-secondary">Start with Bram <ArrowUpRight size={14}/></Link></motion.div>
     </section>
   );
 }
