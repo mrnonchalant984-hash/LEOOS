@@ -137,6 +137,18 @@ test('only explicitly widened requests can use Groq beyond the ordinary 4,500-to
   );
 });
 
+test('ordinary chat-sized prompts above 4,500 tokens can still use the bounded Groq fallback', () => {
+  const configured = () => true;
+  assert.deepEqual(
+    getSafeFallbackModels('google/gemini-3.5-flash-lite', undefined, false, configured, undefined, 'openai/gpt-oss-20b', 5_200, 16_000),
+    ['google/gemini-3.8-flash', 'google/gemini-helium', 'groq/openai/gpt-oss-20b'],
+  );
+  assert.deepEqual(
+    getSafeFallbackModels('google/gemini-3.5-flash-lite', undefined, false, configured, undefined, 'openai/gpt-oss-20b', 16_000, 16_000),
+    ['google/gemini-3.8-flash', 'google/gemini-helium'],
+  );
+});
+
 test('a Gemini 429 prefers the independent Groq provider before retrying Gemini models', async () => {
   const calls = [];
   const outcome = await generateWithExplicitFallback(
