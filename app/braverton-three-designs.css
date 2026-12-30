@@ -45,7 +45,7 @@
   max-width:920px!important; color:#0b1d3a!important; font-size:clamp(46px,7vw,88px)!important;
   font-weight:400!important; line-height:.99!important; letter-spacing:-.075em!important;
 }
-.braverton-landing-page .braverton-landing-hero h1 span { background:linear-gradient(100deg,#5b7cf0,#2c9bd0 60%,#2fe0d0)!important; background-clip:text!important; -webkit-text-fill-color:transparent!important; }
+ .braverton-landing-page .braverton-landing-hero h1>.braverton-title-accent { color:#5b7cf0!important; background:none!important; -webkit-text-fill-color:initial!important; }
 .braverton-landing-page .braverton-landing-hero > div > p:not([role=alert]) { max-width:600px!important; margin-left:0!important; margin-right:0!important; color:#53627a!important; font-size:clamp(15px,1.4vw,18px)!important; line-height:1.8!important; }
 .braverton-landing-page .braverton-landing-hero form {
   max-width:650px!important; margin:38px 0 0!important; border:1px solid rgba(11,29,58,.12)!important; border-radius:22px!important;
@@ -145,7 +145,7 @@
 }
 .braverton-dashboard-shell::after { content:""; position:fixed; z-index:-1; inset:0; background:radial-gradient(ellipse at 50% 20%,transparent 15%,rgba(9,12,10,.55) 100%); pointer-events:none; }
 .braverton-dashboard-shell .leo-sidebar {
-  width:68px!important; min-width:68px!important; padding:12px 8px!important; border:1px solid rgba(255,255,255,.16)!important; border-radius:24px!important;
+  width:68px!important; min-width:68px!important; flex:0 0 68px!important; padding:12px 8px!important; border:1px solid rgba(255,255,255,.16)!important; border-radius:24px!important;
   background:rgba(86,90,82,.38)!important; backdrop-filter:blur(28px)!important; -webkit-backdrop-filter:blur(28px)!important; box-shadow:0 18px 65px rgba(0,0,0,.18)!important;
 }
 .braverton-dashboard-shell .leo-brand-row { justify-content:center!important; padding:4px 0 16px!important; border-bottom:1px solid rgba(255,255,255,.13)!important; }
@@ -335,3 +335,10 @@
 @media(max-width:1024px) { .braverton-landing-page #proof>div:nth-child(2) { grid-template-columns:1fr!important; } .braverton-landing-page #proof>div:nth-child(2)>div:last-child { min-height:unset; } }
 
 .braverton-landing-page #proof>div:nth-child(2)>div:last-child>div:nth-child(2) { min-height:72vh; }
+
+@media(max-width:760px) {
+  .braverton-dashboard-shell { display:flex!important; align-items:stretch!important; }
+  .braverton-dashboard-shell .leo-sidebar { position:sticky!important; top:7px!important; left:auto!important; bottom:auto!important; height:calc(100dvh - 14px)!important; width:52px!important; min-width:52px!important; flex:0 0 52px!important; transform:none!important; }
+  .braverton-dashboard-shell .leo-app-main { width:auto!important; flex:1!important; min-width:0!important; }
+}
+.braverton-motion-showcase .braverton-motion-stage-body { perspective:1100px; }
