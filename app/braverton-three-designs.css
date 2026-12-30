@@ -286,3 +286,45 @@
   .braverton-dashboard-content>.braverton-dashboard-usage>section:first-child,.braverton-dashboard-content>.braverton-dashboard-usage>section:nth-child(2) { min-height:unset; }
   .braverton-dashboard-toast { right:12px; bottom:12px; }
 }
+
+/* Gold showcase typography, dashboard composition and final centred statement */
+.braverton-motion-showcase .braverton-gold-field { z-index:0; }
+.braverton-motion-showcase>.relative { position:relative; z-index:1; }
+.braverton-motion-showcase .braverton-motion-gradient-text { color:#e7bd64!important; background:none!important; -webkit-text-fill-color:currentColor!important; }
+.braverton-motion-showcase .braverton-gold-second { padding-top:5px; border-top:1px solid rgba(231,189,100,.17); }
+.braverton-motion-showcase .braverton-gold-second h3 { color:#f7e6c4!important; }
+.braverton-motion-showcase .braverton-gold-plus { display:inline-grid; width:25px; height:25px; place-items:center; border-radius:50%; color:#171006; background:#e7bd64; font-size:17px; line-height:1; }
+.braverton-motion-showcase .braverton-motion-primary { gap:10px; }
+.braverton-motion-showcase .braverton-motion-primary>svg { width:16px; height:16px; padding:0; color:#171006; background:transparent; }
+.braverton-motion-showcase .braverton-gold-secondary { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:45px; padding:0 19px; border:1px solid rgba(231,189,100,.25); border-radius:999px; color:#f7e6c4!important; background:rgba(247,230,196,.055); font-size:11px; font-weight:700; text-decoration:none; transition:background .2s ease,border-color .2s ease; }
+.braverton-motion-showcase .braverton-gold-secondary:hover { border-color:rgba(231,189,100,.55); background:rgba(231,189,100,.1); }
+.braverton-motion-showcase .braverton-gold-final { position:relative; z-index:1; max-width:850px; margin:clamp(75px,11vw,145px) auto 0; padding:0 20px; text-align:center; }
+.braverton-motion-showcase .braverton-gold-final h3 { margin-top:18px; color:#f7e6c4; font-size:clamp(36px,6.4vw,76px); font-weight:400; line-height:1; letter-spacing:-.07em; }
+.braverton-motion-showcase .braverton-gold-final p:not(:first-child) { max-width:570px; margin:20px auto 25px; color:rgba(245,244,247,.65); font-size:14px; line-height:1.8; }
+.braverton-motion-showcase .braverton-motion-preview-card { perspective:1200px; transform-origin:50% 100%; }
+.braverton-gold-dashboard { display:flex; min-height:285px!important; padding:12px!important; gap:12px; background:linear-gradient(140deg,#17110b,#21170d)!important; }
+.braverton-gold-dashboard-rail { display:flex; width:34px; flex:0 0 34px; flex-direction:column; align-items:center; gap:13px; padding:8px 5px; border:1px solid rgba(231,189,100,.13); border-radius:10px; background:rgba(0,0,0,.2); }
+.braverton-gold-dashboard-rail b { display:grid; width:23px; height:23px; place-items:center; border-radius:7px; color:#171006; background:#e7bd64; font-size:10px; }
+.braverton-gold-dashboard-rail i { width:11px; height:11px; border:1px solid rgba(231,189,100,.38); border-radius:4px; background:rgba(231,189,100,.12); }
+.braverton-gold-dashboard-main { min-width:0; flex:1; }
+.braverton-gold-dashboard-top { display:flex; align-items:center; justify-content:space-between; color:#f7e6c4; font-size:10px; font-weight:700; }
+.braverton-gold-dashboard-top small { color:#9d8256; font-size:7px; letter-spacing:.13em; }
+.braverton-gold-dashboard-stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:7px; margin-top:12px; }
+.braverton-gold-dashboard-stats i { display:block; height:43px; border:1px solid rgba(231,189,100,.13); border-radius:7px; background:linear-gradient(135deg,rgba(231,189,100,.12),rgba(247,230,196,.025)); }
+.braverton-gold-dashboard-lower { display:grid; grid-template-columns:1.5fr .8fr; gap:8px; margin-top:10px; }
+.braverton-gold-dashboard-chart,.braverton-gold-dashboard-updates { min-width:0; min-height:115px; padding:9px; border:1px solid rgba(231,189,100,.13); border-radius:8px; background:rgba(247,230,196,.035); }
+.braverton-gold-dashboard-chart b,.braverton-gold-dashboard-updates b { display:block; margin-bottom:9px; color:#d9bd88; font-size:7px; }
+.braverton-gold-dashboard-chart { display:flex; align-items:flex-end; gap:5px; }
+.braverton-gold-dashboard-chart b { position:absolute; align-self:flex-start; }
+.braverton-gold-dashboard-chart span { flex:1; height:32%; border-radius:3px 3px 0 0; background:linear-gradient(0deg,#8d5927,#e7bd64); opacity:.85; }
+.braverton-gold-dashboard-chart span:nth-of-type(2){height:55%}.braverton-gold-dashboard-chart span:nth-of-type(3){height:42%}.braverton-gold-dashboard-chart span:nth-of-type(4){height:76%}.braverton-gold-dashboard-chart span:nth-of-type(5){height:62%}.braverton-gold-dashboard-chart span:nth-of-type(6){height:88%}.braverton-gold-dashboard-chart span:nth-of-type(7){height:70%}
+.braverton-gold-dashboard-updates i { display:block; height:5px; margin:10px 0; border-radius:5px; background:rgba(247,230,196,.12); }
+.braverton-gold-dashboard-updates i:nth-of-type(2) { width:72%; }.braverton-gold-dashboard-updates i:nth-of-type(3) { width:84%; }
+.braverton-gold-dashboard-cards { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:7px; margin-top:9px; }
+.braverton-gold-dashboard-cards i { height:28px; border:1px solid rgba(231,189,100,.13); border-radius:6px; background:rgba(231,189,100,.07); }
+@media(max-width:760px) {
+  .braverton-gold-dashboard { min-height:230px!important; }
+  .braverton-gold-dashboard-lower { grid-template-columns:1.2fr .8fr; }
+  .braverton-gold-dashboard-chart,.braverton-gold-dashboard-updates { min-height:90px; }
+  .braverton-motion-showcase .braverton-gold-final { margin-top:75px; }
+}
