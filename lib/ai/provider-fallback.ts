@@ -40,8 +40,8 @@ export function getSafeFallbackModels(
   configured: (provider: ReturnType<typeof resolveModel>['provider']) => boolean = isProviderConfigured,
   requiredCapability?: string,
   preferredFallbackModel?: string | null,
-  estimatedInputTokens = Number.POSITIVE_INFINITY,
-  maxGroqFallbackInputTokens = 4_500,
+  estimatedInputTokens = 0,
+  maxGroqFallbackInputTokens = 16_000,
 ): string[] {
   const primary = resolveModel(primaryModel);
   const groqFallbackInputLimit = Number.isFinite(maxGroqFallbackInputTokens)
@@ -150,11 +150,18 @@ export async function generateWithExplicitFallback<T>(
   const runModel = (modelId: string): Promise<T> => generate(modelId);
 
   if (!configured(primary.provider)) {
-    if (!candidates.length || maxFallbackAttempts === 0) {
+    // If the selected provider has no production credential, try an available
+    // independent provider before spending time on another model at that provider.
+    const unconfiguredFallbackOrder = [
+      ...candidates.filter(candidate => resolveModel(candidate).provider !== primary.provider),
+      ...candidates.filter(candidate => resolveModel(candidate).provider === primary.provider),
+    ];
+    const unconfiguredAttempts = getCandidateAttempts(unconfiguredFallbackOrder);
+    if (!unconfiguredAttempts.length || maxFallbackAttempts === 0) {
       throw new ModelProviderError(`The selected provider (${primary.provider}) is not configured and no fallback is available.`, 503);
     }
     let lastError: unknown;
-    for (const candidate of candidateAttempts) {
+    for (const candidate of unconfiguredAttempts) {
       try {
         const result = await runModel(candidate);
         return { result, model: candidate, fallback_used: true };
