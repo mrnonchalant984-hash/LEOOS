@@ -2564,6 +2564,8 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       });
       const [, local] = await Promise.all([audioReady, microphoneReady]);
       stream.current = local;
+      setVoiceStatus("Listening");
+      setVoiceCaption("Microphone ready. Connecting to Bram…");
       const t = await token();
       const r = await fetch("/api/realtime/session", {
         method: "POST",
@@ -2589,7 +2591,13 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
 
     } catch (e) {
       setVoiceStatus("Error");
-      setError(e instanceof Error ? e.message : "Voice chat could not connect");
+      const voiceErrorName = e && typeof e === 'object' && 'name' in e ? String((e as { name?: unknown }).name || '') : '';
+      const voiceErrorMessage = voiceErrorName === 'NotAllowedError' || voiceErrorName === 'PermissionDeniedError'
+        ? "Microphone permission is blocked. Allow microphone access for this site in Chrome's site settings, then start Bram Voice again."
+        : voiceErrorName === 'NotFoundError'
+          ? 'No microphone was found. Connect or enable a microphone, then try again.'
+          : e instanceof Error ? e.message : "Voice chat could not connect";
+      setError(voiceErrorMessage);
       setVoiceOpen(false);
       stream.current?.getTracks().forEach(track => track.stop());
       stream.current = null;
