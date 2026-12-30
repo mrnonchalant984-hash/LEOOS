@@ -12,8 +12,10 @@ test('Bram Work mode keeps the chat and sandboxed project preview in one respons
   assert.ok(widget.includes('mobileWorkspaceTab === "preview"'));
   assert.match(preview, /sandbox="allow-scripts allow-forms"/);
   assert.doesNotMatch(preview, /sandbox=["'][^"']*allow-same-origin/);
-  assert.match(preview, /Next\.js builds deployed as isolated Cloudflare Workers/);
-  assert.match(preview, /runtime bindings and staging verification/);
+  assert.match(preview, /buildInstantTsxPreview/);
+  assert.match(preview, /srcDoc=\{instantDocument\}/);
+  assert.match(preview, /bram:workspace-saved/);
+  assert.match(preview, /remote preview worker is processing your saved project in the background/);
   assert.doesNotMatch(preview, /dynamic Next\.js\/server runtime is not yet enabled/);
 });
 
