@@ -52,7 +52,7 @@ test('recognizes retryable provider failures but not authentication or invalid-m
   assert.equal(isRetryableProviderFailure(new TypeError('fetch failed', { cause: { code: 'ETIMEDOUT' } })), true);
 });
 
-test('Groq fallback is available for normal prompt sizes below the 16k budget', () => {
+test('Groq fallback is available for normal prompt sizes below the 64k budget', () => {
   const configured = () => true;
   assert.deepEqual(
     getSafeFallbackModels('google/gemini-2.5-flash', undefined, false, configured, undefined, 'qwen/qwen3-32b', 63_999, 64_000),
