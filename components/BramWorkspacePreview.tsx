@@ -79,9 +79,12 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
   }, [projectId]);
 
   useEffect(() => {
-    void loadSavedFiles().catch(() => {
-      // The hosted preview remains available if the source endpoint is temporarily unavailable.
-    });
+    const timer = window.setTimeout(() => {
+      void loadSavedFiles().catch(() => {
+        // The hosted preview remains available if the source endpoint is temporarily unavailable.
+      });
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [loadSavedFiles]);
 
   useEffect(() => {
