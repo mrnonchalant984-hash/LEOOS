@@ -172,7 +172,7 @@ export default function Pricing() {
           Build at your pace.
         </h1>
         <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-zinc-300 sm:text-lg">
-          Every plan includes Bram’s core capabilities. Choose the project capacity and monthly allowances that fit your work. Plans are prepaid for the selected period and do not automatically renew.
+          Free and Standard include the core Bram workspace. Pro and above unlock full multi-agent workflows, with higher project capacity and monthly allowances on each tier. Plans are prepaid for the selected period and do not automatically renew.
         </p>
         <div className="mt-6 inline-flex items-center gap-2 text-sm text-zinc-400">
           <ShieldCheck aria-hidden="true" size={16} />
@@ -243,7 +243,7 @@ export default function Pricing() {
           <Link href="/auth?next=%2Fdashboard" className="mt-7 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-white/20 px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-white/[.06]">Create free account <ArrowRight aria-hidden="true" size={16}/></Link>
           <p className="mt-3 text-center text-xs text-zinc-500">No card required to get started.</p>
         </article>
-        {PUBLIC_PAID_PLAN_KEYS.map((publicKey) => {
+        {(['standard', 'pro', 'team', 'business'] as const).map((publicKey) => {
           const plan = planConfig[publicPlanToInternal[publicKey]];
           // Render from the shared, version-controlled pricing source. Public pricing never
           // depends on an API request, session, or provider being available.
@@ -396,7 +396,7 @@ export default function Pricing() {
                 <td className="px-4 py-3 font-semibold">Free</td><td className="px-4 py-3">{formatAmount(0)}</td><td className="px-4 py-3">—</td><td className="px-4 py-3">—</td>
                 <td className="px-4 py-3">{freePlan.limits.dailyMessages.toLocaleString()} / day</td><td className="px-4 py-3">{freePlan.limits.maxProjects}</td><td className="px-4 py-3">{freePlan.limits.monthlyBuilds}</td><td className="px-4 py-3">{freePlan.limits.monthlyImageCredits}</td><td className="px-4 py-3">{freePlan.features.includes("file-review") ? "Included" : "—"}</td><td className="px-4 py-3">{freePlan.features.includes("code-review") ? "Included" : "—"}</td><td className="px-4 py-3">{freePlan.features.includes("website-builder") ? "Included" : "—"}</td><td className="px-4 py-3">{freePlan.features.includes("web-app-builder") ? "Included" : "—"}</td><td className="px-4 py-3">{freePlan.features.includes("saas-builder") ? "Included" : "—"}</td><td className="px-4 py-3">{freePlan.features.includes("agent-access") ? "Included" : "—"}</td><td className="px-4 py-3">{freePlan.features.includes("voice") ? "Included" : "—"}</td><td className="px-4 py-3">90-day trial, then ₦5,000/mo</td><td className="px-4 py-3">—</td><td className="px-4 py-3">—</td><td className="px-4 py-3">{freePlan.features.includes("team-roles") ? "Included" : "—"}</td><td className="px-4 py-3">{freePlan.limits.seats}</td>
               </tr>
-              {PUBLIC_PAID_PLAN_KEYS.map((key) => { const plan=planConfig[publicPlanToInternal[key]]; return <tr key={key} className="border-t border-white/10">
+              {(['standard', 'pro', 'team', 'business'] as const).map((key) => { const plan=planConfig[publicPlanToInternal[key]]; return <tr key={key} className="border-t border-white/10">
                 <td className="px-4 py-3 font-semibold">{plan.name}</td><td className="px-4 py-3">{formatAmount(getPlanPrice(publicPlanToInternal[key],"monthly"))}</td><td className="px-4 py-3">{formatAmount(getPlanPrice(publicPlanToInternal[key],"quarterly"))}</td><td className="px-4 py-3">{formatAmount(getPlanPrice(publicPlanToInternal[key],"yearly"))}</td>
                 <td className="px-4 py-3">{plan.limits.monthlyMessages.toLocaleString()} / mo</td><td className="px-4 py-3">{plan.limits.maxProjects}</td><td className="px-4 py-3">{plan.limits.monthlyBuilds}</td><td className="px-4 py-3">{plan.limits.monthlyImageCredits}</td>
                 <td className="px-4 py-3">{plan.features.includes("file-review") ? "Included" : "—"}</td><td className="px-4 py-3">{plan.features.includes("code-review") ? "Included" : "—"}</td><td className="px-4 py-3">{plan.features.includes("website-builder") ? "Included" : "—"}</td><td className="px-4 py-3">{plan.features.includes("web-app-builder") ? "Included" : "—"}</td><td className="px-4 py-3">{plan.features.includes("saas-builder") ? "Included" : "—"}</td><td className="px-4 py-3">{plan.features.includes("agent-access") ? "Included" : "—"}</td><td className="px-4 py-3">{plan.features.includes("voice") ? "Included" : "—"}</td><td className="px-4 py-3">{key === "standard" ? "90-day trial, then ₦5,000/mo" : "Included while plan is active"}</td><td className="px-4 py-3">{plan.features.includes("white-label-hosting") ? "Included" : "—"}</td><td className="px-4 py-3">{plan.features.includes("team-projects") ? "Included" : "—"}</td><td className="px-4 py-3">{plan.features.includes("team-roles") ? "Included" : "—"}</td><td className="px-4 py-3">{plan.limits.seats}</td>
@@ -410,7 +410,7 @@ export default function Pricing() {
         <p className="text-sm text-zinc-400">Refund terms are available in the <Link href="/refund-policy" className="text-white underline underline-offset-4">Braverton refund policy</Link>.</p>
       </section>
       <p className="mx-auto mt-5 max-w-6xl text-xs leading-5 text-zinc-500">
-        Save 5% when you pay quarterly and get 2 months free when you pay yearly. These are prepaid, time-limited plan purchases—not automatic recurring Paystack subscriptions. Prepaid in naira, with no automatic charges. You can choose another period and pay again when you want to extend access. Plan access unlocks only after Paystack confirms payment. Eligible projects include a 90-day hosting trial. After the trial, hosting is included with Pro, Business and Team; Standard hosting is ₦5,000 per month. USD prices are indicative estimates only; Paystack checkout remains in NGN.
+        Hosting is included with Pro, Business and Team while those plans remain active. Free and Standard hosting renewals are ₦5,000 per month after the 90-day trial. USD prices are indicative estimates only; Paystack checkout remains in NGN.
       </p>
     </main>
   );
