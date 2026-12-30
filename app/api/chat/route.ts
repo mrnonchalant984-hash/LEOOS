@@ -1838,7 +1838,13 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
         }, { status: error.statusCode });
       }
       if (checkpointId && ctx) await releaseCheckpoint(false).catch(() => undefined);
-      throw error;
+      return NextResponse.json({
+        error: 'Bram could not complete this request. The execution or checkpoint step failed.',
+        ...(traceCanSeeProviderDiagnostics ? { diagnostic: { ...upstreamDetails, hint: diagnosticHint, selected_model: selectedModel } } : {}),
+        code: 'bram_execution_error',
+        request_id: requestId,
+        resumable: Boolean(checkpointId),
+      }, { status: 500 });
     }
     let customAgentCreditsUsed = 0;
     if (customAgent && !owner) {
