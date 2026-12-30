@@ -86,7 +86,7 @@ export default function OrganizationsPage() {
         setOrganizations(rows);
         setSelectedId(rows[0]?.id || '');
       } catch (cause) {
-        if (active) setError(cause instanceof Error ? cause.message : 'Organizations could not be loaded.');
+        if (active) { setError(cause instanceof Error ? cause.message : 'Organizations could not be loaded.'); setAuthenticated(false); setAuthChecked(true); }
       } finally {
         if (active) setLoading(false);
       }
