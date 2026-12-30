@@ -126,8 +126,8 @@ export default function Dashboard() {
     : "";
 
   return <LEOAppShell title="Overview" subtitle="Your projects, usage and recent work at a glance.">
-    <main className="space-y-4 pb-8">
-      <section className="relative overflow-hidden rounded-[26px] border border-violet-300/20 bg-gradient-to-br from-[#25245a] via-[#172a55] to-[#102b3c] p-5 shadow-[0_25px_90px_rgba(0,0,0,.22)] sm:p-7 lg:p-8">
+    <main className="braverton-dashboard-content pb-8">
+      <section className="braverton-dashboard-hero relative overflow-hidden rounded-[26px] border border-violet-300/20 bg-gradient-to-br from-[#25245a] via-[#172a55] to-[#102b3c] p-5 shadow-[0_25px_90px_rgba(0,0,0,.22)] sm:p-7 lg:p-8">
         <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-28 h-80 w-80 rounded-full bg-cyan-300/15 blur-3xl"/>
         <div aria-hidden="true" className="pointer-events-none absolute -bottom-32 left-1/3 h-64 w-64 rounded-full bg-fuchsia-400/10 blur-3xl"/>
         <div className="relative flex flex-wrap items-end justify-between gap-5">
@@ -162,14 +162,14 @@ export default function Dashboard() {
         </section>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="braverton-dashboard-metrics grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <MetricCard label="Projects" value={loading ? "—" : data?.counts.projects ?? 0} hint="Your connected project work" icon={FolderKanban} tone="bg-violet-400/10 text-violet-200"/>
         <MetricCard label="AI conversations" value={loading ? "—" : data?.counts.conversations ?? 0} hint="Saved Bram conversations" icon={MessageSquare} tone="bg-sky-400/10 text-sky-200"/>
         <MetricCard label="Available credits" value={loading ? "—" : data?.credits ?? 0} hint={data?.plan || "Account balance"} icon={Coins} tone="bg-cyan-400/10 text-cyan-100"/>
         <MetricCard label="Websites" value={loading ? "—" : data?.counts.websites ?? 0} hint="Website projects in your account" icon={Globe2} tone="bg-fuchsia-400/10 text-fuchsia-200"/>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[1.2fr_.8fr]">
+      <div className="braverton-dashboard-usage grid gap-4 xl:grid-cols-[1.2fr_.8fr]">
         <section className="leo-panel">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div><h3 className="text-sm font-semibold text-white">AI activity</h3><p className="mt-1 text-xs text-slate-500">Recorded token usage across the last seven days.</p></div>
@@ -190,7 +190,7 @@ export default function Dashboard() {
         </section>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="braverton-dashboard-projects grid gap-4 xl:grid-cols-2">
         <section className="leo-panel">
           <div className="flex items-center justify-between gap-3"><div><h3 className="text-sm font-semibold text-white">Recent projects</h3><p className="mt-1 text-xs text-slate-500">Continue where you left off.</p></div><Link href="/projects" className="text-xs font-semibold text-cyan-200">All projects <ArrowRight size={13} className="inline"/></Link></div>
           <div className="mt-4 space-y-2">
@@ -214,7 +214,7 @@ export default function Dashboard() {
         </section>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[1.1fr_.9fr]">
+      <div className="braverton-dashboard-updates grid gap-4 xl:grid-cols-[1.1fr_.9fr]">
         <section className="leo-panel">
           <div className="flex items-center gap-2"><Activity size={16} className="text-violet-200"/><h3 className="text-sm font-semibold text-white">Workspace activity</h3></div>
           <div className="mt-3 space-y-1">
@@ -235,6 +235,7 @@ export default function Dashboard() {
           <Link href="/notifications" className="mt-3 inline-flex items-center gap-2 text-xs font-semibold text-cyan-200">Open notifications <ArrowRight size={13}/></Link>
         </section>
       </div>
+      {data?.notifications?.some(item => !item.read) && <aside className="braverton-dashboard-toast" role="status" aria-live="polite"><span className="block text-[9px] font-bold uppercase tracking-[.16em] text-emerald-100/70">New notification</span><strong className="mt-1 block text-xs">{data.notifications.find(item => !item.read)?.title}</strong><p className="mt-1 line-clamp-2 text-[10px] leading-5 text-white/70">{data.notifications.find(item => !item.read)?.body}</p></aside>}
     </main>
   </LEOAppShell>;
 }

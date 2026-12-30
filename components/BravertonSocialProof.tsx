@@ -27,7 +27,7 @@ export function BravertonSocialProof() {
 
   return (
     <>
-      <section aria-label="Braverton at a glance" className="border-y border-white/10 bg-[#0b1222] px-5 py-12 sm:px-8 lg:px-12">
+      <section aria-label="Braverton at a glance" className="braverton-proof-metrics border-y border-white/10 bg-[#0b1222] px-5 py-12 sm:px-8 lg:px-12">
         <div className={"mx-auto grid gap-6 " + (registeredUsers === null ? "max-w-[600px]" : "max-w-[1200px] sm:grid-cols-2")}>
           {registeredUsers !== null && (
             <div className="rounded-2xl border border-white/10 bg-white/[.035] p-6">
@@ -44,7 +44,7 @@ export function BravertonSocialProof() {
         </div>
       </section>
 
-      <section aria-labelledby="braverton-projects-heading" className="bg-[#080b18] px-5 py-20 sm:px-8 lg:px-12">
+      <section aria-labelledby="braverton-projects-heading" className="braverton-demo-gallery bg-[#080b18] px-5 py-20 sm:px-8 lg:px-12">
         <div className="mx-auto max-w-[1200px]">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>

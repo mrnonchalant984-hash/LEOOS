@@ -13,7 +13,7 @@ const divisions = [
 
 export default function BravertonEcosystemOverview() {
   return (
-    <section className="border-y border-white/10 bg-[#0a1020] px-5 py-20 text-white sm:px-8 lg:px-12 lg:py-24">
+    <section className="braverton-ecosystem-overview border-y border-white/10 bg-[#0a1020] px-5 py-20 text-white sm:px-8 lg:px-12 lg:py-24">
       <div className="mx-auto max-w-[1440px]">
         <div className="max-w-3xl">
           <p className="text-[10px] font-bold uppercase tracking-[.22em] text-cyan-200">The Braverton ecosystem</p>

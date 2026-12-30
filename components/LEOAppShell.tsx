@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { motion } from 'framer-motion';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   Activity, BarChart3, Bot, Boxes, BookOpen, Code2, CreditCard, Globe2, Video, Image,
@@ -107,7 +108,7 @@ export function LEOAppShell({ children, title = 'Braverton', subtitle = 'Your so
   const allNavItems = [...groups.flatMap(group => group.items), ...publicGroup.items, ...(isOwner ? adminGroup.items : [])];
   const activeHref = allNavItems.map(([, href]) => href).filter(href => pathname === href || (href !== '/' && pathname.startsWith(href + '/'))).sort((a, b) => b.length - a.length)[0];
 
-  return <div className={`leo-app-shell ${collapsed ? 'leo-app-shell-collapsed' : ''}`} data-visual-identity={resolveVisualIdentity(pathname)}>
+  return <div className={`leo-app-shell ${collapsed ? 'leo-app-shell-collapsed' : ''} ${pathname === '/dashboard' ? 'braverton-dashboard-shell' : ''}`} data-visual-identity={resolveVisualIdentity(pathname)}>
     <aside className={`leo-sidebar ${open ? 'leo-sidebar-open' : ''} ${collapsed ? 'leo-sidebar-collapsed' : ''}`}>
       <div className="leo-brand-row">
         <Link href="/" className="leo-brand" aria-label="Braverton home" onClick={() => setOpen(false)}>
@@ -136,6 +137,9 @@ export function LEOAppShell({ children, title = 'Braverton', subtitle = 'Your so
       <header className="leo-topbar">
         <button className="icon-button mobile-only" onClick={() => setOpen(true)} aria-label="Open navigation"><Menu size={19}/></button>
         <div className="topbar-page-context"><p className="eyebrow">BRAVERTON <span>/</span> WORKSPACE</p><h1>{title}</h1><p>{subtitle}</p></div>
+        {pathname === '/dashboard' && <nav className="braverton-dashboard-tabs" aria-label="Workspace shortcuts">
+          {[['Overview','/dashboard'],['Bram','/app'],['Projects','/projects'],['Integrations','/integrations'],['Analytics','/analytics']].map(([label,href]) => <Link key={href} href={href} aria-current={pathname===href?'page':undefined}>{pathname===href && <motion.span layoutId="braverton-dashboard-tab" transition={{ type:'spring', stiffness:420, damping:34 }} />}<b>{label}</b></Link>)}
+        </nav>}
         <div className="topbar-actions">
           <button className="topbar-search" type="button" onClick={openPalette}><Search size={15}/><span>Search anything</span><kbd>Ctrl K</kbd></button>
           <Link href="/notifications" className="icon-button topbar-icon" aria-label="Notifications"><Bell size={16}/></Link>
