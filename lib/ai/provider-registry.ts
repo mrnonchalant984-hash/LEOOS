@@ -20,6 +20,8 @@ export type TextGenerationRequest = {
   thinkingBudget?: number;
   /** Bound multi-turn tool execution so a single chat request can finish inside the hosting request window. */
   maxToolTurns?: number;
+  /** Skip the extra text-only provider call after a successful tool-only build. */
+  skipToolResultSynthesis?: boolean;
   temperature?: number;
   reasoning?: { effort: 'low' | 'medium' | 'high' };
   /** Enable Gemini's grounded Google Search tool for current or explicitly researched questions. */
@@ -734,7 +736,7 @@ async function generateTextWithToolsUnchecked(
   // If the final permitted tool turn produced no user-facing answer, ask for
   // one text-only synthesis from the already-recorded tool results. This call
   // cannot re-run side effects because no function declarations are supplied.
-  if (!finalText && (callsMade > 0 || executionState.toolResults.length > 0)) {
+  if (!finalText && !request.skipToolResultSynthesis && (callsMade > 0 || executionState.toolResults.length > 0)) {
     if (!consumeProviderCall(executionState, 8)) throw new ModelProviderError('Bram preserved the completed tool results but reached its provider-continuation limit before writing the final answer.', 503);
     const response = await withProviderError('google', resolved.model, () => client.models.generateContent({
       model: resolved.model,
@@ -751,7 +753,7 @@ async function generateTextWithToolsUnchecked(
     finalText = (response.text || response.candidates?.[0]?.content?.parts?.filter(part => typeof part.text === 'string').map(part => part.text || '').join('') || '').trim();
   }
 
-  if (!finalText) {
+  if (!finalText && !request.skipToolResultSynthesis) {
     throw new ModelProviderError(callsMade
       ? `Gemini executed ${callsMade} tool call(s), but could not produce a final answer${toolErrors ? `; ${toolErrors} tool result(s) reported errors` : ''}. The tool results were not re-executed. Retry with a shorter request or inspect the affected tool status before retrying any action.`
       : 'Gemini returned an empty response. Retry once; if it repeats, shorten the request or check provider availability.', 502);
