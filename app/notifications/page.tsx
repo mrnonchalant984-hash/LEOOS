@@ -2,12 +2,10 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { createBrowserClient } from '@supabase/ssr';
 import { GlassCard } from '@/components/GlassCard';
 
 export default function NotificationsPage() {
-  const router = useRouter();
   const [items, setItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [authChecked, setAuthChecked] = useState(false);
@@ -42,7 +40,7 @@ export default function NotificationsPage() {
       }
       setLoading(false);
     })();
-  }, [router]);
+  }, []);
 
   async function markAllRead() {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
