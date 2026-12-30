@@ -368,3 +368,13 @@
   .braverton-landing-page .braverton-pinned-statement-inner { top:35vh; }
   .braverton-landing-page #proof { min-height:unset; }
 }
+
+/* Landing support sections retain the same light editorial language. */
+.braverton-proof-metrics,.braverton-demo-gallery,.braverton-ecosystem-overview { color:#0b1d3a!important; background:#fff!important; border-color:rgba(11,29,58,.08)!important; }
+.braverton-proof-metrics article,.braverton-demo-gallery article,.braverton-ecosystem-overview article { border-color:rgba(11,29,58,.09)!important; background:#f7faff!important; box-shadow:0 12px 34px rgba(11,29,58,.04); }
+.braverton-proof-metrics :where(h2,h3,p),.braverton-demo-gallery :where(h2,h3,p),.braverton-ecosystem-overview :where(h2,h3,p) { color:#0b1d3a!important; }
+.braverton-proof-metrics .text-slate-400,.braverton-proof-metrics .text-slate-500,.braverton-demo-gallery .text-slate-400,.braverton-ecosystem-overview .text-slate-400 { color:#65758e!important; }
+.braverton-proof-metrics .text-cyan-200,.braverton-demo-gallery .text-cyan-200,.braverton-ecosystem-overview .text-cyan-200 { color:#5b7cf0!important; }
+.braverton-demo-gallery img { border-bottom:1px solid rgba(11,29,58,.08); }
+.braverton-demo-gallery a,.braverton-ecosystem-overview a { color:#496bdc!important; }
+.braverton-ecosystem-overview article>span { border-color:rgba(91,124,240,.16)!important; background:rgba(91,124,240,.08)!important; color:#496bdc!important; }
