@@ -13,11 +13,12 @@ export default function WhatsNewPage() {
     (async () => {
       const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
       const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-      if (!url || !key) return;
+      if (!url || !key) { setLoading(false); return; }
 
       const supabase = createBrowserClient(url, key);
       const { data: { session } } = await supabase.auth.getSession();
 
+      try {
       const r = await fetch('/api/whats-new', {
         headers: session ? { Authorization: `Bearer ${session.access_token}` } : undefined,
       });
@@ -26,8 +27,8 @@ export default function WhatsNewPage() {
       if (r.ok) {
         setItems(json.announcements || []);
       }
-      setLoading(false);
-    })();
+      } finally { setLoading(false); }
+    })().catch(() => setLoading(false));
   }, []);
 
   async function markSeen(id: string) {
