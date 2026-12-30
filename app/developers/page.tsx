@@ -56,7 +56,7 @@ export default function Developers() {
         </div>
       </div>
     </Panel>
-    <Panel><div className="panel-title">Braverton CLI sign-in</div><div className="code-block mt-3">braverton login --base-url &quot;https://leoos-omega.vercel.app&quot;</div></Panel>
+    <Panel><div className="panel-title">Braverton CLI sign-in</div><p className="mt-2 text-xs text-zinc-400">Set BRAVERTON_API_KEY in your shell first.</p><div className="code-block mt-3">braverton login --base-url &quot;https://leoos-omega.vercel.app&quot;</div></Panel>
     <IntegrationStudio initialIntegration="cli"/>
   </LEOAppShell>;
 }
