@@ -367,7 +367,10 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
     }
   }, [projectId]);
 
-  useEffect(() => { void refreshInstantPreview(); }, [refreshInstantPreview]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void refreshInstantPreview(); }, 0);
+    return () => window.clearTimeout(timer);
+  }, [refreshInstantPreview]);
 
   useEffect(() => {
     const handleSavedSource = (event: Event) => {
