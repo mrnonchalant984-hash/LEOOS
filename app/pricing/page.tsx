@@ -409,9 +409,6 @@ export default function Pricing() {
       <section className="mx-auto mt-10 max-w-4xl">
         <p className="text-sm text-zinc-400">Refund terms are available in the <Link href="/refund-policy" className="text-white underline underline-offset-4">Braverton refund policy</Link>.</p>
       </section>
-      <p className="mx-auto mt-5 max-w-6xl text-xs leading-5 text-zinc-500">
-        Hosting is included with Pro, Business and Team while those plans remain active. Free and Standard hosting renewals are ₦5,000 per month after the 90-day trial. USD prices are indicative estimates only; Paystack checkout remains in NGN.
-      </p>
     </main>
   );
 }
