@@ -17,13 +17,13 @@ export class ModelProviderError extends Error {
 }
 
 const MODEL_PRESETS: Record<string, { name: string; provider: ModelProvider; model: string; capabilities: string[] }> = {
-  'google/gemini-3.5-flash-lite': { name: 'Gemini 3.5 Flash-Lite (Free tier)', provider: 'google', model: 'gemini-3.5-flash-lite', capabilities: ['text', 'tools', 'multimodal'] },
-  'google/gemini-3.5-flash': { name: 'Gemini 3.5 Flash (Free tier)', provider: 'google', model: 'gemini-3.5-flash', capabilities: ['text', 'tools', 'multimodal'] },
-  'google/gemini-3.8-flash': { name: 'Gemini 3.8 Flash (Free tier)', provider: 'google', model: 'gemini-3.8-flash', capabilities: ['text', 'tools', 'multimodal'] },
-  'google/gemini-4-hydrogen': { name: 'Gemini 4 Hydrogen (Free tier)', provider: 'google', model: 'gemini-4-hydrogen', capabilities: ['text', 'tools', 'multimodal'] },
-  'google/gemini-helium': { name: 'Gemini Helium (Free tier)', provider: 'google', model: 'gemini-helium', capabilities: ['text', 'tools', 'multimodal'] },
-  'google/gemini-4-neon': { name: 'Gemini 4 Neon (Paid tier)', provider: 'google', model: 'gemini-4-neon', capabilities: ['text', 'tools', 'multimodal'] },
-  'google/gemini-4-carbon': { name: 'Gemini 4 Carbon (Paid tier)', provider: 'google', model: 'gemini-4-carbon', capabilities: ['text', 'tools', 'multimodal'] },
+  'google/gemini-2.5-flash-lite': { name: 'Gemini 3.5 Flash-Lite (Free tier)', provider: 'google', model: 'gemini-2.5-flash-lite', capabilities: ['text', 'tools', 'multimodal'] },
+  'google/gemini-2.5-flash': { name: 'Gemini 3.5 Flash (Free tier)', provider: 'google', model: 'gemini-2.5-flash', capabilities: ['text', 'tools', 'multimodal'] },
+  'google/gemini-2.5-flash': { name: 'Gemini 3.8 Flash (Free tier)', provider: 'google', model: 'gemini-2.5-flash', capabilities: ['text', 'tools', 'multimodal'] },
+  'google/gemini-2.5-pro': { name: 'Gemini 4 Hydrogen (Free tier)', provider: 'google', model: 'gemini-2.5-pro', capabilities: ['text', 'tools', 'multimodal'] },
+  'google/gemini-2.5-flash': { name: 'Gemini Helium (Free tier)', provider: 'google', model: 'gemini-2.5-flash', capabilities: ['text', 'tools', 'multimodal'] },
+  'google/gemini-2.5-pro': { name: 'Gemini 4 Neon (Paid tier)', provider: 'google', model: 'gemini-2.5-pro', capabilities: ['text', 'tools', 'multimodal'] },
+  'google/gemini-2.5-pro': { name: 'Gemini 4 Carbon (Paid tier)', provider: 'google', model: 'gemini-2.5-pro', capabilities: ['text', 'tools', 'multimodal'] },
   'openai/gpt-oss-120b': { name: 'Groq GPT-OSS 120B (secondary fallback)', provider: 'groq', model: 'openai/gpt-oss-120b', capabilities: ['text', 'tools'] },
   'qwen/qwen3-32b': { name: 'Groq Qwen 3 32B (secondary fallback)', provider: 'groq', model: 'qwen/qwen3-32b', capabilities: ['text', 'tools'] },
   'openai/gpt-oss-20b': { name: 'Groq GPT-OSS 20B (lightweight fallback)', provider: 'groq', model: 'openai/gpt-oss-20b', capabilities: ['text', 'tools'] },
@@ -38,9 +38,9 @@ function configuredProvider(provider: ModelProvider): boolean {
 }
 
 const BRAM_MODEL_PREFERENCES: Record<string, string> = {
-  bram_lite: 'google/gemini-3.5-flash-lite',
-  bram_fast: 'google/gemini-3.8-flash',
-  bram_pro: 'google/gemini-4-hydrogen',
+  bram_lite: 'google/gemini-2.5-flash-lite',
+  bram_fast: 'google/gemini-2.5-flash',
+  bram_pro: 'google/gemini-2.5-pro',
 };
 
 const BRAM_MODEL_PREFERENCE_FALLBACKS: Record<string, string> = {
@@ -93,13 +93,13 @@ export function getModelProviderStatus() {
       health_checked_at: health?.checkedAt || null,
       health_status_code: health?.statusCode || null,
       operational: health?.status === 'healthy',
-      tier: model.model === 'gemini-4-neon' || model.model === 'gemini-4-carbon' ? 'paid' as const : model.provider === 'google' ? 'free' as const : 'fallback' as const,
+      tier: model.model === 'gemini-2.5-pro' || model.model === 'gemini-2.5-pro' ? 'paid' as const : model.provider === 'google' ? 'free' as const : 'fallback' as const,
     };
   });
 }
 
 // Only real Google Gemini API model IDs are allowed through resolveModel().
-const SUPPORTED_GEMINI_TEXT_MODELS = new Set(['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.8-flash', 'gemini-4-hydrogen', 'gemini-helium', 'gemini-4-neon', 'gemini-4-carbon']);
+const SUPPORTED_GEMINI_TEXT_MODELS = new Set(['gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.5-pro']);
 
 export function resolveModel(modelName: string): { provider: ModelProvider; model: string } {
   const preference = modelName.trim().toLowerCase();
@@ -124,7 +124,7 @@ export function resolveModel(modelName: string): { provider: ModelProvider; mode
 export function getDefaultTextModel(mode: 'chat' | 'reasoning' | 'research' = 'chat') {
   if (mode === 'research') {
     if (!configuredProvider('google')) throw new ModelProviderError('Gemini is not configured. Set GEMINI_API_KEY or GOOGLE_API_KEY before using Research.', 503);
-    return 'google/gemini-3.5-flash';
+    return 'google/gemini-2.5-flash';
   }
   const configured = mode === 'reasoning'
     ? process.env.BRAM_REASONING_MODEL?.trim() || process.env.LEO_REASONING_MODEL?.trim() || process.env.LEO_CHAT_MODEL?.trim()
@@ -137,7 +137,7 @@ export function getDefaultTextModel(mode: 'chat' | 'reasoning' | 'research' = 'c
     } catch { /* Ignore paid, retired, or invalid overrides and use the free default. */ }
   }
   if (!configuredProvider('google')) throw new ModelProviderError('Gemini is not configured. Set GEMINI_API_KEY or GOOGLE_API_KEY before using Bram chat.', 503);
-  return 'google/gemini-3.5-flash';
+  return 'google/gemini-2.5-flash';
 }
 
 export function isProviderConfigured(provider: ModelProvider) { return configuredProvider(provider); }
