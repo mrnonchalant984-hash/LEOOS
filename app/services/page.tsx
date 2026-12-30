@@ -106,14 +106,13 @@ const capabilities = [
     action: 'Open my projects',
     icon: Workflow,
   },
-  {
-    title: 'Choose a plan that fits',
-    description: 'Compare project capacity and usage allowances before choosing a plan. Your available features depend on your account.',
-    benefit: 'Understand the limits before you upgrade.',
-    href: '/pricing',
-    action: 'Compare plans',
-    icon: ShieldCheck,
-  },
+
+];
+
+const capabilityStages = [
+  { title: '1. Plan & Create', description: 'Shape the idea and create the first version.', items: capabilities.slice(0, 3) },
+  { title: '2. Inspect & Improve', description: 'Research, review, edit and verify the project.', items: capabilities.slice(3, 8) },
+  { title: '3. Connect & Publish', description: 'Connect services, organise work and prepare to publish.', items: capabilities.slice(8, 12) },
 ];
 
 const steps: Array<[string, string, string]> = [
@@ -142,18 +141,21 @@ export default function ServicesPage() {
           <h2 id="braverton-tools" className="mt-2 text-3xl font-black sm:text-4xl">Useful tools for every stage.</h2>
           <p className="mt-3 max-w-2xl leading-7 text-zinc-400">Start simply and explore more as your project grows. Some actions depend on your plan, project type or a connected service.</p>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {capabilities.map(({ title, description, benefit, href, action, icon: Icon }) => (
-            <article key={title} className="flex min-h-full flex-col rounded-2xl border border-white/10 bg-white/[.03] p-5 transition hover:border-cyan-300/25 hover:bg-white/[.045] sm:p-6">
-              <div className="grid h-11 w-11 place-items-center rounded-xl border border-cyan-300/20 bg-cyan-300/10 text-cyan-200"><Icon size={20}/></div>
-              <h3 className="mt-5 text-lg font-bold">{title}</h3>
-              <p className="mt-3 flex-1 text-sm leading-7 text-zinc-400">{description}</p>
-              <p className="mt-4 text-xs font-medium leading-5 text-cyan-100/80">{benefit}</p>
-              <Link href={href} className="mt-5 inline-flex w-fit items-center gap-2 rounded-lg border border-white/10 px-3.5 py-2.5 text-sm font-semibold transition hover:border-cyan-300/30 hover:bg-cyan-300/10">
-                {action} <ArrowRight size={15}/>
-              </Link>
-            </article>
-          ))}
+        <div className="space-y-10">
+          {capabilityStages.map(stage => <section key={stage.title} aria-label={stage.title}>
+            <div className="mb-4"><h3 className="text-xl font-bold">{stage.title}</h3><p className="mt-1 text-sm text-zinc-500">{stage.description}</p></div>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {stage.items.map(({ title, description, benefit, href, action, icon: Icon }) => (
+                <article key={title} className="flex min-h-full flex-col rounded-2xl border border-white/10 bg-white/[.03] p-5 transition hover:border-cyan-300/25 hover:bg-white/[.045] sm:p-6">
+                  <div className="grid h-11 w-11 place-items-center rounded-xl border border-cyan-300/20 bg-cyan-300/10 text-cyan-200"><Icon size={20}/></div>
+                  <h4 className="mt-5 text-lg font-bold">{title}</h4>
+                  <p className="mt-3 flex-1 text-sm leading-7 text-zinc-400">{description}</p>
+                  <p className="mt-4 text-xs font-medium leading-5 text-cyan-100/80">{benefit}</p>
+                  <Link href={href} className="mt-5 inline-flex w-fit items-center gap-2 rounded-lg border border-white/10 px-3.5 py-2.5 text-sm font-semibold transition hover:border-cyan-300/30 hover:bg-cyan-300/10">{action} <ArrowRight size={15}/></Link>
+                </article>
+              ))}
+            </div>
+          </section>)}
         </div>
       </section>
 
@@ -180,6 +182,13 @@ export default function ServicesPage() {
           <p className="mt-3 max-w-3xl text-sm leading-7 text-zinc-300">What you can preview, test and publish depends on the kind of project and the services connected to your account. Braverton keeps these steps separate so you can see what has actually happened.</p>
         </div>
         <Link href="/projects" className="inline-flex w-fit items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-black transition hover:bg-cyan-100">View projects <ArrowRight size={16}/></Link>
+      </section>
+
+      <section className="mt-16 rounded-3xl border border-violet-300/20 bg-violet-300/[.045] p-7 sm:p-9" aria-labelledby="hands-on-services">
+        <p className="text-xs font-bold uppercase tracking-[.16em] text-violet-200">Optional professional support</p>
+        <h2 id="hands-on-services" className="mt-2 text-2xl font-black">Hands-on Implementation &amp; Review</h2>
+        <p className="mt-3 max-w-3xl text-sm leading-7 text-zinc-300">For work that needs a dedicated implementation or independent technical review, Braverton can discuss a clearly scoped design, build or code-review engagement. Scope, deliverables, dependencies and pricing are agreed before work begins.</p>
+        <Link href="/contact" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-slate-950">Discuss a project <ArrowRight size={16}/></Link>
       </section>
 
       <section className="mt-16 text-center">
