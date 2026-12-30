@@ -1789,7 +1789,7 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
         providerDiagnostic: error instanceof ModelProviderError ? error.providerDiagnostic : undefined,
       };
       const diagnosticText = [providerFailureMessage, String(upstreamError.code || ''), String(providerStatus || '')].join(' ').toLowerCase();
-      const diagnosticHint = /api.?key|credential|unauthorized|permission|401|403/.test(diagnosticText)
+      const diagnosticHint = /api.?key|credential|unauthorized|permission|not configured|missing|401|403/.test(diagnosticText)
         ? 'Gemini authentication failed. Check GEMINI_API_KEY or GOOGLE_API_KEY in the Production environment.'
         : /model.*(not found|invalid|unsupported)|404/.test(diagnosticText)
           ? 'The configured Gemini model ID is invalid or unavailable. Use an active Gemini model ID.'
