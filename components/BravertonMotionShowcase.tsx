@@ -38,8 +38,6 @@ export default function BravertonMotionShowcase() {
   const sceneRef = useRef<HTMLElement>(null);
   const reduced = useReducedMotion() ?? false;
   const { scrollYProgress } = useScroll({ target: sceneRef, offset: ["start end", "end start"] });
-  const drift = useTransform(scrollYProgress, [0, 0.5, 1], reduced ? [0, 0, 0] : [34, 0, -34]);
-  const rotate = useTransform(scrollYProgress, [0, 0.5, 1], reduced ? [0, 0, 0] : [-3, 0, 3]);
   const progress = useTransform(scrollYProgress, [0.12, 0.78], [0, 1]);
   const previewRotate = useTransform(scrollYProgress, [0.08, 0.62], reduced ? [0, 0] : [48, 0]);
   const previewY = useTransform(scrollYProgress, [0.08, 0.62], reduced ? [0, 0] : [100, 0]);
@@ -52,7 +50,7 @@ export default function BravertonMotionShowcase() {
       <div className="braverton-motion-aura braverton-motion-aura-one" aria-hidden="true" />
       <div className="braverton-motion-aura braverton-motion-aura-two" aria-hidden="true" />
       <div className="relative mx-auto grid max-w-[1440px] gap-14 lg:grid-cols-[.82fr_1.18fr] lg:items-center">
-        <motion.div style={{ y: drift }} className="relative z-10">
+        <motion.div className="relative z-10">
           <p className="braverton-motion-eyebrow"><span /> A workspace that takes shape as you think</p>
           <h2 className="mt-6 max-w-xl text-4xl font-semibold leading-[1.04] tracking-[-.055em] text-white sm:text-5xl lg:text-6xl">
             <ScrambleHeading text="Ideas don’t just appear." /> <span className="braverton-motion-gradient-text"><ScrambleHeading text="They assemble." delay={180} /></span>
@@ -76,7 +74,7 @@ export default function BravertonMotionShowcase() {
           </div>
         </motion.div>
 
-        <motion.div style={{ y: drift, rotate }} className="relative mx-auto w-full max-w-[720px]">
+        <motion.div className="relative mx-auto w-full max-w-[720px]">
           <div className="braverton-motion-stage">
             <div className="braverton-motion-stage-top">
               <div className="flex items-center gap-2"><span className="braverton-motion-status-dot" /><span>BRAM / PROJECT CANVAS</span></div>
