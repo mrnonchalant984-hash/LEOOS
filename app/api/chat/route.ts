@@ -1403,9 +1403,10 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
             request.messages.reduce((total, item) => total + new TextEncoder().encode(item.content).byteLength, 0) +
             selectedTools.reduce((total, tool) => total + new TextEncoder().encode(JSON.stringify({ name: tool.name, description: tool.description, inputSchema: tool.inputSchema })).byteLength, 0)
           ) / 3.5);
-        // Build and browser tool prompts need a larger but still bounded independent-provider budget.
-        // Ordinary chat retains the existing conservative 4,500-token fallback ceiling.
-        const maxGroqFallbackInputTokens = buildMode || browserWorkflow ? 16_000 : 4_500;
+        // Keep a bounded independent-provider budget for every text-only chat turn.
+        // Ordinary chat also includes the request-scoped tool schemas, so the old
+        // 4,500-token ceiling excluded Groq for many short user messages.
+        const maxGroqFallbackInputTokens = 16_000;
         const fallbackModels = customAgent && !owner
           ? []
           : buildMode
@@ -1662,7 +1663,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           shouldFallbackOnError: () => !request.signal?.aborted && toolExecutionState.toolCallCount === 0,
           // Groq cannot process image attachments or Google-grounded web search.
           allowedFallbackProviders: chatImages.length || webSearchRequested ? ['google'] : ['google', 'groq'],
-          preferCrossProviderOnTransientFailure: buildMode || browserWorkflow,
+          preferCrossProviderOnTransientFailure: true,
         });
         const response = outcome.result;
         citations = (response.sources || []).flatMap(source => {
