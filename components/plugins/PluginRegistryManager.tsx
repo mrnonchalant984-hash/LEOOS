@@ -34,7 +34,7 @@ export function PluginRegistryManager() {
   const [manifest, setManifest] = useState(sampleManifest);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [busy, setBusy] = useState(true);
+  const [busy, setBusy] = useState(false);
   const [available, setAvailable] = useState(true);
   const [ownerAccess, setOwnerAccess] = useState(false);
 
