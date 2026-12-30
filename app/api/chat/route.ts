@@ -1775,10 +1775,10 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
         await refundCustomAgentUsage();
       }
       reportFailure(error);
-      const providerFailureMessage = error instanceof Error ? error.message.slice(0, 500) : 'Unknown provider execution failure';
+      const providerFailureMessage = error instanceof Error ? error.message : 'Unknown provider execution failure';
       const upstreamError = error && typeof error === 'object' ? error as Record<string, unknown> : {};
       const providerFailureCause = error instanceof Error && error.cause instanceof Error
-        ? { type: error.cause.name, message: error.cause.message.slice(0, 1000), stack: error.cause.stack }
+        ? { type: error.cause.name, message: error.cause.message, stack: error.cause.stack }
         : undefined;
       const upstreamDetails = {
         status: providerStatus,
