@@ -16,7 +16,8 @@ export async function GET(req: NextRequest) {
     .select('id,plan,status,ends_at,website_project_id,website_projects!inner(id,owner_user_id,business_name,custom_domain,live_url)')
     .eq('website_projects.owner_user_id', ctx.user.id)
     .eq('plan', 'free_trial')
-    .eq('status', 'expired')
+    .in('status', ['expired', 'active'])
+    .lte('ends_at', new Date().toISOString())
     .order('ends_at', { ascending: false });
 
   if (error) return NextResponse.json({ error: 'Eligible hosting renewals could not be loaded.' }, { status: 503 });
