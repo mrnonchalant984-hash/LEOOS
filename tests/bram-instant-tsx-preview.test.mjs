@@ -15,9 +15,12 @@ test('instant TSX preview emits a sandbox document for saved multi-file React so
   assert.ok(result.document.includes('Content-Security-Policy'));
   assert.ok(result.document.includes('cdn.tailwindcss.com'));
   assert.ok(result.document.includes('images.unsplash.com'));
-  const moduleScript = result.document.match(/<script type="module">([\\s\\S]*?)<\\/script>/);
-  assert.ok(moduleScript, 'iframe module script should exist');
-  assert.doesNotThrow(() => new Function('return (async () => {' + moduleScript[1] + '})()'));
+  const marker = '<script type="module>';
+  const start = result.document.indexOf(marker);
+  const end = result.document.indexOf('</script>', start + marker.length);
+  assert.ok(start >= 0 && end > start, 'iframe module script should exist');
+  const moduleScript = result.document.slice(start + marker.length, end);
+  assert.doesNotThrow(() => new Function('return (async () => {' + moduleScript + '})()'));
 });
 test('instant TSX preview declines projects without a supported React entry', () => {
   assert.equal(buildInstantTsxPreview({ 'index.html': '<h1>Static</h1>' }).supported, false);
