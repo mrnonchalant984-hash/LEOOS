@@ -41,11 +41,11 @@ export function getSafeFallbackModels(
   requiredCapability?: string,
   preferredFallbackModel?: string | null,
   estimatedInputTokens = 0,
-  maxGroqFallbackInputTokens = 16_000,
+  maxGroqFallbackInputTokens = 64_000,
 ): string[] {
   const primary = resolveModel(primaryModel);
   const groqFallbackInputLimit = Number.isFinite(maxGroqFallbackInputTokens)
-    ? Math.max(0, Math.min(16_000, Math.trunc(maxGroqFallbackInputTokens)))
+    ? Math.max(0, Math.min(64_000, Math.trunc(maxGroqFallbackInputTokens)))
     : 4_500;
   if (!configured('google') && !configured('groq')) return [];
   const primaryGemini = primary.provider === 'google' ? primary.model : '';
