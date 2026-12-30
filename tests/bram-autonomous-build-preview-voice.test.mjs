@@ -54,7 +54,8 @@ test('new website MVPs save in one bounded tool call while full workflows retain
   assert.match(chat, /'get_project_preview_status'/);
   assert.match(chat, /'run_project_operation'/);
   assert.match(chat, /'get_project_operation_status'/);
-  assert.match(chat, /maxToolTurns: fastInitialBuildMode \? 2 : 8/);
+  assert.match(chat, /maxToolTurns: fastInitialBuildMode \? 1 : 8/);
+  assert.match(chat, /skipToolResultSynthesis: fastInitialBuildMode/);
   assert.match(chat, /maxToolCalls: fastInitialBuildMode \? 1 : 8/);
   assert.match(chat, /providerTimeoutMs: 42_000/);
   assert.match(chat, /AbortSignal\.timeout\(fastInitialBuildMode \? 42_000 : 55_000\)/);

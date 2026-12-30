@@ -593,6 +593,35 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
   }, [loading, workProject?.id, editingWorkspaceFile, workspaceFileDirty, workspaceFileBusy]);
 
   useEffect(() => {
+    const handleWorkspaceSaved = (event: Event) => {
+      const detail = (event as CustomEvent<{ projectId?: string; projectName?: string }>).detail;
+      if (!detail || typeof detail.projectId !== "string" || !/^[0-9a-f-]{36}$/i.test(detail.projectId)) return;
+      const project = {
+        id: detail.projectId,
+        name: detail.projectName?.trim() || (workProject?.id === detail.projectId ? workProject.name : "Saved project"),
+      };
+      setWorkProject(project);
+      setWorkspaceMode("work");
+      setMobileWorkspaceTab("preview");
+      const nextUrl = new URL(window.location.pathname + window.location.search, window.location.origin);
+      nextUrl.searchParams.set("project_id", project.id);
+      nextUrl.searchParams.set("project_name", project.name);
+      window.history.replaceState({}, "", nextUrl.toString());
+      void (async () => {
+        const accessToken = await token();
+        const response = await fetch(`/api/workspaces/${encodeURIComponent(project.id)}/source`, {
+          headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+          cache: "no-store",
+        });
+        const data = await response.json().catch(() => ({}));
+        if (response.ok && data.data) setWorkManifest(data.data);
+      })().catch(() => setError("The project was saved, but its file list could not be refreshed."));
+    };
+    window.addEventListener("bram:workspace-saved", handleWorkspaceSaved);
+    return () => window.removeEventListener("bram:workspace-saved", handleWorkspaceSaved);
+  }, [workProject?.id, workProject?.name]);
+
+  useEffect(() => {
     if (loading || !workProject?.id) return;
     const latestSave = [...toolActivityEvents].reverse().find(event =>
       event.tool_name === 'save_project_files' &&
@@ -1577,7 +1606,9 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           const boundProject = { id: d.projectContext.projectId, name: typeof d.projectContext.projectName === "string" ? d.projectContext.projectName : "New project" };
           setWorkProject(boundProject);
           setWorkspaceMode("work");
+          setMobileWorkspaceTab("preview");
           setProjectChecklist({ projectId: boundProject.id, checklist: null });
+          window.dispatchEvent(new CustomEvent("bram:workspace-saved", { detail: { projectId: boundProject.id, projectName: boundProject.name, savedFiles: Array.isArray(d.savedFiles) ? d.savedFiles : [], savedAt: new Date().toISOString() } }));
           setProjectResources({ projectId: boundProject.id, items: [] });
           const nextUrl = new URL(window.location.pathname + window.location.search, window.location.origin);
           nextUrl.searchParams.set("project_id", boundProject.id);

@@ -1078,6 +1078,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         : "");
     let reply = "";
     let createdProjectContext: { projectId: string; projectName: string; websiteProjectId?: string } | null = null;
+    let completedBuildResult = null as { projectId: string; projectName: string; savedFiles: string[] } | null;
     let integrationCard: Record<string, unknown> | null = null;
     let integrationStatus: Record<string, unknown> | null = null;
     let deploymentResult: { status: 'deployed'; liveUrl: string } | null = null;
@@ -1244,7 +1245,8 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           : mode === 'deep'
             ? (selectedModel.includes('gemini-3.5-flash') && !selectedModel.includes('flash-lite') ? 8192 : 4096)
             : selectedModel.includes('gemini-3.5-flash') && !selectedModel.includes('flash-lite') ? 512 : 0,
-        maxToolTurns: fastInitialBuildMode ? 2 : 8,
+        maxToolTurns: fastInitialBuildMode ? 1 : 8,
+        skipToolResultSynthesis: fastInitialBuildMode,
         maxToolCalls: fastInitialBuildMode ? 1 : 8,
         onProviderError: async (diagnostic: BramProviderDiagnostic) => {
           await recordBramProviderError({ userId: ctx?.user?.id || null, requestId: requestId || executionId, route: '/api/chat', diagnostic });
@@ -1623,6 +1625,12 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
                 if (sourceId && PROJECT_ID_RE.test(sourceId) && projectName && (payload.success === true || payload.created === true || context)) {
                   createdProjectContext = { projectId: sourceId, projectName, ...(typeof context?.websiteProjectId === 'string' ? { websiteProjectId: context.websiteProjectId } : {}) };
                 }
+                if (fastInitialBuildMode && toolName === 'save_project_files' && payload.success === true && payload.persisted === true && payload.readback_verified === true && Array.isArray(payload.verified_files)) {
+                  const savedFiles = payload.verified_files.filter((file): file is string => typeof file === 'string' && file.length > 0);
+                  if (sourceId && PROJECT_ID_RE.test(sourceId) && projectName && savedFiles.length > 0) {
+                    completedBuildResult = { projectId: sourceId, projectName, savedFiles };
+                  }
+                }
                 const collectVerified = (value: unknown): void => {
                   if (!value || typeof value !== 'object') return;
                   if (Array.isArray(value)) { value.forEach(collectVerified); return; }
@@ -1666,6 +1674,13 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           } catch { return []; }
         });
         reply = response.text || "I could not generate a reply.";
+        if (fastInitialBuildMode && completedBuildResult) {
+          createdProjectContext = {
+            projectId: completedBuildResult.projectId,
+            projectName: completedBuildResult.projectName,
+          };
+          reply = "Your MVP files are saved and ready in the Preview tab. Tell me what you'd like to refine or expand next!";
+        }
         usage = response.usage;
         traceInputTokens = usage?.inputTokens || 0;
         traceOutputTokens = usage?.outputTokens || 0;
@@ -1939,6 +1954,7 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
     ));
     return NextResponse.json({
       reply: safeReply,
+      ...(completedBuildResult ? { savedFiles: completedBuildResult.savedFiles } : {}),
       ...(createdProjectContext ? { projectContext: createdProjectContext, session_metadata: { projectContext: createdProjectContext } } : {}),
       ...(integrationCard ? { integrationCard } : {}),
       ...(deploymentResult ? { deploymentResult } : {}),
