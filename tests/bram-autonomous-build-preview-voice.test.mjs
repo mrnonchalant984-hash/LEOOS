@@ -107,6 +107,13 @@ test('inspection requests use the tool-capable chat route and keep findings when
   assert.match(chat, /errorCode: undefined/);
 });
 
+test('Bram Voice reports microphone readiness promptly and explains blocked Chrome permissions', async () => {
+  const widget = await read('components/LEOWidget.tsx');
+  assert.match(widget, /setVoiceStatus\("Listening"\);\s*setVoiceCaption\("Microphone ready\. Connecting to Bram/);
+  assert.match(widget, /Microphone permission is blocked/);
+  assert.match(widget, /No microphone was found/);
+});
+
 test('Bram response audio exposes playback state and handles long mobile speech in chunks', async () => {
   const widget = await read('components/LEOWidget.tsx');
   assert.match(widget, /toggleMessageSpeech/);
