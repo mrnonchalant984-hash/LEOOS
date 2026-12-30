@@ -41,6 +41,8 @@ export default function OrganizationsPage() {
   const [roleEdits, setRoleEdits] = useState<Record<string, TeamRole>>({});
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [authenticated, setAuthenticated] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -64,24 +66,31 @@ export default function OrganizationsPage() {
 
   useEffect(() => {
     let active = true;
-    fetch('/api/organizations', { cache: 'no-store' })
-      .then(async response => {
+    (async () => {
+      try {
+        const authResponse = await fetch('/api/auth/me', { cache: 'no-store' });
+        const auth = await authResponse.json().catch(() => ({}));
+        if (!active) return;
+        if (!authResponse.ok || auth.authenticated !== true) {
+          setAuthenticated(false);
+          setAuthChecked(true);
+          setLoading(false);
+          return;
+        }
+        setAuthenticated(true);
+        setAuthChecked(true);
+        const response = await fetch('/api/organizations', { cache: 'no-store' });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.error || 'Organizations could not be loaded.');
-        return data;
-      })
-      .then(data => {
-        if (!active) return;
         const rows = Array.isArray(data.organizations) ? data.organizations as Organization[] : [];
         setOrganizations(rows);
         setSelectedId(rows[0]?.id || '');
-      })
-      .catch(cause => {
+      } catch (cause) {
         if (active) setError(cause instanceof Error ? cause.message : 'Organizations could not be loaded.');
-      })
-      .finally(() => {
+      } finally {
         if (active) setLoading(false);
-      });
+      }
+    })();
     return () => { active = false; };
   }, []);
 
@@ -205,6 +214,8 @@ export default function OrganizationsPage() {
     } finally { setBusy(false); }
   }
 
+  if (authChecked && !authenticated) return <LEOAppShell title="Organizations" subtitle="Manage your team and shared project access."><Panel className="mx-auto mt-8 max-w-xl text-center"><h2 className="text-xl font-semibold text-white">Sign in to manage organizations</h2><p className="mt-2 text-sm text-zinc-400">Your organizations, invitations and shared projects are available after you sign in.</p><Link href="/auth?next=%2Forganizations" className="primary-button mt-5 inline-flex">Sign in to continue</Link></Panel></LEOAppShell>;
+
   return (
     <LEOAppShell title="Organizations" subtitle="Manage your customer team, seats, roles and shared project access.">
       <div className="page-hero">
@@ -212,7 +223,7 @@ export default function OrganizationsPage() {
         <h2>Bring your team into the same project workspace.</h2>
         <p>Team plans include five seats in total, including the organization owner. Owners, admins and developers can edit shared projects; viewers have read-only access.</p>
         <div className="mt-4 flex flex-wrap gap-3">
-          <Link href="/pricing" className="primary-button">View Team plan · ₦15,000/month</Link>
+          <Link href="/pricing" className="primary-button">View Team plan · ₦49,000/month</Link>
           <Link href="/team" className="secondary-button">Understand team roles</Link>
         </div>
       </div>
