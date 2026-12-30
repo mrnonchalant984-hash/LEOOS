@@ -87,6 +87,11 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
   useEffect(() => {
     const handleSelection = (event: MessageEvent) => {
       if (event.source !== iframeRef.current?.contentWindow) return;
+      if (event.data?.type === 'braverton-preview-error' && typeof event.data.message === 'string') {
+        setError(event.data.message.slice(0, 240));
+        if (instantPreview.supported) setFailedInstantDocument(instantPreview.document);
+        return;
+      }
       if (!event.data || event.data.type !== 'braverton:preview-select' || !event.data.payload || typeof event.data.payload !== 'object') return;
       const raw = event.data.payload as Record<string, unknown>;
       const text = (value: unknown, max: number) => typeof value === 'string' ? value.slice(0, max) : '';
@@ -119,7 +124,7 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
     };
     window.addEventListener('message', handleSelection);
     return () => window.removeEventListener('message', handleSelection);
-  }, [onSelectElement]);
+  }, [onSelectElement, instantPreview]);
 
   const sendPreviewDataCapability = useCallback(async () => {
     if (preview?.status !== 'deployed' || !preview.deployment_url || !iframeRef.current?.contentWindow) return;
