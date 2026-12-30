@@ -20,7 +20,7 @@ test('each speed mode has a supported Gemini secondary and Groq fallback', () =>
 
 test('payloads at or above the fallback token budget do not use Groq', () => {
   const configured = () => true;
-  assert.deepEqual(getSafeFallbackModels('google/gemini-2.5-flash', undefined, false, configured, undefined, 'qwen/qwen3-32b', 16_000, 16_000), ['google/gemini-2.5-flash-lite']);
+  assert.deepEqual(getSafeFallbackModels('google/gemini-2.5-flash', undefined, false, configured, undefined, 'qwen/qwen3-32b', 64_000, 64_000), ['google/gemini-2.5-flash-lite']);
 });
 
 test('chat API keeps its 60-second execution limit and detailed Gemini diagnostics', async () => {
