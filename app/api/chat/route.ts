@@ -1078,7 +1078,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         : "");
     let reply = "";
     let createdProjectContext: { projectId: string; projectName: string; websiteProjectId?: string } | null = null;
-    let completedBuildResult: { projectId: string; projectName: string; savedFiles: string[] } | null = null;
+    let completedBuildResult = null as { projectId: string; projectName: string; savedFiles: string[] } | null;
     let integrationCard: Record<string, unknown> | null = null;
     let integrationStatus: Record<string, unknown> | null = null;
     let deploymentResult: { status: 'deployed'; liveUrl: string } | null = null;
