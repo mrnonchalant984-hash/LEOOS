@@ -15,7 +15,7 @@ test('instant TSX preview emits a sandbox document for saved multi-file React so
   assert.ok(result.document.includes('Content-Security-Policy'));
   assert.ok(result.document.includes('cdn.tailwindcss.com'));
   assert.ok(result.document.includes('images.unsplash.com'));
-  const marker = '<script type="module>';
+  const marker = '<script type="module">';
   const start = result.document.indexOf(marker);
   const end = result.document.indexOf('</script>', start + marker.length);
   assert.ok(start >= 0 && end > start, 'iframe module script should exist');
