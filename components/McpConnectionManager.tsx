@@ -242,7 +242,7 @@ export function McpConnectionManager({ configuredBravertonMcpUrl, showTechnicalD
         <label className="grid gap-1 text-xs text-zinc-400">
           Remote MCP server endpoint
           <input required type="url" value={endpoint} onChange={event => setEndpoint(event.target.value)} placeholder="https://mcp.example.com/endpoint" aria-describedby="mcp-remote-endpoint-help" className="rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-sm text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gold)]" />
-          <span id="mcp-remote-endpoint-help" className="text-[11px] leading-5 text-zinc-500">Enter a URL supplied by an MCP server provider. It must use HTTPS and its hostname must be an approved HTTPS MCP server endpoint.</span>
+          <span id="mcp-remote-endpoint-help" className="text-[11px] leading-5 text-zinc-500">Enter the HTTPS URL supplied by your MCP server provider. Only approved HTTPS MCP server endpoints can be connected.</span>
         </label>
         <label className="grid gap-1 text-xs text-zinc-400 md:col-span-2">
           Optional bearer credential
