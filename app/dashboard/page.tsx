@@ -126,7 +126,7 @@ export default function Dashboard() {
     : "";
 
   return <LEOAppShell title="Overview" subtitle="Your projects, usage and recent work at a glance.">
-    <main className="braverton-dashboard-content space-y-4 pb-8">
+    <main className="braverton-dashboard-content pb-8">
       <section className="relative overflow-hidden rounded-[26px] border border-violet-300/20 bg-gradient-to-br from-[#25245a] via-[#172a55] to-[#102b3c] p-5 shadow-[0_25px_90px_rgba(0,0,0,.22)] sm:p-7 lg:p-8">
         <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-28 h-80 w-80 rounded-full bg-cyan-300/15 blur-3xl"/>
         <div aria-hidden="true" className="pointer-events-none absolute -bottom-32 left-1/3 h-64 w-64 rounded-full bg-fuchsia-400/10 blur-3xl"/>
