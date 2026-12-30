@@ -28,7 +28,9 @@ export function buildInstantTsxPreview(files: Record<string, string>): InstantTs
     if (total > MAX_TOTAL_BYTES) return { supported: false, reason: 'Project source exceeds the instant preview size limit.' };
     normalized[path] = content;
   }
-  const appEntry = ['src/main.tsx', 'src/main.jsx', 'src/index.tsx', 'src/index.jsx', 'src/App.tsx', 'src/App.jsx']
+  const mountEntry = ['src/main.tsx', 'src/main.jsx', 'src/index.tsx', 'src/index.jsx']
+    .find(path => typeof normalized[path] === 'string');
+  const appEntry = mountEntry || ['src/App.tsx', 'src/App.jsx']
     .find(path => typeof normalized[path] === 'string');
   if (!appEntry) return { supported: false, reason: 'Instant React preview needs src/App.tsx, src/main.tsx, or src/index.tsx.' };
 
@@ -60,11 +62,14 @@ try {
     } else return null;
     candidate = normalize(candidate);
     const candidates = /\\.[a-z0-9]+$/i.test(candidate) ? [candidate] :
-      [candidate+'.tsx',candidate+'.ts',candidate+'.jsx',candidate+'.js',candidate+'.css',candidate+'/index.tsx',candidate+'/index.ts',candidate+'/index.jsx',candidate+'/index.js'];
+      [candidate+'.tsx',candidate+'.ts',candidate+'.jsx',candidate+'.js',candidate+'.css',candidate+'.svg',candidate+'.png',candidate+'.jpg',candidate+'.jpeg',candidate+'.webp',candidate+'.gif',candidate+'/index.tsx',candidate+'/index.ts',candidate+'/index.jsx',candidate+'/index.js'];
     return candidates.find(path => Object.prototype.hasOwnProperty.call(files,path)) || null;
   };
-  const entryPath = '__braverton_preview_entry.tsx';
-  files[entryPath] = 'import React from "react"; import {createRoot} from "react-dom/client"; import App from "./'+entry+'"; createRoot(document.getElementById("root")).render(React.createElement(React.StrictMode,null,React.createElement(App)));';
+  const entryPath = entry.startsWith('src/main.') || entry.startsWith('src/index.')
+    ? entry : '__braverton_preview_entry.tsx';
+  if (entryPath !== entry) {
+    files[entryPath] = 'import React from "react"; import {createRoot} from "react-dom/client"; import App from "./'+entry+'"; createRoot(document.getElementById("root")).render(React.createElement(React.StrictMode,null,React.createElement(App)));';
+  }
   const plugin = {name:'braverton-saved-files',setup(build) {
     build.onResolve({filter:/.*/}, args => {
       if (args.kind === 'entry-point') return {path:args.path,namespace:'braverton'};
@@ -77,7 +82,8 @@ try {
       const content = files[args.path];
       if (typeof content !== 'string') return {errors:[{text:'Missing saved source file: '+args.path}]};
       const ext = args.path.split('.').pop().toLowerCase();
-      return {contents:content,loader:ext==='tsx'?'tsx':ext==='ts'?'ts':ext==='jsx'?'jsx':ext==='css'?'css':'js',resolveDir:args.path.split('/').slice(0,-1).join('/')};
+      const loader = ext === 'tsx' ? 'tsx' : ext === 'ts' ? 'ts' : ext === 'jsx' ? 'jsx' : ext === 'css' ? 'css' : ['svg','png','jpg','jpeg','webp','gif'].includes(ext) ? 'dataurl' : 'js';
+      return {contents:content,loader,resolveDir:args.path.split('/').slice(0,-1).join('/')};
     });
   }};
   const result = await esbuild.build({entryPoints:[entryPath],bundle:true,write:false,format:'esm',platform:'browser',target:['es2020'],jsx:'automatic',plugins:[plugin],external:['react','react/jsx-runtime','react-dom','react-dom/client','lucide-react','framer-motion'],logLevel:'silent'});
