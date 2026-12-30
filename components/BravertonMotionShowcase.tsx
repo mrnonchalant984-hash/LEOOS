@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef } from "react";
+import BravertonGoldField from "@/components/BravertonGoldField";
 import Link from "next/link";
 import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import { ArrowDownRight, ArrowUpRight, Blocks, Braces, Check, Code2, Database, Layers3, Sparkles } from "lucide-react";
@@ -18,9 +19,13 @@ export default function BravertonMotionShowcase() {
   const drift = useTransform(scrollYProgress, [0, 0.5, 1], reduced ? [0, 0, 0] : [34, 0, -34]);
   const rotate = useTransform(scrollYProgress, [0, 0.5, 1], reduced ? [0, 0, 0] : [-3, 0, 3]);
   const progress = useTransform(scrollYProgress, [0.12, 0.78], [0, 1]);
+  const previewRotate = useTransform(scrollYProgress, [0.08, 0.62], reduced ? [0, 0] : [48, 0]);
+  const previewY = useTransform(scrollYProgress, [0.08, 0.62], reduced ? [0, 0] : [100, 0]);
+  const previewOpacity = useTransform(scrollYProgress, [0.08, 0.32], [0.25, 1]);
 
   return (
     <section ref={sceneRef} className="braverton-motion-showcase relative isolate overflow-hidden border-y border-white/10 px-5 py-24 sm:px-8 lg:px-12 lg:py-32">
+      <BravertonGoldField />
       <div className="braverton-motion-grid" aria-hidden="true" />
       <div className="braverton-motion-aura braverton-motion-aura-one" aria-hidden="true" />
       <div className="braverton-motion-aura braverton-motion-aura-two" aria-hidden="true" />
@@ -72,15 +77,11 @@ export default function BravertonMotionShowcase() {
                 })}
               </div>
               <motion.div
-                drag={!reduced}
-                dragConstraints={{ left: -34, right: 34, top: -18, bottom: 18 }}
-                dragElastic={0.12}
-                whileDrag={reduced ? undefined : { scale: 1.025, cursor: "grabbing" }}
-                whileHover={reduced ? undefined : { y: -4 }}
+                style={{ y: previewY, rotateX: previewRotate, opacity: previewOpacity }}
                 className="braverton-motion-preview-card"
-                aria-label="Draggable website preview concept"
+                aria-label="Braverton product preview concept"
               >
-                <div className="braverton-motion-preview-head"><span><span className="braverton-motion-preview-dot" /> braverton / preview</span><span>DRAG TO EXPLORE</span></div>
+                <div className="braverton-motion-preview-head"><span><span className="braverton-motion-preview-dot" /> braverton / preview</span><span>PRODUCT PREVIEW</span></div>
                 <div className="braverton-motion-preview-content">
                   <div className="braverton-motion-preview-nav"><span className="braverton-motion-mini-mark">B</span><span>Workspace</span><span>Projects</span><span>About</span><i /></div>
                   <div className="braverton-motion-preview-copy"><span>YOUR NEXT IDEA</span><strong>Build beyond<br />the expected.</strong><small>A connected space for ambitious work.</small><b>Explore workspace <ArrowUpRight size={11} /></b></div>
