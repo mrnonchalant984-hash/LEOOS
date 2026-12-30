@@ -31,7 +31,7 @@ export function WorkspaceBuilderSplit({ projectId, projectName, previewUrl, prev
     return () => window.clearTimeout(timer);
   }, [workspaceFiles]);
 
-  const onInstantPreviewError = useCallback((message: string) => setFrameError(message), []);
+  const onInstantPreviewError = useCallback((message: string) => { setFrameError(message); setInstantDocument(null); }, []);
   useEffect(() => {
     setInstantStatus('loading');
     try {
