@@ -102,7 +102,7 @@ export default function BravertonGoldField() {
     const resolution=gl.getUniformLocation(program,"u_resolution");
     const time=gl.getUniformLocation(program,"u_time");
     const scrollUniform=gl.getUniformLocation(program,"u_scroll");
-    let frame=0, active=true, progress=0;
+    let frame=0, active=true, visible=false, progress=0;
     const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const updateScroll=()=>{
       const rect=canvas.getBoundingClientRect();
@@ -110,14 +110,14 @@ export default function BravertonGoldField() {
       progress=Math.max(0,Math.min(1,(window.innerHeight-rect.top)/span));
     };
     const resize=()=>{
-      const dpr=Math.min(window.devicePixelRatio||1,1.5);
+      const dpr=Math.min(window.devicePixelRatio||1,window.innerWidth<700?0.7:1);
       const w=Math.max(1,Math.floor(canvas.clientWidth*dpr));
       const h=Math.max(1,Math.floor(canvas.clientHeight*dpr));
       if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);}
     };
     const started=performance.now();
     const draw=(now:number)=>{
-      if(!active)return;
+      if(!active||!visible)return;
       resize(); updateScroll();
       gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
       gl.uniform2f(resolution,canvas.width,canvas.height);
@@ -126,12 +126,17 @@ export default function BravertonGoldField() {
       gl.drawArrays(gl.TRIANGLES,0,3);
       if(!reduced)frame=requestAnimationFrame(draw);
     };
-    const onScroll=()=>{updateScroll();if(reduced)draw(performance.now());};
-    const onResize=()=>{resize();if(reduced)draw(performance.now());};
+    const onScroll=()=>{updateScroll();if(reduced&&visible)draw(performance.now());};
+    const onResize=()=>{resize();if(reduced&&visible)draw(performance.now());};
+    const observer=new IntersectionObserver(entries=>{
+      visible=entries.some(entry=>entry.isIntersecting);
+      cancelAnimationFrame(frame);
+      if(visible){updateScroll();if(reduced)draw(performance.now());else frame=requestAnimationFrame(draw);}
+    },{rootMargin:"120px"});
+    observer.observe(canvas);
     window.addEventListener("scroll",onScroll,{passive:true});
     window.addEventListener("resize",onResize);
-    frame=requestAnimationFrame(draw);
-    return ()=>{active=false;cancelAnimationFrame(frame);window.removeEventListener("scroll",onScroll);window.removeEventListener("resize",onResize);gl.deleteProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);};
+    return ()=>{active=false;observer.disconnect();cancelAnimationFrame(frame);window.removeEventListener("scroll",onScroll);window.removeEventListener("resize",onResize);gl.deleteProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);};
   },[]);
 
   return <canvas ref={canvasRef} className="braverton-gold-field" aria-hidden="true" />;
