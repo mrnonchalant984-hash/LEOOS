@@ -42,7 +42,7 @@ test('Bram build and Computer Use requests can use bounded Groq recovery without
 test('a Computer Use audit is routed as browser work even before the user supplies its URL', () => {
   assert.match(chatRoute, /const explicitComputerUseRequest = \/\\bcomputer use\\b\/i\.test\(message\)/);
   assert.match(chatRoute, /explicitComputerUseRequest && !isWebsiteWriteIntent\(message\)/);
-  assert.match(chatRoute, /preferCrossProviderOnTransientFailure: true/);
+  assert.doesNotMatch(chatRoute, /preferCrossProviderOnTransientFailure: true/);
 });
 
 

@@ -32,10 +32,10 @@ test('guest project actions are gated and do not enter authenticated workspace e
 test('Bram keeps Gemini free-tier as the default and uses only configured approved fallbacks', () => {
   const catalog = read('lib/ai/model-catalog.ts');
   const fallback = read('lib/ai/provider-fallback.ts');
-  assert.match(catalog, /return 'google\/gemini-2\.5-flash'/);
-  assert.match(catalog, /tier: model\.model === 'gemini-2.5-pro' \? 'paid' as const : model\.provider === 'google' \? 'free' as const/);
+  assert.ok(catalog.includes("return 'google/gemini-3.5-flash-lite'"));
+  assert.ok(catalog.includes("tier: model.provider === 'google' ? 'free' as const : 'fallback' as const"));
   assert.match(fallback, /maxGroqFallbackInputTokens = 64_000/);
-  assert.match(fallback, /estimatedInputTokens < maxGroqFallbackInputTokens/);
+  assert.ok(fallback.includes('estimatedInputTokens < maxGroqFallbackInputTokens'));
   const routing = read('lib/bram/routing.ts');
   assert.match(routing, /Research, analysis and ordinary questions routed to Gemini Flash-Lite/);
 });
