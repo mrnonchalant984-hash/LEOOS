@@ -28,11 +28,11 @@ test('project workspace creation is not blocked by GitHub App or Vercel readines
 
 
 test('Bram build and Computer Use requests can use bounded Groq recovery without replaying tools', () => {
-  assert.match(chatRoute, /const maxGroqFallbackInputTokens = buildMode \|\| browserWorkflow \? 16_000 : 4_500;/);
+  assert.match(chatRoute, /const maxGroqFallbackInputTokens = 64_000;/);
   assert.match(chatRoute, /const estimatedInputTokens = chatImages\.length \|\| webSearchRequested/);
   assert.doesNotMatch(chatRoute, /getSafeFallbackModels\(selectedModel, undefined, false, undefined, undefined, undefined, estimatedInputTokens\)\.filter/);
   assert.match(chatRoute, /allowedFallbackProviders: chatImages\.length \|\| webSearchRequested \? \['google'\] : \['google', 'groq'\]/);
-  assert.match(chatRoute, /preferCrossProviderOnTransientFailure: buildMode \|\| browserWorkflow/);
+  assert.match(chatRoute, /preferCrossProviderOnTransientFailure: true/);
   assert.match(chatRoute, /shouldFallbackOnError: \(\) => !request\.signal\?\.aborted && toolExecutionState\.toolCallCount === 0/);
   assert.match(chatRoute, /providerTimeoutMs: 25_000/);
   assert.match(provider, /getGeminiClient\(apiKey, providerTimeoutMs\)/);
@@ -41,5 +41,5 @@ test('Bram build and Computer Use requests can use bounded Groq recovery without
 test('a Computer Use audit is routed as browser work even before the user supplies its URL', () => {
   assert.match(chatRoute, /const explicitComputerUseRequest = \/\\bcomputer use\\b\/i\.test\(message\)/);
   assert.match(chatRoute, /explicitComputerUseRequest && !isWebsiteWriteIntent\(message\)/);
-  assert.match(chatRoute, /preferCrossProviderOnTransientFailure: buildMode \|\| browserWorkflow/);
+  assert.match(chatRoute, /preferCrossProviderOnTransientFailure: true/);
 });
