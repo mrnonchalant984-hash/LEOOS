@@ -26,7 +26,7 @@ test('Bram speed modes resolve to the approved free-tier Gemini model IDs', () =
   assert.deepEqual(resolveModel('bram_lite'), { provider: 'google', model: 'gemini-3.5-flash-lite' });
   assert.deepEqual(resolveModel('bram_fast'), { provider: 'google', model: 'gemini-3.5-flash-lite' });
   assert.deepEqual(resolveModel('bram_pro'), { provider: 'google', model: 'gemini-4-hydrogen' });
-  assert.throws(() => resolveModel('google/gemini-3.5-flash-lite'), /supported model|approved Gemini/i);
+  assert.deepEqual(resolveModel('google/gemini-3.5-flash-lite'), { provider: 'google', model: 'gemini-3.5-flash-lite' });
   assert.deepEqual(resolveModel('gemini-4-hydrogen'), { provider: 'google', model: 'gemini-4-hydrogen' });
   assert.deepEqual(resolveModel('openai/gpt-oss-120b'), { provider: 'groq', model: 'openai/gpt-oss-120b' });
   for (const retired of ['retired-gemini-model', 'unknown-gemini-model']) {

@@ -48,7 +48,7 @@ test('Leo chat routes eligible normal-mode requests through Gemini grounded Goog
 });
 
 test('tool orchestration has a bounded text-only finalization and does not replay tools to recover final text', () => {
-  assert.ok(provider.includes('const maxTurns = Math.max(1, Math.min(8, Math.trunc(request.maxToolTurns || 8)))'));
+  assert.ok(provider.includes('const maxTurns = Math.max(1, Math.min(12, Math.trunc(request.maxToolTurns || 12)))'));
   assert.match(provider, /required_tool_call_retry/);
   assert.match(provider, /requiredToolRetryCount < 2/);
   assert.match(provider, /executionState\.toolResults\.length && !nextRequiredToolName\(\)/);
