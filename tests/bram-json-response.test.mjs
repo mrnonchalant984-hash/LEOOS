@@ -33,6 +33,13 @@ test('Bram response parser rejects malformed and empty response bodies safely', 
   }
 });
 
+test('Bram response parser rejects an empty JSON object on HTTP 200', async () => {
+  const result = await readJsonResponse(Response.json({}));
+  assert.deepEqual(result.data, {});
+  assert.match(result.error ?? '', /HTTP 200/);
+  assert.match(result.error ?? '', /invalid or empty JSON/);
+});
+
 test('Bram chat route retains JSON error responses for provider and unexpected failures', async () => {
   const route = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
   assert.match(route, /error: getBramProviderErrorMessage/);
