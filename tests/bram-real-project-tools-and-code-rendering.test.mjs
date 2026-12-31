@@ -29,7 +29,7 @@ test('project tools remain visible without granting unauthorized writes or deplo
 
 test('project source generation receives a large output token budget', async () => {
   const route = await read('app/api/chat/route.ts');
-  assert.match(route, /maxOutputTokens: fastInitialBuildMode \? 8192 : buildMode \|\| workspaceWriteRequest \|\| explicitDeploymentIntent \? 16384/);
+  assert.match(route, /maxOutputTokens: fastInitialBuildMode \? 16384 : buildMode \|\| workspaceWriteRequest \|\| explicitDeploymentIntent \? 16384/);
 });
 
 test('system prompt prohibits simulated tool output and raw unfenced source', async () => {
