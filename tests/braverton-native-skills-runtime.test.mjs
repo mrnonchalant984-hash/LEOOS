@@ -49,7 +49,7 @@ test('stale runtime reconciliation is CRON_SECRET protected and never overwrites
 
 test('provider registry permits Gemini primaries and only approved Groq fallback models', async () => {
   const catalog = await readFile(new URL('../lib/ai/model-catalog.ts', import.meta.url), 'utf8');
-  assert.match(catalog, /export type ModelProvider = 'google' \| 'groq'/);
+  assert.match(catalog, /export type ModelProvider = 'google' \| 'xai' \| 'groq'/);
   assert.match(catalog, /SUPPORTED_GEMINI_TEXT_MODELS/);
   assert.match(catalog, /provider: 'groq'/);
   assert.doesNotMatch(catalog, /provider: 'openai'|provider: 'anthropic'/);
