@@ -62,3 +62,39 @@ test('default chat and research model is Gemini 3.5 Flash-Lite; invalid override
     if (previous.chat === undefined) delete process.env.LEO_CHAT_MODEL; else process.env.LEO_CHAT_MODEL = previous.chat;
   }
 });
+
+import { getGeminiSamplingConfig, toolArguments, compactToolResultForModel } from '../lib/ai/provider-registry.ts';
+
+test('Gemini Hydrogen omits unsupported sampling parameters while Flash-Lite retains temperature', () => {
+  assert.deepEqual(getGeminiSamplingConfig('gemini-4-hydrogen', 0.7), {});
+  assert.deepEqual(getGeminiSamplingConfig('gemini-4-hydrogen-preview', 0.7), {});
+  assert.deepEqual(getGeminiSamplingConfig('gemini-3.5-flash-lite', 0.7), { temperature: 0.7 });
+});
+
+test('workspace tool arguments larger than 16 KB remain valid up to the 512 KB safety ceiling', () => {
+  const largeFiles = { files: [{ path: 'app/page.tsx', content: 'x'.repeat(40_000) }, { path: 'app/styles.css', content: 'y'.repeat(40_000) }] };
+  assert.ok(Buffer.byteLength(JSON.stringify(largeFiles), 'utf8') > 16 * 1024);
+  assert.deepEqual(toolArguments(largeFiles), largeFiles);
+  assert.equal(toolArguments({ files: [{ path: 'app/page.tsx', content: 'x'.repeat(520_000) }] }), null);
+});
+
+test('oversized tool output compaction retains all persistence verification fields', () => {
+  const payload = {
+    success: true, persisted: true, readback_verified: true,
+    projectId: '7c9f8a32-1b4d-4e2a-9f8c-1234567890ab',
+    files_saved: 2, verified_files: ['app/page.tsx', 'app/globals.css'],
+    verified_path: 'app/page.tsx', revision: 9, deployment_url: 'https://preview.example',
+    error: null, code: 'OK', details: 'x'.repeat(30_000),
+  };
+  const compacted = JSON.parse(compactToolResultForModel(JSON.stringify(payload), 2_000));
+  for (const key of ['success', 'persisted', 'readback_verified', 'projectId', 'files_saved', 'verified_files', 'verified_path', 'revision', 'deployment_url', 'error', 'code']) {
+    assert.deepEqual(compacted[key], payload[key]);
+  }
+  assert.equal(compacted.truncated, true);
+});
+
+test('tool-enabled platform spend reserves the full bounded tool-turn budget', async () => {
+  const registry = await (await import('node:fs/promises')).readFile(new URL('../lib/ai/provider-registry.ts', import.meta.url), 'utf8');
+  assert.match(registry, /request\.maxToolTurns \|\| 12/);
+  assert.doesNotMatch(registry, /request\.maxToolTurns \|\| 5/);
+});

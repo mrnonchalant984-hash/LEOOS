@@ -24,7 +24,7 @@ export function getGeminiApiKey(): string | null {
   return apiKey;
 }
 
-export function getGeminiClient(apiKey: string, timeout = 30_000) {
+export function getGeminiClient(apiKey: string, timeout = 60_000) {
   const cacheKey = `${createHash('sha256').update(apiKey).digest('hex')}:${timeout}`;
   const existing = clients.get(cacheKey);
   if (existing) return existing;

@@ -1051,7 +1051,7 @@ async function executeWithPlatformSpend<T extends TextGenerationResult>(
 export async function generateTextWithTools(
   request: TextGenerationRequest & { tools: AssistantTool[]; executeTool: AssistantToolExecutor; maxToolCalls?: number; requiredToolName?: string; requiredToolSequence?: string[] },
 ): Promise<TextGenerationResult> {
-  return executeWithPlatformSpend(request, reserved => generateTextWithToolsUnchecked(reserved as typeof request), request.maxToolTurns || 5);
+  return executeWithPlatformSpend(request, reserved => generateTextWithToolsUnchecked(reserved as typeof request), Math.max(1, Math.min(12, Math.trunc(request.maxToolTurns || 12))));
 }
 
 export async function generateTextStream(
