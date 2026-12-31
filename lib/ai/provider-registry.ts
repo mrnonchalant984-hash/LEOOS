@@ -436,7 +436,7 @@ async function generateGroqText(request: TextGenerationRequest, model: string, p
   if (system && !messages.some(message => message.role === 'system')) messages.unshift({ role: 'system', content: system });
   const response = await groqChatCompletion(model, messages, { maxOutputTokens, temperature, reasoning: request.reasoning }, request.signal, request.onProviderError, provider);
   const text = (response.choices?.[0]?.message?.content || '').trim();
-  if (!text) throw new ModelProviderError(`Groq model ${model} returned an empty response.`, 502);
+  if (!text) throw new ModelProviderError(`${provider === 'xai' ? 'xAI Grok' : 'Groq'} model ${model} returned an empty response.`, 502);
   return { text, model, provider, usage: groqUsage(response), toolCalls: [] };
 }
 
@@ -548,9 +548,9 @@ async function generateGroqTextWithTools(
       usageOutput += response.usage.completion_tokens || 0;
     }
   }
-  if (!finalText) throw new ModelProviderError(`Groq model ${model} executed tools but could not produce a final answer.`, 502);
+  if (!finalText) throw new ModelProviderError(`${provider === 'xai' ? 'xAI Grok' : 'Groq'} model ${model} executed tools but could not produce a final answer.`, 502);
   return {
-    text: finalText, model, provider: 'groq',
+    text: finalText, model, provider,
     usage: usageReported ? normalizeUsage(usageInput, usageOutput) : null,
     toolCalls: executionState.toolResults.map(result => ({ name: result.tool_name, success: result.success })),
   };

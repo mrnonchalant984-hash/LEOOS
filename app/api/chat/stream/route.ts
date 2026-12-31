@@ -180,6 +180,7 @@ export async function POST(req: NextRequest) {
       (item.role === 'user' || item.role === 'assistant') && typeof item.content === 'string'),
     message,
     persistedSummary,
+    { model },
   );
   const boundedHistory: ModelMessage[] = conversationContext.recent.map(item => ({ role: item.role, content: item.content }));
   const { data: savedMemories, error: memoryError } = await memoriesQuery;
@@ -299,7 +300,9 @@ export async function POST(req: NextRequest) {
               try { await persistAssistant(partialText); partialSaved = true; }
               catch { console.error(JSON.stringify({ event: 'bram.chat.stream_partial_persist_failure', request_id: requestId })); }
             }
-            const classification = classifyBramError(error instanceof ModelProviderError ? error.statusCode : 0, error instanceof Error ? error.message : 'Stream interrupted');
+            const rawErrorMessage = error instanceof Error ? error.message : 'Stream interrupted';
+            const streamStatus = error instanceof ModelProviderError ? error.statusCode : /stream.*(?:interrupted|ended|closed)|premature.*stream/i.test(rawErrorMessage) ? 502 : /fetch|network|socket/i.test(rawErrorMessage) ? 0 : 500;
+            const classification = classifyBramError(streamStatus, rawErrorMessage);
             const message = error instanceof ModelProviderError ? getBramProviderErrorMessage(error.statusCode, error.message) : 'Bram could not complete the streamed response. Your conversation is still saved.';
             console.error(JSON.stringify({ event: 'bram.chat.stream_failure', request_id: requestId, error_type: error instanceof Error ? error.name : 'unknown', status_code: classification.status_code, error_code: classification.code, retryable: classification.retryable, partial_text_preserved: partialSaved }));
             event(controller, { type: 'error', message, error: message, ...classification, request_id: requestId, partial_text_preserved: partialSaved });

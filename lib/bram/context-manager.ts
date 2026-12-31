@@ -37,6 +37,7 @@ export function buildBramConversationContext(
   rawHistory: BramHistoryTurn[],
   currentMessage: string,
   persistedSummary = '',
+  options: { model?: string } = {},
 ): { summary: string; recent: BramHistoryTurn[]; currentMessage: string } {
   if (typeof currentMessage !== 'string' || !currentMessage.trim()) {
     throw new TypeError('A non-empty current message is required.');
@@ -45,6 +46,8 @@ export function buildBramConversationContext(
     throw new RangeError(`This message is longer than Braverton's current ${MAX_BRAM_MESSAGE_CHARS.toLocaleString()}-character request limit. Your text has not been processed or shortened.`);
   }
 
+  const modelId = (options.model || '').replace(/^google\//, '');
+  const historyBudget = modelId.startsWith('gemini-4-') ? 48_000 : MAX_BRAM_HISTORY_CONTEXT_CHARS;
   const history = rawHistory.map(normalizeTurn).filter((turn): turn is BramHistoryTurn => Boolean(turn));
   const recent = history.slice(-RECENT_TURNS);
   const olderHistory = history.slice(0, Math.max(0, history.length - RECENT_TURNS));
@@ -58,15 +61,15 @@ export function buildBramConversationContext(
     ...olderHistory.slice(-8).map((_, index) => olderHistory.length - Math.min(8, olderHistory.length) + index),
   ]);
   const older = [...selectedIndices].sort((left, right) => left - right).map(index => olderHistory[index]);
-  const perTurnBudget = Math.max(240, Math.floor(MAX_BRAM_HISTORY_CONTEXT_CHARS / Math.max(1, older.length)));
+  const perTurnBudget = Math.max(240, Math.floor(historyBudget / Math.max(1, older.length)));
   const summaryParts = older.map((turn, index) => {
     const label = turn.role === 'user' ? 'Earlier user requirement' : 'Earlier assistant outcome';
     return `[${index + 1}] ${label}:\n${compactOlderTurn(turn, perTurnBudget)}`;
   });
   const deterministicSummary = summaryParts.join('\n\n');
   let summary = [persistedSummary.trim(), deterministicSummary].filter(Boolean).join('\n\n');
-  if (summary.length > MAX_BRAM_HISTORY_CONTEXT_CHARS) {
-    summary = summary.slice(-MAX_BRAM_HISTORY_CONTEXT_CHARS);
+  if (summary.length > historyBudget) {
+    summary = summary.slice(-historyBudget);
   }
   return { summary, recent, currentMessage };
 }

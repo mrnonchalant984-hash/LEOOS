@@ -19,14 +19,14 @@ function isTransientNetworkError(error: unknown) {
 
 export function isRetryableProviderFailure(error: unknown) {
   const status = providerStatus(error);
-  return status === 408 || status === 409 || status === 413 || status === 429 || (status !== null && status >= 500) ||
+  return status === 408 || status === 409 || status === 429 || (status !== null && status >= 500) ||
     (status === 400 && error instanceof ModelProviderError && error.fallbackEligible) ||
     (status === null && isTransientNetworkError(error));
 }
 
 function isRetryableFallbackFailure(error: unknown) {
   const status = providerStatus(error);
-  return status === 408 || status === 409 || status === 413 || status === 429 ||
+  return status === 408 || status === 409 || status === 429 ||
     (status !== null && status >= 500) ||
     (status === 400 && error instanceof ModelProviderError && error.fallbackEligible) ||
     (status === null && isTransientNetworkError(error));
@@ -50,10 +50,11 @@ export function getSafeFallbackModels(
     'gemini-3.5-flash-lite': ['google/gemini-4-hydrogen'],
     'gemini-4-hydrogen': ['google/gemini-3.5-flash-lite'],
   };
+  const externalFallbackAllowed = Number.isFinite(estimatedInputTokens) && estimatedInputTokens <= maxGroqFallbackInputTokens;
   const candidates: string[] = [
     ...(secondaryGemini[primaryGemini] || ['google/gemini-3.5-flash-lite']),
-    ...(configured('xai') ? ['xai/grok-3', 'xai/grok-3-mini'] : []),
-    ...(configured('groq') ? ['openai/gpt-oss-120b', 'qwen/qwen3-32b', 'openai/gpt-oss-20b'] : []),
+    ...(externalFallbackAllowed && configured('xai') ? ['xai/grok-3', 'xai/grok-3-mini'] : []),
+    ...(externalFallbackAllowed && configured('groq') ? ['openai/gpt-oss-120b', 'qwen/qwen3-32b', 'openai/gpt-oss-20b'] : []),
   ];
   const seen = new Set([primary.model, `${primary.provider}/${primary.model}`]);
   return candidates.flatMap(candidate => {
@@ -61,7 +62,7 @@ export function getSafeFallbackModels(
       const fallback = resolveModel(candidate);
       const key = `${fallback.provider}/${fallback.model}`;
       const entry = getModelProviderStatus().find(model => model.provider === fallback.provider && model.model === fallback.model);
-      if (!['google', 'groq'].includes(fallback.provider) || !configured(fallback.provider) || seen.has(key) || !entry ||
+      if (!['google', 'xai', 'groq'].includes(fallback.provider) || !configured(fallback.provider) || seen.has(key) || !entry ||
           (requiredCapability && !entry.capabilities.includes(requiredCapability))) return [];
       seen.add(key);
       return [key];
@@ -150,11 +151,6 @@ export async function generateWithExplicitFallback<T>(
   const getCandidateAttempts = (orderedCandidates: string[]) => Array.isArray(fallbackModel)
     ? orderedCandidates.slice(0, maxFallbackAttempts)
     : Array.from({ length: orderedCandidates.length ? maxFallbackAttempts : 0 }, () => orderedCandidates[0]);
-  const candidateAttempts = getCandidateAttempts(candidates);
-  // Each provider adapter owns its bounded retry policy. Do not retry a
-  // timed-out model again here; advance to the next provider instead.
-  const runModel = (modelId: string): Promise<T> => generate(modelId);
-
   if (!configured(primary.provider)) {
     // If the selected provider has no production credential, try an available
     // independent provider before spending time on another model at that provider.

@@ -1672,9 +1672,9 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         !(index === current.length - 1 && item.role === "assistant" && !item.content.trim())
       ));
       if (!(e instanceof DOMException && e.name === "AbortError")) {
-        if (hasUsefulPartial) setError("");
+        setFailedChatPrompt(next);
+        if (hasUsefulPartial) setError("The stream stopped before completion. The partial response is preserved; retry to continue.");
         else {
-          setFailedChatPrompt(next);
           // Preserve the server's actionable error. A generic "too much detail"
           // message incorrectly blamed short prompts for provider, network,
           // authentication, rate-limit, and tool-execution failures.

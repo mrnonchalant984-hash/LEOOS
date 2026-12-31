@@ -873,7 +873,7 @@ export async function POST(req: NextRequest) {
       try {
         const resolvedRequested = resolveModel(requestedModel.trim());
         if (resolvedRequested.model === 'gemini-3.5-flash-lite') requestedBramModelId = 'bram_lite';
-        else if (resolvedRequested.model === 'gemini-3.8-flash') requestedBramModelId = 'bram_fast';
+        else if (resolvedRequested.model === 'gemini-4-hydrogen') requestedBramModelId = 'bram_pro';
       } catch { /* The normal model validation below returns the unsupported-model response. */ }
     }
 
@@ -1233,7 +1233,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
     } else if (explicitBuildIntent && requestedProjectType && projectBuilder && !buildMode) {
       reply = `I can help with a ${requestedProjectType.replaceAll("_", " ")} project. ${projectBuilder.message} I have not created or deployed a project yet.`;
     } else {
-      const conversationContext = buildBramConversationContext(history, message, conversationSummary);
+      const conversationContext = buildBramConversationContext(history, message, conversationSummary, { model: selectedModel });
       const recentSourceHistory = history.filter(item => item.content.trim()).slice(-15);
       const recentConversation: ModelMessage[] = conversationContext.recent.map((item, index) => ({
         role: item.role,
@@ -1259,7 +1259,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           ? 0
           : mode === 'deep'
             ? 8192
-            : selectedModel.includes('gemini-3.8-flash') ? 512 : 0,
+            : 0,
         maxToolTurns: fastInitialBuildMode ? 1 : 12,
         skipToolResultSynthesis: fastInitialBuildMode,
         maxToolCalls: fastInitialBuildMode ? 1 : 24,
@@ -1437,7 +1437,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         const failedToolCallAttempts = new Map<string, number>();
         markTraceStage('provider_preparation');
         const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels, model => {
-          const providerRequest = resolveModel(model).provider === 'groq'
+          const providerRequest = ['groq', 'xai'].includes(resolveModel(model).provider)
             ? { ...request, messages: compactBramMessagesForFallback(request.messages) }
             : request;
           return generateTextWithTools({
@@ -1677,7 +1677,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           ...((selectedTool?.name || explicitDeploymentIntent && (project_id || activeProjectId) || buildMode || browserWorkflow || webResearchWorkflow || previewCreateWorkflow || previewStatusWorkflow || integrationStatusWorkflow) ? { requiredToolName: selectedTool?.name || (explicitDeploymentIntent && (project_id || activeProjectId) ? 'deploy_project' : buildMode && requestedProjectType === 'game' && !project_id ? 'create_project' : buildMode ? 'save_project_files' : browserWorkflow ? 'bram_computer_use' : webResearchWorkflow ? 'web_research' : previewCreateWorkflow ? 'create_project_preview' : previewStatusWorkflow ? 'get_project_preview_status' : 'get_project_integrations') } : {}),
         });
         }, undefined, {
-          // Never switch providers after a tool operation starts: a timeout may hide a committed side effect.
+          // Shared execution state and idempotent tool execution preserve completed work across provider changes.
           shouldFallbackOnError: () => !request.signal?.aborted,
           // Groq cannot process image attachments or Google-grounded web search.
           allowedFallbackProviders: chatImages.length || webSearchRequested ? ['google'] : ['google', 'xai', 'groq'],
@@ -1717,16 +1717,15 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           ? []
           : getSafeFallbackModels(selectedModel, process.env.LEO_FALLBACK_MODEL?.trim());
 const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels, model => {
-          const providerRequest = resolveModel(model).provider === 'groq'
+          const providerRequest = ['groq', 'xai'].includes(resolveModel(model).provider)
             ? { ...request, messages: compactBramMessagesForFallback(request.messages) }
             : request;
           return generateText({ ...providerRequest, model, webSearch: webSearchRequested });
         }, undefined, {
           shouldFallbackOnError: () => !request.signal?.aborted,
-          // Gemini 429/5xx failures should move to the independent Groq provider first.
-          // Groq is not eligible for image attachments or Google-grounded search.
-          allowedFallbackProviders: chatImages.length || webSearchRequested ? ['google'] : ['google', 'xai', 'groq'],
-          preferCrossProviderOnTransientFailure: true,
+          // Preserve the declared order: secondary Gemini, then xAI Grok, then Groq.
+          // External fallbacks are excluded for images and Google-grounded search.
+          allowedFallbackProviders: chatImages.length || webSearchRequested ? ['google'] : ['google', 'xai', 'groq']
         });
         const response = outcome.result;
         citations = (response.sources || []).flatMap(source => {

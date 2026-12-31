@@ -62,7 +62,7 @@ test('chat completion guard consumes the structured persistence verifier', () =>
 test('initial builds return after verified file persistence without another provider synthesis call', () => {
   const route = fs.readFileSync(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
   const provider = fs.readFileSync(new URL('../lib/ai/provider-registry.ts', import.meta.url), 'utf8');
-  assert.match(route, /maxToolTurns: fastInitialBuildMode \? 1 : 8/);
+  assert.match(route, /maxToolTurns: fastInitialBuildMode \? 1 : 12/);
   assert.match(route, /skipToolResultSynthesis: fastInitialBuildMode/);
   assert.match(route, /completedBuildResult = \{ projectId: sourceId, projectName, savedFiles \}/);
   assert.match(route, /Your MVP files are saved and ready in the Preview tab/);

@@ -144,7 +144,7 @@ export function getDefaultTextModel(mode: 'chat' | 'reasoning' | 'research' | 'c
     } catch { /* Ignore paid, retired, or invalid overrides and use the free default. */ }
   }
   if (!configuredProvider('google')) throw new ModelProviderError('Gemini is not configured. Set GEMINI_API_KEY, GOOGLE_GENERATIVE_AI_API_KEY, or GOOGLE_API_KEY before using Bram chat.', 503);
-  if (mode === 'coding' || mode === 'reasoning') return process.env.GEMINI_CODING_MODEL?.trim() || process.env.LEO_CODING_MODEL?.trim() || 'google/gemini-4-hydrogen';
+  if (mode === 'coding' || mode === 'reasoning') return 'google/gemini-4-hydrogen';
   return 'google/gemini-3.5-flash-lite';
 }
 

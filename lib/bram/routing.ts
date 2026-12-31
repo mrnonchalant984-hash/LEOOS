@@ -1,4 +1,4 @@
-import { resolveModel } from '@/lib/ai/model-catalog';
+import { getDefaultTextModel, resolveModel } from '@/lib/ai/model-catalog';
 export type BramRoute = {
   intent: 'conversation' | 'edit' | 'architecture' | 'debug' | 'quality' | 'research' | 'browser_check' | 'publish';
   complexity: 'low' | 'medium' | 'high';
@@ -14,7 +14,6 @@ const PUBLISH = /\b(?:deploy|publish|release|production)\b/i;
 const RESEARCH = /\b(?:research|latest|current|compare|sources|news)\b/i;
 const approvedLiteModel = 'google/gemini-3.5-flash-lite';
 const approvedFastModel = 'google/gemini-3.5-flash-lite';
-const approvedReasoningModel = 'google/gemini-4-hydrogen';
 // An unapproved model ID is never selected by automatic routing.
 export function routeBramRequest(message: string, explicitModel?: string): BramRoute {
   const text = message.trim();
@@ -35,9 +34,7 @@ export function routeBramRequest(message: string, explicitModel?: string): BramR
     return { intent, complexity, model: resolved.provider + '/' + resolved.model, specialistRole, reasoningFallback: false, reason: 'User-selected approved model' };
   }
   const codingIntent = ['edit', 'debug', 'architecture', 'publish'].includes(intent);
-  const model = codingIntent
-    ? (process.env.GEMINI_CODING_MODEL?.trim() || process.env.LEO_CODING_MODEL?.trim() || approvedReasoningModel)
-    : complexity === 'high' ? approvedReasoningModel : approvedFastModel;
+  const model = codingIntent ? getDefaultTextModel('coding') : approvedFastModel;
   const resolved = resolveModel(model);
   const reasoningFallback = false;
   return { intent, complexity, model: resolved.provider + '/' + resolved.model, specialistRole, reasoningFallback,
