@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { getAgentPrimaryModel } from '../lib/ai/agent-model-selection.ts';
+import { getAgentPrimaryModel, selectAgentModel } from '../lib/ai/agent-model-selection.ts';
 
 test('built-in agents use the validated Gemini default when no agent override is set', () => {
   const previous = { gemini: process.env.GEMINI_API_KEY, chat: process.env.LEO_CHAT_MODEL, agent: process.env.LEO_AGENT_MODEL, local: process.env.LEO_LOCAL_MODEL_URL };
@@ -50,5 +50,20 @@ test('a valid Gemini agent override is preserved and local model configuration c
     if (previous.chat === undefined) delete process.env.LEO_CHAT_MODEL; else process.env.LEO_CHAT_MODEL = previous.chat;
     if (previous.localUrl === undefined) delete process.env.LEO_LOCAL_MODEL_URL; else process.env.LEO_LOCAL_MODEL_URL = previous.localUrl;
     if (previous.localName === undefined) delete process.env.LEO_LOCAL_MODEL_NAME; else process.env.LEO_LOCAL_MODEL_NAME = previous.localName;
+  }
+});
+
+test('only software-engineering agent tasks select Gemini Hydrogen; research and reasoning stay on Flash-Lite', () => {
+  const previous = process.env.GEMINI_API_KEY;
+  try {
+    process.env.GEMINI_API_KEY = 'configured';
+    const reasoningAgent = { id: 'security-reviewer', model: null, allowedTools: ['security'] };
+    const researchAgent = { id: 'researcher', model: null, allowedTools: ['web_search'] };
+    const codingAgent = { id: 'website-builder', model: null, allowedTools: ['workspace_write'] };
+    assert.equal(selectAgentModel(reasoningAgent, 'Analyze the trade-offs').model, 'google/gemini-3.5-flash-lite');
+    assert.equal(selectAgentModel(researchAgent, 'Research current options').model, 'google/gemini-3.5-flash-lite');
+    assert.equal(selectAgentModel(codingAgent, 'Build a multi-file website').model, 'google/gemini-4-hydrogen');
+  } finally {
+    if (previous === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = previous;
   }
 });

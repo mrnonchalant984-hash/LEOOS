@@ -28,7 +28,7 @@ export function selectAgentModel(agent: Pick<AgentDefinition, 'id' | 'model' | '
     || /build|create|implement|write|edit|refactor|debug|repair|code|website|app/i.test(`${agent.id} ${task}`);
   const model = agent.model?.trim()
     ? getAgentPrimaryModel(agent.model)
-    : getDefaultTextModel(coding ? 'coding' : research ? 'research' : reasoning ? 'reasoning' : 'chat');
+    : getDefaultTextModel(coding ? 'coding' : research ? 'research' : 'chat');
   const resolved = resolveModel(model);
   const catalogEntry = getModelProviderStatus().find(entry =>
     entry.provider === resolved.provider && entry.model === resolved.model,
