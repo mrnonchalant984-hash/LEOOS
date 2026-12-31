@@ -58,8 +58,8 @@ test('new website MVPs save in one bounded tool call while full workflows retain
   assert.match(chat, /skipToolResultSynthesis: fastInitialBuildMode/);
   assert.match(chat, /maxToolCalls: fastInitialBuildMode \? 1 : 24/);
   assert.match(chat, /providerTimeoutMs: 60_000/);
-  assert.match(chat, /AbortSignal\.timeout\(fastInitialBuildMode \? 42_000 : 55_000\)/);
-  assert.match(chat, /selectedModel = fastInitialBuildMode[\s\S]{0,80}'google\/gemini-2\.5-flash-lite'/);
+  assert.match(chat, /AbortSignal\.timeout\(fastInitialBuildMode \? 42_000 : 85_000\)/);
+  assert.match(chat, /selectedModel = fastInitialBuildMode[\s\S]{0,80}'google\/gemini-3\.5-flash-lite'/);
   assert.match(chat, /totaling no more than 250 lines/);
   assert.match(tools, /If files are omitted, the server reads the verified workspace source/);
 });

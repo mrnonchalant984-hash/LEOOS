@@ -10,7 +10,7 @@ const widget = await readFile(new URL('../components/LEOWidget.tsx', import.meta
 
 test('Gemini streaming uses provider chunks and captures final usage without faking token reveal', () => {
   assert.match(provider, /generateContentStream\(/);
-  assert.match(provider, /getGeminiClient\(apiKey, 50_000\)/);
+  assert.match(provider, /getGeminiClient\(apiKey, providerTimeoutMs\)/);
   assert.doesNotMatch(provider, /new GoogleGenAI\(/);
   assert.match(provider, /duration_ms: Date\.now\(\) - toolStartedAt/);
   assert.match(provider, /for await \(const chunk of stream\)/);
@@ -38,7 +38,7 @@ test('stream endpoint authenticates, rate limits, checks chat ownership, persist
   assert.match(route, /const memoriesQuery = db\.from\('user_memories'\)/);
   assert.match(route, /\.limit\(50\)\s*\.then\(result => result\)/);
   assert.match(route, /stage_timings_ms/);
-  assert.match(route, /AbortSignal\.timeout\(selectedModel\.includes\('flash-lite'\) \? 30_000 : 75_000\)/);
+  assert.match(route, /AbortSignal\.timeout\(selectedModel\.includes\('flash-lite'\) \? 60_000 : 75_000\)/);
   assert.match(route, /shouldFallbackOnError: \(\) => !abortController\.signal\.aborted && !receivedAnyChunk/);
   assert.match(route, /partial_text_preserved: partialSaved/);
   assert.match(route, /persistAssistant\(partialText\)/);

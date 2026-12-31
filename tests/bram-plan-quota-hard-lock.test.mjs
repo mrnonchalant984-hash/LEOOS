@@ -36,9 +36,9 @@ test('Bram Lite stream has a Flash fallback, empty-stream retry, and five-second
     read('lib/ai/model-catalog.ts'),
     read('app/api/chat/stream/route.ts'),
   ]);
-  assert.match(catalog, /bram_lite: 'google\/gemini-2\.5-flash-lite'/);
+  assert.match(catalog, /bram_lite: 'google\/gemini-3\.5-flash-lite'/);
   assert.match(stream, /The selected model returned an empty response stream/);
-  assert.match(stream, /AbortSignal\.timeout\(selectedModel\.includes\('flash-lite'\) \? 30_000 : 75_000\)/);
+  assert.match(stream, /AbortSignal\.timeout\(selectedModel\.includes\('flash-lite'\) \? 60_000 : 75_000\)/);
   assert.match(stream, /shouldFallbackOnError: \(\) => !abortController\.signal\.aborted && !receivedAnyChunk/);
   assert.match(stream, /setInterval\([\s\S]*5000\)/);
   assert.match(stream, /: keepalive\\n\\n/);
