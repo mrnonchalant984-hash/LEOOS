@@ -26,8 +26,11 @@ export async function readJsonResponse(
   if (body) {
     try {
       const parsed: unknown = JSON.parse(body);
-      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-        return { data: parsed as Record<string, any> };
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed) && Object.keys(parsed).length > 0) {
+        const data = parsed as Record<string, any>;
+        const effectiveStatus = typeof data._httpStatus === "number" ? data._httpStatus : response.status;
+        if (effectiveStatus >= 400 && typeof data.error !== "string") return { data, error: `Bram request failed (HTTP ${effectiveStatus}). ${fallbackMessage}` };
+        return { data };
       }
     } catch {
       // A non-JSON response is handled below without exposing its HTML or body.
