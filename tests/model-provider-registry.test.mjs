@@ -25,7 +25,7 @@ test('Gemini function schemas are sanitized recursively for supported tool calls
 test('Bram speed modes resolve to the approved free-tier Gemini model IDs', () => {
   assert.deepEqual(resolveModel('bram_lite'), { provider: 'google', model: 'gemini-3.5-flash-lite' });
   assert.deepEqual(resolveModel('bram_fast'), { provider: 'google', model: 'gemini-3.8-flash' });
-  assert.deepEqual(resolveModel('bram_pro'), { provider: 'google', model: 'gemini-hydrogen' });
+  assert.deepEqual(resolveModel('bram_pro'), { provider: 'google', model: 'gemini-4-hydrogen' });
   assert.deepEqual(resolveModel('google/gemini-3.8-flash'), { provider: 'google', model: 'gemini-3.8-flash' });
   assert.deepEqual(resolveModel('gemini-hydrogen'), { provider: 'google', model: 'gemini-hydrogen' });
   assert.deepEqual(resolveModel('openai/gpt-oss-120b'), { provider: 'groq', model: 'openai/gpt-oss-120b' });

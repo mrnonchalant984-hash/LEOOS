@@ -23,7 +23,7 @@ export class ModelProviderError extends Error {
 const MODEL_PRESETS: Record<string, { name: string; provider: ModelProvider; model: string; capabilities: string[] }> = {
   'google/gemini-3.5-flash-lite': { name: 'Gemini 3.5 Flash-Lite', provider: 'google', model: 'gemini-3.5-flash-lite', capabilities: ['text', 'tools', 'multimodal'] },
   'google/gemini-3.8-flash': { name: 'Gemini 3.8 Flash', provider: 'google', model: 'gemini-3.8-flash', capabilities: ['text', 'tools', 'multimodal'] },
-  'google/gemini-hydrogen': { name: 'Gemini Hydrogen', provider: 'google', model: 'gemini-hydrogen', capabilities: ['text', 'tools', 'multimodal'] },
+  'google/gemini-4-hydrogen': { name: 'Gemini Hydrogen', provider: 'google', model: 'gemini-hydrogen', capabilities: ['text', 'tools', 'multimodal'] },
   'openai/gpt-oss-120b': { name: 'Groq GPT-OSS 120B (secondary fallback)', provider: 'groq', model: 'openai/gpt-oss-120b', capabilities: ['text', 'tools'] },
   'qwen/qwen3-32b': { name: 'Groq Qwen 3 32B (secondary fallback)', provider: 'groq', model: 'qwen/qwen3-32b', capabilities: ['text', 'tools'] },
   'openai/gpt-oss-20b': { name: 'Groq GPT-OSS 20B (lightweight fallback)', provider: 'groq', model: 'openai/gpt-oss-20b', capabilities: ['text', 'tools'] },

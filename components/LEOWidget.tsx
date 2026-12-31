@@ -3314,7 +3314,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
       )}
       {error && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[.04] p-3 text-sm text-zinc-300">
-          <span>{error}</span>
+          <span className="whitespace-pre-wrap break-words">{error}</span>
           {failedChatPrompt && <button type="button" onClick={() => { const prompt = failedChatPrompt; setError(""); setFailedChatPrompt(""); void send(prompt); }} className="shrink-0 rounded-lg border border-white/15 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/10">Try again</button>}
         </div>
       )}

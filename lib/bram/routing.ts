@@ -14,7 +14,7 @@ const PUBLISH = /\b(?:deploy|publish|release|production)\b/i;
 const RESEARCH = /\b(?:research|latest|current|compare|sources|news)\b/i;
 const approvedLiteModel = 'google/gemini-3.5-flash-lite';
 const approvedFastModel = 'google/gemini-3.8-flash';
-const approvedReasoningModel = 'google/gemini-hydrogen';
+const approvedReasoningModel = 'google/gemini-4-hydrogen';
 // An unapproved model ID is never selected by automatic routing.
 export function routeBramRequest(message: string, explicitModel?: string): BramRoute {
   const text = message.trim();

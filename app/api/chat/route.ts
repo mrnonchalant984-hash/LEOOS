@@ -396,7 +396,7 @@ export async function POST(req: NextRequest) {
       }
       try {
         const guestRoute = routeBramRequest(message);
-        const guestPrimary = guestRoute.complexity === 'high' ? 'google/gemini-hydrogen' : guestRoute.model;
+        const guestPrimary = guestRoute.complexity === 'high' ? 'google/gemini-4-hydrogen' : guestRoute.model;
         const guestMessages: ModelMessage[] = [
           { role: 'system', content: getLeoSystemPrompt() + '\n\nGUEST TRIAL: Answer ordinary informational questions only. Do not create, save, edit, upload, preview, deploy, connect integrations, or claim to have changed a project. For those requests, explain that signing in unlocks project work. Keep answers concise, honest, and grounded.' },
           { role: 'user', content: message.trim() },

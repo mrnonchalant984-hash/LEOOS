@@ -89,7 +89,7 @@ test('Bram uses free-tier Gemini models and explicit Gemini fallbacks', async ()
   assert.ok(route.includes('preferCrossProviderOnTransientFailure: true'));
   assert.ok(fallback.includes('gemini-3.5-flash-lite'));
   assert.ok(fallback.includes('gemini-3.8-flash'));
-  assert.ok(fallback.includes('gemini-hydrogen'));
+  assert.ok(fallback.includes('gemini-4-hydrogen'));
   assert.ok(fallback.includes('openai/gpt-oss-20b'));
   assert.ok(fallback.includes('qwen/qwen3-32b'));
   const catalog = await readFile(new URL('../lib/ai/model-catalog.ts', import.meta.url), 'utf8');

@@ -49,7 +49,7 @@ export function getSafeFallbackModels(
   const secondaryGemini: Record<string, string[]> = {
     'gemini-3.5-flash-lite': ['google/gemini-3.8-flash'],
     'gemini-3.8-flash': ['google/gemini-3.5-flash-lite'],
-    'gemini-hydrogen': ['google/gemini-3.8-flash'],
+    'gemini-4-hydrogen': ['google/gemini-3.8-flash'],
   };
   // Bram chat remains on the free Gemini path with one explicit model fallback.
   const candidates: string[] = secondaryGemini[primaryGemini] || ['google/gemini-3.8-flash'];
@@ -194,9 +194,15 @@ export async function generateWithExplicitFallback<T>(
       }
     }
     const status = safeErrorStatus(lastError) || safeErrorStatus(primaryError) || 503;
+    const rawResponseBody = lastError instanceof ModelProviderError ? lastError.rawResponseBody
+      : lastError && typeof lastError === 'object' ? (lastError as Record<string, unknown>).responseBody ?? (lastError as Record<string, unknown>).body : undefined;
     throw new ModelProviderError(
-      `Gemini primary model ${primary.model} and the available Gemini/Groq fallback chain failed. Latest provider status: HTTP ${status}.`,
+      `Gemini primary model ${primary.model} and the available Gemini fallback chain failed. Latest provider status: HTTP ${status}.`,
       status,
+      false,
+      undefined,
+      rawResponseBody,
+      lastError,
     );
   }
 }
