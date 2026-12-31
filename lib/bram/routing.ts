@@ -1,4 +1,4 @@
-import { getDefaultTextModel, resolveModel } from '@/lib/ai/model-catalog';
+import { getDefaultTextModel, resolveModel } from '../ai/model-catalog.ts';
 export type BramRoute = {
   intent: 'conversation' | 'edit' | 'architecture' | 'debug' | 'quality' | 'research' | 'browser_check' | 'publish';
   complexity: 'low' | 'medium' | 'high';
