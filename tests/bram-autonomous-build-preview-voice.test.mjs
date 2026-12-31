@@ -54,7 +54,7 @@ test('new website builds use the full bounded engineering workflow instead of th
   assert.match(chat, /maxToolCalls: fastInitialBuildMode \? 1 : 24/);
   assert.match(chat, /providerTimeoutMs: 60_000/);
   assert.match(chat, /'save_project_files', 'get_project_preview_status', 'run_project_operation', 'get_project_operation_status'/);
-  assert.ok(chat.includes("selectedModel = fastInitialBuildMode || mode === 'deep'"));
+  assert.match(chat, /selectedModel = fastInitialBuildMode \? getDefaultTextModel\('coding'\) : bramRoute\.model/);
   assert.ok(chat.includes("'google/gemini-4-hydrogen'"));
   assert.match(prompt, /Target 4–5 meaningful, production-quality source files/);
   assert.match(prompt, /Existing-project edits must first read the owner's current source files/);
