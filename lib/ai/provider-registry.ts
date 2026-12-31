@@ -1,4 +1,4 @@
-import { getGeminiClient } from './gemini-client.ts';
+import { getGeminiApiKey, getGeminiClient } from './gemini-client.ts';
 import { ModelProviderError, isProviderConfigured, recordModelHealth, resolveModel, type ModelMessage, type ModelProvider } from './model-catalog.ts';
 import { FunctionCallingConfigMode, ThinkingLevel, type Content, type Part } from '@google/genai';
 import { retryProviderRequest, retryStreamBeforeFirstChunk } from './provider-retry.ts';
@@ -525,7 +525,8 @@ async function generateTextWithToolsUnchecked(
     throw new ModelProviderError('The selected tool is not available for this request.', 400);
   }
 
-  const apiKey = process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim() || '';
+  const apiKey = getGeminiApiKey();
+  if (!apiKey) throw new ModelProviderError('Gemini is not configured. Set GEMINI_API_KEY, GOOGLE_GENERATIVE_AI_API_KEY, or GOOGLE_API_KEY on the server.', 503);
   const providerTimeoutMs = Number.isFinite(request.providerTimeoutMs)
     ? Math.max(5_000, Math.min(50_000, Math.trunc(request.providerTimeoutMs!)))
     : 50_000;
