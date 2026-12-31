@@ -124,7 +124,7 @@ test('CLI and OpenAPI default to the supported Gemini API model', async () => {
   assert.match(cliReadme, /--model gemini-2\.5-flash/);
   assert.match(openapi, /default: 'gemini-2\.5-flash'/);
   assert.equal((envExample.match(/^LEONARDX_API_MODELS=/gm) || []).length, 1);
-  assert.match(envExample, /^LEONARDX_API_MODELS=gemini-2\\.5-flash,gemini-2\\.5-flash-lite$/m);
+  assert.match(envExample, /^LEONARDX_API_MODELS=gemini-2\.5-flash,gemini-2\.5-flash-lite$/m);
 });
 
 test('API key journey keeps free key creation separate from paid execution and offers pricing after copying', async () => {
