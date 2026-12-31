@@ -50,7 +50,7 @@ export function getSafeFallbackModels(
     'gemini-3.5-flash-lite': ['google/gemini-4-hydrogen'],
     'gemini-4-hydrogen': ['google/gemini-3.5-flash-lite'],
   };
-  const externalFallbackAllowed = Number.isFinite(estimatedInputTokens) && estimatedInputTokens <= maxGroqFallbackInputTokens;
+  const externalFallbackAllowed = Number.isFinite(estimatedInputTokens) && estimatedInputTokens < maxGroqFallbackInputTokens;
   const candidates: string[] = [
     ...(secondaryGemini[primaryGemini] || ['google/gemini-3.5-flash-lite']),
     ...(externalFallbackAllowed && configured('xai') ? ['xai/grok-3', 'xai/grok-3-mini'] : []),
