@@ -105,6 +105,19 @@ export function compactBramMessagesForFallback<T extends { role: string; content
   return [...system, ...retained, current];
 }
 
+export function classifyBramError(statusCode: number, originalMessage = ''): { code: string; status_code: number; retryable: boolean } {
+  const message = originalMessage.toLowerCase();
+  if (statusCode === 401 || statusCode === 403) return { code: 'AUTH_OR_SESSION', status_code: statusCode, retryable: false };
+  if (statusCode === 429) return { code: 'RATE_LIMIT_OR_QUOTA', status_code: 429, retryable: true };
+  if (statusCode === 413 || (statusCode === 400 && /context|token limit|payload.{0,30}(?:large|exceeds)|too many tokens/.test(message))) return { code: 'CONTEXT_LIMIT', status_code: 413, retryable: false };
+  if (statusCode === 408 || statusCode === 504 || /timed out|deadline exceeded/.test(message)) return { code: 'TIMEOUT', status_code: statusCode || 504, retryable: true };
+  if (statusCode === 422 || (statusCode === 400 && /tool|schema|argument|validation/.test(message))) return { code: 'TOOL_VALIDATION_FAILED', status_code: statusCode || 422, retryable: false };
+  if (/stream.*(?:interrupted|ended|closed)|premature.*stream/.test(message)) return { code: 'STREAM_INTERRUPTED', status_code: statusCode || 502, retryable: true };
+  if (statusCode === 0) return { code: 'NETWORK_FAILURE', status_code: 0, retryable: true };
+  if ([500, 502, 503].includes(statusCode)) return { code: 'PROVIDER_UNAVAILABLE', status_code: statusCode, retryable: true };
+  return { code: 'REQUEST_FAILED', status_code: statusCode || 400, retryable: statusCode >= 500 };
+}
+
 export function getBramProviderErrorMessage(statusCode: number, originalMessage = ''): string {
   if (statusCode === 429) return 'Bram is temporarily receiving too many requests from the AI provider. Your instruction has not been deliberately shortened. Please wait briefly and continue in this conversation; saved project changes remain subject to Bram’s file-save verification.';
   if (statusCode === 502 || statusCode === 503 || statusCode === 504) return 'Bram’s AI provider is temporarily unavailable or took too long to respond. The request may be resumable from its saved execution checkpoint. No build is marked complete unless the workspace files are verified.';

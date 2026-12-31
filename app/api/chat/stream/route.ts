@@ -7,7 +7,7 @@ import { sanitizeBramLinks } from '@/lib/bram/guardrails';
 import { routeBramRequest } from '@/lib/bram/routing';
 import { generateTextStream, getDefaultTextModel, ModelProviderError, type ModelMessage } from '@/lib/ai/provider-registry';
 import { getBramModelPreferenceFallback, isProviderConfigured, resolveModel } from '@/lib/ai/model-catalog';
-import { buildBramConversationContext, getBramProviderErrorMessage, MAX_BRAM_MESSAGE_CHARS } from '@/lib/bram/context-manager';
+import { buildBramConversationContext, classifyBramError, getBramProviderErrorMessage, MAX_BRAM_MESSAGE_CHARS } from '@/lib/bram/context-manager';
 import { generateWithExplicitFallback, getSafeFallbackModels } from '@/lib/ai/provider-fallback';
 import { getProfile, adminSupabase, isPlatformOwner } from '@/lib/auth';
 import { getEffectiveUserPlan } from '@/lib/plan-access';
@@ -299,9 +299,10 @@ export async function POST(req: NextRequest) {
               try { await persistAssistant(partialText); partialSaved = true; }
               catch { console.error(JSON.stringify({ event: 'bram.chat.stream_partial_persist_failure', request_id: requestId })); }
             }
+            const classification = classifyBramError(error instanceof ModelProviderError ? error.statusCode : 0, error instanceof Error ? error.message : 'Stream interrupted');
             const message = error instanceof ModelProviderError ? getBramProviderErrorMessage(error.statusCode, error.message) : 'Bram could not complete the streamed response. Your conversation is still saved.';
-            console.error(JSON.stringify({ event: 'bram.chat.stream_failure', request_id: requestId, error_type: error instanceof Error ? error.name : 'unknown', status_code: error instanceof ModelProviderError ? error.statusCode : 500, partial_text_preserved: partialSaved }));
-            event(controller, { type: 'error', message, error: message, code: 'BRAM_STREAM_FAILED', request_id: requestId, partial_text_preserved: partialSaved });
+            console.error(JSON.stringify({ event: 'bram.chat.stream_failure', request_id: requestId, error_type: error instanceof Error ? error.name : 'unknown', status_code: classification.status_code, error_code: classification.code, retryable: classification.retryable, partial_text_preserved: partialSaved }));
+            event(controller, { type: 'error', message, error: message, ...classification, request_id: requestId, partial_text_preserved: partialSaved });
           }
         } finally {
           clearInterval(heartbeat);

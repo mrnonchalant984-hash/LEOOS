@@ -1,5 +1,5 @@
 import { recordAiUsageFinancials } from '@/lib/ai/usage-financials';
-import { buildBramConversationContext, compactBramMessagesForFallback, getBramProviderErrorMessage, getBramUploadContextLimitMessage, MAX_BRAM_DOCUMENT_CONTEXT_CHARS, MAX_BRAM_MESSAGE_CHARS } from '@/lib/bram/context-manager';
+import { buildBramConversationContext, classifyBramError, compactBramMessagesForFallback, getBramProviderErrorMessage, getBramUploadContextLimitMessage, MAX_BRAM_DOCUMENT_CONTEXT_CHARS, MAX_BRAM_MESSAGE_CHARS } from '@/lib/bram/context-manager';
 import { createHash, randomUUID } from 'node:crypto';
 import { after, NextRequest, NextResponse } from "next/server";
 import { getLeoSystemPrompt, LEO_PLAN_TERMINOLOGY } from "@/lib/leo-system-prompt";
@@ -1854,7 +1854,7 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
         return NextResponse.json({
           error: getBramProviderErrorMessage(error.statusCode, error.message),
           ...(traceCanSeeProviderDiagnostics ? { diagnostic: { ...upstreamDetails, hint: diagnosticHint, selected_model: selectedModel }, debugReason } : {}),
-          code: 'bram_provider_error',
+          ...classifyBramError(error.statusCode, error.message),
           request_id: requestId,
           resumable: Boolean(checkpointId),
         }, { status: error.statusCode });
@@ -1863,7 +1863,7 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
       return NextResponse.json({
         error: 'Bram could not complete this request. The execution or checkpoint step failed.',
         ...(traceCanSeeProviderDiagnostics ? { diagnostic: { ...upstreamDetails, hint: diagnosticHint, selected_model: selectedModel }, debugReason } : {}),
-        code: 'bram_execution_error',
+        ...classifyBramError(500, error instanceof Error ? error.message : 'Execution or checkpoint failure'),
         request_id: requestId,
         resumable: Boolean(checkpointId),
       }, { status: 500 });
@@ -2051,11 +2051,12 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
     const debugReason = getBramDebugReason(e, outerStatus, traceModel || undefined);
     console.error('[BRAM_GEMINI_ERROR]', { status: outerStatus, code: outerCode ?? null, message: e instanceof Error ? e.message : String(e), rawResponseBody: outerRawBody ?? null });
     if (e instanceof ModelProviderError) {
-      return NextResponse.json({ error: getBramProviderErrorMessage(e.statusCode, e.message), ...(traceCanSeeProviderDiagnostics ? { debugReason } : {}) }, { status: e.statusCode });
+      return NextResponse.json({ error: getBramProviderErrorMessage(e.statusCode, e.message), ...classifyBramError(e.statusCode, e.message), ...(traceCanSeeProviderDiagnostics ? { debugReason } : {}) }, { status: e.statusCode });
     }
+    const classification = classifyBramError(outerStatus ?? (/fetch|network|socket/i.test(e instanceof Error ? e.message : '') ? 0 : 500), e instanceof Error ? e.message : 'Unexpected request failure');
     return NextResponse.json(
-      { error: "Bram could not complete this request. Please try again.", ...(traceCanSeeProviderDiagnostics ? { debugReason } : {}) },
-      { status: 500 },
+      { error: "Bram could not complete this request. Please try again.", ...classification, ...(traceCanSeeProviderDiagnostics ? { debugReason } : {}) },
+      { status: classification.status_code || 500 },
     );
   }
   });
