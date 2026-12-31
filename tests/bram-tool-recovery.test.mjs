@@ -15,7 +15,7 @@ test('primary Gemini HTTP 503 recovers through the approved Gemini fallback', as
     calls.push(model);
     if (model === PRIMARY) throw new ModelProviderError('primary unavailable', 503);
     return { text: 'recovered answer' };
-  }, () => true);
+  }, () => true, { maxTransientRetries: 0 });
   assert.deepEqual(calls, [PRIMARY, FALLBACK]);
   assert.equal(result.result.text, 'recovered answer');
   assert.equal(result.fallback_used, true);
@@ -26,7 +26,7 @@ test('fallback Gemini HTTP 502 is surfaced with both provider failures', async (
   await assert.rejects(generateWithExplicitFallback(PRIMARY, FALLBACK, async model => {
     calls.push(model);
     throw new ModelProviderError(model === PRIMARY ? 'primary unavailable' : 'fallback unavailable', model === PRIMARY ? 503 : 502);
-  }, () => true), /Primary model gemini-4-hydrogen and the available Gemini\/xAI Grok\/Groq fallback chain failed/);
+  }, () => true, { maxTransientRetries: 0 }), /Primary model gemini-4-hydrogen and the available Gemini\/xAI Grok\/Groq fallback chain failed/);
   assert.deepEqual(calls, [PRIMARY, FALLBACK]);
 });
 
@@ -35,7 +35,7 @@ test('both Gemini models temporarily unavailable exhaust bounded attempts withou
   await assert.rejects(generateWithExplicitFallback(PRIMARY, FALLBACK, async model => {
     calls.push(model);
     throw new ModelProviderError('temporarily unavailable', model === PRIMARY ? 503 : 502);
-  }, () => true, { maxFallbackAttempts: 1 }));
+  }, () => true, { maxFallbackAttempts: 1, maxTransientRetries: 0 }));
   assert.deepEqual(calls, [PRIMARY, FALLBACK]);
 });
 
@@ -104,7 +104,7 @@ test('successful tool results survive primary failure and are reused during fall
       return { text: 'created' };
     });
     return { text: 'Final response includes all five completed results.' };
-  }, () => true);
+  }, () => true, { maxTransientRetries: 0 });
   assert.equal(result.result.text, 'Final response includes all five completed results.');
   assert.equal(state.toolResults.length, 6);
   assert.equal(sideEffects, 6);

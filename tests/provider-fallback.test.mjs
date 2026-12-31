@@ -71,7 +71,7 @@ test('does not retry after the caller marks an ambiguous tool side effect unsafe
       throw new ModelProviderError('tool turn failed', 503);
     },
     () => true,
-    { shouldFallbackOnError: () => !sideEffectStarted },
+    { maxTransientRetries: 0, shouldFallbackOnError: () => !sideEffectStarted },
   ), /tool turn failed/);
   assert.deepEqual(calls, [PRIMARY]);
 });
