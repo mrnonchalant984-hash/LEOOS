@@ -1550,7 +1550,9 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         const effectiveStatus = typeof d?._httpStatus === 'number' ? d._httpStatus : r.status;
         if (effectiveStatus >= 400) {
           if (d?.code === 'PLAN_LIMIT_REACHED') setPlanQuotaLock({ ...d, reached: true });
-          throw new Error(d?.message || d?.error || "Bram could not complete this request. Please retry.");
+          const responseError = d?.message || d?.error || "Bram could not complete this request. Please retry.";
+          const debugReason = typeof d?.debugReason === 'string' && d.debugReason.trim() ? `\n\nDebug reason: ${d.debugReason.trim()}` : '';
+          throw new Error(`${responseError}${debugReason}`);
         }
         if (d?.fastQuotaExhausted === true) { setFastQuotaBannerVisible(true); setSelectedModel("bram_lite"); }
         if (d?.code === 'BRAM_REQUEST_ALREADY_COMPLETED' && d?.refresh_conversation === true) {
@@ -1578,7 +1580,8 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
               }));
             } catch { /* The user can still reconnect and retry manually. */ }
           }
-          throw new Error(d.error || "Bram could not respond just now. Your message remains in this conversation; try again shortly.");
+          const debugReason = typeof d.debugReason === 'string' && d.debugReason.trim() ? `\n\nDebug reason: ${d.debugReason.trim()}` : '';
+          throw new Error(`${d.error || "Bram could not respond just now. Your message remains in this conversation; try again shortly."}${debugReason}`);
         }
         if (isGuest && guestSessionId) {
           try { const key = "braverton:guest-trial:" + activeGuestSessionId; const used = Math.min(3, Math.max(0, Number(localStorage.getItem(key) || 0) || 0) + 1); localStorage.setItem(key, String(used)); setGuestTrialRemaining(Math.max(0, 3 - used)); if (used >= 3) setSignInPromptOpen(true); } catch { setGuestTrialRemaining(value => Math.max(0, value - 1)); }

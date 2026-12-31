@@ -7,19 +7,23 @@ export class ModelProviderError extends Error {
   readonly statusCode: number;
   readonly fallbackEligible: boolean;
   readonly providerDiagnostic?: ProviderErrorDiagnostic;
-  constructor(message: string, statusCode = 503, fallbackEligible = false, providerDiagnostic?: ProviderErrorDiagnostic) {
+  readonly rawResponseBody?: unknown;
+  readonly upstreamError?: unknown;
+  constructor(message: string, statusCode = 503, fallbackEligible = false, providerDiagnostic?: ProviderErrorDiagnostic, rawResponseBody?: unknown, upstreamError?: unknown) {
     super(message);
     this.name = 'ModelProviderError';
     this.statusCode = statusCode;
     this.fallbackEligible = fallbackEligible;
     this.providerDiagnostic = providerDiagnostic;
+    this.rawResponseBody = rawResponseBody;
+    this.upstreamError = upstreamError;
   }
 }
 
 const MODEL_PRESETS: Record<string, { name: string; provider: ModelProvider; model: string; capabilities: string[] }> = {
-  'google/gemini-2.5-flash-lite': { name: 'Gemini 2.5 Flash-Lite', provider: 'google', model: 'gemini-2.5-flash-lite', capabilities: ['text', 'tools', 'multimodal'] },
-  'google/gemini-2.5-flash': { name: 'Gemini 2.5 Flash', provider: 'google', model: 'gemini-2.5-flash', capabilities: ['text', 'tools', 'multimodal'] },
-  'google/gemini-2.5-pro': { name: 'Gemini 2.5 Pro', provider: 'google', model: 'gemini-2.5-pro', capabilities: ['text', 'tools', 'multimodal'] },
+  'google/gemini-3.5-flash-lite': { name: 'Gemini 3.5 Flash-Lite', provider: 'google', model: 'gemini-3.5-flash-lite', capabilities: ['text', 'tools', 'multimodal'] },
+  'google/gemini-3.8-flash': { name: 'Gemini 3.8 Flash', provider: 'google', model: 'gemini-3.8-flash', capabilities: ['text', 'tools', 'multimodal'] },
+  'google/gemini-hydrogen': { name: 'Gemini Hydrogen', provider: 'google', model: 'gemini-hydrogen', capabilities: ['text', 'tools', 'multimodal'] },
   'openai/gpt-oss-120b': { name: 'Groq GPT-OSS 120B (secondary fallback)', provider: 'groq', model: 'openai/gpt-oss-120b', capabilities: ['text', 'tools'] },
   'qwen/qwen3-32b': { name: 'Groq Qwen 3 32B (secondary fallback)', provider: 'groq', model: 'qwen/qwen3-32b', capabilities: ['text', 'tools'] },
   'openai/gpt-oss-20b': { name: 'Groq GPT-OSS 20B (lightweight fallback)', provider: 'groq', model: 'openai/gpt-oss-20b', capabilities: ['text', 'tools'] },
@@ -33,15 +37,15 @@ function configuredProvider(provider: ModelProvider): boolean {
 }
 
 const BRAM_MODEL_PREFERENCES: Record<string, string> = {
-  bram_lite: 'google/gemini-2.5-flash-lite',
-  bram_fast: 'google/gemini-2.5-flash',
-  bram_pro: 'google/gemini-2.5-pro',
+  bram_lite: 'google/gemini-3.5-flash-lite',
+  bram_fast: 'google/gemini-3.8-flash',
+  bram_pro: 'google/gemini-hydrogen',
 };
 
 const BRAM_MODEL_PREFERENCE_FALLBACKS: Record<string, string> = {
-  bram_lite: 'openai/gpt-oss-20b',
-  bram_fast: 'qwen/qwen3-32b',
-  bram_pro: 'openai/gpt-oss-120b',
+  bram_lite: 'google/gemini-3.8-flash',
+  bram_fast: 'google/gemini-3.5-flash-lite',
+  bram_pro: 'google/gemini-3.8-flash',
 };
 
 export function getBramModelPreferenceFallback(value: string): string | null {
@@ -88,13 +92,13 @@ export function getModelProviderStatus() {
       health_checked_at: health?.checkedAt || null,
       health_status_code: health?.statusCode || null,
       operational: health?.status === 'healthy',
-      tier: model.model === 'gemini-2.5-pro' ? 'paid' as const : model.provider === 'google' ? 'free' as const : 'fallback' as const,
+      tier: model.provider === 'google' ? 'free' as const : 'fallback' as const,
     };
   });
 }
 
 // Only real Google Gemini API model IDs are allowed through resolveModel().
-const SUPPORTED_GEMINI_TEXT_MODELS = new Set(['gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-pro']);
+const SUPPORTED_GEMINI_TEXT_MODELS = new Set(['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-hydrogen']);
 
 export function resolveModel(modelName: string): { provider: ModelProvider; model: string } {
   const preference = modelName.trim().toLowerCase();
@@ -119,10 +123,10 @@ export function resolveModel(modelName: string): { provider: ModelProvider; mode
 export function getDefaultTextModel(mode: 'chat' | 'reasoning' | 'research' = 'chat') {
   if (mode === 'research') {
     if (!configuredProvider('google')) throw new ModelProviderError('Gemini is not configured. Set GEMINI_API_KEY, GOOGLE_GENERATIVE_AI_API_KEY, or GOOGLE_API_KEY before using Research.', 503);
-    return 'google/gemini-2.5-flash';
+    return 'google/gemini-3.8-flash';
   }
   const configured = mode === 'reasoning'
-    ? process.env.BRAM_REASONING_MODEL?.trim() || process.env.LEO_REASONING_MODEL?.trim() || process.env.LEO_CHAT_MODEL?.trim()
+    ? process.env.BRAM_REASONING_MODEL?.trim() || process.env.LEO_REASONING_MODEL?.trim()
     : process.env.LEO_CHAT_MODEL?.trim();
   if (configured) {
     try {
@@ -132,7 +136,7 @@ export function getDefaultTextModel(mode: 'chat' | 'reasoning' | 'research' = 'c
     } catch { /* Ignore paid, retired, or invalid overrides and use the free default. */ }
   }
   if (!configuredProvider('google')) throw new ModelProviderError('Gemini is not configured. Set GEMINI_API_KEY, GOOGLE_GENERATIVE_AI_API_KEY, or GOOGLE_API_KEY before using Bram chat.', 503);
-  return 'google/gemini-2.5-flash';
+  return mode === 'reasoning' ? 'google/gemini-hydrogen' : 'google/gemini-3.8-flash';
 }
 
 export function isProviderConfigured(provider: ModelProvider) { return configuredProvider(provider); }

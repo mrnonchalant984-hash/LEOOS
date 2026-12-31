@@ -71,6 +71,9 @@ test('legacy Gemini 2.5 model selections are normalized before catalog validatio
 
 test('Leo chat validates caller-selected models against the authenticated model catalog', () => {
   assert.match(route, /getModelProviderStatus\(\)\.find/);
+  assert.match(route, /\[BRAM_CHECKPOINT_SAVE_SKIPPED\]/);
+  assert.match(route, /\[BRAM_GEMINI_ERROR\]/);
+  assert.match(route, /debugReason/);
   assert.match(route, /Choose a model from the available model list/);
   assert.match(route, /selectedModel\.toLowerCase\(\) === 'auto'/);
   assert.match(route, /That model choice is not available for this account/);
@@ -78,19 +81,20 @@ test('Leo chat validates caller-selected models against the authenticated model 
   assert.match(route, /Design system workflows are available on the Business plan/);
 });
 
-test('Bram uses active Gemini 2.5 models and an independent Groq fallback', async () => {
+test('Bram uses free-tier Gemini models and explicit Gemini fallbacks', async () => {
   assert.ok(route.includes('generateWithExplicitFallback'));
   assert.ok(route.includes('getSafeFallbackModels'));
   assert.ok(route.includes('estimatedInputTokens'));
   assert.ok(route.includes('maxGroqFallbackInputTokens = 64_000'));
   assert.ok(route.includes('preferCrossProviderOnTransientFailure: true'));
-  assert.ok(fallback.includes('gemini-2.5-flash-lite'));
-  assert.ok(fallback.includes('gemini-2.5-flash'));
+  assert.ok(fallback.includes('gemini-3.5-flash-lite'));
+  assert.ok(fallback.includes('gemini-3.8-flash'));
+  assert.ok(fallback.includes('gemini-hydrogen'));
   assert.ok(fallback.includes('openai/gpt-oss-20b'));
   assert.ok(fallback.includes('qwen/qwen3-32b'));
   const catalog = await readFile(new URL('../lib/ai/model-catalog.ts', import.meta.url), 'utf8');
-  assert.ok(catalog.includes("bram_pro: 'google/gemini-2.5-pro'"));
-  assert.doesNotMatch(catalog, /gemini-3\.5-flash|gemini-3\.8-flash|gemini-helium|gemini-4-(?:hydrogen|neon|carbon)/);
+  assert.ok(catalog.includes("bram_pro: 'google/gemini-hydrogen'"));
+  assert.doesNotMatch(catalog, /gemini-2\.5-(?:flash|pro)|gemini-(?:neon|carbon)/);
   assert.ok(route.includes('slice(-15)'));
   assert.ok(route.includes('injectedMemories') && route.includes('.slice(0, 5)'));
   assert.match(route, /message_too_long.*status: 400/);
@@ -100,10 +104,12 @@ test('Bram uses active Gemini 2.5 models and an independent Groq fallback', asyn
   assert.doesNotMatch(route, /message_too_large.*status: 413/);
 });
 
-test('Gemini provider forwards system instructions and maps assistant history to model turns', () => {
+test('Gemini provider forwards system instructions, strips metadata, and maps assistant history to model turns', () => {
   assert.match(provider, /getGeminiSystemInstructionConfig/);
   assert.match(provider, /...systemConfig/);
   assert.match(provider, /message\.role === 'assistant' \? 'model' : 'user'/);
+  assert.match(provider, /previous\?\.role === message\.role/);
+  assert.match(provider, /asProviderMessages/);
   assert.match(provider, /GEMINI_API_KEY/);
   assert.match(provider, /GOOGLE_API_KEY/);
 });

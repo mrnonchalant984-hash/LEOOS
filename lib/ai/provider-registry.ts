@@ -166,6 +166,21 @@ function normalizeUsage(inputTokens?: number | null, outputTokens?: number | nul
   return { inputTokens: input, outputTokens: output, totalTokens: input + output, cachedInputTokens: Math.max(0, Math.trunc(cachedInputTokens || 0)) };
 }
 
+async function getRawProviderResponseBody(error: unknown): Promise<unknown> {
+  if (!error || typeof error !== 'object') return undefined;
+  const candidate = error as Record<string, unknown>;
+  const response = candidate.response && typeof candidate.response === 'object' ? candidate.response as Record<string, unknown> : null;
+  const direct = candidate.responseBody ?? candidate.body ?? response?.data ?? response?.body ?? candidate.errorDetails ?? candidate.details;
+  if (direct !== undefined) return direct;
+  if (response && typeof response.clone === 'function') {
+    try {
+      const copy = (response.clone as () => { text?: () => Promise<string> }).call(response);
+      if (typeof copy.text === 'function') return await copy.text();
+    } catch { /* Retain structured SDK error details when a response stream is unavailable. */ }
+  }
+  return undefined;
+}
+
 function safeProviderDiagnostic(value: unknown) {
   return (value instanceof Error ? value.message : String(value || 'Unknown provider error'))
     .replace(/(?:Bearer\s+)[A-Za-z0-9._~+\/-]+=*/gi, 'Bearer [REDACTED]')
@@ -196,11 +211,12 @@ async function withProviderError<T>(provider: ModelProvider, model: string, requ
               : 'rejected the generation request';
     const fallbackEligible = isGoogleProviderFallbackEligible(provider, safeStatus);
     const diagnostic = safeProviderDiagnostic(error);
+    const rawResponseBody = await getRawProviderResponseBody(error);
     const providerDiagnostic = { provider, modelId: model, httpStatus: safeStatus, errorMessage: diagnostic };
     console.error(JSON.stringify({ event: 'bram.provider.request_failed', provider, model, status_code: safeStatus, error_type: error instanceof Error ? error.name : 'unknown', upstream_error: diagnostic }));
     try { await onProviderError?.(providerDiagnostic); }
     catch (telemetryError) { console.warn('Bram provider error telemetry callback failed.', { provider, model, reason: safeProviderDiagnostic(telemetryError) }); }
-    throw new ModelProviderError(`Gemini model ${model} ${safeStatus === 504 ? 'timed out before completing the request' : cause} (HTTP ${safeStatus}). ${safeStatus === 504 ? 'Retry once; if it repeats, reduce the request size.' : safeStatus === 400 ? 'The request parameters or function schema must be corrected.' : 'Check the model ID, provider key, and quota.'} Upstream detail: ${diagnostic}`, safeStatus, fallbackEligible, providerDiagnostic);
+    throw new ModelProviderError(`Gemini model ${model} ${safeStatus === 504 ? 'timed out before completing the request' : cause} (HTTP ${safeStatus}). ${safeStatus === 504 ? 'Retry once; if it repeats, reduce the request size.' : safeStatus === 400 ? 'The request parameters or function schema must be corrected.' : 'Check the model ID, provider key, and quota.'} Upstream detail: ${diagnostic}`, safeStatus, fallbackEligible, providerDiagnostic, rawResponseBody, error);
   }
 }
 

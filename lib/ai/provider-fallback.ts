@@ -44,27 +44,15 @@ export function getSafeFallbackModels(
   maxGroqFallbackInputTokens = 64_000,
 ): string[] {
   const primary = resolveModel(primaryModel);
-  const groqFallbackInputLimit = Number.isFinite(maxGroqFallbackInputTokens)
-    ? Math.max(0, Math.min(64_000, Math.trunc(maxGroqFallbackInputTokens)))
-    : 4_500;
   if (!configured('google') && !configured('groq')) return [];
   const primaryGemini = primary.provider === 'google' ? primary.model : '';
   const secondaryGemini: Record<string, string[]> = {
-    'gemini-2.5-flash-lite': ['google/gemini-2.5-flash'],
-    'gemini-2.5-flash': ['google/gemini-2.5-flash-lite'],
-    'gemini-2.5-pro': ['google/gemini-2.5-flash'],
+    'gemini-3.5-flash-lite': ['google/gemini-3.8-flash'],
+    'gemini-3.8-flash': ['google/gemini-3.5-flash-lite'],
+    'gemini-hydrogen': ['google/gemini-3.8-flash'],
   };
-  const groqByPrimary: Record<string, string> = {
-    'gemini-2.5-flash-lite': 'openai/gpt-oss-20b',
-    'gemini-2.5-flash': 'qwen/qwen3-32b',
-    'gemini-2.5-pro': 'openai/gpt-oss-120b',
-  };
-  const candidates: string[] = [
-    ...(secondaryGemini[primaryGemini] || ['google/gemini-2.5-flash', 'google/gemini-2.5-flash-lite']),
-    ...(Number.isFinite(estimatedInputTokens) && estimatedInputTokens < groqFallbackInputLimit && configured('groq')
-      ? [preferredFallbackModel || groqByPrimary[primaryGemini] || configuredFallback || 'openai/gpt-oss-20b']
-      : []),
-  ];
+  // Bram chat remains on the free Gemini path with one explicit model fallback.
+  const candidates: string[] = secondaryGemini[primaryGemini] || ['google/gemini-3.8-flash'];
   const seen = new Set([primary.model, `${primary.provider}/${primary.model}`]);
   return candidates.flatMap(candidate => {
     try {

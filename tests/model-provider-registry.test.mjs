@@ -22,22 +22,22 @@ test('Gemini function schemas are sanitized recursively for supported tool calls
   assert.equal('title' in schema, false);
 });
 
-test('Bram speed modes resolve only to active Gemini 2.5 model IDs', () => {
-  assert.deepEqual(resolveModel('bram_lite'), { provider: 'google', model: 'gemini-2.5-flash-lite' });
-  assert.deepEqual(resolveModel('bram_fast'), { provider: 'google', model: 'gemini-2.5-flash' });
-  assert.deepEqual(resolveModel('bram_pro'), { provider: 'google', model: 'gemini-2.5-pro' });
-  assert.deepEqual(resolveModel('google/gemini-2.5-flash'), { provider: 'google', model: 'gemini-2.5-flash' });
-  assert.deepEqual(resolveModel('gemini-2.5-pro'), { provider: 'google', model: 'gemini-2.5-pro' });
+test('Bram speed modes resolve to the approved free-tier Gemini model IDs', () => {
+  assert.deepEqual(resolveModel('bram_lite'), { provider: 'google', model: 'gemini-3.5-flash-lite' });
+  assert.deepEqual(resolveModel('bram_fast'), { provider: 'google', model: 'gemini-3.8-flash' });
+  assert.deepEqual(resolveModel('bram_pro'), { provider: 'google', model: 'gemini-hydrogen' });
+  assert.deepEqual(resolveModel('google/gemini-3.8-flash'), { provider: 'google', model: 'gemini-3.8-flash' });
+  assert.deepEqual(resolveModel('gemini-hydrogen'), { provider: 'google', model: 'gemini-hydrogen' });
   assert.deepEqual(resolveModel('openai/gpt-oss-120b'), { provider: 'groq', model: 'openai/gpt-oss-120b' });
-  for (const retired of ['gemini-3.5-flash', 'gemini-3.8-flash', 'gemini-helium', 'gemini-4-hydrogen', 'gemini-4-neon']) {
+  for (const retired of ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-neon', 'gemini-carbon']) {
     assert.throws(() => resolveModel(retired), /supported model|approved Gemini/i);
   }
 });
 
-test('model catalogue contains exactly three Gemini models and approved Groq fallbacks', () => {
+test('model catalogue contains the three approved Gemini models and approved Groq entries', () => {
   const models = getModelProviderStatus();
   assert.deepEqual(models.filter(model => model.provider === 'google').map(model => model.model), [
-    'gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-pro',
+    'gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-hydrogen',
   ]);
   assert.equal(models.filter(model => model.provider === 'groq').length, 3);
   assert.equal(new Set(models.map(model => model.model)).size, 6);
@@ -50,11 +50,12 @@ test('default chat and research model is Gemini 2.5 Flash; invalid overrides are
   try {
     process.env.GEMINI_API_KEY = 'test-key';
     delete process.env.LEO_CHAT_MODEL;
-    assert.equal(getDefaultTextModel(), 'google/gemini-2.5-flash');
-    process.env.LEO_CHAT_MODEL = 'google/gemini-2.5-flash-lite';
-    assert.equal(getDefaultTextModel(), 'google/gemini-2.5-flash-lite');
+    assert.equal(getDefaultTextModel(), 'google/gemini-3.8-flash');
+    assert.equal(getDefaultTextModel('reasoning'), 'google/gemini-hydrogen');
+    process.env.LEO_CHAT_MODEL = 'google/gemini-3.5-flash-lite';
+    assert.equal(getDefaultTextModel(), 'google/gemini-3.5-flash-lite');
     process.env.LEO_CHAT_MODEL = 'retired-gemini-model';
-    assert.equal(getDefaultTextModel(), 'google/gemini-2.5-flash');
+    assert.equal(getDefaultTextModel(), 'google/gemini-3.8-flash');
   } finally {
     if (previous.key === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = previous.key;
     if (previous.chat === undefined) delete process.env.LEO_CHAT_MODEL; else process.env.LEO_CHAT_MODEL = previous.chat;
