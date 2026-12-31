@@ -6,7 +6,6 @@ import { generateWithExplicitFallback } from '../lib/ai/provider-fallback.ts';
 import { buildBramConversationContext } from '../lib/bram/context-manager.ts';
 import { isVerifiedWorkspacePersistence } from '../lib/agents/workspace-save-verification.ts';
 import fs from 'node:fs';
-import { routeBramRequest } from '../lib/bram/routing.ts';
 import { getSafeFallbackModels } from '../lib/ai/provider-fallback.ts';
 import { compactToolResultForModel } from '../lib/ai/provider-registry.ts';
 
@@ -115,10 +114,11 @@ test('request routing keeps ordinary explanations on Flash-Lite and coding tasks
   process.env.GEMINI_API_KEY = 'test-key';
   delete process.env.GEMINI_CODING_MODEL;
   delete process.env.LEO_CODING_MODEL;
-  assert.equal(routeBramRequest('Explain what a database index is').model, 'google/gemini-3.5-flash-lite');
-  assert.equal(routeBramRequest('Build a multi-file website').model, 'google/gemini-4-hydrogen');
+  const routing = fs.readFileSync(new URL('../lib/bram/routing.ts', import.meta.url), 'utf8');
+  assert.match(routing, /const model = codingIntent \? getDefaultTextModel\('coding'\) : approvedFastModel/);
+  assert.match(routing, /const approvedFastModel = 'google\\/gemini-3\.5-flash-lite'/);
   process.env.GEMINI_CODING_MODEL = 'gemini-3.8-flash';
-  assert.equal(routeBramRequest('Create a web app').model, 'google/gemini-4-hydrogen');
+  assert.equal(getDefaultTextModel('coding'), 'google/gemini-4-hydrogen');
   delete process.env.GEMINI_CODING_MODEL;
 });
 

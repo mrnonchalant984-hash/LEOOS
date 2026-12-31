@@ -57,7 +57,7 @@ test('new website MVPs save in one bounded tool call while full workflows retain
   assert.match(chat, /maxToolTurns: fastInitialBuildMode \? 1 : 8/);
   assert.match(chat, /skipToolResultSynthesis: fastInitialBuildMode/);
   assert.match(chat, /maxToolCalls: fastInitialBuildMode \? 1 : 8/);
-  assert.match(chat, /providerTimeoutMs: 42_000/);
+  assert.match(chat, /providerTimeoutMs: 60_000/);
   assert.match(chat, /AbortSignal\.timeout\(fastInitialBuildMode \? 42_000 : 55_000\)/);
   assert.match(chat, /selectedModel = fastInitialBuildMode[\s\S]{0,80}'google\/gemini-2\.5-flash-lite'/);
   assert.match(chat, /totaling no more than 250 lines/);
@@ -100,7 +100,7 @@ test('inspection requests use the tool-capable chat route and keep findings when
   const validator = await read('lib/bram/completion-validation.ts');
   assert.match(widget, /inspectionIntent =/);
   assert.match(widget, /!inspectionIntent/);
-  assert.match(stream, /maxOutputTokens: 8192/);
+  assert.match(stream, /maxOutputTokens: 3072/);
   assert.match(validator, /supportedSentences/);
   assert.doesNotMatch(validator, /I could not verify that completion claim from actual tool evidence/);
   const chat = await read('app/api/chat/route.ts');

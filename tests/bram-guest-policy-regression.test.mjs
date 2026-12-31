@@ -35,9 +35,9 @@ test('Bram keeps Gemini free-tier as the default and uses only configured approv
   assert.match(catalog, /return 'google\/gemini-2\.5-flash'/);
   assert.match(catalog, /tier: model\.model === 'gemini-2.5-pro' \? 'paid' as const : model\.provider === 'google' \? 'free' as const/);
   assert.match(fallback, /maxGroqFallbackInputTokens = 64_000/);
-  assert.match(fallback, /estimatedInputTokens < groqFallbackInputLimit/);
+  assert.match(fallback, /estimatedInputTokens < maxGroqFallbackInputTokens/);
   const routing = read('lib/bram/routing.ts');
-  assert.match(routing, /Standard coding or planning routed to Bram Fast/);
+  assert.match(routing, /Research, analysis and ordinary questions routed to Gemini Flash-Lite/);
 });
 
 test('Bram policy knowledge and internal route sanitizer match current policy routes', () => {
