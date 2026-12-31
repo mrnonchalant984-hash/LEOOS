@@ -75,7 +75,7 @@ test('workspace tool arguments larger than 16 KB remain valid up to the 512 KB s
   const largeFiles = { files: [{ path: 'app/page.tsx', content: 'x'.repeat(40_000) }, { path: 'app/styles.css', content: 'y'.repeat(40_000) }] };
   assert.ok(Buffer.byteLength(JSON.stringify(largeFiles), 'utf8') > 16 * 1024);
   assert.deepEqual(toolArguments(largeFiles), largeFiles);
-  assert.equal(toolArguments({ files: [{ path: 'app/page.tsx', content: 'x'.repeat(520_000) }] }), null);
+  assert.equal(toolArguments({ files: [{ path: 'app/page.tsx', content: 'x'.repeat(540_000) }] }), null);
 });
 
 test('oversized tool output compaction retains all persistence verification fields', () => {
