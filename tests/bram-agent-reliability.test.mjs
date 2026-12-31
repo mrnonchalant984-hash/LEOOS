@@ -28,7 +28,7 @@ test('Gemini 4 sampling config omits temperature', () => {
 test('workspace tool arguments above 16 KB are accepted up to 512 KB', () => {
   const large = { source: 'x'.repeat(24_000) };
   assert.equal(toolArguments(large), large);
-  assert.equal(toolArguments({ source: 'x'.repeat(520_000) }), null);
+  assert.equal(toolArguments({ source: 'x'.repeat(540_000) }), null);
 });
 
 test('bounded exponential backoff retries a transient provider failure', async () => {
@@ -73,6 +73,18 @@ test('tool output compaction preserves persistence and deployment evidence', asy
   assert.equal(compacted.readback_verified, true);
   assert.equal(compacted.files_saved, 4);
   assert.equal(compacted.deployment_url, 'https://example.vercel.app');
+});
+
+test('Bram error classification distinguishes auth, quota, context, timeout, provider and stream failures', async () => {
+  const { classifyBramError } = await import('../lib/bram/context-manager.ts');
+  assert.deepEqual(classifyBramError(401), { code: 'AUTH_OR_SESSION', status_code: 401, retryable: false });
+  assert.equal(classifyBramError(429).code, 'RATE_LIMIT_OR_QUOTA');
+  assert.equal(classifyBramError(400, 'maximum context tokens exceeded').code, 'CONTEXT_LIMIT');
+  assert.equal(classifyBramError(504).code, 'TIMEOUT');
+  assert.equal(classifyBramError(503).code, 'PROVIDER_UNAVAILABLE');
+  assert.equal(classifyBramError(0, 'network failure').code, 'NETWORK_FAILURE');
+  assert.equal(classifyBramError(400, 'tool argument validation failed').code, 'TOOL_VALIDATION_FAILED');
+  assert.equal(classifyBramError(502, 'stream interrupted').code, 'STREAM_INTERRUPTED');
 });
 
 test('workspace persistence requires persisted and readback-verified evidence', () => {
