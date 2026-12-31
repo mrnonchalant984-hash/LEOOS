@@ -1788,6 +1788,12 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
         cause: providerFailureCause,
         providerDiagnostic: error instanceof ModelProviderError ? error.providerDiagnostic : undefined,
       };
+      const rawUpstreamCause = error instanceof Error ? error.cause : upstreamError.cause;
+      console.error('Bram full upstream provider error', {
+        status: providerStatus ?? upstreamError.status ?? upstreamError.statusCode ?? null,
+        message: providerFailureMessage,
+        cause: rawUpstreamCause ?? null,
+      });
       const diagnosticText = [providerFailureMessage, String(upstreamError.code || ''), String(providerStatus || '')].join(' ').toLowerCase();
       const diagnosticHint = /api.?key|credential|unauthorized|permission|not configured|missing|401|403/.test(diagnosticText)
         ? 'Gemini authentication failed. Check GEMINI_API_KEY or GOOGLE_API_KEY in the Production environment.'

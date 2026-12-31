@@ -27,7 +27,7 @@ const MODEL_PRESETS: Record<string, { name: string; provider: ModelProvider; mod
 export function normalizeGeminiModelId(modelName: string) { return modelName.trim(); }
 function hasConfiguredValue(...values: (string | undefined)[]) { return values.some(value => Boolean(value?.trim())); }
 function configuredProvider(provider: ModelProvider): boolean {
-  if (provider === 'google') return hasConfiguredValue(process.env.GEMINI_API_KEY, process.env.GOOGLE_API_KEY);
+  if (provider === 'google') return hasConfiguredValue(process.env.GEMINI_API_KEY, process.env.GOOGLE_GENERATIVE_AI_API_KEY, process.env.GOOGLE_API_KEY);
   if (provider === 'groq') return hasConfiguredValue(process.env.GROQ_API_KEY);
   return false;
 }
@@ -118,7 +118,7 @@ export function resolveModel(modelName: string): { provider: ModelProvider; mode
 
 export function getDefaultTextModel(mode: 'chat' | 'reasoning' | 'research' = 'chat') {
   if (mode === 'research') {
-    if (!configuredProvider('google')) throw new ModelProviderError('Gemini is not configured. Set GEMINI_API_KEY or GOOGLE_API_KEY before using Research.', 503);
+    if (!configuredProvider('google')) throw new ModelProviderError('Gemini is not configured. Set GEMINI_API_KEY, GOOGLE_GENERATIVE_AI_API_KEY, or GOOGLE_API_KEY before using Research.', 503);
     return 'google/gemini-2.5-flash';
   }
   const configured = mode === 'reasoning'
@@ -131,7 +131,7 @@ export function getDefaultTextModel(mode: 'chat' | 'reasoning' | 'research' = 'c
       if (configuredProvider(resolved.provider) && (mode !== 'chat' || resolved.provider === 'google')) return `${resolved.provider}/${resolved.model}`;
     } catch { /* Ignore paid, retired, or invalid overrides and use the free default. */ }
   }
-  if (!configuredProvider('google')) throw new ModelProviderError('Gemini is not configured. Set GEMINI_API_KEY or GOOGLE_API_KEY before using Bram chat.', 503);
+  if (!configuredProvider('google')) throw new ModelProviderError('Gemini is not configured. Set GEMINI_API_KEY, GOOGLE_GENERATIVE_AI_API_KEY, or GOOGLE_API_KEY before using Bram chat.', 503);
   return 'google/gemini-2.5-flash';
 }
 

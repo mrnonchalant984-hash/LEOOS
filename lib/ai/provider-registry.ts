@@ -1,4 +1,4 @@
-import { getGeminiClient } from './gemini-client.ts';
+import { getGeminiApiKey, getGeminiClient } from './gemini-client.ts';
 import { ModelProviderError, isProviderConfigured, recordModelHealth, resolveModel, type ModelMessage, type ModelProvider } from './model-catalog.ts';
 import { FunctionCallingConfigMode, ThinkingLevel, type Content, type Part } from '@google/genai';
 import { retryProviderRequest, retryStreamBeforeFirstChunk } from './provider-retry.ts';
@@ -213,17 +213,18 @@ function asProviderMessages(messages: ModelMessage[]) {
 }
 
 function providerContents(messages: ModelMessage[], images: TextGenerationRequest['images'] = []): Content[] {
-  // Gemini requires assistant turns to use role=\"model\" and rejects adjacent
-  // user turns in some multi-turn requests. Coalesce adjacent user content before
-  // constructing the provider contents while preserving assistant turn boundaries.
-  const userMessages = asProviderMessages(messages).reduce<Array<{ role: 'user' | 'assistant'; content: string }>>((turns, message) => {
+  // Gemini requires alternating user/model turns. Coalesce adjacent messages
+  // of either role, discard orphaned leading model turns, and expose only text
+  // content plus the provider role to the Gemini SDK.
+  const normalizedMessages = asProviderMessages(messages).reduce<Array<{ role: 'user' | 'assistant'; content: string }>>((turns, message) => {
     const previous = turns[turns.length - 1];
-    if (message.role === 'user' && previous?.role === 'user') previous.content += '\n\n' + message.content;
+    if (previous?.role === message.role) previous.content += '\n\n' + message.content;
     else turns.push({ ...message });
     return turns;
   }, []);
-  const lastUserIndex = images.length ? userMessages.map(item => item.role).lastIndexOf('user') : -1;
-  return userMessages.map((message, index) => ({
+  while (normalizedMessages[0]?.role === 'assistant') normalizedMessages.shift();
+  const lastUserIndex = images.length ? normalizedMessages.map(item => item.role).lastIndexOf('user') : -1;
+  return normalizedMessages.map((message, index) => ({
     role: message.role === 'assistant' ? 'model' : 'user',
     parts: [
       { text: message.content },
@@ -517,15 +518,13 @@ async function generateTextWithToolsUnchecked(
   if (resolved.provider !== 'google') {
     throw new ModelProviderError('Only Gemini model execution is enabled. Configure GEMINI_API_KEY.', 503);
   }
-  if (!isProviderConfigured('google')) {
-    throw new ModelProviderError('Gemini is not configured. Set GEMINI_API_KEY on the server.', 503);
-  }
   if (!request.tools.length) return generateText(request);
   if (request.requiredToolName && !request.tools.some(tool => tool.name === request.requiredToolName)) {
     throw new ModelProviderError('The selected tool is not available for this request.', 400);
   }
 
-  const apiKey = process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim() || '';
+  const apiKey = getGeminiApiKey();
+  if (!apiKey) throw new ModelProviderError('Gemini is not configured. Set GEMINI_API_KEY, GOOGLE_GENERATIVE_AI_API_KEY, or GOOGLE_API_KEY on the server.', 503);
   const providerTimeoutMs = Number.isFinite(request.providerTimeoutMs)
     ? Math.max(5_000, Math.min(50_000, Math.trunc(request.providerTimeoutMs!)))
     : 50_000;
@@ -867,9 +866,8 @@ async function generateTextStreamUnchecked(
     }
   }
   if (resolved.provider !== 'google') throw new ModelProviderError('Only Gemini model execution is enabled. Configure GEMINI_API_KEY.', 503);
-  if (!isProviderConfigured('google')) throw new ModelProviderError('Gemini is not configured. Set GEMINI_API_KEY on the server.', 503);
-
-  const apiKey = process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim() || '';
+  const apiKey = getGeminiApiKey();
+  if (!apiKey) throw new ModelProviderError('Gemini is not configured. Set GEMINI_API_KEY, GOOGLE_GENERATIVE_AI_API_KEY, or GOOGLE_API_KEY on the server.', 503);
   const client = getGeminiClient(apiKey, 50_000);
   const system = request.messages.filter(message => message.role === 'system' || message.role === 'developer').map(message => message.content).join('\n\n');
   const systemConfig = await getGeminiSystemInstructionConfig(resolved.model, system);
@@ -932,11 +930,8 @@ async function generateTextUnchecked(request: TextGenerationRequest): Promise<Te
   if (resolved.provider !== 'google') {
     throw new ModelProviderError('Only Gemini model execution is enabled. Configure GEMINI_API_KEY.', 503);
   }
-  if (!isProviderConfigured('google')) {
-    throw new ModelProviderError('Gemini is not configured. Set GEMINI_API_KEY on the server.', 503);
-  }
-
-  const apiKey = process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim() || '';
+  const apiKey = getGeminiApiKey();
+  if (!apiKey) throw new ModelProviderError('Gemini is not configured. Set GEMINI_API_KEY, GOOGLE_GENERATIVE_AI_API_KEY, or GOOGLE_API_KEY on the server.', 503);
   const client = getGeminiClient(apiKey, 50_000);
   const system = request.messages.filter(message => message.role === 'system' || message.role === 'developer').map(message => message.content).join('\n\n');
   const systemConfig = await getGeminiSystemInstructionConfig(resolved.model, system);
