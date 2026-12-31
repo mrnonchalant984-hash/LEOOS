@@ -9,7 +9,6 @@ import fs from 'node:fs';
 import { routeBramRequest } from '../lib/bram/routing.ts';
 import { getSafeFallbackModels } from '../lib/ai/provider-fallback.ts';
 import { compactToolResultForModel } from '../lib/ai/provider-registry.ts';
-import { classifyBramError } from '../lib/bram/context-manager.ts';
 
 test('normal chat and coding use separate Gemini models', () => {
   process.env.GEMINI_API_KEY = 'test-key';
