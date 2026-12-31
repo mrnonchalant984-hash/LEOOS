@@ -1128,9 +1128,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
       if (!ctx) return NextResponse.json({ error: "Sign in to generate and save images." }, { status: 401 });
     } else if (selectedModel.toLowerCase() === 'auto') {
       try {
-        selectedModel = fastInitialBuildMode || mode === 'deep'
-          ? (process.env.GEMINI_CODING_MODEL?.trim() || process.env.LEO_CODING_MODEL?.trim() || 'google/gemini-4-hydrogen')
-          : bramRoute.model;
+        selectedModel = fastInitialBuildMode ? getDefaultTextModel('coding') : bramRoute.model;
       } catch (error) {
         return NextResponse.json({ error: getBramProviderErrorMessage(error instanceof ModelProviderError ? error.statusCode : 503) }, { status: 503 });
       }
