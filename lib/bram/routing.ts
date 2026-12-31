@@ -12,9 +12,9 @@ const EDIT = /\b(?:build|create|implement|write|edit|update|modify|fix|repair|re
 const CHECK = /\b(?:test|verify|audit|inspect|review|check|validate|lint|typecheck|browser check)\b/i;
 const PUBLISH = /\b(?:deploy|publish|release|production)\b/i;
 const RESEARCH = /\b(?:research|latest|current|compare|sources|news)\b/i;
-const approvedLiteModel = 'google/gemini-3.5-flash-lite';
-const approvedFastModel = 'google/gemini-3.5-flash';
-const approvedReasoningModel = 'google/gemini-3.5-flash';
+const approvedLiteModel = 'google/gemini-2.5-flash-lite';
+const approvedFastModel = 'google/gemini-2.5-flash';
+const approvedReasoningModel = 'google/gemini-2.5-pro';
 // An unapproved model ID is never selected by automatic routing.
 export function routeBramRequest(message: string, explicitModel?: string): BramRoute {
   const text = message.trim();

@@ -200,10 +200,10 @@ export function McpConnectionManager({ configuredBravertonMcpUrl, showTechnicalD
             {tinyFishConnected ? 'Account connection enabled' : 'Account connection required'}
           </span>
         </div>
-        <ul className="mt-3 grid gap-2 text-xs leading-5 text-zinc-400">
-          <li>• Read-only tasks can inspect pages and collect information. The browser connection does not automatically grant access to your signed-in accounts.</li>
-          <li>• Connecting TinyFish may require access to the pages or services you choose. Review the requested permissions and approve only the tools you intend to use.</li>
-          <li>• Actions that submit, edit, publish or otherwise change information require your confirmation before they run. Never approve a request you do not recognize.</li>
+        <ul className="mt-3 grid list-disc gap-2 pl-4 text-xs leading-5 text-zinc-400">
+          <li>Read-only tasks can inspect pages and collect information. The browser connection does not automatically grant access to your signed-in accounts.</li>
+          <li>Connecting TinyFish may require access to the pages or services you choose. Review the requested permissions and approve only the tools you intend to use.</li>
+          <li>Actions that submit, edit, publish or otherwise change information require your confirmation before they run. Never approve a request you do not recognize.</li>
         </ul>
         {tinyFishConnection && (
           <p className="mt-3 text-xs text-zinc-300">
@@ -225,7 +225,7 @@ export function McpConnectionManager({ configuredBravertonMcpUrl, showTechnicalD
         <div>
           <h2 className="text-lg font-semibold">Remote MCP connections</h2>
           <p className="mt-1 max-w-3xl text-sm text-zinc-400">
-            Connect an operator-allowlisted HTTPS MCP server. Credentials are encrypted at rest.
+            Connect an approved HTTPS MCP server endpoint. Credentials are encrypted at rest.
             Approve read access for research tools, or explicitly grant write access to connected tools that can change websites. Write-capable tools are never delegated to specialist agents; confirm important actions in chat.
           </p>
         </div>
@@ -242,7 +242,7 @@ export function McpConnectionManager({ configuredBravertonMcpUrl, showTechnicalD
         <label className="grid gap-1 text-xs text-zinc-400">
           Remote MCP server endpoint
           <input required type="url" value={endpoint} onChange={event => setEndpoint(event.target.value)} placeholder="https://mcp.example.com/endpoint" aria-describedby="mcp-remote-endpoint-help" className="rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-sm text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gold)]" />
-          <span id="mcp-remote-endpoint-help" className="text-[11px] leading-5 text-zinc-500">Enter a URL supplied by an MCP server provider. It must use HTTPS and its hostname must be operator-allowlisted.</span>
+          <span id="mcp-remote-endpoint-help" className="text-[11px] leading-5 text-zinc-500">Enter the HTTPS URL supplied by your MCP server provider. Only approved HTTPS MCP server endpoints can be connected.</span>
         </label>
         <label className="grid gap-1 text-xs text-zinc-400 md:col-span-2">
           Optional bearer credential

@@ -112,7 +112,7 @@ export default function ContactPage() {
       </header>
 
       <div className="mx-auto mt-8 max-w-2xl rounded-2xl border border-white/10 bg-white/[.025] p-5 text-center">
-        <p className="text-sm text-zinc-300">Need to raise a complaint about an account, payment, hosting or project?</p>
+        <p className="text-sm text-zinc-300">We aim to respond within 1–2 business days. Need to raise a complaint about an account, payment, hosting or project?</p>
         <Link href="/complaints" className="mt-3 inline-flex min-h-11 items-center justify-center rounded-xl border border-white/20 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-white/[.06]">Open the complaints form</Link>
       </div>
 

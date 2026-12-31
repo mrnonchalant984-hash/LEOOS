@@ -23,8 +23,8 @@ test('MCP agent invocation accepts a structured project UUID and validates works
 
 test('Bram voice uses dedicated transcription and current TTS model defaults through shared chat orchestration', () => {
   assert.doesNotMatch(voiceRoute, /LEO_GEMINI_AUDIO_MODEL\?\.trim\(\)\s*\|\|/);
-  assert.ok(voiceRoute.includes("const ttsModel = 'gemini-3.8-flash-lite-tts'"));
-  assert.ok(voiceRoute.includes("const audioModel = 'gemini-3.1-flash-lite'"));
+  assert.ok(voiceRoute.includes("const ttsModel = 'gemini-2.5-flash-preview-tts'"));
+  assert.ok(voiceRoute.includes("const audioModel = 'gemini-2.5-flash'"));
   assert.match(voiceRoute, /configuredTtsModel && configuredTtsModel !== ttsModel/);
   assert.match(voiceRoute, /createUserAssistantTools\(ctx\.user\.id/);
   assert.match(voiceRoute, /getLeoSystemPrompt\(\)/);

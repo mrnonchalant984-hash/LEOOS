@@ -14,8 +14,8 @@ export default function CliGuidePage() {
     </div>
     <div className="two-grid">
       <Panel>
-        <div className="panel-title">Supported commands</div>
-        <div className="code-block mt-4">braverton login --api-key &quot;$BRAVERTON_API_KEY&quot; --base-url https://your-domain<br/>braverton init &lt;workspace-id&gt;<br/>braverton status<br/>braverton projects list<br/>braverton projects create &quot;My app&quot; --type web_app</div>
+        <div className="panel-title">Supported commands</div><p className="mt-3 text-xs text-zinc-400">Sign in to the Braverton API:</p><div className="code-block mt-2">braverton login --base-url &quot;https://leoos-omega.vercel.app&quot;</div>
+        <div className="code-block mt-4">braverton login --api-key &quot;$BRAVERTON_API_KEY&quot; --base-url https://leoos-omega.vercel.app<br/>braverton init &lt;workspace-id&gt;<br/>braverton status<br/>braverton projects list<br/>braverton projects create &quot;My app&quot; --type web_app</div>
         <p className="mt-4 text-xs leading-5 text-zinc-500">Credentials are stored in the user config directory with restrictive permissions. The existing package identifier is retained for compatibility: <code>npm install -g @leo-os/cli</code>. The installed executable is <code>braverton</code>.</p>
       </Panel>
       <Panel>

@@ -213,7 +213,15 @@ function asProviderMessages(messages: ModelMessage[]) {
 }
 
 function providerContents(messages: ModelMessage[], images: TextGenerationRequest['images'] = []): Content[] {
-  const userMessages = asProviderMessages(messages);
+  // Gemini requires assistant turns to use role=\"model\" and rejects adjacent
+  // user turns in some multi-turn requests. Coalesce adjacent user content before
+  // constructing the provider contents while preserving assistant turn boundaries.
+  const userMessages = asProviderMessages(messages).reduce<Array<{ role: 'user' | 'assistant'; content: string }>>((turns, message) => {
+    const previous = turns[turns.length - 1];
+    if (message.role === 'user' && previous?.role === 'user') previous.content += '\n\n' + message.content;
+    else turns.push({ ...message });
+    return turns;
+  }, []);
   const lastUserIndex = images.length ? userMessages.map(item => item.role).lastIndexOf('user') : -1;
   return userMessages.map((message, index) => ({
     role: message.role === 'assistant' ? 'model' : 'user',

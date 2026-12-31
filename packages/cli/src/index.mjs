@@ -4,15 +4,17 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { appendScratchpad, createAgentWorktree, isPathAllowed, mergeAgentWorktree, readScratchpad, strategies, validateAgentWorktree } from './orchestration.mjs';
 
-const configDir = join(homedir(), '.config', 'leonardx');
+const configDir = join(homedir(), '.config', 'braverton');
 const configFile = join(configDir, 'config.json');
-const usage = `BRAVERTON CLI\n\nCommands:\n  braverton login --api-key <key> [--base-url <url>]  Validate and store credentials\n  braverton init <workspace-id>                     Link this directory to a workspace\n  braverton status                                  Read the linked workspace status\n  braverton deploy --brief "<prompt>"               Build and deploy the linked project\n  braverton ship                                    Build and deploy the linked project\n  braverton agents strategy <strategy>              Select a conflict strategy\n  braverton agents check-path --role <role> <path>   Check a worker path boundary\n  braverton agents worktree <create|validate|merge>  Manage an isolated Git worktree\n  braverton agents scratchpad <read|add>             Read or append handoff metadata\n  braverton projects list [--status <status>]       List your projects\n  braverton projects create <name> [--type <type>]  Create a project\n  braverton models list                               List available models\n  braverton chat --message <text> [--model <id>]      Send a model request (paid plan required)\n  braverton usage                                    Show recent usage\n  braverton logout                                  Remove local credentials\n`;
+const legacyConfigFile = join(homedir(), '.config', 'leonardx', 'config.json');
+const usage = `BRAVERTON CLI\n\nCommands:\n  braverton login [--api-key <key>] [--base-url <url>]  Validate and store credentials\n  braverton init <workspace-id>                     Link this directory to a workspace\n  braverton status                                  Read the linked workspace status\n  braverton deploy --brief "<prompt>"               Build and deploy the linked project\n  braverton ship                                    Build and deploy the linked project\n  braverton agents strategy <strategy>              Select a conflict strategy\n  braverton agents check-path --role <role> <path>   Check a worker path boundary\n  braverton agents worktree <create|validate|merge>  Manage an isolated Git worktree\n  braverton agents scratchpad <read|add>             Read or append handoff metadata\n  braverton projects list [--status <status>]       List your projects\n  braverton projects create <name> [--type <type>]  Create a project\n  braverton models list                               List available models\n  braverton chat --message <text> [--model <id>]      Send a model request (paid plan required)\n  braverton usage                                    Show recent usage\n  braverton logout                                  Remove local credentials\n`;
 
 const usageText = usage;
 
 function readConfig() {
-  if (!existsSync(configFile)) return null;
-  try { return JSON.parse(readFileSync(configFile, 'utf8')); } catch { return null; }
+  const source = existsSync(configFile) ? configFile : legacyConfigFile;
+  if (!existsSync(source)) return null;
+  try { return JSON.parse(readFileSync(source, 'utf8')); } catch { return null; }
 }
 function saveConfig(value) {
   mkdirSync(configDir, { recursive: true });
@@ -27,7 +29,7 @@ function option(args, name) {
 }
 async function api(path, init = {}) {
   const config = readConfig();
-  if (!config?.apiKey || !config?.baseUrl) throw new Error('Not authenticated. Run: braverton login --api-key <key> (or pass --base-url for another deployment)');
+  if (!config?.apiKey || !config?.baseUrl) throw new Error('Not authenticated. Set BRAVERTON_API_KEY, then run: braverton login --base-url https://leoos-omega.vercel.app');
   const response = await fetch(`${config.baseUrl.replace(/\/$/, '')}${path}`, {
     ...init,
     headers: { authorization: `Bearer ${config.apiKey}`, 'content-type': 'application/json', ...(init.headers || {}) },
@@ -47,8 +49,8 @@ async function main(args) {
   if (!args.length || args.includes('--help') || args.includes('-h')) { process.stdout.write(usageText); return; }
   const [command, resource, action] = args;
   if (command === 'login') {
-    const apiKey = option(args, '--api-key'); const baseUrl = option(args, '--base-url') || process.env.LEONARDX_BASE_URL || 'https://leoos-omega.vercel.app';
-    if (!apiKey) throw new Error('Provide --api-key <key>. Set LEONARDX_BASE_URL or pass --base-url to use another deployment.');
+    const apiKey = option(args, '--api-key') || process.env.BRAVERTON_API_KEY; const baseUrl = option(args, '--base-url') || process.env.BRAVERTON_BASE_URL || process.env.LEONARDX_BASE_URL || 'https://leoos-omega.vercel.app';
+    if (!apiKey) throw new Error('Set BRAVERTON_API_KEY or provide --api-key <key> before running braverton login.');
     const url = new URL(baseUrl);
     if ((url.protocol !== 'https:' && !(url.protocol === 'http:' && url.hostname === 'localhost')) || url.username || url.password || url.search || url.hash) throw new Error('Use an HTTPS base URL (HTTP is allowed only for localhost), without embedded credentials or query parameters.');
     const normalizedBaseUrl = url.toString().replace(/\/$/, '');
@@ -57,10 +59,10 @@ async function main(args) {
     if (!response.ok) throw new Error(body?.error?.message || `Credential validation failed (${response.status}).`);
     saveConfig({ apiKey, baseUrl: normalizedBaseUrl }); process.stdout.write(`Authenticated as ${body?.data?.email || 'LEO OS API user'}. Credentials saved locally.\n`); return;
   }
-  if (command === 'logout') { if (existsSync(configFile)) { const current = readConfig(); saveConfig({ ...current, apiKey: '' }); } process.stdout.write('Credentials removed.\n'); return; }
+  if (command === 'logout') { if (existsSync(configFile) || existsSync(legacyConfigFile)) { const current = readConfig(); saveConfig({ ...current, apiKey: '' }); } process.stdout.write('Credentials removed.\n'); return; }
   if (command === 'init') {
     const workspaceId = resource;
-    if (!workspaceId || !/^[\w-]{1,80}$/.test(workspaceId)) throw new Error('Provide a valid workspace id: leo init <workspace-id>');
+    if (!workspaceId || !/^[\w-]{1,80}$/.test(workspaceId)) throw new Error('Provide a valid workspace id: braverton init <workspace-id>');
     await api(`/api/v1/projects/${encodeURIComponent(workspaceId)}/status`);
     const directory = resolve(process.cwd(), '.leo'); const linkFile = join(directory, 'config.json');
     if (existsSync(linkFile)) throw new Error('This directory already has a .leo/config.json link. Remove it manually if you intend to relink.');
@@ -75,7 +77,7 @@ async function main(args) {
   }
   if (command === 'deploy') {
     const brief = option(args, '--brief');
-    if (!brief?.trim()) throw new Error('Provide a task brief: leo deploy --brief "Describe the change"');
+    if (!brief?.trim()) throw new Error('Provide a task brief: braverton deploy --brief "Describe the change"');
     const { workspaceId } = readWorkspaceLink();
     const result = await api(`/api/v1/projects/${encodeURIComponent(workspaceId)}/deploy`, { method: 'POST', body: JSON.stringify({ brief: brief.trim() }) });
     process.stdout.write(JSON.stringify(result, null, 2) + '\n'); return;
@@ -126,8 +128,8 @@ async function main(args) {
   if (command === 'usage') { process.stdout.write(JSON.stringify((await api('/api/v1/usage')).data || [], null, 2) + '\n'); return; }
   if (command === 'chat') {
     const message = option(args, '--message');
-    if (!message?.trim()) throw new Error('Usage: leo chat --message "Hello" [--model gemini-3.8-flash]');
-    const result = await api('/api/v1/messages', { method: 'POST', body: JSON.stringify({ model: option(args, '--model') || 'gemini-3.8-flash', messages: [{ role: 'user', content: message.trim() }], max_tokens: Number(option(args, '--max-tokens') || 1024) }) });
+    if (!message?.trim()) throw new Error('Usage: leo chat --message "Hello" [--model gemini-2.5-flash]');
+    const result = await api('/api/v1/messages', { method: 'POST', body: JSON.stringify({ model: option(args, '--model') || 'gemini-2.5-flash', messages: [{ role: 'user', content: message.trim() }], max_tokens: Number(option(args, '--max-tokens') || 1024) }) });
     process.stdout.write(`${result.content?.find(part => part.type === 'text')?.text || JSON.stringify(result)}\n\nUsage: ${JSON.stringify(result.usage || {})}\n`); return;
   }
   if (command === 'projects' && resource === 'list') { process.stdout.write(JSON.stringify(await api(`/api/v1/projects${option(args, '--status') ? `?status=${encodeURIComponent(option(args, '--status'))}` : ''}`), null, 2) + '\n'); return; }
@@ -135,7 +137,7 @@ async function main(args) {
     const name = action; if (!name) throw new Error('A project name is required.');
     process.stdout.write(JSON.stringify(await api('/api/v1/projects', { method: 'POST', body: JSON.stringify({ project_name: name, type: option(args, '--type') || 'web_app' }) }), null, 2) + '\n'); return;
   }
-  throw new Error('Unknown command. Run leonardx --help.');
+  throw new Error('Unknown command. Run braverton --help.');
 }
 function saveLocalJson(file, value) {
   const temporary = `${file}.${process.pid}.tmp`;

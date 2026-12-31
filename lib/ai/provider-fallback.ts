@@ -40,31 +40,27 @@ export function getSafeFallbackModels(
   configured: (provider: ReturnType<typeof resolveModel>['provider']) => boolean = isProviderConfigured,
   requiredCapability?: string,
   preferredFallbackModel?: string | null,
-  estimatedInputTokens = Number.POSITIVE_INFINITY,
-  maxGroqFallbackInputTokens = 4_500,
+  estimatedInputTokens = 0,
+  maxGroqFallbackInputTokens = 64_000,
 ): string[] {
   const primary = resolveModel(primaryModel);
   const groqFallbackInputLimit = Number.isFinite(maxGroqFallbackInputTokens)
-    ? Math.max(0, Math.min(16_000, Math.trunc(maxGroqFallbackInputTokens)))
+    ? Math.max(0, Math.min(64_000, Math.trunc(maxGroqFallbackInputTokens)))
     : 4_500;
   if (!configured('google') && !configured('groq')) return [];
   const primaryGemini = primary.provider === 'google' ? primary.model : '';
   const secondaryGemini: Record<string, string[]> = {
-    'gemini-3.5-flash-lite': ['google/gemini-3.8-flash', 'google/gemini-helium'],
-    'gemini-3.5-flash': ['google/gemini-3.5-flash-lite'],
-    'gemini-3.8-flash': ['google/gemini-helium', 'google/gemini-3.5-flash-lite'],
-    'gemini-4-hydrogen': ['google/gemini-helium', 'google/gemini-3.8-flash'],
-    'gemini-helium': ['google/gemini-3.8-flash', 'google/gemini-3.5-flash-lite'],
+    'gemini-2.5-flash-lite': ['google/gemini-2.5-flash'],
+    'gemini-2.5-flash': ['google/gemini-2.5-flash-lite'],
+    'gemini-2.5-pro': ['google/gemini-2.5-flash'],
   };
   const groqByPrimary: Record<string, string> = {
-    'gemini-3.5-flash-lite': 'openai/gpt-oss-20b',
-    'gemini-3.5-flash': 'qwen/qwen3-32b',
-    'gemini-3.8-flash': 'qwen/qwen3-32b',
-    'gemini-4-hydrogen': 'openai/gpt-oss-120b',
-    'gemini-helium': 'openai/gpt-oss-20b',
+    'gemini-2.5-flash-lite': 'openai/gpt-oss-20b',
+    'gemini-2.5-flash': 'qwen/qwen3-32b',
+    'gemini-2.5-pro': 'openai/gpt-oss-120b',
   };
   const candidates: string[] = [
-    ...(secondaryGemini[primaryGemini] || ['google/gemini-3.5-flash', 'google/gemini-3.5-flash-lite']),
+    ...(secondaryGemini[primaryGemini] || ['google/gemini-2.5-flash', 'google/gemini-2.5-flash-lite']),
     ...(Number.isFinite(estimatedInputTokens) && estimatedInputTokens < groqFallbackInputLimit && configured('groq')
       ? [preferredFallbackModel || groqByPrimary[primaryGemini] || configuredFallback || 'openai/gpt-oss-20b']
       : []),
@@ -150,11 +146,18 @@ export async function generateWithExplicitFallback<T>(
   const runModel = (modelId: string): Promise<T> => generate(modelId);
 
   if (!configured(primary.provider)) {
-    if (!candidates.length || maxFallbackAttempts === 0) {
+    // If the selected provider has no production credential, try an available
+    // independent provider before spending time on another model at that provider.
+    const unconfiguredFallbackOrder = [
+      ...candidates.filter(candidate => resolveModel(candidate).provider !== primary.provider),
+      ...candidates.filter(candidate => resolveModel(candidate).provider === primary.provider),
+    ];
+    const unconfiguredAttempts = getCandidateAttempts(unconfiguredFallbackOrder);
+    if (!unconfiguredAttempts.length || maxFallbackAttempts === 0) {
       throw new ModelProviderError(`The selected provider (${primary.provider}) is not configured and no fallback is available.`, 503);
     }
     let lastError: unknown;
-    for (const candidate of candidateAttempts) {
+    for (const candidate of unconfiguredAttempts) {
       try {
         const result = await runModel(candidate);
         return { result, model: candidate, fallback_used: true };

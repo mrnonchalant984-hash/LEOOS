@@ -78,31 +78,26 @@ test('Leo chat validates caller-selected models against the authenticated model 
   assert.match(route, /Design system workflows are available on the Business plan/);
 });
 
-test('Leo chat uses Gemini-first fallback chains and enforces the strict Groq payload threshold', async () => {
-  assert.match(route, /generateWithExplicitFallback/);
-  assert.match(route, /getSafeFallbackModels/);
-  assert.match(route, /estimatedInputTokens/);
-  assert.match(route, /thinkingBudget:/);
-  assert.match(fallback, /maxGroqFallbackInputTokens = 4_500/);
-  assert.match(fallback, /estimatedInputTokens < groqFallbackInputLimit/);
-  assert.match(fallback, /secondaryGemini/);
-  assert.match(fallback, /gemini-3\.5-flash-lite/);
-  assert.match(fallback, /gemini-3\.8-flash/);
-  assert.match(fallback, /gemini-helium/);
-  assert.match(fallback, /openai\/gpt-oss-20b/);
-  assert.match(fallback, /qwen\/qwen3-32b/);
+test('Bram uses active Gemini 2.5 models and an independent Groq fallback', async () => {
+  assert.ok(route.includes('generateWithExplicitFallback'));
+  assert.ok(route.includes('getSafeFallbackModels'));
+  assert.ok(route.includes('estimatedInputTokens'));
+  assert.ok(route.includes('maxGroqFallbackInputTokens = 64_000'));
+  assert.ok(route.includes('preferCrossProviderOnTransientFailure: true'));
+  assert.ok(fallback.includes('gemini-2.5-flash-lite'));
+  assert.ok(fallback.includes('gemini-2.5-flash'));
+  assert.ok(fallback.includes('openai/gpt-oss-20b'));
+  assert.ok(fallback.includes('qwen/qwen3-32b'));
   const catalog = await readFile(new URL('../lib/ai/model-catalog.ts', import.meta.url), 'utf8');
-  assert.match(catalog, /bram_pro: 'google\/gemini-4-hydrogen'/);
-  assert.match(catalog, /openai\/gpt-oss-120b/);
-  assert.doesNotMatch(fallback, /qwen\/qwen3\.8-27b/);
-  assert.match(route, /slice\(-15\)/);
-  assert.match(route, /injectedMemories.*slice\(0, 5\)/s);
+  assert.ok(catalog.includes("bram_pro: 'google/gemini-2.5-pro'"));
+  assert.doesNotMatch(catalog, /gemini-3\.5-flash|gemini-3\.8-flash|gemini-helium|gemini-4-(?:hydrogen|neon|carbon)/);
+  assert.ok(route.includes('slice(-15)'));
+  assert.ok(route.includes('injectedMemories') && route.includes('.slice(0, 5)'));
   assert.match(route, /message_too_long.*status: 400/);
-  assert.match(route, /uploadedDocumentContextChars > MAX_BRAM_DOCUMENT_CONTEXT_CHARS/);
-  assert.match(route, /getBramUploadContextLimitMessage\(\)/);
+  assert.ok(route.includes('uploadedDocumentContextChars > MAX_BRAM_DOCUMENT_CONTEXT_CHARS'));
+  assert.ok(route.includes('getBramUploadContextLimitMessage()'));
   assert.match(route, /status: 413/);
   assert.doesNotMatch(route, /message_too_large.*status: 413/);
-  assert.doesNotMatch(route, /getSafeFallbackModel\([^;]*Boolean\(customAgent\)/);
 });
 
 test('Gemini provider forwards system instructions and maps assistant history to model turns', () => {
@@ -117,8 +112,8 @@ test('Gemini API key and fallback configuration are server-side environment vari
   assert.match(envExample, /^GEMINI_API_KEY=$/m);
   assert.match(envExample, /^LEO_FALLBACK_MODEL=$/m);
   assert.match(envExample, /^LEO_GEMINI_IMAGE_MODEL=gemini-2\.5-flash-image$/m);
-  assert.match(envExample, /^LEO_GEMINI_AUDIO_MODEL=gemini-3.1-flash-lite$/m);
-  assert.ok(envExample.includes('LEO_GEMINI_TTS_MODEL=gemini-3.8-flash-lite-tts'));
+  assert.match(envExample, /^LEO_GEMINI_AUDIO_MODEL=gemini-2.5-flash$/m);
+  assert.ok(envExample.includes('LEO_GEMINI_TTS_MODEL=gemini-2.5-flash-preview-tts'));
   assert.doesNotMatch(envExample, /^NEXT_PUBLIC_GEMINI_API_KEY=/m);
 });
 

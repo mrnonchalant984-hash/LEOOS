@@ -98,6 +98,6 @@ export default function AccountPage() {
       <p className="mt-5 text-sm text-zinc-500">Braverton Builder and Developer API share your account identity. Each product retains its own plan, usage and payment records.</p>
       <p className="mt-4 text-sm text-green-400">✓ Your login session is remembered on this device when you close and reopen the site.</p>
       <div className="mt-5 flex flex-wrap gap-3"><Link href="/dashboard" className="rounded-xl bg-yellow-400 px-5 py-3 font-bold text-black">Open dashboard</Link><Link href="/pricing" className="rounded-xl border border-zinc-700 px-5 py-3 font-bold">View plans</Link><button onClick={logout} className="rounded-xl border border-zinc-700 px-5 py-3 font-bold">Log out</button></div>
-    </div> : <Link href="/auth" className="mt-6 inline-block rounded-xl bg-yellow-400 px-5 py-3 font-bold text-black">Log in or create an account</Link>}
+    </div> : <div className="mt-8 max-w-xl rounded-2xl border border-zinc-800 bg-zinc-950 p-6"><h2 className="text-xl font-bold">Sign in to view your account</h2><p className="mt-2 text-sm text-zinc-400">Your billing history, subscriptions and account settings are available after sign-in.</p><Link href="/auth?next=%2Faccount" className="mt-5 inline-flex rounded-xl bg-yellow-400 px-5 py-3 font-bold text-black">Sign in to continue</Link></div>}
   </main>;
 }

@@ -63,7 +63,7 @@ async function geminiTranscribe(audio: File) {
   const configuredAudioModel = process.env.LEO_GEMINI_AUDIO_MODEL?.trim();
   // Keep voice transcription on the same Gemini Developer API free-tier model family
   // as Bram's primary text routing; the specialized Transcribe model is Vertex/Agent Platform.
-  const audioModel = 'gemini-3.1-flash-lite';
+  const audioModel = 'gemini-2.5-flash';
   if (configuredAudioModel && configuredAudioModel !== audioModel) {
     console.warn('Ignoring a non-default voice model setting; using the configured free-tier Gemini Developer API model.');
   }
@@ -87,7 +87,7 @@ async function geminiSpeak(text: string) {
   if (!key) throw new Error('Gemini is not configured.');
   const client = getGeminiClient(key, 30_000);
   const configuredTtsModel = process.env.LEO_GEMINI_TTS_MODEL?.trim();
-  const ttsModel = 'gemini-3.8-flash-lite-tts';
+  const ttsModel = 'gemini-2.5-flash-preview-tts';
   if (configuredTtsModel && configuredTtsModel !== ttsModel) console.warn('Unsupported speech model configured; using the free-tier Gemini TTS model.');
   const response = await client.models.generateContent({
     model: ttsModel,

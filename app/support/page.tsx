@@ -28,6 +28,8 @@ export default function SupportPage() {
   const [message,setMessage]=useState('');
   const [reply,setReply]=useState('');
   const [loading,setLoading]=useState(true);
+  const [authChecked,setAuthChecked]=useState(false);
+  const [authenticated,setAuthenticated]=useState(false);
   const [error,setError]=useState('');
   const [notice,setNotice]=useState('');
 
@@ -45,7 +47,17 @@ export default function SupportPage() {
     catch(e){setError(e instanceof Error?e.message:'Could not load conversation.');}
   },[]);
   // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(()=>{void loadTickets();void loadNotifications();},[loadTickets,loadNotifications]);
+  useEffect(()=>{
+    let active=true;
+    (async()=>{
+      const sessionResult=await supabase?.auth.getSession();
+      if(!active)return;
+      if(!sessionResult?.data.session){setAuthenticated(false);setAuthChecked(true);setLoading(false);return;}
+      setAuthenticated(true);setAuthChecked(true);
+      await Promise.all([loadTickets(),loadNotifications()]);
+    })().catch(()=>{if(active){setAuthChecked(true);setLoading(false);setError('Support could not be loaded. Please refresh.');}});
+    return()=>{active=false;};
+  },[loadTickets,loadNotifications]);
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(()=>{void loadMessages(selected);void loadAttachments(selected);},[selected,loadMessages,loadAttachments]);
 
@@ -61,6 +73,8 @@ export default function SupportPage() {
     try{const r=await fetch('/api/support/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ticketId:selected,message:reply})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Reply could not be saved.');setReply('');await loadMessages(selected);setNotice('Reply saved in Braverton. It was not emailed.');}
     catch(e){setError(e instanceof Error?e.message:'Reply could not be saved.');}
   }
+
+  if(authChecked&&!authenticated)return <LEOAppShell title="Support" subtitle="Create support tickets and follow the conversation through resolution."><Panel className="mx-auto mt-8 max-w-xl text-center"><h2 className="text-xl font-semibold">Sign in to view support</h2><p className="mt-2 text-sm text-zinc-400">Your tickets, replies and refund reviews are private to your account.</p><Link href="/auth?next=%2Fsupport" className="primary-button mt-5 inline-flex">Sign in to continue</Link></Panel></LEOAppShell>;
 
   return <LEOAppShell title="Support" subtitle="Create support tickets and follow the conversation through resolution.">
     <div className="page-hero"><span className="mini-label">BRAVERTON SUPPORT</span><h2>We track the issue until it is resolved.</h2><p>Submit a reproducible report, follow administrator responses and continue the conversation from your account.</p><div className="hero-actions"><Link href="/docs" className="secondary-button"><BookOpen size={13}/> Documentation</Link><Link href="/app" className="secondary-button"><MessageSquare size={13}/> Ask Bram</Link></div></div>

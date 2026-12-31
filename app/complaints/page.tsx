@@ -59,8 +59,8 @@ export default function ComplaintsPage() {
     <main className="mx-auto max-w-7xl px-4 py-14 sm:py-20">
       <header className="mx-auto max-w-2xl text-center">
         <p className="text-xs font-bold uppercase tracking-[.2em] text-zinc-400">Braverton support</p>
-        <h1 className="mt-4 text-4xl font-black tracking-tight sm:text-6xl">Complaints</h1>
-        <p className="mx-auto mt-5 max-w-xl text-base leading-7 text-zinc-300">Tell us what went wrong. Include enough detail for us to review the issue and respond.</p>
+        <h1 className="mt-4 text-4xl font-black tracking-tight sm:text-6xl">Complaints</h1><Link href="/refund-policy" className="mt-3 inline-block text-sm text-yellow-300 underline">Read the refund policy</Link>
+        <p className="mx-auto mt-5 max-w-xl text-base leading-7 text-zinc-300">Tell us what went wrong. Include enough detail for us to review the issue and respond. Refund requests are reviewed under our refund policy.</p>
       </header>
       <form onSubmit={submit} className="mx-auto mt-10 max-w-2xl rounded-2xl border border-white/10 bg-white/[.025] p-5 shadow-[0_24px_80px_rgba(0,0,0,.24)] sm:mt-12 sm:p-8">
         <div className="grid gap-5">

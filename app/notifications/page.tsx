@@ -2,27 +2,31 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { createBrowserClient } from '@supabase/ssr';
 import { GlassCard } from '@/components/GlassCard';
 
 export default function NotificationsPage() {
-  const router = useRouter();
   const [items, setItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [authenticated, setAuthenticated] = useState(false);
 
   useEffect(() => {
     (async () => {
       const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
       const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-      if (!url || !key) return;
+      if (!url || !key) { setLoading(false); setAuthChecked(true); return; }
 
       const supabase = createBrowserClient(url, key);
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) {
-        router.push('/auth');
+        setAuthenticated(false);
+        setAuthChecked(true);
+        setLoading(false);
         return;
       }
+      setAuthenticated(true);
+      setAuthChecked(true);
 
       const r = await fetch('/api/notifications', {
         headers: { Authorization: `Bearer ${session.access_token}` },
@@ -35,8 +39,8 @@ export default function NotificationsPage() {
         alert(json.error || 'Notifications could not be loaded.');
       }
       setLoading(false);
-    })();
-  }, [router]);
+    })().catch(() => { setAuthenticated(false); setAuthChecked(true); setLoading(false); });
+  }, []);
 
   async function markAllRead() {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -60,6 +64,8 @@ export default function NotificationsPage() {
       setItems((current) => current.map((item) => ({ ...item, read: true })));
     }
   }
+
+  if (authChecked && !authenticated) return <main className="mx-auto max-w-5xl px-4 py-16"><div className="mx-auto max-w-xl rounded-2xl border border-white/10 bg-white/[.03] p-7 text-center"><h1 className="text-2xl font-bold">Sign in to view notifications</h1><p className="mt-2 text-sm text-zinc-400">Your personal Braverton notifications are available after sign-in.</p><Link href="/auth?next=%2Fnotifications" className="mt-5 inline-flex rounded-xl bg-yellow-400 px-5 py-3 font-bold text-black">Sign in to continue</Link></div></main>;
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-10">
