@@ -17,6 +17,7 @@ test('Gemini Flash-Lite recovers through the secondary Gemini coding model after
       return { text: 'recovered' };
     },
     () => true,
+    { maxTransientRetries: 0 },
   );
   assert.deepEqual(calls, [PRIMARY, SECONDARY]);
   assert.equal(outcome.fallback_used, true);
@@ -52,7 +53,7 @@ test('provider restrictions prevent xAI and Groq from handling Google-grounded o
       return { ok: true };
     },
     () => true,
-    { allowedFallbackProviders: ['google'] },
+    { allowedFallbackProviders: ['google'], maxTransientRetries: 0 },
   );
   assert.deepEqual(calls, [PRIMARY, SECONDARY]);
   assert.equal(outcome.model, SECONDARY);
