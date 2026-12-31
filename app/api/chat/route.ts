@@ -1855,6 +1855,7 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
         if (checkpointId && ctx) await releaseCheckpoint(false).catch(() => undefined);
         return NextResponse.json({
           error: getBramProviderErrorMessage(error.statusCode, error.message),
+          finishReason: /Response exceeded token limit/i.test(error.message) ? 'MAX_TOKENS' : undefined,
           ...(traceCanSeeProviderDiagnostics ? { diagnostic: { ...upstreamDetails, hint: diagnosticHint, selected_model: selectedModel }, debugReason } : {}),
           ...classifyBramError(error.statusCode, error.message),
           request_id: requestId,
