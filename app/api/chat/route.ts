@@ -643,7 +643,8 @@ export async function POST(req: NextRequest) {
     const hasActiveProject = typeof activeProjectId === 'string' && PROJECT_ID_RE.test(activeProjectId);
     // A brand-new website MVP can be generated and persisted in one bounded tool call.
     // Existing-project edits and game builds retain their full engineering workflow.
-    const fastInitialBuildMode = Boolean(buildMode && !hasActiveProject && !project_id && requestedProjectType !== 'game');
+    // New-project builds use the same inspect/plan/save/verify/preview tool workflow as edits.
+    const fastInitialBuildMode = false;
     // Preview requests are operational workspace actions even when the user says
     // "trigger" or "run" rather than "create". Force the matching existing
     // preview tool so Bram cannot answer from a stale capability description.
@@ -1127,11 +1128,9 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
       if (!ctx) return NextResponse.json({ error: "Sign in to generate and save images." }, { status: 401 });
     } else if (selectedModel.toLowerCase() === 'auto') {
       try {
-        selectedModel = fastInitialBuildMode
-          ? 'google/gemini-3.5-flash-lite'
-          : mode === 'deep'
-            ? 'google/gemini-4-hydrogen'
-            : bramRoute.model;
+        selectedModel = fastInitialBuildMode || mode === 'deep'
+          ? (process.env.GEMINI_CODING_MODEL?.trim() || process.env.LEO_CODING_MODEL?.trim() || 'google/gemini-4-hydrogen')
+          : bramRoute.model;
       } catch (error) {
         return NextResponse.json({ error: getBramProviderErrorMessage(error instanceof ModelProviderError ? error.statusCode : 503) }, { status: 503 });
       }
@@ -1155,7 +1154,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
     }
     if (!fastInitialBuildMode && selectedModelPreference === 'auto' && ctx && agentPlan && !privilegedModelAccess && bramRoute.complexity === 'high') {
       const proAccess = getBramModelEntitlement(agentPlan.key, 'bram_pro', privilegedModelAccess).access;
-      if (proAccess === 'locked') selectedModel = fastQuotaExhausted ? 'google/gemini-3.5-flash-lite' : 'google/gemini-3.8-flash';
+      if (proAccess === 'locked') selectedModel = fastQuotaExhausted ? 'google/gemini-3.5-flash-lite' : 'google/gemini-3.5-flash-lite';
     }
     traceModel = selectedModel;
     if (customAgent && !owner) {
@@ -1253,17 +1252,17 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         model: selectedModel,
         messages,
         signal: AbortSignal.timeout(fastInitialBuildMode ? 42_000 : 85_000),
-        ...(fastInitialBuildMode ? { providerTimeoutMs: 42_000 } : buildMode || browserWorkflow ? { providerTimeoutMs: 25_000 } : {}),
+        ...(fastInitialBuildMode ? { providerTimeoutMs: 42_000 } : buildMode || browserWorkflow ? { providerTimeoutMs: 60_000 } : {}),
         temperature: mode === "deep" ? 0.3 : 0.7,
-        maxOutputTokens: fastInitialBuildMode ? 8192 : buildMode || workspaceWriteRequest || explicitDeploymentIntent ? 16384 : mode === "deep" ? 4096 : 2048,
+        maxOutputTokens: fastInitialBuildMode ? 16384 : buildMode || workspaceWriteRequest || explicitDeploymentIntent ? 16384 : mode === "deep" ? 4096 : 3072,
         thinkingBudget: buildMode && mode !== 'deep'
           ? 0
           : mode === 'deep'
             ? 8192
             : selectedModel.includes('gemini-3.8-flash') ? 512 : 0,
-        maxToolTurns: fastInitialBuildMode ? 1 : 8,
+        maxToolTurns: fastInitialBuildMode ? 1 : 12,
         skipToolResultSynthesis: fastInitialBuildMode,
-        maxToolCalls: fastInitialBuildMode ? 1 : 8,
+        maxToolCalls: fastInitialBuildMode ? 1 : 24,
         onProviderError: async (diagnostic: BramProviderDiagnostic) => {
           await recordBramProviderError({ userId: ctx?.user?.id || null, requestId: requestId || executionId, route: '/api/chat', diagnostic });
         },
@@ -1413,7 +1412,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         // Ground the model in the exact request-scoped tool registry. A capability
         // summary is descriptive; only these registered tools can actually execute.
         if (messages[0]?.role === 'system') {
-          messages[0].content += `\\n\\nREQUEST-SCOPED EXECUTION TOOLS (authoritative for this turn):\\n${selectedTools.map(tool => `- ${tool.name}: ${tool.description.slice(0, 220)}`).join('\\n') || '- none'}\\nUse these registered tools to execute the user's request. Do not claim an absent tool is available. Do not tell the user to say the word or repeat an instruction. If a required tool is absent, explain the verified registration gap.`;
+          messages[0].content += `\n\nREQUEST-SCOPED EXECUTION TOOLS (authoritative for this turn):\n${selectedTools.map(tool => `- ${tool.name}: ${tool.description.slice(0, 220)}`).join('\n') || '- none'}\nUse these registered tools to execute the user's request. Do not claim an absent tool is available. Do not tell the user to say the word or repeat an instruction. If a required tool is absent, explain the verified registration gap.`;
           if (workspaceContextEnabled && !fastInitialBuildMode) messages[0].content += `\\nFor a project implementation, call report_execution_plan first with the real ordered steps, before any source-file write or build operation. Then execute the work; never present a plan as completed work.`;
         }
         if (customAgent) customAgentProviderStarted = true;
@@ -1443,7 +1442,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
             : request;
           return generateTextWithTools({
           ...providerRequest,
-          signal: AbortSignal.any([req.signal, AbortSignal.timeout(fastInitialBuildMode ? 42_000 : 55_000)]),
+          signal: AbortSignal.any([req.signal, AbortSignal.timeout(fastInitialBuildMode ? 60_000 : 60_000)]),
           executionState: toolExecutionState,
           model,
           tools: selectedTools,
@@ -1900,7 +1899,7 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
         const [provider, ...modelParts] = selectedModel.split('/');
         await recordAiUsageFinancials({ aiUsageId: usageRow.id, provider: provider || 'unknown', model: modelParts.join('/') || selectedModel, inputTokens: usage.inputTokens, outputTokens: usage.outputTokens });
       }
-      if (agentPlan?.key === 'free' && !privilegedModelAccess && bramRoute.complexity === 'medium' && selectedModel === 'google/gemini-3.8-flash') {
+      if (agentPlan?.key === 'free' && !privilegedModelAccess && bramRoute.complexity === 'medium' && selectedModel === 'google/gemini-3.5-flash-lite') {
         const now = new Date();
         const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
         const reset = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
