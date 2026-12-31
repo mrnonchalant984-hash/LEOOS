@@ -260,7 +260,7 @@ export async function POST(req: NextRequest) {
             async selectedModel => {
               let modelStreamText = '';
               const result = await generateTextStream(
-                { model: selectedModel, messages, ...(chatImages.length ? { images: chatImages.map(({ mimeType, data }) => ({ mimeType, data })) } : {}), signal: AbortSignal.any([abortController.signal, AbortSignal.timeout(selectedModel.includes('flash-lite') ? 60_000 : 75_000)]), temperature: 0.7, maxOutputTokens: 8192, thinkingBudget },
+                { model: selectedModel, messages, ...(chatImages.length ? { images: chatImages.map(({ mimeType, data }) => ({ mimeType, data })) } : {}), signal: AbortSignal.any([abortController.signal, AbortSignal.timeout(selectedModel.includes('flash-lite') ? 60_000 : 75_000)]), temperature: 0.7, maxOutputTokens: 3072, thinkingBudget },
                 chunk => {
                   modelStreamText += chunk;
                   if (chunk.trim() && !receivedAnyChunk) {

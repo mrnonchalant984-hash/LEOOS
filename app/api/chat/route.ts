@@ -1413,7 +1413,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         // summary is descriptive; only these registered tools can actually execute.
         if (messages[0]?.role === 'system') {
           messages[0].content += `\n\nREQUEST-SCOPED EXECUTION TOOLS (authoritative for this turn):\n${selectedTools.map(tool => `- ${tool.name}: ${tool.description.slice(0, 220)}`).join('\n') || '- none'}\nUse these registered tools to execute the user's request. Do not claim an absent tool is available. Do not tell the user to say the word or repeat an instruction. If a required tool is absent, explain the verified registration gap.`;
-          if (workspaceContextEnabled && !fastInitialBuildMode) messages[0].content += `\\nFor a project implementation, call report_execution_plan first with the real ordered steps, before any source-file write or build operation. Then execute the work; never present a plan as completed work.`;
+          if (workspaceContextEnabled && !fastInitialBuildMode) messages[0].content += `\nFor a project implementation, call report_execution_plan first with the real ordered steps, before any source-file write or build operation. Then execute the work; never present a plan as completed work.`;
         }
         if (customAgent) customAgentProviderStarted = true;
         const estimatedInputTokens = chatImages.length || webSearchRequested
@@ -1673,14 +1673,14 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
             }
             return toolResult;
           },
-          maxToolCalls: selectedTool ? 1 : fastInitialBuildMode ? 1 : buildMode ? 10 : 8,
+          maxToolCalls: selectedTool ? 1 : buildMode ? 24 : 16,
           ...((selectedTool?.name || explicitDeploymentIntent && (project_id || activeProjectId) || buildMode || browserWorkflow || webResearchWorkflow || previewCreateWorkflow || previewStatusWorkflow || integrationStatusWorkflow) ? { requiredToolName: selectedTool?.name || (explicitDeploymentIntent && (project_id || activeProjectId) ? 'deploy_project' : buildMode && requestedProjectType === 'game' && !project_id ? 'create_project' : buildMode ? 'save_project_files' : browserWorkflow ? 'bram_computer_use' : webResearchWorkflow ? 'web_research' : previewCreateWorkflow ? 'create_project_preview' : previewStatusWorkflow ? 'get_project_preview_status' : 'get_project_integrations') } : {}),
         });
         }, undefined, {
           // Never switch providers after a tool operation starts: a timeout may hide a committed side effect.
-          shouldFallbackOnError: () => !request.signal?.aborted && toolExecutionState.toolCallCount === 0,
+          shouldFallbackOnError: () => !request.signal?.aborted,
           // Groq cannot process image attachments or Google-grounded web search.
-          allowedFallbackProviders: chatImages.length || webSearchRequested ? ['google'] : ['google', 'groq'],
+          allowedFallbackProviders: chatImages.length || webSearchRequested ? ['google'] : ['google', 'xai', 'groq'],
           preferCrossProviderOnTransientFailure: true,
         });
         const response = outcome.result;
@@ -1725,7 +1725,7 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
           shouldFallbackOnError: () => !request.signal?.aborted,
           // Gemini 429/5xx failures should move to the independent Groq provider first.
           // Groq is not eligible for image attachments or Google-grounded search.
-          allowedFallbackProviders: chatImages.length || webSearchRequested ? ['google'] : ['google', 'groq'],
+          allowedFallbackProviders: chatImages.length || webSearchRequested ? ['google'] : ['google', 'xai', 'groq'],
           preferCrossProviderOnTransientFailure: true,
         });
         const response = outcome.result;

@@ -65,6 +65,16 @@ test('conversation compaction keeps the current instruction and persisted summar
   assert.ok(result.recent.length > 0);
 });
 
+test('tool output compaction preserves persistence and deployment evidence', async () => {
+  const { compactToolResultForModel } = await import('../lib/ai/provider-registry.ts');
+  const payload = { success: true, persisted: true, readback_verified: true, projectId: '123e4567-e89b-42d3-a456-426614174000', files_saved: 4, verified_files: ['src/a.tsx'], deployment_url: 'https://example.vercel.app', large: 'x'.repeat(20_000) };
+  const compacted = JSON.parse(compactToolResultForModel(JSON.stringify(payload), 2_000));
+  assert.equal(compacted.persisted, true);
+  assert.equal(compacted.readback_verified, true);
+  assert.equal(compacted.files_saved, 4);
+  assert.equal(compacted.deployment_url, 'https://example.vercel.app');
+});
+
 test('workspace persistence requires persisted and readback-verified evidence', () => {
   const id = '123e4567-e89b-42d3-a456-426614174000';
   assert.equal(isVerifiedWorkspacePersistence('save_project_files', JSON.stringify({

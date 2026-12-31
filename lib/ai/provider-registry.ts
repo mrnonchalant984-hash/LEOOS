@@ -261,6 +261,22 @@ export function toolArguments(value: unknown) {
   return value as Record<string, unknown>;
 }
 
+export function compactToolResultForModel(rawText: string, maxChars = 12_000): string {
+  const text = String(rawText ?? '');
+  if (text.length <= maxChars) return text;
+  try {
+    const parsed: unknown = JSON.parse(text);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      const source = parsed as Record<string, unknown>;
+      const preserved: Record<string, unknown> = {};
+      for (const key of ['success', 'persisted', 'readback_verified', 'projectId', 'project_id', 'files_saved', 'verified_files', 'verified_path', 'revision', 'deployment_url', 'liveUrl', 'error', 'code']) if (key in source) preserved[key] = source[key];
+      const compact = JSON.stringify({ ...preserved, truncated: true, original_chars: text.length });
+      if (compact.length <= maxChars) return compact;
+    }
+  } catch { /* Non-JSON output is safely clipped below. */ }
+  return text.slice(0, maxChars);
+}
+
 async function executeProviderTool(
   name: string,
   input: unknown,
@@ -413,7 +429,7 @@ function groqUsage(response: GroqChatResponse) {
 async function generateGroqText(request: TextGenerationRequest, model: string, provider: 'groq' | 'xai' = 'groq'): Promise<TextGenerationResult> {
   if (request.images?.length) throw new ModelProviderError('The selected Groq fallback does not support image attachments. Retry with a text-only request.', 400);
   if (request.webSearch) throw new ModelProviderError('Live web search is not available on the Groq fallback route.', 400);
-  const maxOutputTokens = Math.max(64, Math.min(20_000, Math.trunc(request.maxOutputTokens || 1200)));
+  const maxOutputTokens = Math.max(64, Math.min(20_000, Math.trunc(request.maxOutputTokens || 3072)));
   const temperature = Math.max(0, Math.min(2, request.temperature ?? 0.3));
   const system = request.messages.filter(message => message.role === 'system' || message.role === 'developer').map(message => message.content).join('\n\n');
   const messages = groqMessages(request.messages);
@@ -441,12 +457,12 @@ async function generateGroqTextWithTools(
   const nextRequiredToolName = () => requiredToolNames.find(name => !executionState.toolResults.some(result => result.tool_name === name && result.success));
   const messages: GroqChatMessage[] = groqMessages(request.messages);
   if (executionState.toolResults.length && !messages.some(item => item.role === 'tool')) {
-    const completed = executionState.toolResults.slice(-15).map(item => `- ${item.tool_name} (${item.success ? 'succeeded' : 'failed'}): ${item.result.slice(0, 1200)}`).join('\\n');
-    messages.push({ role: 'system', content: `Completed tool results from earlier in this request. Do not repeat completed writes:\\n${completed}` });
+    const completed = executionState.toolResults.slice(-15).map(item => `- ${item.tool_name} (${item.success ? 'succeeded' : 'failed'}): ${item.result.slice(0, 1200)}`).join('\n');
+    messages.push({ role: 'system', content: `Completed tool results from earlier in this request. Do not repeat completed writes:\n${completed}` });
   }
   const system = request.messages.filter(message => message.role === 'system' || message.role === 'developer').map(message => message.content).join('\n\n');
   if (system && !messages.some(message => message.role === 'system')) messages.unshift({ role: 'system', content: system });
-  const maxOutputTokens = Math.max(64, Math.min(20_000, Math.trunc(request.maxOutputTokens || 1200)));
+  const maxOutputTokens = Math.max(64, Math.min(20_000, Math.trunc(request.maxOutputTokens || 3072)));
   const temperature = Math.max(0, Math.min(2, request.temperature ?? 0.3));
   const maxTurns = Math.max(1, Math.min(12, Math.trunc(request.maxToolTurns || 12)));
   const maxCalls = Math.max(1, Math.min(24, Math.trunc(request.maxToolCalls || 16)));
@@ -596,7 +612,7 @@ async function generateTextWithToolsUnchecked(
     functionResponse: {
       name: call.name,
       ...(call.id ? { id: call.id } : {}),
-      response: { result: result.text.slice(0, 12_000), is_error: Boolean(result.isError) },
+      response: { result: compactToolResultForModel(result.text), is_error: Boolean(result.isError) },
     },
   });
   const recoverPendingToolCalls = async () => {
@@ -639,7 +655,7 @@ async function generateTextWithToolsUnchecked(
   await persistCheckpoint('provider_ready');
   await recoverPendingToolCalls();
   const temperature = Math.max(0, Math.min(2, request.temperature ?? 0.3));
-  const maxOutputTokens = Math.max(64, Math.min(20_000, Math.trunc(request.maxOutputTokens || 1200)));
+  const maxOutputTokens = Math.max(64, Math.min(20_000, Math.trunc(request.maxOutputTokens || 3072)));
   let cachedContentTokens = 0;
   const addUsage = (response: { usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; cachedContentTokenCount?: number } | null }) => {
     const usage = response.usageMetadata;
@@ -824,7 +840,7 @@ async function generateTextStreamUnchecked(
     const apiKey = process.env.GROQ_API_KEY?.trim();
     if (!apiKey) throw new ModelProviderError('Groq fallback is not configured. Set GROQ_API_KEY on the server.', 503);
     const messages = groqMessages(request.messages);
-    const maxOutputTokens = Math.max(64, Math.min(20_000, Math.trunc(request.maxOutputTokens || 1200)));
+    const maxOutputTokens = Math.max(64, Math.min(20_000, Math.trunc(request.maxOutputTokens || 3072)));
     const temperature = Math.max(0, Math.min(2, request.temperature ?? 0.3));
     try {
       const streamed = await retryStreamBeforeFirstChunk(async emit => {
@@ -904,10 +920,10 @@ async function generateTextStreamUnchecked(
   if (resolved.provider !== 'google') throw new ModelProviderError('Only Gemini model execution is enabled. Configure GEMINI_API_KEY.', 503);
   const apiKey = getGeminiApiKey();
   if (!apiKey) throw new ModelProviderError('Gemini is not configured. Set GEMINI_API_KEY, GOOGLE_GENERATIVE_AI_API_KEY, or GOOGLE_API_KEY on the server.', 503);
-  const client = getGeminiClient(apiKey, 50_000);
+  const client = getGeminiClient(apiKey, 60_000);
   const system = request.messages.filter(message => message.role === 'system' || message.role === 'developer').map(message => message.content).join('\n\n');
   const systemConfig = await getGeminiSystemInstructionConfig(resolved.model, system);
-  const maxOutputTokens = Math.max(64, Math.min(20_000, Math.trunc(request.maxOutputTokens || 1200)));
+  const maxOutputTokens = Math.max(64, Math.min(20_000, Math.trunc(request.maxOutputTokens || 3072)));
   const temperature = Math.max(0, Math.min(2, request.temperature ?? 0.3));
   let emittedText = '';
   try {
@@ -968,10 +984,10 @@ async function generateTextUnchecked(request: TextGenerationRequest): Promise<Te
   }
   const apiKey = getGeminiApiKey();
   if (!apiKey) throw new ModelProviderError('Gemini is not configured. Set GEMINI_API_KEY, GOOGLE_GENERATIVE_AI_API_KEY, or GOOGLE_API_KEY on the server.', 503);
-  const client = getGeminiClient(apiKey, 50_000);
+  const client = getGeminiClient(apiKey, 60_000);
   const system = request.messages.filter(message => message.role === 'system' || message.role === 'developer').map(message => message.content).join('\n\n');
   const systemConfig = await getGeminiSystemInstructionConfig(resolved.model, system);
-  const maxOutputTokens = Math.max(64, Math.min(20_000, Math.trunc(request.maxOutputTokens || 1200)));
+  const maxOutputTokens = Math.max(64, Math.min(20_000, Math.trunc(request.maxOutputTokens || 3072)));
   const temperature = Math.max(0, Math.min(2, request.temperature ?? 0.3));
   const response = await withProviderError('google', resolved.model, () => client.models.generateContent({
     model: resolved.model,
