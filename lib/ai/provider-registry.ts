@@ -868,9 +868,8 @@ async function generateTextStreamUnchecked(
     }
   }
   if (resolved.provider !== 'google') throw new ModelProviderError('Only Gemini model execution is enabled. Configure GEMINI_API_KEY.', 503);
-  if (!isProviderConfigured('google')) throw new ModelProviderError('Gemini is not configured. Set GEMINI_API_KEY on the server.', 503);
-
-  const apiKey = process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim() || '';
+  const apiKey = getGeminiApiKey();
+  if (!apiKey) throw new ModelProviderError('Gemini is not configured. Set GEMINI_API_KEY, GOOGLE_GENERATIVE_AI_API_KEY, or GOOGLE_API_KEY on the server.', 503);
   const client = getGeminiClient(apiKey, 50_000);
   const system = request.messages.filter(message => message.role === 'system' || message.role === 'developer').map(message => message.content).join('\n\n');
   const systemConfig = await getGeminiSystemInstructionConfig(resolved.model, system);
@@ -933,11 +932,8 @@ async function generateTextUnchecked(request: TextGenerationRequest): Promise<Te
   if (resolved.provider !== 'google') {
     throw new ModelProviderError('Only Gemini model execution is enabled. Configure GEMINI_API_KEY.', 503);
   }
-  if (!isProviderConfigured('google')) {
-    throw new ModelProviderError('Gemini is not configured. Set GEMINI_API_KEY on the server.', 503);
-  }
-
-  const apiKey = process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim() || '';
+  const apiKey = getGeminiApiKey();
+  if (!apiKey) throw new ModelProviderError('Gemini is not configured. Set GEMINI_API_KEY, GOOGLE_GENERATIVE_AI_API_KEY, or GOOGLE_API_KEY on the server.', 503);
   const client = getGeminiClient(apiKey, 50_000);
   const system = request.messages.filter(message => message.role === 'system' || message.role === 'developer').map(message => message.content).join('\n\n');
   const systemConfig = await getGeminiSystemInstructionConfig(resolved.model, system);
