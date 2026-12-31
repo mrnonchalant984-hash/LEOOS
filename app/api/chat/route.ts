@@ -1130,7 +1130,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         selectedModel = fastInitialBuildMode
           ? 'google/gemini-3.5-flash-lite'
           : mode === 'deep'
-            ? 'google/gemini-hydrogen'
+            ? 'google/gemini-4-hydrogen'
             : bramRoute.model;
       } catch (error) {
         return NextResponse.json({ error: getBramProviderErrorMessage(error instanceof ModelProviderError ? error.statusCode : 503) }, { status: 503 });

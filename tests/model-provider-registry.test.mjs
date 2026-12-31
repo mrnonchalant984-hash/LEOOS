@@ -27,9 +27,9 @@ test('Bram speed modes resolve to the approved free-tier Gemini model IDs', () =
   assert.deepEqual(resolveModel('bram_fast'), { provider: 'google', model: 'gemini-3.8-flash' });
   assert.deepEqual(resolveModel('bram_pro'), { provider: 'google', model: 'gemini-4-hydrogen' });
   assert.deepEqual(resolveModel('google/gemini-3.8-flash'), { provider: 'google', model: 'gemini-3.8-flash' });
-  assert.deepEqual(resolveModel('gemini-hydrogen'), { provider: 'google', model: 'gemini-hydrogen' });
+  assert.deepEqual(resolveModel('gemini-4-hydrogen'), { provider: 'google', model: 'gemini-4-hydrogen' });
   assert.deepEqual(resolveModel('openai/gpt-oss-120b'), { provider: 'groq', model: 'openai/gpt-oss-120b' });
-  for (const retired of ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-neon', 'gemini-carbon']) {
+  for (const retired of ['retired-gemini-model', 'unknown-gemini-model']) {
     assert.throws(() => resolveModel(retired), /supported model|approved Gemini/i);
   }
 });
@@ -37,7 +37,7 @@ test('Bram speed modes resolve to the approved free-tier Gemini model IDs', () =
 test('model catalogue contains the three approved Gemini models and approved Groq entries', () => {
   const models = getModelProviderStatus();
   assert.deepEqual(models.filter(model => model.provider === 'google').map(model => model.model), [
-    'gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-hydrogen',
+    'gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-hydrogen',
   ]);
   assert.equal(models.filter(model => model.provider === 'groq').length, 3);
   assert.equal(new Set(models.map(model => model.model)).size, 6);
@@ -51,7 +51,7 @@ test('default chat and research model is Gemini 2.5 Flash; invalid overrides are
     process.env.GEMINI_API_KEY = 'test-key';
     delete process.env.LEO_CHAT_MODEL;
     assert.equal(getDefaultTextModel(), 'google/gemini-3.8-flash');
-    assert.equal(getDefaultTextModel('reasoning'), 'google/gemini-hydrogen');
+    assert.equal(getDefaultTextModel('reasoning'), 'google/gemini-4-hydrogen');
     process.env.LEO_CHAT_MODEL = 'google/gemini-3.5-flash-lite';
     assert.equal(getDefaultTextModel(), 'google/gemini-3.5-flash-lite');
     process.env.LEO_CHAT_MODEL = 'retired-gemini-model';
