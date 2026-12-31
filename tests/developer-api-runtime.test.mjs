@@ -40,7 +40,7 @@ test('API usage ledger can reconcile reservations and credit metadata endpoints 
   assert.match(chat, /if \(!owner\) \{/);
   assert.match(chat, /isProviderConfigured\('google'\)/);
   assert.equal([...chat.matchAll(/customAgent && !owner\s*\?\s*\[\]\s*:\s*getSafeFallbackModels/g)].length, 1);
-  assert.match(chat, /const maxGroqFallbackInputTokens = buildMode \|\| browserWorkflow \? 16_000 : 4_500/);
+  assert.match(chat, /const maxGroqFallbackInputTokens = 64_000/);
   assert.match(chat, /allowedFallbackProviders: chatImages\.length \|\| webSearchRequested \? \['google'\] : \['google', 'groq'\]/);
   assert.doesNotMatch(chat, /resolveModel\(candidate\)\.provider === 'google'/);
   assert.doesNotMatch(chat, /API_CREDITS_PER_1000_TOKENS/);
