@@ -164,3 +164,14 @@ test('workspace source merge preserves unrelated files and verifies every change
   assert.match(merge, /zip\.file\(path, content\)/);
   assert.match(merge, /readBack\.content !== expectedContent/);
 });
+
+
+test('Braverton system instructions use actual line breaks and provider errors name their provider', () => {
+  const route = fs.readFileSync(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
+  const provider = fs.readFileSync(new URL('../lib/ai/provider-registry.ts', import.meta.url), 'utf8');
+  assert.equal(route.includes('"\\\\nAUTHORITATIVE BRAVERTON'), false);
+  assert.equal(route.includes('"\\\\nUse this knowledge'), false);
+  assert.equal(route.includes("'\\\\nIN-CHAT BROWSER"), false);
+  assert.match(provider, /providerLabel = provider === 'google' \? 'Gemini' : provider === 'xai' \? 'xAI Grok' : 'Groq'/);
+  assert.ok(!provider.includes('ModelProviderError(`Gemini model ${model}'));
+});

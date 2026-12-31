@@ -194,6 +194,7 @@ function safeProviderDiagnostic(value: unknown) {
 }
 
 async function withProviderError<T>(provider: ModelProvider, model: string, request: () => Promise<T>, signal?: AbortSignal, onProviderError?: TextGenerationRequest['onProviderError']): Promise<T> {
+  const providerLabel = provider === 'google' ? 'Gemini' : provider === 'xai' ? 'xAI Grok' : 'Groq';
   try {
     const result = await retryProviderRequest(request, { signal, maxAttempts: 1, baseDelayMs: 400, maxDelayMs: 1_800 });
     recordModelHealth(model, true);
@@ -220,7 +221,7 @@ async function withProviderError<T>(provider: ModelProvider, model: string, requ
     console.error(JSON.stringify({ event: 'bram.provider.request_failed', provider, model, status_code: safeStatus, error_type: error instanceof Error ? error.name : 'unknown', upstream_error: diagnostic }));
     try { await onProviderError?.(providerDiagnostic); }
     catch (telemetryError) { console.warn('Bram provider error telemetry callback failed.', { provider, model, reason: safeProviderDiagnostic(telemetryError) }); }
-    throw new ModelProviderError(`Gemini model ${model} ${safeStatus === 504 ? 'timed out before completing the request' : cause} (HTTP ${safeStatus}). ${safeStatus === 504 ? 'Retry once; if it repeats, reduce the request size.' : safeStatus === 400 ? 'The request parameters or function schema must be corrected.' : 'Check the model ID, provider key, and quota.'} Upstream detail: ${diagnostic}`, safeStatus, fallbackEligible, providerDiagnostic, rawResponseBody, error);
+    throw new ModelProviderError(`${providerLabel} model ${model} ${safeStatus === 504 ? 'timed out before completing the request' : cause} (HTTP ${safeStatus}). ${safeStatus === 504 ? 'Retry once; if it repeats, reduce the request size.' : safeStatus === 400 ? 'The request parameters or function schema must be corrected.' : 'Check the model ID, provider key, and quota.'} Upstream detail: ${diagnostic}`, safeStatus, fallbackEligible, providerDiagnostic, rawResponseBody, error);
   }
 }
 
