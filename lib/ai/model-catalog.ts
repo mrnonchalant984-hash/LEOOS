@@ -140,7 +140,10 @@ export function getDefaultTextModel(mode: 'chat' | 'reasoning' | 'research' | 'c
     try {
       const configuredId = configured.includes('/') ? configured : `google/${configured}`;
       const resolved = resolveModel(configuredId);
-      if (configuredProvider(resolved.provider) && (mode !== 'chat' || resolved.provider === 'google')) return `${resolved.provider}/${resolved.model}`;
+      const allowedForMode = mode === 'chat'
+        ? resolved.provider === 'google' && resolved.model === 'gemini-3.5-flash-lite'
+        : resolved.provider === 'google' && resolved.model.startsWith('gemini-4-');
+      if (configuredProvider(resolved.provider) && allowedForMode) return `${resolved.provider}/${resolved.model}`;
     } catch { /* Ignore paid, retired, or invalid overrides and use the free default. */ }
   }
   if (!configuredProvider('google')) throw new ModelProviderError('Gemini is not configured. Set GEMINI_API_KEY, GOOGLE_GENERATIVE_AI_API_KEY, or GOOGLE_API_KEY before using Bram chat.', 503);

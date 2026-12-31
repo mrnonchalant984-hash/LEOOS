@@ -38,5 +38,5 @@ export function routeBramRequest(message: string, explicitModel?: string): BramR
   const resolved = resolveModel(model);
   const reasoningFallback = false;
   return { intent, complexity, model: resolved.provider + '/' + resolved.model, specialistRole, reasoningFallback,
-    reason: complexity === 'low' ? 'Simple conversation routed to Bram Lite.' : complexity === 'medium' ? 'Standard coding or planning routed to Bram Fast.' : 'Complex architecture or debugging routed to Bram Pro.' };
+    reason: codingIntent ? 'Software engineering work routed to the configured Gemini coding model.' : complexity === 'low' ? 'Simple conversation routed to Gemini Flash-Lite.' : 'Research, analysis and ordinary questions routed to Gemini Flash-Lite.' };
 }

@@ -18,6 +18,13 @@ test('normal chat and coding use separate Gemini models', () => {
   assert.equal(getDefaultTextModel('coding'), 'google/gemini-4-hydrogen');
   process.env.GEMINI_CODING_MODEL = 'gemini-4-hydrogen';
   assert.deepEqual(resolveModel(getDefaultTextModel('coding')), { provider: 'google', model: 'gemini-4-hydrogen' });
+  process.env.LEO_CHAT_MODEL = 'gemini-4-hydrogen';
+  assert.equal(getDefaultTextModel('chat'), 'google/gemini-3.5-flash-lite');
+  process.env.XAI_API_KEY = 'test-xai-key';
+  process.env.GEMINI_CODING_MODEL = 'xai/grok-3';
+  assert.equal(getDefaultTextModel('coding'), 'google/gemini-4-hydrogen');
+  delete process.env.LEO_CHAT_MODEL;
+  delete process.env.XAI_API_KEY;
 });
 
 test('unverified Gemini 3.8 IDs are rejected', () => {
