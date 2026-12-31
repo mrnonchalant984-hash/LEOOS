@@ -44,15 +44,17 @@ export function getSafeFallbackModels(
   maxGroqFallbackInputTokens = 64_000,
 ): string[] {
   const primary = resolveModel(primaryModel);
-  if (!configured('google') && !configured('groq')) return [];
+  if (!configured('google') && !configured('xai') && !configured('groq')) return [];
   const primaryGemini = primary.provider === 'google' ? primary.model : '';
   const secondaryGemini: Record<string, string[]> = {
-    'gemini-3.5-flash-lite': ['google/gemini-3.8-flash'],
-    'gemini-3.8-flash': ['google/gemini-3.5-flash-lite'],
-    'gemini-4-hydrogen': ['google/gemini-3.8-flash'],
+    'gemini-3.5-flash-lite': ['google/gemini-4-hydrogen'],
+    'gemini-4-hydrogen': ['google/gemini-3.5-flash-lite'],
   };
-  // Bram chat remains on the free Gemini path with one explicit model fallback.
-  const candidates: string[] = secondaryGemini[primaryGemini] || ['google/gemini-3.8-flash'];
+  const candidates: string[] = [
+    ...(secondaryGemini[primaryGemini] || ['google/gemini-3.5-flash-lite']),
+    ...(configured('xai') ? ['xai/grok-3', 'xai/grok-3-mini'] : []),
+    ...(configured('groq') ? ['openai/gpt-oss-120b', 'qwen/qwen3-32b', 'openai/gpt-oss-20b'] : []),
+  ];
   const seen = new Set([primary.model, `${primary.provider}/${primary.model}`]);
   return candidates.flatMap(candidate => {
     try {
@@ -105,12 +107,15 @@ export async function generateWithExplicitFallback<T>(
     allowedFallbackProviders?: Array<ReturnType<typeof resolveModel>['provider']>;
     /** On transient provider outages/timeouts, try an independent provider before same-provider models. */
     preferCrossProviderOnTransientFailure?: boolean;
+    maxTransientRetries?: number;
+    baseRetryDelayMs?: number;
+    delayFn?: (ms: number) => Promise<void>;
   } = {},
 ) {
   const primary = resolveModel(primaryModel);
   const primaryId = `${primary.provider}/${primary.model}`;
   const shouldFallbackOnError = options.shouldFallbackOnError || (() => true);
-  const allowedFallbackProviders = new Set(options.allowedFallbackProviders || ['google', 'groq']);
+  const allowedFallbackProviders = new Set(options.allowedFallbackProviders || ['google', 'xai', 'groq']);
   const rawCandidates = Array.isArray(fallbackModel) ? fallbackModel : fallbackModel ? [fallbackModel] : [];
   const candidates: string[] = [];
   const seen = new Set([primaryId]);
@@ -125,6 +130,23 @@ export async function generateWithExplicitFallback<T>(
     } catch { /* Ignore unsupported fallback IDs; never send unvalidated model names upstream. */ }
   }
   const maxFallbackAttempts = Math.max(0, Math.min(6, Math.trunc(options.maxFallbackAttempts ?? (Array.isArray(fallbackModel) ? candidates.length : 1))));
+  const maxTransientRetries = Math.max(0, Math.min(3, Math.trunc(options.maxTransientRetries ?? 2)));
+  const baseRetryDelayMs = Math.max(50, Math.min(2_000, Math.trunc(options.baseRetryDelayMs ?? 450)));
+  const delay = options.delayFn || ((ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms)));
+  const runWithRetry = async (modelId: string) => {
+    let lastError: unknown;
+    for (let attempt = 0; attempt <= maxTransientRetries; attempt += 1) {
+      try { return await generate(modelId); }
+      catch (error) {
+        lastError = error;
+        if (!isRetryableProviderFailure(error) || attempt >= maxTransientRetries || !shouldFallbackOnError(error)) throw error;
+        const delayMs = Math.min(4_000, baseRetryDelayMs * (2 ** attempt));
+        logFallbackEvent('bram.ai.overload_retry', { model: modelId, attempt: attempt + 1, status_code: safeErrorStatus(error), delay_ms: delayMs });
+        await delay(delayMs);
+      }
+    }
+    throw lastError;
+  };
   const getCandidateAttempts = (orderedCandidates: string[]) => Array.isArray(fallbackModel)
     ? orderedCandidates.slice(0, maxFallbackAttempts)
     : Array.from({ length: orderedCandidates.length ? maxFallbackAttempts : 0 }, () => orderedCandidates[0]);
@@ -147,7 +169,7 @@ export async function generateWithExplicitFallback<T>(
     let lastError: unknown;
     for (const candidate of unconfiguredAttempts) {
       try {
-        const result = await runModel(candidate);
+        const result = await runWithRetry(candidate);
         return { result, model: candidate, fallback_used: true };
       } catch (error) {
         lastError = error;
@@ -158,7 +180,7 @@ export async function generateWithExplicitFallback<T>(
   }
 
   try {
-    return { result: await runModel(primaryId), model: primaryId, fallback_used: false };
+    return { result: await runWithRetry(primaryId), model: primaryId, fallback_used: false };
   } catch (primaryError) {
     if (!candidates.length || maxFallbackAttempts === 0 ||
         !isRetryableProviderFailure(primaryError) || !shouldFallbackOnError(primaryError)) throw primaryError;
@@ -179,7 +201,7 @@ export async function generateWithExplicitFallback<T>(
         status_code: safeErrorStatus(lastError),
       });
       try {
-        const result = await runModel(candidate);
+        const result = await runWithRetry(candidate);
         logFallbackEvent('bram.ai.fallback.success', { primary_model: primary.model, fallback_model: resolved.model });
         return { result, model: candidate, fallback_used: true };
       } catch (fallbackError) {
@@ -197,7 +219,7 @@ export async function generateWithExplicitFallback<T>(
     const rawResponseBody = lastError instanceof ModelProviderError ? lastError.rawResponseBody
       : lastError && typeof lastError === 'object' ? (lastError as Record<string, unknown>).responseBody ?? (lastError as Record<string, unknown>).body : undefined;
     throw new ModelProviderError(
-      `Gemini primary model ${primary.model} and the available Gemini fallback chain failed. Latest provider status: HTTP ${status}.`,
+      `Primary model ${primary.model} and the available Gemini/xAI Grok/Groq fallback chain failed. Latest provider status: HTTP ${status}.`,
       status,
       false,
       undefined,

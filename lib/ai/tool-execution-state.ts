@@ -56,7 +56,7 @@ export async function executeToolOnce(
   name: string,
   args: Record<string, unknown>,
   execute: () => Promise<ToolExecutionResult>,
-  maxExecutions = 6,
+  maxExecutions = 24,
   retrySafe = false,
 ): Promise<ToolExecutionResult> {
   const key = operationKey(name, args);
@@ -90,7 +90,7 @@ export async function executeToolOnce(
   return result;
 }
 
-export function consumeProviderCall(state: ToolExecutionState, maxCalls = 8) {
+export function consumeProviderCall(state: ToolExecutionState, maxCalls = 24) {
   if (state.providerCalls >= maxCalls) return false;
   state.providerCalls += 1;
   return true;
@@ -106,7 +106,7 @@ export function restoreToolExecutionState(state: ToolExecutionState, snapshot: R
   state.toolResults = (snapshot.toolResults as RecordedToolResult[]).slice(0, 40);
   state.pendingToolCalls = (Array.isArray(snapshot.pendingToolCalls) ? snapshot.pendingToolCalls : []) as PendingToolCall[];
   state.pendingResultParts = Array.isArray(snapshot.pendingResultParts) ? snapshot.pendingResultParts : [];
-  state.providerCalls = Number.isInteger(snapshot.providerCalls) ? Math.max(0, Math.min(8, Number(snapshot.providerCalls))) : 0;
-  state.toolCallCount = Number.isInteger(snapshot.toolCallCount) ? Math.max(0, Math.min(12, Number(snapshot.toolCallCount))) : 0;
+  state.providerCalls = Number.isInteger(snapshot.providerCalls) ? Math.max(0, Math.min(24, Number(snapshot.providerCalls))) : 0;
+  state.toolCallCount = Number.isInteger(snapshot.toolCallCount) ? Math.max(0, Math.min(24, Number(snapshot.toolCallCount))) : 0;
   return true;
 }
