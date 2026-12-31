@@ -116,7 +116,7 @@ test('request routing keeps ordinary explanations on Flash-Lite and coding tasks
   delete process.env.LEO_CODING_MODEL;
   const routing = fs.readFileSync(new URL('../lib/bram/routing.ts', import.meta.url), 'utf8');
   assert.match(routing, /const model = codingIntent \? getDefaultTextModel\('coding'\) : approvedFastModel/);
-  assert.match(routing, /const approvedFastModel = 'google\\/gemini-3\.5-flash-lite'/);
+  assert.ok(routing.includes("const approvedFastModel = 'google/gemini-3.5-flash-lite';"));
   process.env.GEMINI_CODING_MODEL = 'gemini-3.8-flash';
   assert.equal(getDefaultTextModel('coding'), 'google/gemini-4-hydrogen');
   delete process.env.GEMINI_CODING_MODEL;
