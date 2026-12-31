@@ -49,3 +49,15 @@ test('Bram chat route retains JSON error responses for provider and unexpected f
   assert.match(route, /classifyBramError\(500, error instanceof Error/);
   assert.match(route, /classifyBramError\(error\.statusCode, error\.message/);
 });
+
+test('Bram build responses enforce token completion and the route execution window', async () => {
+  const route = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
+  const provider = await readFile(new URL('../lib/ai/provider-registry.ts', import.meta.url), 'utf8');
+  assert.match(route, /export const maxDuration = 60/);
+  assert.match(route, /export const dynamic = "force-dynamic"/);
+  assert.match(route, /maxOutputTokens: fastInitialBuildMode \? 16384/);
+  assert.match(route, /failOnMaxTokens: buildMode/);
+  assert.match(provider, /request\.failOnMaxTokens/);
+  assert.match(provider, /Response exceeded token limit/);
+  assert.match(route, /finishReason: \/Response exceeded token limit/);
+});
