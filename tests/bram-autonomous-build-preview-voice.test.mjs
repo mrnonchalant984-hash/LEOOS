@@ -45,25 +45,22 @@ test('website engineering contract requires automatic persistence and verified C
   assert.match(tools, /await postAsUser\(options\.request!, `\/api\/workspaces\/\$\{encodeURIComponent\(sourceId\)\}\/preview`/);
 });
 
-test('new website MVPs save in one bounded tool call while full workflows retain preview and QA tools', async () => {
+test('new website builds use the full bounded engineering workflow instead of the retired one-call shortcut', async () => {
   const chat = await read('app/api/chat/route.ts');
+  const prompt = await read('lib/agents/website-builder.ts');
   const tools = await read('lib/ai/tool-orchestrator.ts');
-  assert.match(chat, /requiredToolSequence: \[/);
-  assert.match(chat, /webResearchWorkflow && selectedTools\.some\(tool => tool\.name === 'web_research'\)/);
-  assert.match(chat, /fastInitialBuildMode \? \['save_project_files'\]/);
-  assert.match(chat, /'get_project_preview_status'/);
-  assert.match(chat, /'run_project_operation'/);
-  assert.match(chat, /'get_project_operation_status'/);
+  assert.match(chat, /const fastInitialBuildMode = false/);
   assert.match(chat, /maxToolTurns: fastInitialBuildMode \? 1 : 12/);
-  assert.match(chat, /skipToolResultSynthesis: fastInitialBuildMode/);
   assert.match(chat, /maxToolCalls: fastInitialBuildMode \? 1 : 24/);
   assert.match(chat, /providerTimeoutMs: 60_000/);
-  assert.match(chat, /AbortSignal\.timeout\(fastInitialBuildMode \? 42_000 : 85_000\)/);
-  assert.match(chat, /selectedModel = fastInitialBuildMode[\s\S]{0,80}'google\/gemini-4-hydrogen'/);
-  assert.match(chat, /totaling no more than 250 lines/);
+  assert.match(chat, /'save_project_files', 'get_project_preview_status', 'run_project_operation', 'get_project_operation_status'/);
+  assert.match(chat, /selectedModel = fastInitialBuildMode \|\| mode === 'deep'[\s\S]{0,180}'google\/gemini-4-hydrogen'/);
+  assert.match(prompt, /Target 4–5 meaningful, production-quality source files/);
+  assert.match(prompt, /Existing-project edits must first read the owner's current source files/);
+  assert.match(prompt, /For every successful source save, automatically invoke the Braverton-managed isolated preview operation/i);
   assert.match(tools, /If files are omitted, the server reads the verified workspace source/);
+  assert.doesNotMatch(chat, /FAST INITIAL WEBSITE BUILD OVERRIDE: On this first turn, generate only 2–3 compact MVP source files/);
 });
-
 test('stream route rejects project actions that would bypass tool execution', async () => {
   const stream = await read('app/api/chat/stream/route.ts');
   assert.match(stream, /BRAM_TOOL_ROUTE_REQUIRED/);
