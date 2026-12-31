@@ -101,3 +101,29 @@ test('provider error mapper only labels explicit token/context-limit diagnostics
   assert.match(getBramProviderErrorMessage(400, 'Input token count exceeds the maximum context window'), /amount of context/i);
   assert.match(getBramProviderErrorMessage(413, 'payload too large: maximum context length exceeded'), /amount of context/i);
 });
+
+import { classifyBramError } from '../lib/bram/context-manager.ts';
+
+test('model-aware conversation compaction grants Hydrogen a larger deterministic history budget', () => {
+  const history = Array.from({ length: 45 }, (_, index) => ({
+    role: index % 2 ? 'assistant' : 'user',
+    content: 'Project requirement and implementation detail '.repeat(130),
+  }));
+  const lite = buildBramConversationContext(history, 'Continue the project.', '', { model: 'google/gemini-3.5-flash-lite' });
+  const hydrogen = buildBramConversationContext(history, 'Continue the project.', '', { model: 'google/gemini-4-hydrogen' });
+  assert.ok(hydrogen.summary.length > lite.summary.length);
+  assert.ok(hydrogen.summary.length <= 48_000);
+  assert.ok(lite.summary.length <= 24_000);
+});
+
+test('Bram classifies authentication, quota, context, timeout, provider, network, stream and tool failures accurately', () => {
+  assert.deepEqual(classifyBramError(401, 'expired session'), { code: 'AUTH_OR_SESSION', status_code: 401, retryable: false });
+  assert.deepEqual(classifyBramError(403, 'project access denied'), { code: 'AUTH_OR_SESSION', status_code: 403, retryable: false });
+  assert.deepEqual(classifyBramError(429, 'quota exceeded'), { code: 'RATE_LIMIT_OR_QUOTA', status_code: 429, retryable: true });
+  assert.deepEqual(classifyBramError(400, 'Input token count exceeds maximum context'), { code: 'CONTEXT_LIMIT', status_code: 413, retryable: false });
+  assert.deepEqual(classifyBramError(504, 'provider timed out'), { code: 'TIMEOUT', status_code: 504, retryable: true });
+  assert.deepEqual(classifyBramError(503, 'provider unavailable'), { code: 'PROVIDER_UNAVAILABLE', status_code: 503, retryable: true });
+  assert.deepEqual(classifyBramError(0, 'fetch failed'), { code: 'NETWORK_FAILURE', status_code: 0, retryable: true });
+  assert.deepEqual(classifyBramError(502, 'stream ended prematurely'), { code: 'STREAM_INTERRUPTED', status_code: 502, retryable: true });
+  assert.deepEqual(classifyBramError(400, 'tool arguments failed schema validation'), { code: 'TOOL_VALIDATION_FAILED', status_code: 400, retryable: false });
+});

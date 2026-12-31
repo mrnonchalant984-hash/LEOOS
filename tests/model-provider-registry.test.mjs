@@ -98,3 +98,27 @@ test('tool-enabled platform spend reserves the full bounded tool-turn budget', a
   assert.match(registry, /request\.maxToolTurns \|\| 12/);
   assert.doesNotMatch(registry, /request\.maxToolTurns \|\| 5/);
 });
+
+import { routeBramRequest } from '../lib/bram/routing.ts';
+
+test('automatic task routing sends ordinary explanations to Flash-Lite and coding work to Hydrogen', () => {
+  const previous = { key: process.env.GEMINI_API_KEY, coding: process.env.GEMINI_CODING_MODEL, legacyCoding: process.env.LEO_CODING_MODEL };
+  try {
+    process.env.GEMINI_API_KEY = 'test-key';
+    delete process.env.GEMINI_CODING_MODEL;
+    delete process.env.LEO_CODING_MODEL;
+    assert.equal(routeBramRequest('Explain how database indexes work.').model, 'google/gemini-3.5-flash-lite');
+    assert.equal(routeBramRequest('Build a complete multi-file website.').model, 'google/gemini-4-hydrogen');
+    process.env.GEMINI_CODING_MODEL = 'gemini-4-hydrogen';
+    assert.equal(getDefaultTextModel('coding'), 'google/gemini-4-hydrogen');
+  } finally {
+    if (previous.key === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = previous.key;
+    if (previous.coding === undefined) delete process.env.GEMINI_CODING_MODEL; else process.env.GEMINI_CODING_MODEL = previous.coding;
+    if (previous.legacyCoding === undefined) delete process.env.LEO_CODING_MODEL; else process.env.LEO_CODING_MODEL = previous.legacyCoding;
+  }
+});
+
+test('the shared Gemini SDK client default timeout is at least 60 seconds', async () => {
+  const source = await (await import('node:fs/promises')).readFile(new URL('../lib/ai/gemini-client.ts', import.meta.url), 'utf8');
+  assert.match(source, /timeout = 60_000/);
+});
