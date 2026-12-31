@@ -1249,10 +1249,13 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
       const request = {
         model: selectedModel,
         messages,
-        signal: AbortSignal.timeout(fastInitialBuildMode ? 42_000 : 85_000),
-        ...(fastInitialBuildMode ? { providerTimeoutMs: 42_000 } : buildMode || browserWorkflow ? { providerTimeoutMs: 60_000 } : {}),
+        signal: AbortSignal.timeout(fastInitialBuildMode ? 42_000 : 52_000),
+        // Leave time to serialize a structured error before Vercel's 60s hard limit.
+        ...(fastInitialBuildMode ? { providerTimeoutMs: 42_000 } : buildMode || browserWorkflow ? { providerTimeoutMs: 48_000 } : {}),
         temperature: mode === "deep" ? 0.3 : 0.7,
+        // Builder turns already use 16k output tokens; provider registry enforces its 20k ceiling.
         maxOutputTokens: fastInitialBuildMode ? 16384 : buildMode || workspaceWriteRequest || explicitDeploymentIntent ? 16384 : mode === "deep" ? 4096 : 3072,
+        failOnMaxTokens: buildMode || workspaceWriteRequest || explicitDeploymentIntent,
         thinkingBudget: buildMode && mode !== 'deep'
           ? 0
           : mode === 'deep'
@@ -1744,6 +1747,9 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
         traceModel = selectedModel;
       }
     }
+    if (typeof reply !== 'string' || !reply.trim()) {
+      throw new ModelProviderError('Bram received an empty model response. No project changes were reported as complete; retry with a shorter build request.', 502);
+    }
     markTraceStage('provider_generation');
     const enforceVerifiedWorkspaceSave = () => {
       const persistedSource = toolExecutionState.toolResults.some(result =>
@@ -2077,21 +2083,27 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
         try {
           const rawBody = await response.text();
           let payload: unknown;
-          try { payload = JSON.parse(rawBody); }
-          catch { payload = { error: 'Bram returned an unexpected response. Please retry.' }; }
+          try {
+            const parsed = JSON.parse(rawBody);
+            payload = parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+              ? parsed
+              : { error: 'Bram returned an invalid response payload.', finishReason: null };
+          } catch {
+            payload = { error: 'Bram returned an empty or truncated response. Response exceeded the safe JSON limit; retry with a shorter build request.', finishReason: 'INVALID_JSON' };
+          }
           if (payload && typeof payload === 'object' && !Array.isArray(payload)) {
             payload = { ...(payload as Record<string, unknown>), _httpStatus: response.status };
           }
           controller.enqueue(encoder.encode(JSON.stringify(payload)));
         } catch {
-          controller.enqueue(encoder.encode(JSON.stringify({ error: 'Bram is temporarily unavailable. Please retry in a moment.', _httpStatus: 503 })));
+          controller.enqueue(encoder.encode(JSON.stringify({ error: 'Bram is temporarily unavailable. Please retry in a moment.', finishReason: null, _httpStatus: 503 })));
         } finally {
           clearInterval(heartbeat);
           controller.close();
         }
       }).catch(() => {
         clearInterval(heartbeat);
-        controller.enqueue(encoder.encode(JSON.stringify({ error: 'Bram is temporarily unavailable. Please retry in a moment.', _httpStatus: 503 })));
+        controller.enqueue(encoder.encode(JSON.stringify({ error: 'Bram is temporarily unavailable. Please retry in a moment.', finishReason: null, _httpStatus: 503 })));
         controller.close();
       });
     },
