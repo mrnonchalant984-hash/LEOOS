@@ -6,8 +6,8 @@ import { generateWithExplicitFallback } from '../lib/ai/provider-fallback.ts';
 import { retryProviderRequest, retryStreamBeforeFirstChunk } from '../lib/ai/provider-retry.ts';
 import { createToolExecutionState, consumeProviderCall, executeToolOnce } from '../lib/ai/tool-execution-state.ts';
 
-const PRIMARY = 'google/gemini-2.5-flash';
-const FALLBACK = 'google/gemini-2.5-flash-lite';
+const PRIMARY = 'google/gemini-3.5-flash-lite';
+const FALLBACK = 'google/gemini-3.5-flash-lite';
 
 test('primary Gemini HTTP 503 recovers through the approved Gemini fallback', async () => {
   const calls = [];
@@ -188,8 +188,8 @@ test('stream interruption after visible text is never replayed', async () => {
 
 test('provider continuation is bounded and the chat route returns partial results with a request ID', async () => {
   const state = createToolExecutionState('bram-limit-1');
-  for (let i = 0; i < 8; i += 1) assert.equal(consumeProviderCall(state, 8), true);
-  assert.equal(consumeProviderCall(state, 8), false);
+  for (let i = 0; i < 24; i += 1) assert.equal(consumeProviderCall(state, 24), true);
+  assert.equal(consumeProviderCall(state, 24), false);
   const route = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
   const registry = await readFile(new URL('../lib/ai/provider-registry.ts', import.meta.url), 'utf8');
   assert.match(route, /createToolExecutionState\(requestId\)/);
@@ -208,7 +208,7 @@ test('provider continuation is bounded and the chat route returns partial result
   assert.match(streamRoute, /request_id: requestId/);
   assert.match(registry, /executionState\.conversation/);
   assert.match(registry, /executeToolOnce\(executionState/);
-  assert.match(registry, /consumeProviderCall\(executionState, 8\)/);
+  assert.match(registry, /consumeProviderCall\(executionState, 24\)/);
 });
 
 test('chat route flushes a valid JSON response promptly without an SSE lifecycle', async () => {

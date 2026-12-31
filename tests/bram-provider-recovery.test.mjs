@@ -14,7 +14,7 @@ test('research retries transient Gemini failures through the approved Gemini-fir
   assert.match(researchRoute, /getSafeFallbackModel/);
   assert.match(researchRoute, /result = outcome\.result/);
   assert.match(researchRoute, /googleGroundedReport = await generateText|groundedOutcome\.result/);
-  assert.match(fallback, /\['google', 'groq'\]\.includes\(fallback\.provider\)/);
+  assert.match(fallback, /\['google', 'xai', 'groq'\]\.includes\(fallback\.provider\)/);
   assert.match(fallback, /isRetryableProviderFailure/);
   assert.match(provider, /bram\.provider\.request_failed/);
   assert.match(provider, /safeProviderDiagnostic/);
@@ -32,10 +32,10 @@ test('Bram build and Computer Use requests can use bounded Groq recovery without
   assert.match(chatRoute, /const maxGroqFallbackInputTokens = 64_000;/);
   assert.match(chatRoute, /const estimatedInputTokens = chatImages\.length \|\| webSearchRequested/);
   assert.doesNotMatch(chatRoute, /getSafeFallbackModels\(selectedModel, undefined, false, undefined, undefined, undefined, estimatedInputTokens\)\.filter/);
-  assert.match(chatRoute, /allowedFallbackProviders: chatImages\.length \|\| webSearchRequested \? \['google'\] : \['google', 'groq'\]/);
-  assert.match(chatRoute, /preferCrossProviderOnTransientFailure: true/);
-  assert.match(chatRoute, /shouldFallbackOnError: \(\) => !request\.signal\?\.aborted && toolExecutionState\.toolCallCount === 0/);
-  assert.match(chatRoute, /providerTimeoutMs: 25_000/);
+  assert.match(chatRoute, /allowedFallbackProviders: chatImages\.length \|\| webSearchRequested \? \['google'\] : \['google', 'xai', 'groq'\]/);
+  assert.doesNotMatch(chatRoute, /preferCrossProviderOnTransientFailure: true/);
+  assert.match(chatRoute, /Shared execution state and idempotent tool execution preserve completed work across provider changes/);
+  assert.match(chatRoute, /providerTimeoutMs: 60_000/);
   assert.match(provider, /getGeminiClient\(apiKey, providerTimeoutMs\)/);
 });
 
@@ -58,5 +58,5 @@ test('Gemini history is reduced to alternating user/model turns with no provider
   assert.match(provider, /while \(normalizedMessages\[0\]\?\.role === 'assistant'\) normalizedMessages\.shift\(\)/);
   assert.match(provider, /if \(previous\?\.role === message\.role\) previous\.content \+=/);
   assert.match(chatRoute, /export const maxDuration = 60/);
-  assert.match(chatRoute, /Bram full upstream provider error/);
+  assert.match(chatRoute, /BRAM_GEMINI_ERROR/);
 });

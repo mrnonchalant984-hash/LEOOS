@@ -38,6 +38,6 @@ test('chat API uses workspace context and bounded specialist handoffs', () => {
  const manager=read('lib/agents/manager.ts');
  assert.match(manager,/normalizeSpecialistHandoff/);assert.match(manager,/handoff_structured/);
  const router=read('lib/bram/routing.ts');
- assert.match(router,/approvedReasoningModel/);assert.match(router,/unapproved model ID is never selected/);
+ assert.match(router,/getDefaultTextModel\('coding'\)/);assert.match(router,/unapproved model ID is never selected/);
  assert.doesNotMatch(route,/requestedWorkMode/);
 });
