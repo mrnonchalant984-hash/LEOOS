@@ -24,9 +24,11 @@ export function selectAgentModel(agent: Pick<AgentDefinition, 'id' | 'model' | '
   ) || /architect|analy[sz]e|debug|design|plan|reason|security|trade.?off/i.test(`${agent.id} ${task}`);
   // Only explicit per-agent overrides are considered; a global LEO_AGENT_MODEL
   // cannot silently force every specialist onto one model.
+  const coding = agent.allowedTools.some(tool => /workspace|project|write|build|code|deploy/i.test(tool))
+    || /build|create|implement|write|edit|refactor|debug|repair|code|website|app/i.test(`${agent.id} ${task}`);
   const model = agent.model?.trim()
     ? getAgentPrimaryModel(agent.model)
-    : getDefaultTextModel(research ? 'research' : reasoning ? 'reasoning' : 'chat');
+    : getDefaultTextModel(coding ? 'coding' : research ? 'research' : reasoning ? 'reasoning' : 'chat');
   const resolved = resolveModel(model);
   const catalogEntry = getModelProviderStatus().find(entry =>
     entry.provider === resolved.provider && entry.model === resolved.model,

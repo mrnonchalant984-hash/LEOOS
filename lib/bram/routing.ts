@@ -13,7 +13,7 @@ const CHECK = /\b(?:test|verify|audit|inspect|review|check|validate|lint|typeche
 const PUBLISH = /\b(?:deploy|publish|release|production)\b/i;
 const RESEARCH = /\b(?:research|latest|current|compare|sources|news)\b/i;
 const approvedLiteModel = 'google/gemini-3.5-flash-lite';
-const approvedFastModel = 'google/gemini-3.8-flash';
+const approvedFastModel = 'google/gemini-3.5-flash-lite';
 const approvedReasoningModel = 'google/gemini-4-hydrogen';
 // An unapproved model ID is never selected by automatic routing.
 export function routeBramRequest(message: string, explicitModel?: string): BramRoute {
@@ -34,7 +34,10 @@ export function routeBramRequest(message: string, explicitModel?: string): BramR
     const resolved = resolveModel(explicitModel);
     return { intent, complexity, model: resolved.provider + '/' + resolved.model, specialistRole, reasoningFallback: false, reason: 'User-selected approved model' };
   }
-  const model = complexity === 'high' ? approvedReasoningModel : approvedFastModel;
+  const codingIntent = ['edit', 'debug', 'architecture', 'publish'].includes(intent);
+  const model = codingIntent
+    ? (process.env.GEMINI_CODING_MODEL?.trim() || process.env.LEO_CODING_MODEL?.trim() || approvedReasoningModel)
+    : complexity === 'high' ? approvedReasoningModel : approvedFastModel;
   const resolved = resolveModel(model);
   const reasoningFallback = false;
   return { intent, complexity, model: resolved.provider + '/' + resolved.model, specialistRole, reasoningFallback,
