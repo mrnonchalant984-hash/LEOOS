@@ -10,7 +10,7 @@ test('guest chat is bounded by browser session and server IP limits', () => {
   assert.match(ui, /braverton:guest-trial:/);
   assert.match(ui, /guest_session_id/);
   assert.match(ui, /guestTrialRemaining <= 0/);
-  assert.match(api, /enforceIpRateLimit\(req, 'bram-guest-chat', 5, 60 \* 60\)/);
+  assert.match(api, /enforceIpRateLimittier: model.model === 'gemini-2.5-pro' ? 'paid' as const : model.provider === 'google' ? 'free' as const(req, 'bram-guest-chat', 5, 60 \* 60\)/);
   assert.match(api, /enforceDimensionRateLimit\(req, 'guest-session:'/);
   const limiter = read('lib/rate-limit.ts');
   assert.match(limiter, /cf-connecting-ip/);
