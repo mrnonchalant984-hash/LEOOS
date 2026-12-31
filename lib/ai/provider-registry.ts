@@ -517,9 +517,6 @@ async function generateTextWithToolsUnchecked(
   if (resolved.provider !== 'google') {
     throw new ModelProviderError('Only Gemini model execution is enabled. Configure GEMINI_API_KEY.', 503);
   }
-  if (!isProviderConfigured('google')) {
-    throw new ModelProviderError('Gemini is not configured. Set GEMINI_API_KEY on the server.', 503);
-  }
   if (!request.tools.length) return generateText(request);
   if (request.requiredToolName && !request.tools.some(tool => tool.name === request.requiredToolName)) {
     throw new ModelProviderError('The selected tool is not available for this request.', 400);
