@@ -24,13 +24,13 @@ export default async function Projects() {
       .limit(100);
     const ownedProjects = (data || []) as ProjectRow[];
 
-    return <main className="mx-auto min-h-[70vh] max-w-7xl px-5 py-16 text-white sm:px-8">
+    return <main className="mx-auto min-h-[70vh] max-w-7xl bg-[#0B0E14] px-5 py-16 text-white sm:px-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div><p className="text-xs font-bold uppercase tracking-[.18em] text-zinc-400">YOUR WORKSPACE</p><h1 className="mt-3 text-4xl font-black text-white">Your projects</h1><p className="mt-3 text-sm text-zinc-400">Projects saved to your Braverton account.</p></div>
         <Link href="/app?intent=create" className="inline-flex rounded-xl bg-white px-5 py-3 text-sm font-bold text-zinc-950 transition hover:bg-zinc-200">Create a project</Link>
       </div>
-      {error ? <div role="alert" className="mt-8 rounded-2xl border border-red-200 bg-red-50 p-6 text-sm text-red-800">Your projects could not be loaded. Refresh the page to try again.</div>
-        : ownedProjects.length === 0 ? <div className="mt-10 rounded-3xl border border-zinc-200 bg-white p-9 text-center"><h2 className="text-2xl font-bold">No projects yet</h2><p className="mx-auto mt-3 max-w-lg text-sm leading-7 text-zinc-600">Start with an idea and Bram can help you plan and create your first project. Your saved work will appear here.</p><Link href="/app?intent=create" className="mt-6 inline-flex rounded-xl bg-zinc-950 px-5 py-3 text-sm font-bold text-white">Create your first project</Link></div>
+      {error ? <div role="alert" className="mt-8 rounded-2xl border border-red-400/20 bg-red-400/10 p-6 text-sm text-red-200">Your projects could not be loaded. Refresh the page to try again.</div>
+        : ownedProjects.length === 0 ? <div className="mt-10 rounded-3xl border border-white/10 bg-[#12151E] p-9 text-center"><h2 className="text-2xl font-bold text-white">No projects yet</h2><p className="mx-auto mt-3 max-w-lg text-sm leading-7 text-zinc-400">Start with an idea and Bram can help you plan and create your first project. Your saved work will appear here.</p><Link href="/app?intent=create" className="mt-6 inline-flex rounded-xl bg-white px-5 py-3 text-sm font-bold text-zinc-950">Create your first project</Link></div>
         : <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{ownedProjects.map(project => {
           const projectType = (project.type || 'project').replaceAll('_', ' ').toUpperCase();
           const isPublished = project.status?.toLowerCase() === 'published';
@@ -43,7 +43,7 @@ export default async function Projects() {
             <p className="mt-2 text-xs text-zinc-400">Created {new Date(project.created_at).toLocaleDateString()}</p>
             <div className="mt-auto pt-6"><Link href={`/app?projectId=${encodeURIComponent(project.id)}`} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-bold text-zinc-950 transition hover:bg-violet-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#12151E]">Open in Bram <span aria-hidden="true">→</span></Link></div>
           </article>;
-        })}}</div>}
+        })}</div>}
     </main>;
   }
 
