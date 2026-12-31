@@ -7,6 +7,7 @@ const projectSetupRoute = await readFile(new URL('../app/api/setup/projects/rout
 const fallback = await readFile(new URL('../lib/ai/provider-fallback.ts', import.meta.url), 'utf8');
 const chatRoute = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
 const provider = await readFile(new URL('../lib/ai/provider-registry.ts', import.meta.url), 'utf8');
+const geminiClient = await readFile(new URL('../lib/ai/gemini-client.ts', import.meta.url), 'utf8');
 
 test('research retries transient Gemini failures through the approved Gemini-first fallback chain', () => {
   assert.match(researchRoute, /generateWithExplicitFallback/);
@@ -48,8 +49,8 @@ test('a Computer Use audit is routed as browser work even before the user suppli
 test('Gemini credentials support the Google GenAI environment name and fail with a clear server diagnostic', () => {
   assert.match(provider, /GOOGLE_GENERATIVE_AI_API_KEY/);
   assert.match(provider, /getGeminiApiKey\(\)/);
-  assert.match(provider, /bram\.gemini\.api_key_missing/);
-  assert.match(provider, /expected_environment_variables/);
+  assert.match(geminiClient, /bram\.gemini\.api_key_missing/);
+  assert.match(geminiClient, /expected_environment_variables/);
 });
 
 test('Gemini history is reduced to alternating user/model turns with no provider-external message fields', () => {
