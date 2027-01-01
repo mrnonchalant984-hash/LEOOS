@@ -35,7 +35,7 @@ test('Bram build and Computer Use requests can use bounded Groq recovery without
   assert.match(chatRoute, /allowedFallbackProviders: chatImages\.length \|\| webSearchRequested \? \['google'\] : \['google', 'xai', 'groq'\]/);
   assert.doesNotMatch(chatRoute, /preferCrossProviderOnTransientFailure: true/);
   assert.match(chatRoute, /Shared execution state and idempotent tool execution preserve completed work across provider changes/);
-  assert.match(chatRoute, /providerTimeoutMs: 60_000/);
+  assert.match(chatRoute, /providerTimeoutMs: 48_000/);
   assert.match(provider, /getGeminiClient\(apiKey, providerTimeoutMs\)/);
 });
 
