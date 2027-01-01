@@ -13,6 +13,7 @@ import { getLeoKnowledgeCacheStatus } from '@/lib/leo-knowledge';
 import { fetchPublicText } from '@/lib/public-site-fetch';
 import { extractHtmlTitle, publicResourceToMarkdown } from '@/lib/public-site-markdown';
 import { getPlan, getPlanPriceNgn, type ProjectType } from '@/lib/pricing';
+import { getBramFileBatchLimit } from '@/lib/bram/file-batch-limits';
 import { getEffectiveUserPlan, planAllows } from '@/lib/plan-access';
 import { normalizeIdePath, validateIdeFiles } from '@/lib/ide-files';
 import { POST as buildDeployPost } from '@/app/api/build-deploy/route';
@@ -562,7 +563,7 @@ export async function createUserAssistantTools(
   {
     const saveProjectFilesTool = {
       name: 'save_project_files',
-      description: 'Save 1–250 source files to the authenticated active project. Use { projectId?, projectName?, projectType?: website|web_app|saas, files: [{ path, content }] }. Omit projectId for a new project; an invalid or missing projectId is resolved from the active chat project or creates a new plan-authorized project when this request explicitly authorizes saving. The server verifies persistence and queues an isolated preview; it never deploys production.',
+      description: 'Save a single bundled batch of related source files to the authenticated active project. Bundle related files into one save_project_files call; the server enforces the authenticated plan batch limit (Founder accounts use the platform hard ceiling). Use { projectId?, projectName?, projectType?: website|web_app|saas, files: [{ path, content }] }. Omit projectId for a new project; an invalid or missing projectId is resolved from the active chat project or creates a new plan-authorized project when this request explicitly authorizes saving. The server verifies persistence and queues an isolated preview; it never deploys production.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -1221,13 +1222,18 @@ export async function createUserAssistantTools(
     }
     if (reference.kind === 'save_project_files') {
       if ((!options?.allowBuildActions && !options?.allowWorkspaceWrites) || !options.request) return { text: 'File writes require an authenticated build or authorized workspace-edit request.', isError: true };
+      const { data: quotaProfile, error: quotaProfileError } = await db.from('profiles').select('role,email').eq('id', userId).maybeSingle();
+      if (quotaProfileError || !quotaProfile) return { text: 'Your plan could not be verified. No files were saved.', isError: true };
+      const founderAccess = isPlatformOwner(quotaProfile);
+      const effectiveFilePlan = await getEffectiveUserPlan(userId, founderAccess);
+      const fileBatchLimit = getBramFileBatchLimit(effectiveFilePlan.key, founderAccess);
       const rawFiles = args.files ?? args.sourceFiles ?? args.source_files ?? args.codeFiles;
       const fileEntries = Array.isArray(rawFiles)
         ? rawFiles.filter((file): file is { path: string; content: string } => Boolean(file && typeof file === 'object' && typeof (file as Record<string, unknown>).path === 'string' && typeof (file as Record<string, unknown>).content === 'string'))
         : rawFiles && typeof rawFiles === 'object'
           ? Object.entries(rawFiles as Record<string, unknown>).filter((entry): entry is [string, string] => typeof entry[1] === 'string').map(([path, content]) => ({ path, content }))
           : [];
-      if (!fileEntries.length || fileEntries.length > 250) return { text: 'Files were not saved: provide between 1 and 250 source files.', isError: true };
+      if (!fileEntries.length || fileEntries.length > fileBatchLimit) return { text: `Files were not saved: your ${effectiveFilePlan.key} plan allows up to ${fileBatchLimit} files per generation. Bundle related files into one save_project_files call and split larger projects into sequential batches.`, isError: true };
       const files: Record<string, string> = {};
       for (const file of fileEntries) {
         const rawPath = file.path.trim().replaceAll('\\', '/');
