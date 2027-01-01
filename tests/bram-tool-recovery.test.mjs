@@ -26,7 +26,7 @@ test('fallback Gemini HTTP 502 is surfaced with both provider failures', async (
   await assert.rejects(generateWithExplicitFallback(PRIMARY, FALLBACK, async model => {
     calls.push(model);
     throw new ModelProviderError(model === PRIMARY ? 'primary unavailable' : 'fallback unavailable', model === PRIMARY ? 503 : 502);
-  }, () => true, { maxTransientRetries: 0 }), /Primary model gemini-4-hydrogen failed \(HTTP 503\); fallback chain also failed\\s*\\(/);
+  }, () => true, { maxTransientRetries: 0 }), /Primary model gemini-4-hydrogen failed \\(HTTP 503\\); fallback chain also failed/);
   assert.deepEqual(calls, [PRIMARY, FALLBACK]);
 });
 
