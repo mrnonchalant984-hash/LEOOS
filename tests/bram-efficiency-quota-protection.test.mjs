@@ -15,6 +15,7 @@ test('failed chat and pre-output stream failures release their Bram quota reserv
   assert.match(migration, /grant execute on function public\.release_bram_message_quota[\s\S]*to service_role/i);
   assert.match(helper, /release_bram_message_quota/);
   assert.match(chat, /releaseBramMessageQuota\(bramQuotaReservation\)/);
+  assert.match(chat, /buildMode && !completedBuildResult && bramQuotaReservation/);
   assert.match(stream, /!partialText\.trim\(\)[\s\S]*releaseBramMessageQuota/);
 });
 
