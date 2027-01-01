@@ -109,13 +109,13 @@ function isExplicitBuildIntent(message: string) {
 function isExplicitCodeGenerationPrompt(message: string) {
   const text = message.trim();
   if (!text) return false;
-  const action = /\\b(?:build|create|implement|write|generate|scaffold|develop|code)\\b/i;
-  const artifact = /\\b(?:code|source files?|file structure|folder structure|react|next(?:\\.js)?|tailwind|typescript|javascript|component|frontend|ui|user interface|stylesheet|page layout|api route)\\b/i;
+  const action = /\b(?:build|create|implement|write|generate|scaffold|develop|code)\b/i;
+  const artifact = /\b(?:code|source files?|file structure|folder structure|react|next(?:\.js)?|tailwind|typescript|javascript|component|frontend|ui|user interface|stylesheet|page layout|api route)\b/i;
   return action.test(text) && artifact.test(text);
 }
 
 function explicitlyRequestsLiveWebFacts(message: string) {
-  return /\\b(?:search (?:the )?web|web search|search online|browse (?:the )?web|research online|look up online|google (?:it|this|that)|find (?:the )?(?:latest|current|recent|today'?s?) (?:version|documentation|docs|pricing|release|news|availability|information))\\b/i.test(message);
+  return /\b(?:search (?:the )?web|web search|search online|browse (?:the )?web|research online|look up online|google (?:it|this|that)|find (?:the )?(?:latest|current|recent|today'?s?) (?:version|documentation|docs|pricing|release|news|availability|information))\b/i.test(message);
 }
 
 function isWorkspaceMutationIntent(message: string) {
@@ -680,7 +680,7 @@ export async function POST(req: NextRequest) {
     const websiteWriteWorkflow = Boolean(ctx && !customAgent && isWebsiteWriteIntent(message));
     const browserWorkflow = Boolean(ctx && !customAgent && isBrowserTaskIntent(message, typeof project_id === 'string' && PROJECT_ID_RE.test(project_id)));
     const explicitWebSearchIntent = /\b(?:web search|search (?:the )?web|search online|google (?:it|this|that)|look up online|research online)\b/i.test(message);
-    const explicitLiveLookupRequested = requestedWebSearch === true || (isWebsiteResearchIntent(message) && (!browserWorkflow || explicitWebSearchIntent));
+    const explicitLiveLookupRequested = requestedWebSearch === true || explicitlyRequestsLiveWebFacts(message) || (isWebsiteResearchIntent(message) && (!browserWorkflow || explicitWebSearchIntent));
     const webResearchWorkflow = Boolean(ctx && !customAgent && !disableWebSearchTools && (buildMode
       ? explicitLiveLookupRequested
       : (websiteWriteWorkflow || requestedWebSearch === true || ((!codeGenerationIntent || explicitLiveLookupRequested) && (!browserWorkflow || explicitWebSearchIntent) && (isWebsiteResearchIntent(message) || shouldUseWebSearch(message))))));
@@ -709,7 +709,7 @@ export async function POST(req: NextRequest) {
     // Explicit research and the user's Web Search toggle use the authenticated
     // Tavily tool even inside build/repository workflows; they are not rejected
     // merely because the request also asks Bram to perform other work.
-    const webSearchRequested = !disableWebSearchTools && !webResearchWorkflow && mode !== 'tools' && (!buildMode || explicitLiveLookupRequested) && (requestedWebSearch === true || ((!browserWorkflow || explicitWebSearchIntent) && shouldUseWebSearch(message)));
+    const webSearchRequested = !disableWebSearchTools && !webResearchWorkflow && mode !== 'tools' && (!codeGenerationIntent || explicitLiveLookupRequested) && (!buildMode || explicitLiveLookupRequested) && (requestedWebSearch === true || ((!browserWorkflow || explicitWebSearchIntent) && shouldUseWebSearch(message)));
     if (mode === "tools" || requestedCustomAgentId || buildMode || repositoryWorkflow || webResearchWorkflow || websiteWriteWorkflow || platformWriteWorkflow || platformOperationsWorkflow || integrationStatusWorkflow || websiteInsightsWorkflow || pricingWorkflow || browserWorkflow || recoveredProjectBrowserWorkflow) {
       if (!ctx) return NextResponse.json({ error: "Sign in to use account and approved MCP tools." }, { status: 401 });
       const limited = await enforceUserRateLimit(ctx.user.id, requestedCustomAgentId ? 'leo-custom-agent-run' : buildMode ? 'leo-chat-build' : repositoryWorkflow ? 'leo-chat-repository' : 'leo-chat-tools', 10, 60);
@@ -1662,7 +1662,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
                 if (sourceId && PROJECT_ID_RE.test(sourceId) && projectName && (payload.success === true || payload.created === true || context)) {
                   createdProjectContext = { projectId: sourceId, projectName, ...(typeof context?.websiteProjectId === 'string' ? { websiteProjectId: context.websiteProjectId } : {}) };
                 }
-                if (fastInitialBuildMode && toolName === 'save_project_files' && payload.success === true && payload.persisted === true && payload.readback_verified === true && Array.isArray(payload.verified_files)) {
+                if (toolName === 'save_project_files' && payload.success === true && payload.persisted === true && payload.readback_verified === true && Array.isArray(payload.verified_files)) {
                   const savedFiles = payload.verified_files.filter((file): file is string => typeof file === 'string' && file.length > 0);
                   if (sourceId && PROJECT_ID_RE.test(sourceId) && projectName && savedFiles.length > 0) {
                     completedBuildResult = { projectId: sourceId, projectName, savedFiles };
@@ -2106,10 +2106,10 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
         try { controller.enqueue(encoder.encode(value)); } catch { close(); }
       };
       const writeEvent = (event: string, data: Record<string, unknown>) => {
-        write(`event: ${event}\\ndata: ${JSON.stringify(data)}\\n\\n`);
+        write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
       };
       writeEvent('progress', { type: 'progress', status: 'working' });
-      const heartbeatId = setInterval(() => write(': keep-alive\\n\\n'), 15000);
+      const heartbeatId = setInterval(() => write(': keep-alive\n\n'), 15000);
       heartbeat = heartbeatId;
       void responsePromise.then(async response => {
         try {
