@@ -140,17 +140,18 @@ function normalizeBramProviderHistory(history: Array<Record<string, unknown>>) {
       const response = part.functionResponse && typeof part.functionResponse === 'object' ? part.functionResponse as Record<string, unknown> : null;
       const name = call?.name || response?.name;
       if (typeof name === 'string') toolNames.add(name);
-      const args = call?.args && typeof call.args === 'object' ? call.args as Record<string, unknown> : {};
       const responseBody = response?.response && typeof response.response === 'object' ? response.response as Record<string, unknown> : {};
-      const files = Array.isArray(args.files) ? args.files : [];
-      for (const file of files) {
-        if (file && typeof file === 'object' && typeof (file as Record<string, unknown>).path === 'string') savedPaths.add(String((file as Record<string, unknown>).path).slice(0, 160));
+      let verifiedResponse = responseBody;
+      if (typeof responseBody.result === 'string') {
+        try {
+          const parsed = JSON.parse(responseBody.result);
+          if (parsed && typeof parsed === 'object') verifiedResponse = parsed as Record<string, unknown>;
+        } catch { /* Only explicit verified paths are retained from tool responses. */ }
       }
       for (const key of ['verified_files', 'saved_files']) {
-        const values = responseBody[key];
+        const values = verifiedResponse[key];
         if (Array.isArray(values)) for (const value of values) if (typeof value === 'string') savedPaths.add(value.slice(0, 160));
       }
-      if (typeof args.path === 'string' && name === 'write_workspace_source_file') savedPaths.add(args.path.slice(0, 160));
     }
     const partText = parts.flatMap(part => typeof part.text === 'string' && part.text.trim() ? [part.text.trim()] : []).join('\n');
     let content = typeof item.content === 'string' ? item.content.trim() : partText;
