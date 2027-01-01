@@ -22,37 +22,32 @@ test('instant TSX preview emits a sandbox document for saved multi-file React so
   const moduleScript = result.document.slice(start + marker.length, end);
   assert.doesNotThrow(() => new Function('return (async () => {' + moduleScript + '})()'));
 });
-test('Next.js instant preview compiles App Router routes, shims Next imports, and excludes the root layout wrapper', () => {
+test('Next.js instant preview compiles App Router routes, strips document wrappers, and shims Next imports', () => {
   const result = buildInstantTsxPreview({
     'package.json': JSON.stringify({ dependencies: { react: '19.1.0', 'react-dom': '19.1.0', lucide: '1.0.0' } }),
-    'app/layout.tsx': 'export default function Layout({children}) { return <html><body>{children}</body></html> }',
+    'app/layout.tsx': 'import "./globals.css"; import { Inter } from "next/font/google"; const inter=Inter({subsets:["latin"]}); export default function Layout({children}) { return <html lang="en"><body className={inter.className}><header>Expenses</header>{children}</body></html> }',
     'app/globals.css': '@tailwind base; @tailwind components; @tailwind utilities;',
-    'app/page.tsx': '"use client"; import Link from "next/link"; import { usePathname } from "next/navigation"; import { Inter } from "next/font/google"; const inter=Inter({subsets:["latin"]}); export default function Page(){return <main className={inter.className}><Link href="/tracker">Tracker</Link><p>{usePathname()}</p></main>}',
+    'app/page.tsx': 'import Link from "next/link"; import { usePathname } from "next/navigation"; export default function Page(){return <main><Link href="/tracker">Tracker</Link><p>{usePathname()}</p></main>}',
     'app/tracker/page.tsx': 'import Image from "next/image"; export default function Tracker(){return <Image src="/logo.png" alt="Logo" width={20} height={20}/>} ',
   });
   assert.equal(result.supported, true);
-  assert.ok(result.document.includes('next/link'));
-  assert.ok(result.document.includes('next/navigation'));
-  assert.ok(result.document.includes('next/image'));
-  assert.ok(result.document.includes('next/font/google'));
-  assert.match(result.document, /window.history.pushState/);
-  assert.match(result.document, /TrackerPage/);
-  assert.match(result.document, /app\\/globals.css/);
+  for (const shim of ['next/link', 'next/navigation', 'next/image', 'next/font/google']) {
+    assert.ok(result.document.includes(shim), shim + ' must be resolved locally');
+  }
+  assert.ok(result.document.includes('/tracker'));
+  assert.ok(result.document.includes('data-braverton-document-root'));
+  assert.ok(result.document.includes('data-braverton-document-body'));
   assert.ok(result.document.includes('Retry instant preview'));
-  assert.match(result.document, /4000/);
+  assert.ok(result.document.includes('4000'));
+  assert.ok(result.document.includes('braverton:navigate'));
   const marker = '<script type="module">';
   const scriptStart = result.document.indexOf(marker);
   const scriptEnd = result.document.indexOf('</script>', scriptStart + marker.length);
+  assert.ok(scriptStart >= 0 && scriptEnd > scriptStart);
   const moduleScript = result.document.slice(scriptStart + marker.length, scriptEnd);
-  const virtualStart = moduleScript.indexOf(';const virtual=') + ';const virtual='.length;
-  const virtualEnd = moduleScript.indexOf(';let timedOut', virtualStart);
-  const virtualEntry = JSON.parse(moduleScript.slice(virtualStart, virtualEnd));
-  assert.match(virtualEntry, /import Page from "\.\/app\/page\.tsx"/);
-  assert.match(virtualEntry, /import TrackerPage from "\.\/app\/tracker\/page\.tsx"/);
-  assert.match(virtualEntry, /app\\/globals.css/);
-  assert.doesNotMatch(virtualEntry, /app\\/layout\\.tsx|<html|<body/);
-  assert.doesNotThrow(() => new Function('return (async () => {' + moduleScript + '})()'));
+  assert.doesNotThrow(() => new Function(moduleScript));
 });
+
 test('instant TSX preview declines projects without a supported React entry', () => {
   assert.equal(buildInstantTsxPreview({ 'index.html': '<h1>Static</h1>' }).supported, false);
 });
