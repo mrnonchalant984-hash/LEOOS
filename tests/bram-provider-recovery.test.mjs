@@ -53,6 +53,17 @@ test('Gemini credentials support the Google GenAI environment name and fail with
   assert.match(geminiClient, /expected_environment_variables/);
 });
 
+test('Gemini follow-up turns merge adjacent user messages and remove completed orphaned tool turns', () => {
+  assert.match(chatRoute, /mergeConsecutiveConversationTurns/);
+  assert.match(chatRoute, /functionCall\|function_response\|functionResponse/);
+  assert.match(chatRoute, /getProviderErrorExcerpt/);
+  assert.match(chatRoute, /provider response:/);
+  assert.match(chatRoute, /getBramDebugReason\(error, providerStatus, selectedModel, rawResponseBody\)/);
+  assert.match(provider, /normalizeCompletedGeminiConversation/);
+  assert.match(provider, /!part\.functionCall && !part\.functionResponse/);
+  assert.match(provider, /Summary of completed operations from the earlier build turn/);
+});
+
 test('Gemini history is reduced to alternating user/model turns with no provider-external message fields', () => {
   assert.match(provider, /message\.role === 'assistant' \? 'model' : 'user'/);
   assert.match(provider, /while \(normalizedMessages\[0\]\?\.role === 'assistant'\) normalizedMessages\.shift\(\)/);
