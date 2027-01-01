@@ -575,7 +575,11 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
             <p className="mt-2 text-xs leading-5 text-zinc-400">
               {pending
                 ? (showInstantPreview ? 'Your saved TSX project is running locally in this sandbox while the hosted preview worker continues in the background.' : 'The preview worker is processing your saved project. This panel will refresh automatically.')
-                : 'The preview service supports static projects and Next.js builds deployed as isolated Cloudflare Workers. Server-side routes and database integrations still depend on configured runtime bindings and staging verification.'}
+                : preview?.error_code === 'preview_worker_not_started'
+                  ? 'The preview worker did not claim this job within 15 minutes. Your saved project files are safe. Start a new preview attempt; if it queues again, the GitHub Actions preview worker needs attention.'
+                  : preview?.status === 'failed'
+                    ? 'The preview worker reported a build or deployment failure. Your saved project files are still available; review the worker logs before retrying.'
+                    : 'The preview service supports static projects and Next.js builds deployed as isolated Cloudflare Workers. Server-side routes and database integrations still depend on configured runtime bindings and staging verification.'}
             </p>
             {!pending && <button type="button" onClick={() => void createPreview()} disabled={busy} className="mt-4 rounded-full border border-white/10 bg-white/10 px-4 py-2.5 text-xs font-semibold text-zinc-100 hover:bg-white/15 disabled:opacity-50">{busy ? 'Queueing…' : 'Create project preview'}</button>}
           </div>
