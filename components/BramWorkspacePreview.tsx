@@ -51,6 +51,7 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
   const [editImageUrl, setEditImageUrl] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [previewClock, setPreviewClock] = useState(Date.now());
   const [viewport, setViewport] = useState<'desktop' | 'mobile'>('desktop');
   const [shareUrl, setShareUrl] = useState('');
   const [shareBusy, setShareBusy] = useState(false);
@@ -454,6 +455,7 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'Preview could not be created.');
       setPreview(data.preview || null);
+      setPreviewClock(Date.now());
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Preview could not be created.');
     } finally {
@@ -462,6 +464,14 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
   }, [busy, projectId]);
 
   const pending = preview?.status === 'queued' || preview?.status === 'running';
+  const previewElapsedSeconds = preview?.created_at ? Math.max(0, Math.floor((previewClock - Date.parse(preview.created_at)) / 1000)) : 0;
+  const previewStage = preview?.status === 'queued' ? 'Queued' : ({ installing_packages: 'Installing packages', starting_preview_server: 'Building the Next.js preview', deploying_preview: 'Deploying preview', verifying_preview: 'Checking preview is ready' } as Record<string, string>)[preview?.worker_progress?.stage || ''] || 'Starting preview worker';
+  useEffect(() => {
+    if (!pending) return;
+    setPreviewClock(Date.now());
+    const timer = window.setInterval(() => setPreviewClock(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [pending, preview?.id]);
   const url = preview?.status === 'deployed' ? preview.deployment_url : null;
   const showInstantPreview = instantPreview.supported && failedInstantDocument !== instantPreview.document;
   const onInstantPreviewError = (message: string) => { setError(message); setFailedInstantDocument(instantPreview.supported ? instantPreview.document : null); };
@@ -577,6 +587,14 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
         <p className="mt-2 text-[10px] text-zinc-500">Style changes preview immediately. Saving writes a revisioned CSS override into the project source and queues a fresh preview; text and image edits still go through Bram.</p>
       </section>}
       {error && <div role="alert" className="border-b border-amber-400/20 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">{error}</div>}
+      {pending && <div className="border-b border-violet-400/20 bg-violet-500/[.06] px-3 py-2.5">
+        <div className="flex items-center justify-between gap-3 text-[11px]">
+          <span className="font-semibold text-violet-200">{previewStage}</span>
+          <span className="shrink-0 tabular-nums text-zinc-400">{Math.floor(previewElapsedSeconds / 60)}:{String(previewElapsedSeconds % 60).padStart(2, '0')} elapsed</span>
+        </div>
+        <div className="mt-2 h-1 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-violet-400 transition-all" style={{ width: preview?.status === 'queued' ? '12%' : preview?.worker_progress?.stage === 'installing_packages' ? '32%' : preview?.worker_progress?.stage === 'starting_preview_server' ? '58%' : preview?.worker_progress?.stage === 'deploying_preview' ? '78%' : '92%' }}/></div>
+        {showInstantPreview && <p className="mt-1.5 text-[10px] text-emerald-300">Instant interactive preview is available while the hosted build finishes.</p>}
+      </div>}
       {shareUrl && <div className="border-b border-emerald-400/20 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200"><span className="font-semibold">Share link created:</span> <a className="break-all underline" href={shareUrl} target="_blank" rel="noreferrer">{shareUrl}</a></div>}
       <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-3 sm:p-4">
         {showInstantPreview ? (
@@ -590,10 +608,10 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
         ) : (
           <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#0F1320] p-6 text-center text-zinc-200">
             <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-white/[.06] text-zinc-300"><Monitor size={22}/></div>
-            <h3 className="mt-4 text-sm font-semibold text-zinc-200">{pending ? (showInstantPreview ? 'Instant preview ready' : 'Preparing your preview') : preview?.status === 'failed' ? 'Preview build failed' : showInstantPreview ? 'Instant preview ready' : 'Preview your project here'}</h3>
+            <h3 className="mt-4 text-sm font-semibold text-zinc-200">{pending ? (showInstantPreview ? 'Instant preview ready' : previewStage) : preview?.status === 'failed' ? 'Preview build failed' : showInstantPreview ? 'Instant preview ready' : 'Preview your project here'}</h3>
             <p className="mt-2 text-xs leading-5 text-zinc-400">
               {pending
-                ? (showInstantPreview ? 'Your saved TSX project is running locally in this sandbox while the hosted preview worker continues in the background.' : 'The preview worker is processing your saved project. This panel will refresh automatically.')
+                ? (showInstantPreview ? 'Your saved TSX project is running locally in this sandbox while the hosted preview worker continues in the background.' : `${previewStage}. The hosted preview is building in the background (${Math.floor(previewElapsedSeconds / 60)}:${String(previewElapsedSeconds % 60).padStart(2, '0')} elapsed).`)
                 : preview?.error_code === 'preview_worker_timeout'
                   ? 'Preview worker timed out after 3 minutes without progress. Your saved project files are safe. Retry the preview; if it times out again, the GitHub Actions worker or its configuration needs attention.'
                   : preview?.status === 'failed'
