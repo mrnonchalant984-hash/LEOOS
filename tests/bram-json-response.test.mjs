@@ -33,6 +33,13 @@ test('Bram response parser rejects malformed and empty response bodies safely', 
   }
 });
 
+test('Bram response parser rejects an empty JSON object on HTTP 200', async () => {
+  const result = await readJsonResponse(Response.json({}));
+  assert.deepEqual(result.data, {});
+  assert.match(result.error ?? '', /HTTP 200/);
+  assert.match(result.error ?? '', /invalid or empty JSON/);
+});
+
 test('Bram chat route retains JSON error responses for provider and unexpected failures', async () => {
   const route = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
   assert.match(route, /error: getBramProviderErrorMessage/);
@@ -41,4 +48,30 @@ test('Bram chat route retains JSON error responses for provider and unexpected f
   assert.match(route, /error: 'Bram could not complete this request\. The execution or checkpoint step failed\.'/);
   assert.match(route, /classifyBramError\(500, error instanceof Error/);
   assert.match(route, /classifyBramError\(error\.statusCode, error\.message/);
+});
+
+test('Bram build responses enforce token completion and the route execution window', async () => {
+  const route = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
+  const provider = await readFile(new URL('../lib/ai/provider-registry.ts', import.meta.url), 'utf8');
+  assert.match(route, /export const maxDuration = 60/);
+  assert.match(route, /export const dynamic = "force-dynamic"/);
+  assert.match(route, /maxOutputTokens: fastInitialBuildMode \? 16384/);
+  assert.match(route, /failOnMaxTokens: buildMode/);
+  assert.match(provider, /request\.failOnMaxTokens/);
+  assert.match(provider, /Response exceeded token limit/);
+  assert.match(route, /finishReason: \/Response exceeded token limit/);
+});
+
+
+test('Bram streamed chat keeps the JSON response alive and cleans up heartbeats on disconnect', async () => {
+  const route = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
+  const widget = await readFile(new URL('../components/LEOWidget.tsx', import.meta.url), 'utf8');
+  assert.match(route, /req\.headers\.get\('x-braverton-stream'\) !== '1'/);
+  assert.match(route, /new ReadableStream<Uint8Array>/);
+  assert.match(route, /controller\.enqueue\(encoder\.encode\(' '\)\)/);
+  assert.match(route, /}, 5000\)/);
+  assert.match(route, /cancel\(\)[\s\S]*?clearInterval\(heartbeat\)/);
+  assert.match(route, /'Content-Type': 'application\/json; charset=utf-8'/);
+  assert.match(route, /'X-Accel-Buffering': 'no'/);
+  assert.match(widget, /readJsonResponse\(r,/);
 });

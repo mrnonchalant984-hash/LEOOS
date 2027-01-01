@@ -16,6 +16,8 @@ export type TextGenerationRequest = {
   /** Per-provider-call timeout; shorter values leave room for controlled fallback in long-running routes. */
   providerTimeoutMs?: number;
   maxOutputTokens?: number;
+  /** Builder requests fail explicitly rather than returning a response that still ended at MAX_TOKENS. */
+  failOnMaxTokens?: boolean;
   /** Legacy internal reasoning budget, translated to Gemini 3 thinking levels. */
   thinkingBudget?: number;
   /** Bound multi-turn tool execution so a single chat request can finish inside the hosting request window. */
@@ -751,6 +753,7 @@ async function generateTextWithToolsUnchecked(
       }
       finalText = continuationParts.join('\n\n').trim();
       if (continuationFinishReason === 'MAX_TOKENS') {
+        if (request.failOnMaxTokens) throw new ModelProviderError('Response exceeded token limit—try breaking the build into sections. Completed tool results remain recorded; the response was not marked complete.', 502);
         finalText += '\n\nI have reached the response-length boundary. The work and results recorded so far are preserved; the remaining response has not been marked complete.';
       }
       break;
