@@ -1253,7 +1253,7 @@ export async function createUserAssistantTools(
       const syntaxDiagnostics = await validateBramSourceSyntax(files);
       if (syntaxDiagnostics.length) {
         return {
-          text: 'Quality Check blocked this save because esbuild found source syntax errors. Repair the listed files and retry save_project_files before deployment:\\n' + syntaxDiagnostics.slice(0, 12).join('\\n'),
+          text: 'Quality Check blocked this save because esbuild found source syntax errors. Repair the listed files and retry save_project_files before deployment:\n' + syntaxDiagnostics.slice(0, 12).join('\n'),
           isError: true,
         };
       }
