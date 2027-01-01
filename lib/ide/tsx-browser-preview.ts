@@ -1,4 +1,4 @@
-import { BRAM_ESBUILD_LOADER_BY_EXTENSION } from './esbuild-loader-map';
+import { BRAM_ESBUILD_LOADER_BY_EXTENSION } from './esbuild-loader-map.ts';
 
 const MAX_SOURCE_FILES = 120;
 const MAX_SOURCE_BYTES = 2_500_000;
