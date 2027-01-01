@@ -468,7 +468,6 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
   const previewStage = preview?.status === 'queued' ? 'Queued' : ({ installing_packages: 'Installing packages', starting_preview_server: 'Building the Next.js preview', deploying_preview: 'Deploying preview', verifying_preview: 'Checking preview is ready' } as Record<string, string>)[preview?.worker_progress?.stage || ''] || 'Starting preview worker';
   useEffect(() => {
     if (!pending) return;
-    setPreviewClock(Date.now());
     const timer = window.setInterval(() => setPreviewClock(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, [pending, preview?.id]);
