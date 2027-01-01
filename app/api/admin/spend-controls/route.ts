@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { adminSupabase } from '@/lib/auth';
 import { requireTrustedOwner } from '@/lib/admin-intelligence-auth';
+import { enforceUserRateLimit } from '@/lib/rate-limit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -41,6 +42,10 @@ export async function POST(req: NextRequest) {
   if (req.headers.get('origin') !== new URL(req.url).origin) return NextResponse.json({ error: 'Invalid request origin.' }, { status: 403 });
   const owner = await requireTrustedOwner(req);
   if (!owner) return NextResponse.json({ error: 'Owner 2FA and trusted device required.' }, { status: 403 });
+  const rateLimited = await enforceUserRateLimit(owner.user.id, 'admin-spend-controls-write', 5, 60);
+  if (rateLimited) return rateLimited;
+  const contentLength = Number(req.headers.get('content-length') || 0);
+  if (contentLength > 4096) return NextResponse.json({ error: 'Spending-control request is too large.' }, { status: 413 });
   const body = await req.json().catch(() => null) as Record<string, unknown> | null;
   if (!body) return NextResponse.json({ error: 'Send valid spending-control settings.' }, { status: 400 });
   const monthly = numberField(body.monthlyBudgetUsd);
