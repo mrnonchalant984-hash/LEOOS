@@ -299,8 +299,9 @@ export function normalizeCompletedGeminiConversation(contents: Content[], toolRe
   return turns;
 }
 
-function appendCurrentGeminiUserTurn(contents: Content[], requestMessages: ModelMessage[], images: TextGenerationRequest['images'] = []) {
-  const incoming = providerContents(requestMessages, images).filter(turn => turn.role === 'user').at(-1);
+export function appendCurrentGeminiUserTurn(contents: Content[], requestMessages: ModelMessage[], images: TextGenerationRequest['images'] = []) {
+  const userTurns = providerContents(requestMessages, images).filter(turn => turn.role === 'user');
+  const incoming = userTurns[userTurns.length - 1];
   if (!incoming) return contents;
   const incomingText = (incoming.parts || []).filter(part => typeof part.text === 'string').map(part => part.text || '').join('\n').trim();
   if (!incomingText) return contents;
