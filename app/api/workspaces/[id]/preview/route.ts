@@ -97,7 +97,7 @@ export async function GET(req: NextRequest, { params }: RouteContext) {
     return getLivePreview(req, { params });
   }
   const { data: preview, error } = await adminSupabase().from('cloudflare_preview_jobs')
-    .select('id,status,branch_name,deployment_url,error_code,created_at,completed_at')
+    .select('id,status,branch_name,deployment_url,error_code,created_at,started_at,updated_at,completed_at,lease_owner')
     .eq('project_id', workspaceId)
     .eq('user_id', context.user.id)
     .order('created_at', { ascending: false })
@@ -105,30 +105,51 @@ export async function GET(req: NextRequest, { params }: RouteContext) {
     .maybeSingle();
   if (error) return NextResponse.json({ error: 'Preview status could not be loaded. Apply the Cloudflare preview migration.' }, { status: 503 });
 
-  // A queued job that has not been claimed for 15 minutes is not "preparing":
-  // the GitHub Actions worker did not pick it up. Fail it visibly so the user
-  // can safely queue a fresh attempt instead of waiting indefinitely.
+  // Reconcile both queue and worker liveness on every poll. Queued jobs have
+  // no worker heartbeat; running jobs must have a recent heartbeat for their lease.
   let visiblePreview = preview;
-  if (preview?.status === 'queued' && preview.created_at &&
-      Date.now() - Date.parse(preview.created_at) > 15 * 60_000) {
-    const { data: failedJob, error: staleUpdateError } = await adminSupabase()
-      .from('cloudflare_preview_jobs')
-      .update({
-        status: 'failed',
-        error_code: 'preview_worker_not_started',
-        completed_at: new Date().toISOString(),
-        lease_owner: null,
-        lease_expires_at: null,
-      })
-      .eq('id', preview.id)
-      .eq('user_id', context.user.id)
-      .eq('status', 'queued')
-      .select('id,status,branch_name,deployment_url,error_code,created_at,completed_at')
-      .maybeSingle();
-    if (staleUpdateError) {
-      console.error('Stale preview queue state could not be reconciled:', staleUpdateError.code || 'unknown');
-    } else if (failedJob) {
-      visiblePreview = failedJob;
+  if (preview && (preview.status === 'queued' || preview.status === 'running')) {
+    const now = Date.now();
+    const queuedAt = Date.parse(preview.created_at || '');
+    let timedOut = preview.status === 'queued'
+      ? Number.isFinite(queuedAt) && now - queuedAt > 3 * 60_000
+      : false;
+
+    if (preview.status === 'running') {
+      const startedAt = Date.parse(preview.started_at || preview.updated_at || preview.created_at || '');
+      let lastHeartbeatAt = Number.NaN;
+      if (preview.lease_owner) {
+        const { data: workerHeartbeat } = await adminSupabase()
+          .from('cloudflare_preview_worker_heartbeats')
+          .select('last_seen_at')
+          .eq('worker_id', preview.lease_owner)
+          .maybeSingle();
+        lastHeartbeatAt = Date.parse(workerHeartbeat?.last_seen_at || '');
+      }
+      const livenessAt = Number.isFinite(lastHeartbeatAt) ? lastHeartbeatAt : startedAt;
+      timedOut = Number.isFinite(livenessAt) && now - livenessAt > 3 * 60_000;
+    }
+
+    if (timedOut) {
+      const { data: failedJob, error: staleUpdateError } = await adminSupabase()
+        .from('cloudflare_preview_jobs')
+        .update({
+          status: 'failed',
+          error_code: 'preview_worker_timeout',
+          completed_at: new Date().toISOString(),
+          lease_owner: null,
+          lease_expires_at: null,
+        })
+        .eq('id', preview.id)
+        .eq('user_id', context.user.id)
+        .in('status', ['queued', 'running'])
+        .select('id,status,branch_name,deployment_url,error_code,created_at,started_at,completed_at,lease_owner')
+        .maybeSingle();
+      if (staleUpdateError) {
+        console.error('Stale preview queue state could not be reconciled:', staleUpdateError.code || 'unknown');
+      } else if (failedJob) {
+        visiblePreview = failedJob;
+      }
     }
   }
   return NextResponse.json({ preview: visiblePreview }, { headers: { 'Cache-Control': 'no-store' } });
