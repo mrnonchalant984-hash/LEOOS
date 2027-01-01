@@ -104,7 +104,34 @@ export async function GET(req: NextRequest, { params }: RouteContext) {
     .limit(1)
     .maybeSingle();
   if (error) return NextResponse.json({ error: 'Preview status could not be loaded. Apply the Cloudflare preview migration.' }, { status: 503 });
-  return NextResponse.json({ preview }, { headers: { 'Cache-Control': 'no-store' } });
+
+  // A queued job that has not been claimed for 15 minutes is not "preparing":
+  // the GitHub Actions worker did not pick it up. Fail it visibly so the user
+  // can safely queue a fresh attempt instead of waiting indefinitely.
+  let visiblePreview = preview;
+  if (preview?.status === 'queued' && preview.created_at &&
+      Date.now() - Date.parse(preview.created_at) > 15 * 60_000) {
+    const { data: failedJob, error: staleUpdateError } = await adminSupabase()
+      .from('cloudflare_preview_jobs')
+      .update({
+        status: 'failed',
+        error_code: 'preview_worker_not_started',
+        completed_at: new Date().toISOString(),
+        lease_owner: null,
+        lease_expires_at: null,
+      })
+      .eq('id', preview.id)
+      .eq('user_id', context.user.id)
+      .eq('status', 'queued')
+      .select('id,status,branch_name,deployment_url,error_code,created_at,completed_at')
+      .maybeSingle();
+    if (staleUpdateError) {
+      console.error('Stale preview queue state could not be reconciled:', staleUpdateError.code || 'unknown');
+    } else if (failedJob) {
+      visiblePreview = failedJob;
+    }
+  }
+  return NextResponse.json({ preview: visiblePreview }, { headers: { 'Cache-Control': 'no-store' } });
 }
 
 export async function POST(req: NextRequest, { params }: RouteContext) {
