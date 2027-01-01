@@ -18,7 +18,7 @@ test('Bram Builder requires premium visual craft and functional domain-specific 
     'Intl.NumberFormat',
     'multi-column footer',
     'browser-default blue links',
-    'social proof only when supplied or verifiable',
+    'Never invent real customer metrics or testimonials',
   ]) assert.ok(prompt.includes(requirement), requirement);
 });
 
