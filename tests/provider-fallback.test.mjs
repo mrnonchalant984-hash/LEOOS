@@ -10,7 +10,7 @@ test('Gemini Flash-Lite recovers through the secondary Gemini coding model after
   const calls = [];
   const outcome = await generateWithExplicitFallback(
     PRIMARY,
-    [SECONDARY, 'xai/grok-3', 'groq/qwen/qwen3-32b'],
+    [SECONDARY, 'xai/grok-3', 'groq/qwen/qwen3.8-27b'],
     async model => {
       calls.push(model);
       if (model === PRIMARY) throw new ModelProviderError('Gemini quota exceeded', 429, true);
@@ -28,7 +28,7 @@ test('xAI Grok is attempted after the secondary Gemini model when cross-provider
   const calls = [];
   const outcome = await generateWithExplicitFallback(
     PRIMARY,
-    [SECONDARY, 'xai/grok-3', 'groq/qwen/qwen3-32b'],
+    [SECONDARY, 'xai/grok-3', 'groq/qwen/qwen3.8-27b'],
     async model => {
       calls.push(model);
       if (model === PRIMARY) throw new ModelProviderError('Gemini unavailable', 503);
@@ -42,11 +42,30 @@ test('xAI Grok is attempted after the secondary Gemini model when cross-provider
   assert.equal(outcome.model, 'xai/grok-3');
 });
 
+test('missing fallback pricing skips that model and continues to the next priced provider', async () => {
+  const calls = [];
+  const missingPrice = Object.assign(new Error('No verified price for this model'), { code: 'model_pricing_missing' });
+  const outcome = await generateWithExplicitFallback(
+    PRIMARY,
+    ['xai/grok-3', 'groq/openai/gpt-oss-120b'],
+    async model => {
+      calls.push(model);
+      if (model === PRIMARY) throw new ModelProviderError('Gemini quota exceeded', 429, true);
+      if (model === 'xai/grok-3') throw missingPrice;
+      return { model };
+    },
+    () => true,
+    { preferCrossProviderOnTransientFailure: true, maxTransientRetries: 0 },
+  );
+  assert.deepEqual(calls, [PRIMARY, 'xai/grok-3', 'groq/openai/gpt-oss-120b']);
+  assert.equal(outcome.model, 'groq/openai/gpt-oss-120b');
+});
+
 test('provider restrictions prevent xAI and Groq from handling Google-grounded or image requests', async () => {
   const calls = [];
   const outcome = await generateWithExplicitFallback(
     PRIMARY,
-    ['xai/grok-3', 'groq/qwen/qwen3-32b', SECONDARY],
+    ['xai/grok-3', 'groq/qwen/qwen3.8-27b', SECONDARY],
     async model => {
       calls.push(model);
       if (model === PRIMARY) throw new ModelProviderError('Gemini unavailable', 503);
@@ -64,7 +83,7 @@ test('does not retry after the caller marks an ambiguous tool side effect unsafe
   let sideEffectStarted = false;
   await assert.rejects(generateWithExplicitFallback(
     PRIMARY,
-    ['groq/qwen/qwen3-32b'],
+    ['groq/qwen/qwen3.8-27b'],
     async model => {
       calls.push(model);
       sideEffectStarted = true;
@@ -91,7 +110,7 @@ test('external fallbacks are available below, but not at or above, the 64k token
   const below = getSafeFallbackModels(PRIMARY, undefined, false, configured, undefined, undefined, 63_999, 64_000);
   assert.deepEqual(below, [
     SECONDARY, 'xai/grok-3', 'xai/grok-3-mini',
-    'groq/openai/gpt-oss-120b', 'groq/qwen/qwen3-32b', 'groq/openai/gpt-oss-20b',
+    'groq/openai/gpt-oss-120b', 'groq/qwen/qwen3.8-27b', 'groq/openai/gpt-oss-20b',
   ]);
   assert.deepEqual(getSafeFallbackModels(PRIMARY, undefined, false, configured, undefined, undefined, 64_000, 64_000), [SECONDARY]);
 });

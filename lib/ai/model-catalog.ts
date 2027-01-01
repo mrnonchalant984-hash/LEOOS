@@ -27,7 +27,7 @@ const MODEL_PRESETS: Record<string, { name: string; provider: ModelProvider; mod
   'xai/grok-3': { name: 'xAI Grok 3 (fallback)', provider: 'xai', model: 'grok-3', capabilities: ['text', 'tools', 'coding'] },
   'xai/grok-3-mini': { name: 'xAI Grok 3 Mini (fallback)', provider: 'xai', model: 'grok-3-mini', capabilities: ['text', 'tools'] },
   'openai/gpt-oss-120b': { name: 'Groq GPT-OSS 120B (secondary fallback)', provider: 'groq', model: 'openai/gpt-oss-120b', capabilities: ['text', 'tools'] },
-  'qwen/qwen3-32b': { name: 'Groq Qwen 3 32B (secondary fallback)', provider: 'groq', model: 'qwen/qwen3-32b', capabilities: ['text', 'tools'] },
+  'qwen/qwen3.8-27b': { name: 'Groq Qwen 3.8 27B (secondary fallback)', provider: 'groq', model: 'qwen/qwen3.8-27b', capabilities: ['text', 'tools'] },
   'openai/gpt-oss-20b': { name: 'Groq GPT-OSS 20B (lightweight fallback)', provider: 'groq', model: 'openai/gpt-oss-20b', capabilities: ['text', 'tools'] },
 };
 export function normalizeGeminiModelId(modelName: string) { return modelName.trim(); }
