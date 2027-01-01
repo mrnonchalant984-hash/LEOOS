@@ -80,4 +80,7 @@ test('initial website builds target a cohesive 4–5 file implementation', () =>
   assert.ok(source.includes('4–5 meaningful'));
   assert.ok(source.includes('450–650 lines'));
   assert.ok(source.includes('src/components/OrderDrawer.tsx'));
+  assert.ok(source.includes('NEXT.JS APP ROUTER CLIENT/SERVER BOUNDARIES'));
+  assert.ok(source.includes('localStorage, sessionStorage'));
+  assert.ok(source.includes('useEffect/useLayoutEffect'));
 });
