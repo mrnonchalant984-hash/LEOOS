@@ -612,7 +612,7 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
       <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-3 sm:p-4">
         {url ? (
           <div className={'h-full min-h-[180px] overflow-hidden rounded-xl border border-slate-300 bg-white shadow-lg ' + (viewport === 'mobile' ? 'w-[390px] max-w-full' : 'w-full')}>
-            <iframe ref={iframeRef} title={projectName + ' live preview'} src={url} loading="eager" onLoad={() => void sendPreviewDataCapability()} sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" className="h-full min-h-[180px] w-full bg-white"/>
+            <iframe key={url} ref={iframeRef} title={projectName + ' live preview'} src={url} loading="eager" onLoad={() => void sendPreviewDataCapability()} sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" className="h-full min-h-[180px] w-full bg-white"/>
           </div>
         ) : showInstantPreview ? (
           <div className={'h-full min-h-[180px] overflow-hidden rounded-xl border border-slate-300 bg-white shadow-lg ' + (viewport === 'mobile' ? 'w-[390px] max-w-full' : 'w-full')}>
