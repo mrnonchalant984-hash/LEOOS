@@ -62,6 +62,8 @@ test('Gemini follow-up turns merge adjacent user messages and remove completed o
   assert.match(chatRoute, /debugReason,/);
   assert.match(chatRoute, /status: providerStatus !== null && providerStatus >= 400 && providerStatus <= 599/);
   assert.match(chatRoute, /retryBramHistoryContextOnce/);
+  assert.match(chatRoute, /const isStructuredToolPayload =/);
+  assert.match(chatRoute, /if \(!message\.content\.trim\(\)\) return turns/);
   assert.match(chatRoute, /buildBramHistoryRecoveryMessages/);
   assert.match(chatRoute, /projectFilePathSummary/);
   assert.match(provider, /normalizeCompletedGeminiConversation/);

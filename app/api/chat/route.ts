@@ -79,9 +79,9 @@ function compactHistoricalMessage(role: 'user' | 'assistant', content: string) {
 
 function mergeConsecutiveConversationTurns(messages: ModelMessage[]): ModelMessage[] {
   return messages.reduce<ModelMessage[]>((turns, message) => {
-    if ((message.role !== 'user' && message.role !== 'assistant') || !message.content.trim()) return turns;
+    if (!message.content.trim()) return turns;
     const previous = turns[turns.length - 1];
-    if (previous && previous.role === message.role) previous.content += '\n\n' + message.content.trim();
+    if (previous && previous.role === message.role && (message.role === 'user' || message.role === 'assistant')) previous.content += '\n\n' + message.content.trim();
     else turns.push({ ...message, content: message.content.trim() });
     return turns;
   }, []);
@@ -159,6 +159,9 @@ function normalizeBramProviderHistory(history: Array<Record<string, unknown>>) {
       const summary = buildActivity
         ? '[Earlier completed build activity: saved project source files' + (savedPaths.size ? ' (' + [...savedPaths].slice(0, 30).join(', ') + ')' : '') + '. Continue from the saved files; do not replay historical tool calls.]'
         : '[Earlier completed tool activity summarized: ' + [...toolNames].slice(0, 8).join(', ') + '.]';
+      const isStructuredToolPayload = /^[{[]/.test(content) &&
+        /"(?:tool|tool_name|tool_call|tool_result|function_call|functionCall|function_response|functionResponse|tool_calls|arguments|output|result|status)"\s*:/i.test(content);
+      if (isStructuredToolPayload) content = '';
       content = content ? content + '\n\n' + summary : role === 'assistant' ? summary : '';
     }
     content = compactHistoricalMessage(role, content);
