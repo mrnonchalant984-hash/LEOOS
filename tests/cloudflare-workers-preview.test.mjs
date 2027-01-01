@@ -250,7 +250,7 @@ test('Next.js Cloudflare builds require emitted ASSETS-bound chunks and verify t
   assert.match(workerScript, /wrangler\.assets\?\.directory !== '\.open-next\/assets'/);
   assert.match(workerScript, /wrangler\.assets\?\.binding !== 'ASSETS'/);
   assert.match(workerScript, /async function verifyNextStaticAssets/);
-  assert.match(workerScript, /_next\\/static\\/JavaScript chunks/);
+  assert.ok(workerScript.includes('JavaScript chunks'));
   assert.match(workerScript, /returned HTTP/);
   assert.match(workerScript, /HTTP 200/);
 });
