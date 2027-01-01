@@ -2206,7 +2206,8 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
     const outerCause = e instanceof ModelProviderError ? e.upstreamError : e instanceof Error ? e.cause : undefined;
     const outerRawBody = e instanceof ModelProviderError ? e.rawResponseBody : outerError.responseBody ?? outerError.body;
     const outerCode = outerError.code ?? (outerCause && typeof outerCause === 'object' && 'code' in outerCause ? (outerCause as { code?: unknown }).code : null);
-    const debugReason = getBramDebugReason(e, outerStatus, traceModel || undefined, outerRawBody);
+    const outerRawMessage = extractRawProviderMessage(outerRawBody, e instanceof Error ? e.message : String(e));
+    const debugReason = getBramDebugReason(e, outerStatus, traceModel || undefined, outerRawMessage);
     console.error('[BRAM_GEMINI_ERROR]', { status: outerStatus, code: outerCode ?? null, message: e instanceof Error ? e.message : String(e), rawResponseBody: outerRawBody ?? null });
     if (e instanceof ModelProviderError) {
       return NextResponse.json({ error: getBramProviderErrorMessage(e.statusCode, e.message), ...classifyBramError(e.statusCode, e.message), ...(traceCanSeeProviderDiagnostics ? { debugReason } : {}) }, { status: e.statusCode });
