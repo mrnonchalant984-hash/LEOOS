@@ -24,6 +24,26 @@ test('Gemini Flash-Lite recovers through the secondary Gemini coding model after
   assert.equal(outcome.result.text, 'recovered');
 });
 
+test('Gemini 429 prefers an independent provider before another Gemini quota-bound model', async () => {
+  const calls = [];
+  const outcome = await generateWithExplicitFallback(
+    PRIMARY,
+    [SECONDARY, 'xai/grok-3', 'groq/qwen/qwen3-32b'],
+    async model => {
+      calls.push(model);
+      if (model === PRIMARY || model === SECONDARY) {
+        throw new ModelProviderError('Gemini quota exhausted', 429, true);
+      }
+      return { model };
+    },
+    () => true,
+    { preferCrossProviderOnTransientFailure: true, maxTransientRetries: 0 },
+  );
+  assert.deepEqual(calls, [PRIMARY, 'xai/grok-3']);
+  assert.equal(outcome.model, 'xai/grok-3');
+  assert.equal(outcome.fallback_used, true);
+});
+
 test('xAI Grok is attempted after the secondary Gemini model when cross-provider priority is enabled', async () => {
   const calls = [];
   const outcome = await generateWithExplicitFallback(
