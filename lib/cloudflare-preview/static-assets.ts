@@ -240,7 +240,7 @@ export function ensureNextJsPreviewScaffold(value: unknown): { files: Record<str
   }
   const devDependencies = { ...existingDevDependencies };
   if (isTailwindV4) {
-    devDependencies['@tailwindcss/postcss'] = devDependencies['@tailwindcss/postcss'] || existingDependencies['@tailwindcss/postcss'] || declaredTailwind;
+    devDependencies['@tailwindcss/postcss'] = declaredTailwind;
     devDependencies.postcss = devDependencies.postcss || existingDependencies.postcss || '^8.5.6';
   } else {
     devDependencies.postcss = devDependencies.postcss || existingDependencies.postcss || '^8.5.6';
@@ -287,28 +287,20 @@ export default config;
       ? fontImport + '\n' + v4Import + '\n@config "' + configRelativePath + '";\n@theme { --font-sans: "Inter", "Plus Jakarta Sans", ui-sans-serif, system-ui; }\n:root { color-scheme: light; }\nhtml, body { min-height: 100%; }\nbody { font-family: Inter, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif; }\n'
       : fontImport + '\n' + v3Directives + '\nhtml, body { min-height: 100%; }\nbody { font-family: Inter, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif; }\n';
   } else if (isTailwindV4) {
-    globalCss = globalCss.replace(/^\s*@tailwind\s+(?:base|components|utilities)\s*;?\s*$/gm, '');
-    globalCss = globalCss.replace(/^\s*@import\s+["']tailwindcss["']\s*;?\s*$/gm, '');
-    if (!globalCss.includes(fontImport)) globalCss = fontImport + '\n' + globalCss;
-    if (!globalCss.includes(v4Import)) {
-      const fontImportIndex = globalCss.indexOf(fontImport);
-      globalCss = fontImportIndex === 0
-        ? fontImport + '\n' + v4Import + globalCss.slice(fontImport.length)
-        : v4Import + '\n' + globalCss;
-    }
-    const configDirective = '@config "' + configRelativePath + '";';
-    if (!globalCss.includes(configDirective)) {
-      globalCss = globalCss.replace(/^\s*@config\s+["'][^"']+["']\s*;?\s*$/gm, '');
-      globalCss = globalCss.replace(v4Import, v4Import + '\n' + configDirective);
-    }
-    if (!globalCss.includes('--font-sans')) globalCss += '\n@theme { --font-sans: "Inter", "Plus Jakarta Sans", ui-sans-serif, system-ui; }\n';
+    globalCss = globalCss
+      .replace(/^\\s*@tailwind\\s+(?:base|components|utilities)\\s*;?\\s*$/gm, '')
+      .replace(/^\\s*@import\\s+["']tailwindcss["']\\s*;?\\s*$/gm, '')
+      .replace(/^\\s*@config\\s+["'][^"']+["']\\s*;?\\s*$/gm, '')
+      .replace(fontImport, '')
+      .replace(v4Import, '');
+    globalCss = fontImport + '\\n' + v4Import + '\\n@config "' + configRelativePath + '";\\n' + globalCss;
+    if (!globalCss.includes('--font-sans')) globalCss += '\\n@theme { --font-sans: "Inter", "Plus Jakarta Sans", ui-sans-serif, system-ui; }\\n';
   } else {
     globalCss = globalCss
-      .replace(/^\s*@import\s+["']tailwindcss["']\s*;?\s*$/gm, '')
-      .replace(/^\s*@tailwind\s+(?:base|components|utilities)\s*;?\s*$/gm, '');
-    if (!globalCss.includes(fontImport)) globalCss = fontImport + '\n' + globalCss;
-    globalCss = globalCss.replace(fontImport + '\n', '');
-    globalCss = fontImport + '\n' + v3Directives + '\n' + globalCss;
+      .replace(/^\\s*@import\\s+["']tailwindcss["']\\s*;?\\s*$/gm, '')
+      .replace(/^\\s*@tailwind\\s+(?:base|components|utilities)\\s*;?\\s*$/gm, '')
+      .replace(fontImport, '');
+    globalCss = fontImport + '\\n' + v3Directives + '\\n' + globalCss;
   }
   setFile(globalCssPath, globalCss);
 
