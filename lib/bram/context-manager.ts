@@ -82,10 +82,13 @@ export function compactBramMessagesForFallback<T extends { role: string; content
   maxChars = MAX_BRAM_FALLBACK_CONTEXT_CHARS,
 ): T[] {
   const system = messages.filter(item => item.role === 'system' || item.role === 'developer');
+  // System/developer instructions are sometimes appended by multiple routing layers.
+  // Keep the first exact copy only; the complete current user specification is never shortened.
+  const uniqueSystem = [...new Map(system.map(item => [item.content.trim(), item])).values()];
   const currentIndex = messages.map(item => item.role).lastIndexOf('user');
   if (currentIndex < 0) return messages;
   const current = messages[currentIndex];
-  const mandatory = [...system, current];
+  const mandatory = [...uniqueSystem, current];
   const mandatoryChars = mandatory.reduce((sum, item) => sum + item.content.length, 0);
   if (mandatoryChars > maxChars) throw new RangeError('The current instruction and required system context exceed the safe fallback provider limit. Split source material into separate files; keep the complete project requirements in the current instruction.');
   let remaining = maxChars - mandatoryChars;
@@ -105,7 +108,7 @@ export function compactBramMessagesForFallback<T extends { role: string; content
     remaining -= content.length;
     break;
   }
-  return [...system, ...retained, current];
+  return [...uniqueSystem, ...retained, current];
 }
 
 export function classifyBramError(statusCode: number, originalMessage = ''): { code: string; status_code: number; retryable: boolean } {
