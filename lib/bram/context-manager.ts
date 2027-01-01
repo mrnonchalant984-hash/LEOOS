@@ -76,7 +76,7 @@ export function buildBramConversationContext(
 
 
 /** Bound fallback context while preserving system policy and the complete current instruction. */
-export const MAX_BRAM_FALLBACK_CONTEXT_CHARS = 24_000;
+export const MAX_BRAM_FALLBACK_CONTEXT_CHARS = 64_000;
 export function compactBramMessagesForFallback<T extends { role: string; content: string }>(
   messages: T[],
   maxChars = MAX_BRAM_FALLBACK_CONTEXT_CHARS,
