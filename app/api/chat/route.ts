@@ -1903,8 +1903,6 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           allowedFallbackProviders: chatImages.length || webSearchRequested ? ['google'] : ['google', 'xai', 'groq'],
           // Keep grounded search and image requests on Google; fail over ordinary text independently.
           preferCrossProviderOnTransientFailure: !chatImages.length && !webSearchRequested,
-          // On Gemini 429/outage, try an independent provider before another Gemini model.
-          preferCrossProviderOnTransientFailure: !chatImages.length && !webSearchRequested,
         });
         const response = outcome.result;
         citations = (response.sources || []).flatMap(source => {
