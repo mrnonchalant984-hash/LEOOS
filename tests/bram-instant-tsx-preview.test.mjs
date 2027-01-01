@@ -22,32 +22,37 @@ test('instant TSX preview emits a sandbox document for saved multi-file React so
   const moduleScript = result.document.slice(start + marker.length, end);
   assert.doesNotThrow(() => new Function('return (async () => {' + moduleScript + '})()'));
 });
-test('Next.js instant preview compiles App Router routes, strips document wrappers, and shims Next imports', () => {
+test('Next.js instant preview compiles App Router routes, shims Next imports, and excludes the root layout wrapper', () => {
   const result = buildInstantTsxPreview({
     'package.json': JSON.stringify({ dependencies: { react: '19.1.0', 'react-dom': '19.1.0', lucide: '1.0.0' } }),
-    'app/layout.tsx': 'import "./globals.css"; import { Inter } from "next/font/google"; const inter=Inter({subsets:["latin"]}); export default function Layout({children}) { return <html lang="en"><body className={inter.className}><header>Expenses</header>{children}</body></html> }',
+    'app/layout.tsx': 'export default function Layout({children}) { return <html><body>{children}</body></html> }',
     'app/globals.css': '@tailwind base; @tailwind components; @tailwind utilities;',
-    'app/page.tsx': 'import Link from "next/link"; import { usePathname } from "next/navigation"; export default function Page(){return <main><Link href="/tracker">Tracker</Link><p>{usePathname()}</p></main>}',
+    'app/page.tsx': '"use client"; import Link from "next/link"; import { usePathname } from "next/navigation"; import { Inter } from "next/font/google"; const inter=Inter({subsets:["latin"]}); export default function Page(){return <main className={inter.className}><Link href="/tracker">Tracker</Link><p>{usePathname()}</p></main>}',
     'app/tracker/page.tsx': 'import Image from "next/image"; export default function Tracker(){return <Image src="/logo.png" alt="Logo" width={20} height={20}/>} ',
   });
   assert.equal(result.supported, true);
-  assert.match(result.document, /next\/link/);
-  assert.match(result.document, /next\/navigation/);
-  assert.match(result.document, /next\/image/);
-  assert.match(result.document, /next\/font\/google/);
-  assert.match(result.document, /\/tracker/);
-  assert.match(result.document, /data-braverton-document-root/);
-  assert.match(result.document, /data-braverton-document-body/);
+  assert.match(result.document, /next\\/link/);
+  assert.match(result.document, /next\\/navigation/);
+  assert.match(result.document, /next\\/image/);
+  assert.match(result.document, /next\\/font\\/google/);
+  assert.match(result.document, /window.history.pushState/);
+  assert.match(result.document, /TrackerPage/);
+  assert.match(result.document, /app\\/globals.css/);
   assert.match(result.document, /Retry instant preview/);
   assert.match(result.document, /4000/);
   const marker = '<script type="module">';
-  const start = result.document.indexOf(marker);
-  const end = result.document.indexOf('</script>', start + marker.length);
-  assert.ok(start >= 0 && end > start);
-  const moduleScript = result.document.slice(start + marker.length, end);
-  assert.doesNotThrow(() => new Function(moduleScript));
+  const scriptStart = result.document.indexOf(marker);
+  const scriptEnd = result.document.indexOf('</script>', scriptStart + marker.length);
+  const moduleScript = result.document.slice(scriptStart + marker.length, scriptEnd);
+  const virtualStart = moduleScript.indexOf(';const virtual=') + ';const virtual='.length;
+  const virtualEnd = moduleScript.indexOf(';let timedOut', virtualStart);
+  const virtualEntry = JSON.parse(moduleScript.slice(virtualStart, virtualEnd));
+  assert.match(virtualEntry, /import Page from "\.\/app\/page\.tsx"/);
+  assert.match(virtualEntry, /import TrackerPage from "\.\/app\/tracker\/page\.tsx"/);
+  assert.match(virtualEntry, /app\\/globals.css/);
+  assert.doesNotMatch(virtualEntry, /app\\/layout\\.tsx|<html|<body/);
+  assert.doesNotThrow(() => new Function('return (async () => {' + moduleScript + '})()'));
 });
-
 test('instant TSX preview declines projects without a supported React entry', () => {
   assert.equal(buildInstantTsxPreview({ 'index.html': '<h1>Static</h1>' }).supported, false);
 });
