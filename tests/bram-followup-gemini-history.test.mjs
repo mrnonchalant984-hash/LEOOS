@@ -45,3 +45,19 @@ test('chat route reports the exact upstream HTTP status and a bounded raw provid
   assert.match(source, /slice\(0, 200\)/);
   assert.match(source, /providerHistory/);
 });
+
+
+test('completed Gemini history remains plain-text, alternating and below the 64k context fallback threshold', () => {
+  const contents = [];
+  for (let index = 0; index < 18; index += 1) {
+    contents.push({ role: 'user', parts: [{ text: 'User request ' + index + ' ' + 'x'.repeat(11_000) }] });
+    contents.push({ role: 'model', parts: [{ text: 'Assistant summary ' + index + ' ' + 'y'.repeat(2_800) }] });
+    contents.push({ role: 'model', parts: [{ functionCall: { name: 'save_project_files', args: { files: [{ path: 'app/page.tsx' }] } } }] });
+    contents.push({ role: 'user', parts: [{ functionResponse: { name: 'save_project_files', response: { success: true, verified_files: ['app/page.tsx'] } } }] });
+  }
+  const normalized = normalizeCompletedGeminiConversation(contents, []);
+  assert.ok(JSON.stringify(normalized).length < 40_000);
+  assert.ok(normalized.length <= 24);
+  assert.ok(normalized.every((turn, index) => index === 0 || turn.role !== normalized[index - 1].role));
+  assert.doesNotMatch(JSON.stringify(normalized), /functionCall|functionResponse/);
+});

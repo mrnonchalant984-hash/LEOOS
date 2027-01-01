@@ -81,7 +81,7 @@ function mergeConsecutiveConversationTurns(messages: ModelMessage[]): ModelMessa
   return messages.reduce<ModelMessage[]>((turns, message) => {
     if (!message.content.trim()) return turns;
     const previous = turns[turns.length - 1];
-    if (previous && previous.role === message.role && (message.role === 'user' || message.role === 'assistant')) previous.content += '\n\n' + message.content.trim();
+    if (previous && previous.role === message.role && (message.role === 'user' || message.role === 'assistant')) previous.content = compactHistoricalMessage(role, previous.content + '\n\n' + message.content.trim());
     else turns.push({ ...message, content: message.content.trim() });
     return turns;
   }, []);
@@ -172,11 +172,18 @@ function normalizeBramProviderHistory(history: Array<Record<string, unknown>>) {
       : [];
     const previous = turns[turns.length - 1];
     if (previous?.role === role) {
-      previous.content += '\n\n' + content;
+      previous.content = compactHistoricalMessage(role, previous.content + '\n\n' + content);
       if (documentAssetIds.length) previous.document_asset_ids = [...new Set([...(previous.document_asset_ids || []), ...documentAssetIds])];
     } else {
       turns.push({ role, content, ...(documentAssetIds.length ? { document_asset_ids: documentAssetIds } : {}) });
     }
+  }
+  const maxHistoryChars = 36_000;
+  const maxHistoryTurns = 24;
+  while (turns.length > maxHistoryTurns) turns.shift();
+  let totalChars = turns.reduce((sum, turn) => sum + turn.content.length, 0);
+  while (turns.length > 2 && totalChars > maxHistoryChars) {
+    totalChars -= turns.shift()!.content.length;
   }
   return turns;
 }
