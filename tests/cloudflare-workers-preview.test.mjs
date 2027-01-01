@@ -21,6 +21,7 @@ const workerRoute = await readFile(new URL('../app/api/internal/previews/worker/
 const resultRoute = await readFile(new URL('../app/api/internal/previews/result/route.ts', import.meta.url), 'utf8');
 const migration = await readFile(new URL('../supabase/migrations/20261122172741_allow_cloudflare_worker_preview_error_codes.sql', import.meta.url), 'utf8');
 const previewRoute = await readFile(new URL('../app/api/workspaces/[id]/preview/route.ts', import.meta.url), 'utf8');
+const reactPreview = await readFile(new URL('../lib/cloudflare-preview/react-preview.ts', import.meta.url), 'utf8');
 const previewQuotaMigration = await readFile(new URL('../supabase/migrations/20261201090000_fix_preview_build_quota_separation.sql', import.meta.url), 'utf8');
 const reactPreviewSource = await readFile(new URL('../lib/cloudflare-preview/react-preview.ts', import.meta.url), 'utf8');
 const wranglerConfig = JSON.parse(await readFile(new URL('../wrangler.jsonc', import.meta.url), 'utf8'));
@@ -68,6 +69,14 @@ test('Next.js projects use OpenNext instead of the generic blank React preview s
   assert.equal(wranglerConfig.assets.directory, '.open-next/assets');
   assert.equal(wranglerConfig.assets.binding, 'ASSETS');
   assert.match(openNextConfig, /defineCloudflareConfig\(\{\}\)/);
+});
+
+test('Next.js App Router projects cannot fall back to the generic Braverton Preview HTML shell', () => {
+  assert.match(previewRoute, /const isNextJsProject = typeof sourceDependencies\.next === 'string'/);
+  assert.match(previewRoute, /const instantReactFiles = isNextJsProject \? null : createInstantReactPreviewFiles/);
+  assert.match(previewRoute, /The generic React HTML fallback deliberately emits a "Braverton Preview" document/);
+  assert.match(reactPreview, /<title>Braverton Preview<\/title>/);
+  assert.match(reactPreview, /const layoutPath = \['app\/layout\.tsx'/);
 });
 
 test('Cloudflare Worker preview validator rejects traversal, hidden files, secrets, and unsupported frameworks', () => {
