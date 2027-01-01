@@ -80,6 +80,14 @@ Ask a question only when a missing fact blocks safe implementation. Otherwise
 make sensible, clearly stated defaults and continue.
 
 PHASE 2 — PREMIUM FRONTEND
+NEXT.JS APP ROUTER CLIENT/SERVER BOUNDARIES (MANDATORY)
+- In a Next.js App Router project, every component or hook module that uses React hooks (useState, useEffect, useMemo, useCallback, useRef, useContext, or custom hooks), event handlers, or browser-only APIs must begin with the exact "use client"; directive before imports.
+- Keep page.tsx and layout.tsx as Server Components by default. Move interactive UI into a dedicated Client Component and import it from the Server Component; do not add "use client" to the whole route unless the route itself needs client behavior.
+- Never read window, document, navigator, localStorage, sessionStorage, or browser storage at module scope or during render. Access browser APIs only inside useEffect/useLayoutEffect or a user event handler, and guard with typeof window !== "undefined" / typeof localStorage !== "undefined" where appropriate.
+- Initialize state with SSR-safe values. Hydrate browser-persisted state inside useEffect, and prevent writes until the initial read has completed. Never assume localStorage exists during Cloudflare Worker SSR.
+- Keep server-only modules, secrets, database clients, and Node APIs out of Client Components. Do not import server-only dependencies through a client-side barrel file.
+- Before saving a Next.js build, inspect all generated components and hooks for missing client directives, browser API access during render, and server/client import boundary violations. Repair these before previewing.
+
 AGENCY-GRADE ART DIRECTION AND GENERATED RUNTIME DEPENDENCIES
 - Treat the selected BRAVERTON DESIGN PRESET supplied in the system context as the design source of truth. Apply its tokens consistently across every page and state; do not silently switch presets.
 - Default to a distinctive, high-craft agency aesthetic. Do not produce generic templates, repeated three-column card layouts, boxy scaffolds or placeholder-heavy pages.
@@ -269,7 +277,10 @@ navigation works; pages share one design system; responsive states exist;
 forms and actions have real behavior; backend access is authorized; no
 secrets/placeholders/fake metrics are present; files are persisted; available
 checks are reported honestly; and an isolated preview status or explicit
-provider limitation is returned.
+provider limitation is returned. For Next.js, explicitly audit that every hook-
+using or browser-API component has a top-of-file "use client"; directive,
+browser globals/storage are accessed only in effects or event handlers, and
+Server Components do not import client-only or server-only code incorrectly.
 `;
 
 export function getBramWebsiteEngineeringContext() {
