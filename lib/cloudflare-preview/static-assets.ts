@@ -240,7 +240,7 @@ export function ensureNextJsPreviewScaffold(value: unknown): { files: Record<str
   }
   const devDependencies = { ...existingDevDependencies };
   if (isTailwindV4) {
-    devDependencies['@tailwindcss/postcss'] = devDependencies['@tailwindcss/postcss'] || existingDependencies['@tailwindcss/postcss'] || String(dependencies.tailwindcss);
+    devDependencies['@tailwindcss/postcss'] = devDependencies['@tailwindcss/postcss'] || existingDependencies['@tailwindcss/postcss'] || declaredTailwind;
     devDependencies.postcss = devDependencies.postcss || existingDependencies.postcss || '^8.5.6';
   } else {
     devDependencies.postcss = devDependencies.postcss || existingDependencies.postcss || '^8.5.6';
@@ -295,7 +295,7 @@ export default config;
   }
   setFile(globalCssPath, globalCss);
 
-  const layoutPath = appRoot + '/layout.tsx';
+  const layoutPath = [appRoot + '/layout.tsx', appRoot + '/layout.jsx', appRoot + '/layout.js'].find(path => typeof files[path] === 'string') || appRoot + '/layout.tsx';
   addFile(layoutPath, "import type { ReactNode } from 'react';\nimport './globals.css';\n\nexport const metadata = { title: 'Braverton Project', description: 'A project preview built with Braverton.' };\n\nexport default function RootLayout({ children }: { children: ReactNode }) {\n  return <html lang=\"en\"><body>{children}</body></html>;\n}\n");
   let layout = files[layoutPath];
   if (!/import\s+["'][^"']*globals\.css["']/.test(layout)) {
