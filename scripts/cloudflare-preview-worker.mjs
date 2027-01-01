@@ -381,18 +381,22 @@ async function verifyNextStaticAssets(url) {
   const pageResponse = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(15_000) });
   if (!pageResponse.ok) throw new Error('Deployed Next.js Worker root returned HTTP ' + pageResponse.status + '.');
   const html = await pageResponse.text();
-  const assetPattern = /(?:src|href)=["']([^"'<>]*\/_next\/static\/[^"'<>]+)["']/gi;
-  const assets = [...new Set([...html.matchAll(assetPattern)].map(match => match[1].replaceAll('&amp;', '&')))];
+  const assets = [];
+  for (const match of html.matchAll(/<(?:script|link)\\b[^>]*>/gi)) {
+    const attribute = match[0].match(/\\b(?:src|href)=["']([^"']+)["']/i);
+    if (attribute && attribute[1].includes('/_next/static/')) assets.push(attribute[1].replaceAll('&amp;', '&'));
+  }
+  const uniqueAssets = [...new Set(assets)];
   const isScript = asset => {
     const path = new URL(asset, url).pathname.toLowerCase();
     return path.endsWith('.js') || path.endsWith('.mjs');
   };
   const isStyle = asset => new URL(asset, url).pathname.toLowerCase().endsWith('.css');
-  const scripts = assets.filter(isScript);
-  const styles = assets.filter(isStyle);
+  const scripts = uniqueAssets.filter(isScript);
+  const styles = uniqueAssets.filter(isStyle);
   if (!scripts.length) throw new Error('Deployed Worker HTML did not reference any /_next/static JavaScript chunks; the response may be a blank preview shell.');
   if (!styles.length) throw new Error('Deployed Worker HTML did not reference any /_next/static CSS chunks.');
-  for (const asset of assets.slice(0, 32)) {
+  for (const asset of uniqueAssets.slice(0, 32)) {
     const assetUrl = new URL(asset, url);
     if (assetUrl.origin !== new URL(url).origin || !assetUrl.pathname.startsWith('/_next/static/')) {
       throw new Error('Next.js static asset URL escaped the deployed Worker origin.');
@@ -413,7 +417,7 @@ async function verifyNextStaticAssets(url) {
     }
     await response.body?.cancel();
   }
-  console.log('Cloudflare Worker static asset verification passed (' + assets.length + ' referenced assets; JS and CSS returned HTTP 200).');
+  console.log('Cloudflare Worker static asset verification passed (' + uniqueAssets.length + ' referenced assets; JS and CSS returned HTTP 200).');
 }
 
 async function waitForWorker(url, directory, workerName, token, accountId, framework) {
