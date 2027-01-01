@@ -21,7 +21,12 @@ const workerRoute = await readFile(new URL('../app/api/internal/previews/worker/
 const resultRoute = await readFile(new URL('../app/api/internal/previews/result/route.ts', import.meta.url), 'utf8');
 const migration = await readFile(new URL('../supabase/migrations/20261122172741_allow_cloudflare_worker_preview_error_codes.sql', import.meta.url), 'utf8');
 const previewRoute = await readFile(new URL('../app/api/workspaces/[id]/preview/route.ts', import.meta.url), 'utf8');
+const reactPreview = await readFile(new URL('../lib/cloudflare-preview/react-preview.ts', import.meta.url), 'utf8');
 const previewQuotaMigration = await readFile(new URL('../supabase/migrations/20261201090000_fix_preview_build_quota_separation.sql', import.meta.url), 'utf8');
+const tsxPreviewSource = await readFile(new URL('../lib/ide/tsx-browser-preview.ts', import.meta.url), 'utf8');
+const wranglerConfig = JSON.parse(await readFile(new URL('../wrangler.jsonc', import.meta.url), 'utf8'));
+const openNextConfig = await readFile(new URL('../open-next.config.ts', import.meta.url), 'utf8');
+
 
 test('Cloudflare Worker preview validator accepts static bundles and full Next.js source trees', () => {
   const staticResult = validateCloudflareWorkerPreviewFiles({
@@ -47,6 +52,37 @@ test('Cloudflare Worker preview validator accepts static bundles and full Next.j
     assert.match(nextResult.files['public/braverton-preview-bridge.js'], /braverton:preview-select/);
     assert.match(nextResult.files['app/layout.tsx'], /braverton-preview-bridge\.js/);
   }
+});
+
+test('Next.js projects use OpenNext and the instant compiler has bounded App Router support', () => {
+  assert.ok(previewRoute.includes('const hasNextAppRouter ='));
+  assert.ok(previewRoute.includes('const hasNextConfig ='));
+  assert.ok(previewRoute.includes('|| hasNextAppRouter || hasNextConfig'));
+  assert.match(previewRoute, /const instantReactFiles = isNextJsProject \? null/);
+  assert.ok(tsxPreviewSource.includes('next/link'));
+  assert.ok(tsxPreviewSource.includes('next/navigation'));
+  assert.ok(tsxPreviewSource.includes('next/image'));
+  assert.ok(tsxPreviewSource.includes('next/font/google'));
+  assert.ok(tsxPreviewSource.includes('4000'));
+  assert.ok(tsxPreviewSource.includes('unhandledrejection'));
+  assert.ok(tsxPreviewSource.includes('braverton:navigate'));
+  assert.ok(workerScript.includes("path.join(directory, '.open-next', 'assets', '_next', 'static')"));
+  assert.ok(workerScript.includes('verifyNextStaticAssets(url)'));
+  assert.ok(workerScript.includes("framework === 'nextjs'"));
+  assert.equal(wranglerConfig.main, '.open-next/worker.js');
+  assert.equal(wranglerConfig.assets.directory, '.open-next/assets');
+  assert.equal(wranglerConfig.assets.binding, 'ASSETS');
+  assert.match(openNextConfig, /defineCloudflareConfig\(\{\}\)/);
+});
+
+test('Next.js App Router projects cannot fall back to the generic Braverton Preview HTML shell', () => {
+  assert.ok(previewRoute.includes('const hasNextAppRouter ='));
+  assert.ok(previewRoute.includes('const hasNextConfig ='));
+  assert.ok(previewRoute.includes('|| hasNextAppRouter || hasNextConfig'));
+  assert.match(previewRoute, /const instantReactFiles = isNextJsProject \? null : createInstantReactPreviewFiles/);
+  assert.ok(previewRoute.includes('hasNextAppRouter'));
+  assert.match(reactPreview, /<title>Braverton Preview<\/title>/);
+  assert.match(tsxPreviewSource, /const layoutPath = \['app\/layout\.tsx'/);
 });
 
 test('Cloudflare Worker preview validator rejects traversal, hidden files, secrets, and unsupported frameworks', () => {
@@ -213,6 +249,16 @@ test('instant React preview declines server-only, async, CSS-module, and existin
     'index.html': '<!doctype html><div>Existing static preview</div>',
     'App.tsx': 'export default function App(){return <main/>}',
   }), null);
+});
+
+test('Next.js Cloudflare builds require emitted ASSETS-bound chunks and verify their live HTTP responses', () => {
+  assert.match(workerScript, /\.open-next', 'assets', '_next', 'static'/);
+  assert.match(workerScript, /wrangler\.assets\?\.directory !== '\.open-next\/assets'/);
+  assert.match(workerScript, /wrangler\.assets\?\.binding !== 'ASSETS'/);
+  assert.match(workerScript, /async function verifyNextStaticAssets/);
+  assert.ok(workerScript.includes('JavaScript chunks'));
+  assert.match(workerScript, /returned HTTP/);
+  assert.match(workerScript, /HTTP 200/);
 });
 
 test('Cloudflare preview worker deploys the generated React entry as static assets without OpenNext', () => {

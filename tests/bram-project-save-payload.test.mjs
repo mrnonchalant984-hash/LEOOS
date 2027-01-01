@@ -17,5 +17,6 @@ test('in-chat save_project_files normalizes object-map payloads as well as array
   const source = read('lib/ai/tool-orchestrator.ts');
   assert.match(source, /Array\.isArray\(args\.files\)/);
   assert.match(source, /Object\.entries\(rawFiles as Record<string, unknown>\)/);
-  assert.match(source, /provide between 1 and 250 source files/);
+  assert.match(source, /fileEntries\.length > fileBatchLimit/);
+  assert.match(source, /plan allows up to \$\{fileBatchLimit\} files per generation/);
 });

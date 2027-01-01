@@ -11,7 +11,7 @@ import { buildBramConversationContext, classifyBramError, getBramProviderErrorMe
 import { generateWithExplicitFallback, getSafeFallbackModels } from '@/lib/ai/provider-fallback';
 import { getProfile, adminSupabase, isPlatformOwner } from '@/lib/auth';
 import { getEffectiveUserPlan } from '@/lib/plan-access';
-import { reserveBramMessageQuota, isBramQuotaFounder } from '@/lib/bram/message-quota';
+import { reserveBramMessageQuota, releaseBramMessageQuota, isBramQuotaFounder } from '@/lib/bram/message-quota';
 import { enforceLeoCodeDailyQuota } from '@/lib/leocode-entitlement';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
 import { isExplicitDeploymentRequest, isExplicitWebsiteBuildRequest, isExplicitWorkspaceWriteRequest } from '@/lib/agents/workspace-write-intent';
@@ -116,10 +116,12 @@ export async function POST(req: NextRequest) {
         : requestedBramPreference.trim().toLowerCase() === 'auto'
           ? bramRoute.complexity === 'high' ? 8192 : bramRoute.complexity === 'medium' ? 2048 : 0
           : 0;
+  let bramQuotaReservation: { userId: string; windowStart: string } | null = null;
   if (!founderBypass) {
     if (plan.key === 'free' && !ctx.user.email_confirmed_at) return NextResponse.json({ error: 'Verify your email address before using the Free plan.' }, { status: 403 });
     try {
       const quota = await reserveBramMessageQuota(ctx.user.id, plan);
+      bramQuotaReservation = quota.reservation;
       if (!quota.allowed) return NextResponse.json({
         code: 'PLAN_LIMIT_REACHED',
         error: 'PLAN_LIMIT_REACHED',
@@ -296,6 +298,10 @@ export async function POST(req: NextRequest) {
           if (!abortController.signal.aborted) {
             let partialSaved = responsePersisted;
             const partialText = safeEmitter.flush();
+            if (!partialText.trim() && !responsePersisted && bramQuotaReservation) {
+              await releaseBramMessageQuota(bramQuotaReservation).catch(() => false);
+              bramQuotaReservation = null;
+            }
             if (partialText.trim() && !responsePersisted) {
               try { await persistAssistant(partialText); partialSaved = true; }
               catch { console.error(JSON.stringify({ event: 'bram.chat.stream_partial_persist_failure', request_id: requestId })); }
@@ -308,6 +314,10 @@ export async function POST(req: NextRequest) {
             event(controller, { type: 'error', message, error: message, ...classification, request_id: requestId, partial_text_preserved: partialSaved });
           }
         } finally {
+          if (abortController.signal.aborted && !receivedAnyChunk && bramQuotaReservation) {
+            await releaseBramMessageQuota(bramQuotaReservation).catch(() => false);
+            bramQuotaReservation = null;
+          }
           clearInterval(heartbeat);
           try { controller.close(); } catch { /* Client may have disconnected. */ }
         }

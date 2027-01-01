@@ -1,5 +1,5 @@
 import { recordAiUsageFinancials } from '@/lib/ai/usage-financials';
-import { buildBramConversationContext, classifyBramError, compactBramMessagesForFallback, getBramProviderErrorMessage, getBramUploadContextLimitMessage, MAX_BRAM_DOCUMENT_CONTEXT_CHARS, MAX_BRAM_MESSAGE_CHARS } from '@/lib/bram/context-manager';
+import { buildBramConversationContext, classifyBramError, compactBramMessagesForFallback, compactBramToolDefinitionsForFallback, MAX_BRAM_FALLBACK_CONTEXT_CHARS, getBramProviderErrorMessage, getBramUploadContextLimitMessage, MAX_BRAM_DOCUMENT_CONTEXT_CHARS, MAX_BRAM_MESSAGE_CHARS } from '@/lib/bram/context-manager';
 import { createHash, randomUUID } from 'node:crypto';
 import { after, NextRequest, NextResponse } from "next/server";
 import { getLeoSystemPrompt, LEO_PLAN_TERMINOLOGY } from "@/lib/leo-system-prompt";
@@ -21,7 +21,7 @@ import type { ProjectType } from "@/lib/pricing";
 import { getBuilderAvailability } from "@/lib/builders/providers";
 import { getAccountBuilderAvailability } from "@/lib/builders/account-availability";
 import { getEffectiveUserPlan, planAllows, planAllowsCloudProject } from "@/lib/plan-access";
-import { reserveBramMessageQuota } from '@/lib/bram/message-quota';
+import { reserveBramMessageQuota, releaseBramMessageQuota } from '@/lib/bram/message-quota';
 import { getBramModelEntitlement, normalizeBramModelId } from '@/lib/bram/model-entitlements';
 import { MAX_CHAT_DOCUMENT_TEXT } from '@/lib/chat-documents';
 import { withOperationalMonitoring } from '@/lib/monitoring';
@@ -60,21 +60,81 @@ function compactHistoricalMessage(role: 'user' | 'assistant', content: string) {
   if (!value) return '';
   if (role === 'assistant') {
     const looksLikeStructuredToolPayload = /^[{[]/.test(value) &&
-      /"(?:tool|tool_name|tool_call|tool_result|function_call|arguments|output|result|status)"\s*:/i.test(value);
+      /"(?:tool|tool_name|tool_call|tool_result|function_call|functionCall|function_response|functionResponse|tool_calls|tool_call_id|arguments|output|result|status)"\s*:/i.test(value);
     if (looksLikeStructuredToolPayload) {
       try {
         const parsed = JSON.parse(value);
         const keys = parsed && typeof parsed === 'object' ? Object.keys(parsed).slice(0, 8) : [];
-        return '[Earlier tool output omitted to keep this request compact.' +
+        return '[Earlier completed tool payload omitted; its verified outcome remains in the saved project and execution history.' +
           (keys.length ? ' Recorded fields: ' + keys.join(', ') + '.' : '') + ']';
       } catch {
-        return '[Earlier structured tool output omitted to keep this request compact.]';
+        return '[Earlier structured tool-call/response payload omitted from provider history.]';
       }
     }
   }
   const maxChars = role === 'assistant' ? 3_000 : 12_000;
   if (value.length <= maxChars) return value;
   return value.slice(0, maxChars) + '\n\n[Earlier message shortened to keep the current request responsive.]';
+}
+
+function mergeConsecutiveConversationTurns(messages: ModelMessage[]): ModelMessage[] {
+  return messages.reduce<ModelMessage[]>((turns, message) => {
+    const previous = turns[turns.length - 1];
+    if (previous && previous.role === message.role && (message.role === 'user' || message.role === 'assistant')) {
+      previous.content += '\n\n' + message.content;
+    } else {
+      turns.push({ ...message });
+    }
+    return turns;
+  }, []);
+}
+
+function normalizeBramProviderHistory(history: Array<Record<string, unknown>>) {
+  const turns: Array<{ role: 'user' | 'assistant'; content: string; document_asset_ids?: string[] }> = [];
+  for (const item of history) {
+    if (item.role !== 'user' && item.role !== 'assistant') continue;
+    const role = item.role;
+    const parts = Array.isArray(item.parts) ? item.parts as Array<Record<string, unknown>> : [];
+    const toolNames = parts.flatMap(part => {
+      const call = part.functionCall && typeof part.functionCall === 'object' ? part.functionCall as Record<string, unknown> : null;
+      const response = part.functionResponse && typeof part.functionResponse === 'object' ? part.functionResponse as Record<string, unknown> : null;
+      const name = call?.name || response?.name;
+      return typeof name === 'string' ? [name] : [];
+    });
+    const partText = parts.flatMap(part => typeof part.text === 'string' ? [part.text] : []).join('\n');
+    let content = typeof item.content === 'string' ? item.content : partText;
+    if (toolNames.length) {
+      const summary = '[Earlier completed tool activity summarized: ' + [...new Set(toolNames)].slice(0, 8).join(', ') + '.]';
+      content = content.trim() ? content.trim() + '\n\n' + summary : role === 'assistant' ? summary : '';
+    }
+    content = compactHistoricalMessage(role, content);
+    if (!content.trim()) continue;
+    const documentAssetIds = Array.isArray(item.document_asset_ids)
+      ? item.document_asset_ids.filter((id): id is string => typeof id === 'string')
+      : [];
+    const previous = turns[turns.length - 1];
+    if (previous?.role === role) {
+      previous.content += '\n\n' + content;
+      if (documentAssetIds.length) previous.document_asset_ids = [...new Set([...(previous.document_asset_ids || []), ...documentAssetIds])];
+    } else {
+      turns.push({ role, content, ...(documentAssetIds.length ? { document_asset_ids: documentAssetIds } : {}) });
+    }
+  }
+  return turns;
+}
+
+function extractRawProviderMessage(raw: unknown, fallback: string) {
+  let value: unknown = raw;
+  if (typeof raw === 'string') {
+    try { value = JSON.parse(raw); } catch { value = raw; }
+  }
+  if (value && typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    const nested = record.error && typeof record.error === 'object' ? record.error as Record<string, unknown> : null;
+    value = nested?.message || record.message || record.detail || record.error_description || value;
+  }
+  const message = typeof value === 'string' ? value : fallback;
+  return redactSensitiveText(message).slice(0, 200);
 }
 
 function buildContextualImagePrompt(message: string, history: Array<{ role: 'user' | 'assistant'; content: string }>) {
@@ -123,18 +183,29 @@ function isWorkspaceMutationIntent(message: string) {
   return isExplicitWorkspaceWriteRequest(message);
 }
 
-function getBramDebugReason(error: unknown, status: number | null, selectedModel?: string) {
+function getProviderErrorExcerpt(rawResponseBody: unknown, fallbackMessage: string) {
+  if (typeof rawResponseBody === 'string' && rawResponseBody.trim()) return rawResponseBody.trim().slice(0, 200);
+  if (rawResponseBody && typeof rawResponseBody === 'object') {
+    try { return JSON.stringify(rawResponseBody).slice(0, 200); } catch { /* Use the provider message below. */ }
+  }
+  return fallbackMessage.slice(0, 200);
+}
+
+function getBramDebugReason(error: unknown, status: number | null, selectedModel?: string, rawProviderMessage = '') {
   const message = error instanceof Error ? error.message : String(error || 'Unknown error');
   const cause = error && typeof error === 'object' && 'cause' in error ? String((error as { cause?: unknown }).cause || '') : '';
   const code = error && typeof error === 'object' && 'code' in error ? String((error as { code?: unknown }).code || '') : '';
   const diagnostic = `${message} ${cause} ${code}`.toLowerCase();
-  if (/checkpoint|supabase|database|persist/.test(diagnostic)) return 'Supabase checkpoint issue: inspect Supabase connectivity, checkpoint table permissions, and Bram execution checkpoint logs.';
-  if (!isProviderConfigured('google')) return 'Missing Gemini credentials: GEMINI_API_KEY (or GOOGLE_GENERATIVE_AI_API_KEY / GOOGLE_API_KEY) is not configured in Vercel Production.';
-  if (status === 429 || /quota|rate.?limit|resource.?exhausted|429/.test(diagnostic)) return 'Gemini free-tier 429 rate limit or quota exhaustion. Confirm the Google AI project quota and retry after its reset.';
-  if (status === 400 || status === 404 || /invalid.*model|model.*(not found|invalid|unsupported)|404/.test(diagnostic)) return `Invalid or unavailable Gemini model ID${selectedModel ? ` (${selectedModel})` : ''}. Verify the configured model name against the provider API.`;
-  if (status === 401 || status === 403 || /unauthorized|permission|api.?key|credential/.test(diagnostic)) return 'Gemini authentication or model-access failure. Verify the Production API key and Google AI project permissions.';
-  if (status === 504 || /timeout|timed out|deadline|abort/.test(diagnostic)) return 'Gemini request timeout. Check upstream latency and request size.';
-  return 'Unclassified Gemini/provider failure. Inspect the raw upstream response body and request logs.';
+  let category = 'Unclassified Gemini/provider failure.';
+  if (/checkpoint|supabase|database|persist/.test(diagnostic)) category = 'Supabase checkpoint issue.';
+  else if (!isProviderConfigured('google')) category = 'Gemini credentials are not configured.';
+  else if (status === 429 || /quota|rate.?limit|resource.?exhausted|429/.test(diagnostic)) category = 'Gemini quota or rate-limit failure.';
+  else if (status === 503 || status === 502 || status === 500) category = 'Gemini/provider service failure.';
+  else if (status === 400 || status === 404 || /invalid.*model|model.*(not found|invalid|unsupported)|404/.test(diagnostic)) category = 'Gemini/provider request or model configuration failure.';
+  else if (status === 401 || status === 403 || /unauthorized|permission|api.?key|credential/.test(diagnostic)) category = 'Gemini authentication or model-access failure.';
+  else if (status === 504 || /timeout|timed out|deadline|abort/.test(diagnostic)) category = 'Gemini request timeout.';
+  const upstream = (rawProviderMessage || redactSensitiveText(message)).slice(0, 200);
+  return category + ' Upstream HTTP ' + (status === null ? 'unknown' : String(status)) + ': ' + upstream;
 }
 
 function isRepositoryTask(message: string) {
@@ -240,6 +311,7 @@ export async function GET(req: NextRequest) {
 }
 export async function POST(req: NextRequest) {
   const responsePromise = withOperationalMonitoring(req, 'leo.ai.request', async ({ reportFailure }) => {
+  let bramQuotaReservation: { userId: string; windowStart: string } | null = null;
   let customAgentUsageId: string | null = null;
   let customAgentReservedCredits: number | null = null;
   let customAgentBillingModel: ApiModel | null = null;
@@ -1208,6 +1280,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
       }
       try {
         const quota = await reserveBramMessageQuota(ctx.user.id, agentPlan);
+        bramQuotaReservation = quota.reservation;
         if (!quota.allowed) return NextResponse.json({
           code: 'PLAN_LIMIT_REACHED',
           error: 'PLAN_LIMIT_REACHED',
@@ -1275,8 +1348,9 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
     } else if (explicitBuildIntent && requestedProjectType && projectBuilder && !buildMode) {
       reply = `I can help with a ${requestedProjectType.replaceAll("_", " ")} project. ${projectBuilder.message} I have not created or deployed a project yet.`;
     } else {
-      const conversationContext = buildBramConversationContext(history, message, conversationSummary, { model: selectedModel });
-      const recentSourceHistory = history.filter(item => item.content.trim()).slice(-15);
+      const providerHistory = normalizeBramProviderHistory(history as unknown as Array<Record<string, unknown>>);
+      const conversationContext = buildBramConversationContext(providerHistory, message, conversationSummary, { model: selectedModel });
+      const recentSourceHistory = providerHistory.filter(item => item.content.trim()).slice(-15);
       const recentConversation: ModelMessage[] = conversationContext.recent.map((item, index) => ({
         role: item.role,
         content: compactHistoricalMessage(item.role, withDocumentContext(item.content, recentSourceHistory[index]?.document_asset_ids)),
@@ -1286,9 +1360,11 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         : [];
       const messages: ModelMessage[] = [
         { role: "system", content: system },
-        ...contextSummary,
-        ...recentConversation,
-        { role: "user", content: withDocumentContext(conversationContext.currentMessage, documentAssetIds) },
+        ...mergeConsecutiveConversationTurns([
+          ...contextSummary,
+          ...recentConversation,
+          { role: "user", content: withDocumentContext(conversationContext.currentMessage, documentAssetIds) },
+        ]),
       ];
       const request = {
         model: selectedModel,
@@ -1482,15 +1558,25 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         const failedToolCallAttempts = new Map<string, number>();
         markTraceStage('provider_preparation');
         const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels, model => {
-          const providerRequest = ['groq', 'xai'].includes(resolveModel(model).provider)
-            ? { ...request, messages: compactBramMessagesForFallback(request.messages) }
-            : request;
+          const providerName = resolveModel(model).provider;
+          const compactFallbackContext = model !== selectedModel || ['groq', 'xai'].includes(providerName);
+          const compactMessages = compactFallbackContext
+            ? compactBramMessagesForFallback(request.messages, MAX_BRAM_FALLBACK_CONTEXT_CHARS - 12_000)
+            : request.messages;
+          const compactTools = compactFallbackContext
+            ? compactBramToolDefinitionsForFallback(
+                selectedTools,
+                Math.max(0, MAX_BRAM_FALLBACK_CONTEXT_CHARS -
+                  compactMessages.reduce((total, item) => total + item.content.length, 0) - 512),
+              )
+            : selectedTools;
+          const providerRequest = compactFallbackContext ? { ...request, messages: compactMessages } : request;
           return generateTextWithTools({
           ...providerRequest,
           signal: AbortSignal.any([req.signal, AbortSignal.timeout(fastInitialBuildMode ? 60_000 : 60_000)]),
           executionState: toolExecutionState,
           model,
-          tools: selectedTools,
+          tools: compactTools,
           requiredToolSequence: [
             ...(browserWorkflow && selectedTools.some(tool => tool.name === 'bram_computer_use') ? ['bram_computer_use'] : []),
             ...(webResearchWorkflow && selectedTools.some(tool => tool.name === 'web_research') ? ['web_research'] : []),
@@ -1832,6 +1918,12 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
         : typeof error === 'object' && error !== null && 'status' in error && typeof error.status === 'number'
           ? error.status
           : null;
+      const hasVerifiedFileWrites = toolExecutionState.toolResults.some(result => result.tool_name === 'save_project_files' && result.success);
+      const contextOverflow = error instanceof Error && /context.{0,40}(?:exceed|limit|large)|exceed.{0,40}context|safe fallback provider limit/i.test(error.message);
+      if (bramQuotaReservation && ((providerStatus !== null && providerStatus >= 500) || contextOverflow || (buildMode && !hasVerifiedFileWrites))) {
+        await releaseBramMessageQuota(bramQuotaReservation).catch(() => false);
+        bramQuotaReservation = null;
+      }
       if (customAgentProviderStarted && customAgentReservedCredits !== null && !(providerStatus !== null && providerStatus >= 400 && providerStatus < 500)) {
         await settleCustomAgentUsage(customAgentReservedCredits);
       } else {
@@ -1855,7 +1947,12 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
       const rawResponseBody = error instanceof ModelProviderError ? error.rawResponseBody : upstreamError.responseBody ?? upstreamError.body ?? (upstreamError.response && typeof upstreamError.response === 'object' ? (upstreamError.response as Record<string, unknown>).body : undefined);
       const upstreamCode = typeof upstreamError.code === 'string' || typeof upstreamError.code === 'number' ? upstreamError.code : rawUpstreamCause && typeof rawUpstreamCause === 'object' && 'code' in rawUpstreamCause ? (rawUpstreamCause as { code?: unknown }).code : undefined;
       console.error('[BRAM_GEMINI_ERROR]', { status: providerStatus ?? upstreamError.status ?? upstreamError.statusCode ?? null, code: upstreamCode ?? null, message: providerFailureMessage, rawResponseBody: rawResponseBody ?? null });
-      const debugReason = getBramDebugReason(error, providerStatus, selectedModel);
+      const rawProviderMessage = extractRawProviderMessage(rawResponseBody, providerFailureMessage);
+      const debugStatus = typeof providerStatus === 'number' ? providerStatus
+        : typeof upstreamError.status === 'number' ? upstreamError.status
+          : typeof upstreamError.statusCode === 'number' ? upstreamError.statusCode
+            : null;
+      const debugReason = getBramDebugReason(error, debugStatus, selectedModel, rawProviderMessage);
       const diagnosticText = [providerFailureMessage, String(upstreamCode || ''), String(providerStatus || '')].join(' ').toLowerCase();
       const diagnosticHint = /api.?key|credential|unauthorized|permission|not configured|missing|401|403/.test(diagnosticText)
         ? 'Gemini authentication failed. Check GEMINI_API_KEY or GOOGLE_API_KEY in the Production environment.'
@@ -2057,6 +2154,12 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
         }
       });
     }
+    // A build-mode turn is billable only after the workspace confirms a persisted file batch.
+    // Tool errors, provider 500s and context failures that produce no verified files release the chat reservation.
+    if (buildMode && !completedBuildResult && bramQuotaReservation) {
+      await releaseBramMessageQuota(bramQuotaReservation).catch(() => false);
+      bramQuotaReservation = null;
+    }
     const safeReply = redactSensitiveText(sanitizeBramOutput(
       history.length === 0 && !/^(hello|hi|hey|welcome back|good morning|good afternoon|good evening)\b/i.test(reply.trim())
         ? (configuredOwner ? 'Welcome back Boss Leonard 👑' : 'Hello!') + '\n\n' + reply
@@ -2084,6 +2187,10 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
       ...(generatedImages.length ? { generatedImages } : {}),
     });
   } catch (e) {
+    if (bramQuotaReservation) {
+      await releaseBramMessageQuota(bramQuotaReservation).catch(() => false);
+      bramQuotaReservation = null;
+    }
     if (e instanceof BramCheckpointCompletedError) {
       console.info(JSON.stringify({ event: 'bram.chat.completed_request_replay_blocked', request_id: traceRequestId, execution_id: traceExecutionId }));
       return NextResponse.json({ error: 'This request already finished. Refresh the conversation to see its saved response.', code: e.code, request_id: traceRequestId, refresh_conversation: true }, { status: e.status, headers: { 'Cache-Control': 'no-store' } });
@@ -2099,7 +2206,8 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
     const outerCause = e instanceof ModelProviderError ? e.upstreamError : e instanceof Error ? e.cause : undefined;
     const outerRawBody = e instanceof ModelProviderError ? e.rawResponseBody : outerError.responseBody ?? outerError.body;
     const outerCode = outerError.code ?? (outerCause && typeof outerCause === 'object' && 'code' in outerCause ? (outerCause as { code?: unknown }).code : null);
-    const debugReason = getBramDebugReason(e, outerStatus, traceModel || undefined);
+    const outerRawMessage = extractRawProviderMessage(outerRawBody, e instanceof Error ? e.message : String(e));
+    const debugReason = getBramDebugReason(e, outerStatus, traceModel || undefined, outerRawMessage);
     console.error('[BRAM_GEMINI_ERROR]', { status: outerStatus, code: outerCode ?? null, message: e instanceof Error ? e.message : String(e), rawResponseBody: outerRawBody ?? null });
     if (e instanceof ModelProviderError) {
       return NextResponse.json({ error: getBramProviderErrorMessage(e.statusCode, e.message), ...classifyBramError(e.statusCode, e.message), ...(traceCanSeeProviderDiagnostics ? { debugReason } : {}) }, { status: e.statusCode });

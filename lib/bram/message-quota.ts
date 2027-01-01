@@ -60,7 +60,21 @@ export async function reserveBramMessageQuota(userId: string, plan: QuotaPlan) {
     resetWindow: spec.resetWindow,
     resetsAt: typeof result.resetsAt === 'string' ? result.resetsAt : spec.windowEnd.toISOString(),
     recommendedUpgrade: typeof result.recommendedUpgrade === 'string' ? result.recommendedUpgrade : null,
+    reservation: result.allowed ? { userId: quotaUserId, windowStart: spec.windowStart.toISOString() } : null,
   };
+}
+
+export async function releaseBramMessageQuota(reservation: { userId: string; windowStart: string } | null | undefined) {
+  if (!reservation?.userId || !reservation.windowStart) return false;
+  const { data, error } = await adminSupabase().rpc('release_bram_message_quota', {
+    p_user_id: reservation.userId,
+    p_window_start: reservation.windowStart,
+  });
+  if (error) {
+    console.error('[bram-quota] reservation release failed', { code: error.code || 'unknown' });
+    return false;
+  }
+  return data === true;
 }
 
 export async function getBramMessageQuotaStatus(userId: string, plan: QuotaPlan, bypass = false) {

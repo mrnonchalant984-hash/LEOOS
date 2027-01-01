@@ -224,7 +224,7 @@ export default function Pricing() {
       <div className="pricing-grid mx-auto mt-9 grid max-w-6xl gap-5 sm:grid-cols-2 lg:grid-cols-3">
         <article className="pricing-card flex flex-col rounded-2xl border p-6 sm:p-7">
           <div className="pricing-card-top flex items-center justify-between gap-3"><span>START FREE</span><span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1 text-[10px] font-bold text-emerald-200">No payment required</span></div>
-          <h2 className="mt-3 text-2xl font-bold tracking-tight">{freePlan.name}</h2>
+          <h2 className="mt-3 text-2xl font-bold tracking-tight text-zinc-900 dark:text-white">{freePlan.name}</h2>
           <p className="mt-2 min-h-14 text-sm leading-6 text-zinc-400">{freePlan.description}</p>
           <p className="mt-2 text-xs leading-5 text-zinc-500">Start building with Bram at no cost. Your first successful production deployment starts a 90-day Braverton hosting trial; afterward, renew hosting for ₦5,000/month or host externally. No automatic charges.</p>
           <div className="mt-6"><p className="text-4xl font-black tracking-tight text-white">{formatAmount(0)}</p><p className="mt-2 text-sm text-zinc-400">Free forever</p></div>
@@ -235,7 +235,7 @@ export default function Pricing() {
             <div><p className="text-lg font-bold text-white">{freePlan.limits.monthlyImageCredits}</p><p className="mt-1 text-[11px] text-zinc-500">Image credits / mo</p></div>
             <div><p className="text-lg font-bold text-white">{freePlan.limits.seats}</p><p className="mt-1 text-[11px] text-zinc-500">Seats</p></div>
           </div>
-          <ul className="mt-5 grid flex-1 content-start gap-3 text-sm text-zinc-300">
+          <ul className="mt-5 grid flex-1 content-start gap-3 text-sm text-zinc-700 dark:text-zinc-300">
             <li className="flex items-start gap-2.5"><Check aria-hidden="true" size={16} className="mt-0.5 shrink-0 text-zinc-100"/><span>{freePlan.limits.dailyMessages.toLocaleString()} Bram AI messages / day</span></li>
             <li className="flex items-start gap-2.5"><Check aria-hidden="true" size={16} className="mt-0.5 shrink-0 text-zinc-100"/><span>{freePlan.limits.maxProjects} projects</span></li>
             {freePlan.features.filter((feature) => feature !== "chat").map((feature) => <li key={feature} className="flex items-start gap-2.5"><Check aria-hidden="true" size={16} className="mt-0.5 shrink-0 text-zinc-100"/><span>{featureLabels[feature] || feature}</span></li>)}
@@ -274,7 +274,7 @@ export default function Pricing() {
                   </span>
                 )}
               </div>
-              <h2 className="mt-3 text-2xl font-bold tracking-tight">{plan.name}</h2>
+              <h2 className="mt-3 text-2xl font-bold tracking-tight text-zinc-900 dark:text-white">{plan.name}</h2>
               <p className="mt-2 min-h-14 text-sm leading-6 text-zinc-400">{plan.description}</p>
               <p className="mt-2 text-xs leading-5 text-zinc-500">
                 {publicKey === "standard"
@@ -318,7 +318,7 @@ export default function Pricing() {
                 </div>
               </div>
 
-              <ul className="mt-5 grid flex-1 content-start gap-3 text-sm text-zinc-300">
+              <ul className="mt-5 grid flex-1 content-start gap-3 text-sm text-zinc-700 dark:text-zinc-300">
                 {plan.features.map((feature) => (
                   <li key={feature} className="flex items-start gap-2.5">
                     <Check aria-hidden="true" size={16} className="mt-0.5 shrink-0 text-zinc-100" />
@@ -332,7 +332,7 @@ export default function Pricing() {
                 type="button"
                 disabled={!priceAvailable || !!loading || !authChecked}
                 onClick={() => void pay(publicKey)}
-                className="mt-7 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-bold text-black transition-colors hover:bg-zinc-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-50"
+                className={`mt-7 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 disabled:cursor-not-allowed disabled:opacity-50 ${recommended ? "bg-indigo-600 text-white hover:bg-indigo-500" : "bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100"}`}
               >
                 {loading === publicKey
                   ? "Opening secure checkout…"

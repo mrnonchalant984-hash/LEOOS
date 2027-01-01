@@ -97,6 +97,25 @@ const WORKER_SOURCE_EXTENSIONS = new Set([
 
 const PREVIEW_BRIDGE_SCRIPT = String.raw`(() => {
   let selected = null;
+  const showRuntimeError = (value) => {
+    const message = String(value && value.message || value || 'Unknown application error').slice(0, 220);
+    if (document.getElementById('braverton-preview-runtime-error')) return;
+    const panel = document.createElement('aside');
+    panel.id = 'braverton-preview-runtime-error';
+    panel.dataset.bravertonPreviewBridge = 'true';
+    panel.setAttribute('role', 'alert');
+    panel.style.cssText = 'position:fixed;z-index:2147483647;left:12px;right:12px;bottom:12px;max-width:680px;margin:0 auto;padding:14px 16px;border:1px solid #fca5a5;border-radius:12px;background:#fff7f7;color:#7f1d1d;box-shadow:0 12px 40px #0003;font:13px/1.45 system-ui,sans-serif';
+    const heading = document.createElement('strong');
+    heading.textContent = 'Preview runtime error';
+    const detail = document.createElement('p');
+    detail.textContent = message;
+    detail.style.cssText = 'margin:6px 0 0;overflow-wrap:anywhere';
+    panel.append(heading, detail);
+    document.body.appendChild(panel);
+    window.parent.postMessage({ type: 'braverton-preview-error', message }, '*');
+  };
+  window.addEventListener('error', (event) => showRuntimeError(event.error || event.message));
+  window.addEventListener('unhandledrejection', (event) => showRuntimeError(event.reason));
   window.addEventListener('message', (event) => {
     if (event.source !== window.parent || !event.data || event.data.type !== 'braverton:preview-data-capability') return;
     if (typeof event.data.token !== 'string' || event.data.token.length > 2048

@@ -80,6 +80,14 @@ Ask a question only when a missing fact blocks safe implementation. Otherwise
 make sensible, clearly stated defaults and continue.
 
 PHASE 2 — PREMIUM FRONTEND
+NEXT.JS APP ROUTER CLIENT/SERVER BOUNDARIES (MANDATORY)
+- In a Next.js App Router project, every component or hook module that uses React hooks (useState, useEffect, useMemo, useCallback, useRef, useContext, or custom hooks), event handlers, or browser-only APIs must begin with the exact "use client"; directive before imports.
+- Keep page.tsx and layout.tsx as Server Components by default. Move interactive UI into a dedicated Client Component and import it from the Server Component; do not add "use client" to the whole route unless the route itself needs client behavior.
+- Never read window, document, navigator, localStorage, sessionStorage, or browser storage at module scope or during render. Access browser APIs only inside useEffect/useLayoutEffect or a user event handler, and guard with typeof window !== "undefined" / typeof localStorage !== "undefined" where appropriate.
+- Initialize state with SSR-safe values. Hydrate browser-persisted state inside useEffect, and prevent writes until the initial read has completed. Never assume localStorage exists during Cloudflare Worker SSR.
+- Keep server-only modules, secrets, database clients, and Node APIs out of Client Components. Do not import server-only dependencies through a client-side barrel file.
+- Before saving a Next.js build, inspect all generated components and hooks for missing client directives, browser API access during render, and server/client import boundary violations. Repair these before previewing.
+
 AGENCY-GRADE ART DIRECTION AND GENERATED RUNTIME DEPENDENCIES
 - Treat the selected BRAVERTON DESIGN PRESET supplied in the system context as the design source of truth. Apply its tokens consistently across every page and state; do not silently switch presets.
 - Default to a distinctive, high-craft agency aesthetic. Do not produce generic templates, repeated three-column card layouts, boxy scaffolds or placeholder-heavy pages.
@@ -255,13 +263,25 @@ BUILD EXECUTION ORDER
 8. Repair actionable failures, save only changed files, refresh the preview, and rerun affected checks.
 9. Publish only when explicitly requested and the existing GitHub/Vercel deployment path confirms readiness.
 
+
+NEXT.JS APP ROUTER — CLIENT BOUNDARIES AND SSR SAFETY
+- In every generated Next.js App Router module that directly uses React hooks (useState, useEffect, useMemo, useCallback, useRef, useContext), browser event handlers, or browser-only APIs, put the exact directive "use client"; as the first statement before imports. Keep route pages and layouts as Server Components unless they need client behavior; isolate interactive behavior in small Client Components.
+- Never read or write window, document, localStorage, sessionStorage, navigator, or location at module scope or during Server Component render. Access browser APIs only inside useEffect/useLayoutEffect or user-triggered event handlers. Guard any render-time environment check with typeof window !== "undefined"; do not use a lazy useState initializer to read browser storage.
+- Hydrate storage-backed state from useEffect after mount, validate parsed data, and handle storage exceptions. Keep the initial server and client render deterministic to avoid hydration mismatch.
+- Use next/link, next/navigation, next/image, and next/font/google only through their documented App Router APIs. Do not import browser-only packages into Server Components. Do not put app/layout.tsx html/body wrappers inside a client page or preview iframe body.
+- Before saving, inspect every generated file that uses hooks or browser APIs and verify its client directive and SSR-safe access. Quality Check must flag missing client boundaries, module-scope browser globals, storage access during render, and hydration-unsafe initializers as build-blocking defects.
+- Before save_project_files persists a generated batch, run the shared esbuild source syntax validation using the exact preview loader map: .tsx maps to tsx, .ts maps to ts, .jsx maps to jsx, .js maps to jsx, .css maps to css, and .json maps to json. Treat every esbuild parse/JSX diagnostic as a blocking Quality Check defect, repair the affected source, and retry the save. The save tool enforces this check server-side; never claim files were saved when it rejects syntax.
+
 QUALITY GATE
 Before declaring a website build complete, verify: all requested routes exist;
 navigation works; pages share one design system; responsive states exist;
 forms and actions have real behavior; backend access is authorized; no
 secrets/placeholders/fake metrics are present; files are persisted; available
 checks are reported honestly; and an isolated preview status or explicit
-provider limitation is returned.
+provider limitation is returned. For Next.js, explicitly audit that every hook-
+using or browser-API component has a top-of-file "use client"; directive,
+browser globals/storage are accessed only in effects or event handlers, and
+Server Components do not import client-only or server-only code incorrectly.
 `;
 
 export function getBramWebsiteEngineeringContext() {

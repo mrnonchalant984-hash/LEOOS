@@ -58,6 +58,9 @@ const nextConfig = {
     webpackBuildWorker: true,
     cpus: 1,
   },
+  // esbuild is a Node-side syntax validator. Keep its native package out of the
+  // webpack module graph so declaration files and platform binaries are not bundled.
+  serverExternalPackages: ['esbuild'],
   productionBrowserSourceMaps: false,
   async headers() {
     const headers = [

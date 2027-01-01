@@ -256,6 +256,69 @@ function providerContents(messages: ModelMessage[], images: TextGenerationReques
   }));
 }
 
+/**
+ * Completed tool-call turns are useful execution history but must not be replayed
+ * as live Gemini function calls on a later continuation. Keep readable text,
+ * discard functionCall/functionResponse parts, and restore strict user/model
+ * alternation. Pending calls are deliberately handled by the checkpoint recovery
+ * path and are never passed through this completed-history compactor.
+ */
+export function normalizeCompletedGeminiConversation(contents: Content[], toolResults: ToolExecutionState['toolResults']): Content[] {
+  const turns: Content[] = [];
+  const removedToolNames = new Set<string>();
+  for (const item of contents) {
+    if (!item || (item.role !== 'user' && item.role !== 'model') || !Array.isArray(item.parts)) continue;
+    for (const part of item.parts) {
+      const call = part.functionCall;
+      const response = part.functionResponse;
+      if (typeof call?.name === 'string') removedToolNames.add(call.name);
+      if (typeof response?.name === 'string') removedToolNames.add(response.name);
+    }
+    const parts = item.parts.filter(part => !part.functionCall && !part.functionResponse);
+    if (!parts.length) continue;
+    const previous = turns[turns.length - 1];
+    if (previous?.role === item.role) previous.parts = [...(previous.parts || []), ...parts];
+    else turns.push({ role: item.role, parts: [...parts] });
+  }
+  while (turns[0]?.role === 'model') turns.shift();
+  const completed = toolResults.slice(-20).map(result =>
+    '- ' + result.tool_name + ': ' + (result.success ? 'completed' : 'failed') + ' — ' + result.result.slice(0, 700)
+  ).join('\n');
+  const names = [...removedToolNames].slice(0, 12);
+  const summaryText = names.length || completed
+    ? [
+        'Summary of completed operations from the earlier build turn (do not repeat these operations):',
+        names.length ? 'Tool turns compacted: ' + names.join(', ') : '',
+        completed,
+      ].filter(Boolean).join('\n')
+    : '';
+  if (summaryText) {
+    const summaryPart: Part = { text: summaryText };
+    const last = turns[turns.length - 1];
+    if (last?.role === 'user') last.parts = [...(last.parts || []), summaryPart];
+    else turns.push({ role: 'user', parts: [summaryPart] });
+  }
+  return turns;
+}
+
+export function appendCurrentGeminiUserTurn(contents: Content[], requestMessages: ModelMessage[], images: TextGenerationRequest['images'] = []) {
+  const userTurns = providerContents(requestMessages, images).filter(turn => turn.role === 'user');
+  const incoming = userTurns[userTurns.length - 1];
+  if (!incoming) return contents;
+  const incomingText = (incoming.parts || []).filter(part => typeof part.text === 'string').map(part => part.text || '').join('\n').trim();
+  if (!incomingText) return contents;
+  const next = [...contents];
+  const lastUser = [...next].reverse().find(turn => turn.role === 'user');
+  const lastUserText = (lastUser?.parts || []).filter(part => typeof part.text === 'string').map(part => part.text || '').join('\n').trim();
+  if (lastUserText.endsWith(incomingText)) return next;
+  if (next[next.length - 1]?.role === 'user') {
+    next[next.length - 1].parts = [...(next[next.length - 1].parts || []), ...(incoming.parts || [])];
+  } else {
+    next.push({ role: 'user', parts: [...(incoming.parts || [])] });
+  }
+  return next;
+}
+
 export function toolArguments(value: unknown) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   let serialized: string;
@@ -586,7 +649,13 @@ async function generateTextWithToolsUnchecked(
   if (requiredToolNames.some(name => !request.tools.some(tool => tool.name === name))) throw new ModelProviderError('A required project tool is not available for this request.', 400);
   const nextRequiredToolName = () => requiredToolNames.find(name => !executionState.toolResults.some(result => result.tool_name === name && result.success));
   const contents: Content[] = Array.isArray(executionState.conversation)
-    ? executionState.conversation as Content[]
+    ? executionState.pendingToolCalls.length || executionState.pendingResultParts.length
+      ? executionState.conversation as Content[]
+      : appendCurrentGeminiUserTurn(
+          normalizeCompletedGeminiConversation(executionState.conversation as Content[], executionState.toolResults),
+          request.messages,
+          request.images,
+        )
     : providerContents(request.messages, request.images);
   const definitions = request.tools.map(tool => ({
     name: tool.name,
