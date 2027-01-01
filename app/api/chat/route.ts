@@ -2069,6 +2069,12 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
         }
       });
     }
+    // A build-mode turn is billable only after the workspace confirms a persisted file batch.
+    // Tool errors, provider 500s and context failures that produce no verified files release the chat reservation.
+    if (buildMode && !completedBuildResult && bramQuotaReservation) {
+      await releaseBramMessageQuota(bramQuotaReservation).catch(() => false);
+      bramQuotaReservation = null;
+    }
     const safeReply = redactSensitiveText(sanitizeBramOutput(
       history.length === 0 && !/^(hello|hi|hey|welcome back|good morning|good afternoon|good evening)\b/i.test(reply.trim())
         ? (configuredOwner ? 'Welcome back Boss Leonard 👑' : 'Hello!') + '\n\n' + reply
