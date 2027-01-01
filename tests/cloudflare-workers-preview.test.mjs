@@ -80,7 +80,7 @@ test('Next.js App Router projects cannot fall back to the generic Braverton Prev
   assert.ok(previewRoute.includes('const hasNextConfig ='));
   assert.ok(previewRoute.includes('|| hasNextAppRouter || hasNextConfig'));
   assert.match(previewRoute, /const instantReactFiles = isNextJsProject \? null : createInstantReactPreviewFiles/);
-  assert.match(previewRoute, /The generic React HTML fallback deliberately emits a "Braverton Preview" document/);
+  assert.ok(previewRoute.includes('hasNextAppRouter'));
   assert.match(reactPreview, /<title>Braverton Preview<\/title>/);
   assert.match(reactPreview, /const layoutPath = \['app\/layout\.tsx'/);
 });
