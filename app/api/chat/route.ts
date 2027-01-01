@@ -21,7 +21,7 @@ import type { ProjectType } from "@/lib/pricing";
 import { getBuilderAvailability } from "@/lib/builders/providers";
 import { getAccountBuilderAvailability } from "@/lib/builders/account-availability";
 import { getEffectiveUserPlan, planAllows, planAllowsCloudProject } from "@/lib/plan-access";
-import { reserveBramMessageQuota } from '@/lib/bram/message-quota';
+import { reserveBramMessageQuota, releaseBramMessageQuota } from '@/lib/bram/message-quota';
 import { getBramModelEntitlement, normalizeBramModelId } from '@/lib/bram/model-entitlements';
 import { MAX_CHAT_DOCUMENT_TEXT } from '@/lib/chat-documents';
 import { withOperationalMonitoring } from '@/lib/monitoring';
@@ -240,6 +240,7 @@ export async function GET(req: NextRequest) {
 }
 export async function POST(req: NextRequest) {
   const responsePromise = withOperationalMonitoring(req, 'leo.ai.request', async ({ reportFailure }) => {
+  let bramQuotaReservation: { userId: string; windowStart: string } | null = null;
   let customAgentUsageId: string | null = null;
   let customAgentReservedCredits: number | null = null;
   let customAgentBillingModel: ApiModel | null = null;
@@ -1208,6 +1209,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
       }
       try {
         const quota = await reserveBramMessageQuota(ctx.user.id, agentPlan);
+        bramQuotaReservation = quota.reservation;
         if (!quota.allowed) return NextResponse.json({
           code: 'PLAN_LIMIT_REACHED',
           error: 'PLAN_LIMIT_REACHED',
@@ -2094,6 +2096,10 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
       ...(generatedImages.length ? { generatedImages } : {}),
     });
   } catch (e) {
+    if (bramQuotaReservation) {
+      await releaseBramMessageQuota(bramQuotaReservation).catch(() => false);
+      bramQuotaReservation = null;
+    }
     if (e instanceof BramCheckpointCompletedError) {
       console.info(JSON.stringify({ event: 'bram.chat.completed_request_replay_blocked', request_id: traceRequestId, execution_id: traceExecutionId }));
       return NextResponse.json({ error: 'This request already finished. Refresh the conversation to see its saved response.', code: e.code, request_id: traceRequestId, refresh_conversation: true }, { status: e.status, headers: { 'Cache-Control': 'no-store' } });
