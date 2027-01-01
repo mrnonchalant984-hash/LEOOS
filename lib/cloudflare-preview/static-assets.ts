@@ -268,10 +268,13 @@ export default config;
   const postcssPath = ['postcss.config.mjs', 'postcss.config.js', 'postcss.config.cjs'].find(path => typeof files[path] === 'string') || 'postcss.config.mjs';
   const useEsmPostcss = postcssPath.endsWith('.mjs') || (postcssPath.endsWith('.js') && existing.type === 'module');
   const postcssContent = useEsmPostcss
-    ? (isTailwindV4 ? "export default { plugins: { '@tailwindcss/postcss': {} } };\\n" : "export default { plugins: { tailwindcss: {}, autoprefixer: {} } };\\n")
-    : (isTailwindV4 ? "module.exports = { plugins: { '@tailwindcss/postcss': {} } };\\n" : "module.exports = { plugins: { tailwindcss: {}, autoprefixer: {} } };\\n");
+    ? (isTailwindV4 ? "export default { plugins: { '@tailwindcss/postcss': {} } };\\n" : "export default { plugins: { tailwindcss: { config: './tailwind.config.ts' }, autoprefixer: {} } };\\n")
+    : (isTailwindV4 ? "module.exports = { plugins: { '@tailwindcss/postcss': {} } };\\n" : "module.exports = { plugins: { tailwindcss: { config: './tailwind.config.ts' }, autoprefixer: {} } };\\n");
   const currentPostcss = typeof files[postcssPath] === 'string' ? files[postcssPath] : '';
-  if (!currentPostcss.includes(isTailwindV4 ? '@tailwindcss/postcss' : 'tailwindcss')) setFile(postcssPath, postcssContent);
+  const hasExpectedPostcssPlugin = isTailwindV4
+    ? currentPostcss.includes('@tailwindcss/postcss')
+    : currentPostcss.includes('tailwindcss') && !currentPostcss.includes('@tailwindcss/postcss');
+  if (!hasExpectedPostcssPlugin) setFile(postcssPath, postcssContent);
 
   const globalCssPath = appRoot + '/globals.css';
   const configRelativePath = appRoot === 'app' ? '../tailwind.config.ts' : '../../tailwind.config.ts';
@@ -293,7 +296,11 @@ export default config;
         ? fontImport + '\n' + v4Import + globalCss.slice(fontImport.length)
         : v4Import + '\n' + globalCss;
     }
-    if (!globalCss.includes('@config')) globalCss = globalCss.replace(v4Import, v4Import + '\n@config "' + configRelativePath + '";');
+    const configDirective = '@config "' + configRelativePath + '";';
+    if (!globalCss.includes(configDirective)) {
+      globalCss = globalCss.replace(/^\s*@config\s+["'][^"']+["']\s*;?\s*$/gm, '');
+      globalCss = globalCss.replace(v4Import, v4Import + '\n' + configDirective);
+    }
     if (!globalCss.includes('--font-sans')) globalCss += '\n@theme { --font-sans: "Inter", "Plus Jakarta Sans", ui-sans-serif, system-ui; }\n';
   } else {
     globalCss = globalCss
