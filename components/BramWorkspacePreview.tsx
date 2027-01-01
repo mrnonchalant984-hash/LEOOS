@@ -33,6 +33,7 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
   const [preview, setPreview] = useState<PreviewJob | null>(null);
   const [workspaceFiles, setWorkspaceFiles] = useState<Record<string, string>>({});
   const [failedInstantDocument, setFailedInstantDocument] = useState<string | null>(null);
+  const [instantPreviewAttempt, setInstantPreviewAttempt] = useState(0);
   const instantPreview = useMemo(() => buildInstantTsxPreview(workspaceFiles), [workspaceFiles]);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [selectedElement, setSelectedElement] = useState<SelectedElement | null>(null);
@@ -94,6 +95,12 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
   useEffect(() => {
     const handleSelection = (event: MessageEvent) => {
       if (event.source !== iframeRef.current?.contentWindow) return;
+      if (event.data?.type === 'braverton-preview-retry') {
+        setError('');
+        setFailedInstantDocument(null);
+        setInstantPreviewAttempt(attempt => attempt + 1);
+        return;
+      }
       if (event.data?.type === 'braverton-preview-error' && typeof event.data.message === 'string') {
         setError(event.data.message.slice(0, 240));
         if (instantPreview.supported) setFailedInstantDocument(instantPreview.document);
@@ -471,9 +478,16 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
     const timer = window.setInterval(() => setPreviewClock(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, [pending, preview?.id]);
-  const url = preview?.status === 'deployed' ? preview.deployment_url : null;
-  const showInstantPreview = instantPreview.supported && failedInstantDocument !== instantPreview.document;
+  const url = preview?.status === 'deployed' && preview.deployment_url ? (() => {
+    try {
+      const candidate = new URL(preview.deployment_url);
+      return candidate.protocol === 'https:' && candidate.hostname.endsWith('.workers.dev') ? candidate.toString() : null;
+    } catch { return null; }
+  })() : null;
+  const showInstantPreview = !url && instantPreview.supported && failedInstantDocument !== instantPreview.document;
+  const showInstantPreviewError = !url && instantPreview.supported && failedInstantDocument === instantPreview.document;
   const onInstantPreviewError = (message: string) => { setError(message); setFailedInstantDocument(instantPreview.supported ? instantPreview.document : null); };
+  const retryInstantPreview = () => { setError(''); setFailedInstantDocument(null); setInstantPreviewAttempt(attempt => attempt + 1); };
   useEffect(() => {
     const autoCreateAfter = autoCreateAfterRef.current;
     if (!autoCreateAfter || busy || pending) return;
@@ -596,13 +610,19 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
       </div>}
       {shareUrl && <div className="border-b border-emerald-400/20 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200"><span className="font-semibold">Share link created:</span> <a className="break-all underline" href={shareUrl} target="_blank" rel="noreferrer">{shareUrl}</a></div>}
       <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-3 sm:p-4">
-        {showInstantPreview ? (
+        {url ? (
           <div className={'h-full min-h-[180px] overflow-hidden rounded-xl border border-slate-300 bg-white shadow-lg ' + (viewport === 'mobile' ? 'w-[390px] max-w-full' : 'w-full')}>
-            <iframe ref={iframeRef} title={projectName + ' instant live preview'} srcDoc={instantPreview.document} sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" className="h-full min-h-[180px] w-full bg-white" onError={() => onInstantPreviewError('The instant browser preview failed to load.')}/>
+            <iframe ref={iframeRef} title={projectName + ' live preview'} src={url} loading="eager" onLoad={() => void sendPreviewDataCapability()} sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" className="h-full min-h-[180px] w-full bg-white"/>
           </div>
-        ) : url ? (
+        ) : showInstantPreview ? (
           <div className={'h-full min-h-[180px] overflow-hidden rounded-xl border border-slate-300 bg-white shadow-lg ' + (viewport === 'mobile' ? 'w-[390px] max-w-full' : 'w-full')}>
-            <iframe ref={iframeRef} title={projectName + ' live preview'} src={url} loading="lazy" onLoad={() => void sendPreviewDataCapability()} sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" className="h-full min-h-[180px] w-full bg-white"/>
+            <iframe key={instantPreviewAttempt} ref={iframeRef} title={projectName + ' instant live preview'} srcDoc={instantPreview.document} sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" className="h-full min-h-[180px] w-full bg-white" onError={() => onInstantPreviewError('The instant browser preview failed to load.')}/>
+          </div>
+        ) : showInstantPreviewError ? (
+          <div className="w-full max-w-lg rounded-2xl border border-red-400/30 bg-red-500/10 p-6 text-center text-zinc-200">
+            <h3 className="text-sm font-semibold">Instant preview needs attention</h3>
+            <p className="mt-2 text-xs leading-5 text-zinc-400">{error || 'The browser compiler stopped before the app could render.'}</p>
+            <button type="button" onClick={retryInstantPreview} className="mt-4 rounded-full bg-violet-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-violet-500">Retry instant preview</button>
           </div>
         ) : (
           <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#0F1320] p-6 text-center text-zinc-200">
