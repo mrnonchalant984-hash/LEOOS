@@ -82,7 +82,7 @@ test('Next.js App Router projects cannot fall back to the generic Braverton Prev
   assert.match(previewRoute, /const instantReactFiles = isNextJsProject \? null : createInstantReactPreviewFiles/);
   assert.ok(previewRoute.includes('hasNextAppRouter'));
   assert.match(reactPreview, /<title>Braverton Preview<\/title>/);
-  assert.match(reactPreview, /const layoutPath = \['app\/layout\.tsx'/);
+  assert.match(tsxPreviewSource, /const layoutPath = \['app\/layout\.tsx'/);
 });
 
 test('Cloudflare Worker preview validator rejects traversal, hidden files, secrets, and unsupported frameworks', () => {
