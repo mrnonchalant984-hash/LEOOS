@@ -70,24 +70,6 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
   const autoCreateAfterRef = useRef('');
   const [autoCreateVersion, setAutoCreateVersion] = useState(0);
 
-  useEffect(() => {
-    setPreview(null);
-    setWorkspaceFiles({});
-    setFailedInstantDocument(null);
-    setInstantPreviewAttempt(0);
-    setSelectedElement(null);
-    setEditText('');
-    setError('');
-    setBusy(false);
-    setShareUrl('');
-    setHistoryRows([]);
-    setBrowserHistoryRows([]);
-    setGithubResult(null);
-    setGithubConnection(null);
-    autoCreateAfterRef.current = '';
-    onSelectElement?.(null);
-  }, [projectId]);
-
   const loadSavedFiles = useCallback(async () => {
     const accessToken = await getAccessToken();
     const response = await fetch(`/api/workspaces/${encodeURIComponent(projectId)}/files`, {
