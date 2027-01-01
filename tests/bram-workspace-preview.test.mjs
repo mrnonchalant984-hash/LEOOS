@@ -6,7 +6,7 @@ test('Bram Work mode keeps the chat and sandboxed project preview in one respons
   const widget = await readFile(new URL('../components/LEOWidget.tsx', import.meta.url), 'utf8');
   const preview = await readFile(new URL('../components/BramWorkspacePreview.tsx', import.meta.url), 'utf8');
 
-  assert.match(widget, /BramWorkspacePreview projectId=\{workProject\.id\}/);
+  assert.match(widget, /BramWorkspacePreview key=\{workProject\.id\} projectId=\{workProject\.id\}/);
   assert.match(widget, /lg:flex-row/);
   assert.ok(widget.includes('mobileWorkspaceTab === "chat"'));
   assert.ok(widget.includes('mobileWorkspaceTab === "preview"'));
