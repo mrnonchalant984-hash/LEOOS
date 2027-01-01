@@ -1023,8 +1023,12 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "This conversation could not be restored from your account.");
-        const savedProject = data.projectContext?.projectId && /^[0-9a-f-]{36}$/i.test(data.projectContext.projectId)
-          ? { id: data.projectContext.projectId, name: data.projectContext.projectName || "Current project" }
+        const restoredCardProject = Array.isArray(data.messages)
+          ? [...data.messages].reverse().find((item: Msg) => item.integrationCard?.project?.id)?.integrationCard?.project
+          : null;
+        const savedProjectId = data.projectContext?.projectId || restoredCardProject?.id;
+        const savedProject = typeof savedProjectId === "string" && /^[0-9a-f-]{36}$/i.test(savedProjectId)
+          ? { id: savedProjectId, name: data.projectContext?.projectName || restoredCardProject?.name || "Current project" }
           : null;
         setWorkProject(savedProject);
         setWorkManifest(null);
