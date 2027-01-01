@@ -60,21 +60,33 @@ function compactHistoricalMessage(role: 'user' | 'assistant', content: string) {
   if (!value) return '';
   if (role === 'assistant') {
     const looksLikeStructuredToolPayload = /^[{[]/.test(value) &&
-      /"(?:tool|tool_name|tool_call|tool_result|function_call|arguments|output|result|status)"\s*:/i.test(value);
+      /"(?:tool|tool_name|tool_call|tool_result|function_call|functionCall|function_response|functionResponse|tool_calls|tool_call_id|arguments|output|result|status)"\s*:/i.test(value);
     if (looksLikeStructuredToolPayload) {
       try {
         const parsed = JSON.parse(value);
         const keys = parsed && typeof parsed === 'object' ? Object.keys(parsed).slice(0, 8) : [];
-        return '[Earlier tool output omitted to keep this request compact.' +
+        return '[Earlier completed tool payload omitted; its verified outcome remains in the saved project and execution history.' +
           (keys.length ? ' Recorded fields: ' + keys.join(', ') + '.' : '') + ']';
       } catch {
-        return '[Earlier structured tool output omitted to keep this request compact.]';
+        return '[Earlier structured tool-call/response payload omitted from provider history.]';
       }
     }
   }
   const maxChars = role === 'assistant' ? 3_000 : 12_000;
   if (value.length <= maxChars) return value;
   return value.slice(0, maxChars) + '\n\n[Earlier message shortened to keep the current request responsive.]';
+}
+
+function mergeConsecutiveConversationTurns(messages: ModelMessage[]): ModelMessage[] {
+  return messages.reduce<ModelMessage[]>((turns, message) => {
+    const previous = turns[turns.length - 1];
+    if (previous && previous.role === message.role && (message.role === 'user' || message.role === 'assistant')) {
+      previous.content += '\n\n' + message.content;
+    } else {
+      turns.push({ ...message });
+    }
+    return turns;
+  }, []);
 }
 
 function buildContextualImagePrompt(message: string, history: Array<{ role: 'user' | 'assistant'; content: string }>) {
@@ -123,18 +135,27 @@ function isWorkspaceMutationIntent(message: string) {
   return isExplicitWorkspaceWriteRequest(message);
 }
 
-function getBramDebugReason(error: unknown, status: number | null, selectedModel?: string) {
+function getProviderErrorExcerpt(rawResponseBody: unknown, fallbackMessage: string) {
+  if (typeof rawResponseBody === 'string' && rawResponseBody.trim()) return rawResponseBody.trim().slice(0, 200);
+  if (rawResponseBody && typeof rawResponseBody === 'object') {
+    try { return JSON.stringify(rawResponseBody).slice(0, 200); } catch { /* Use the provider message below. */ }
+  }
+  return fallbackMessage.slice(0, 200);
+}
+
+function getBramDebugReason(error: unknown, status: number | null, selectedModel?: string, rawResponseBody?: unknown) {
   const message = error instanceof Error ? error.message : String(error || 'Unknown error');
   const cause = error && typeof error === 'object' && 'cause' in error ? String((error as { cause?: unknown }).cause || '') : '';
   const code = error && typeof error === 'object' && 'code' in error ? String((error as { code?: unknown }).code || '') : '';
   const diagnostic = `${message} ${cause} ${code}`.toLowerCase();
-  if (/checkpoint|supabase|database|persist/.test(diagnostic)) return 'Supabase checkpoint issue: inspect Supabase connectivity, checkpoint table permissions, and Bram execution checkpoint logs.';
-  if (!isProviderConfigured('google')) return 'Missing Gemini credentials: GEMINI_API_KEY (or GOOGLE_GENERATIVE_AI_API_KEY / GOOGLE_API_KEY) is not configured in Vercel Production.';
-  if (status === 429 || /quota|rate.?limit|resource.?exhausted|429/.test(diagnostic)) return 'Gemini free-tier 429 rate limit or quota exhaustion. Confirm the Google AI project quota and retry after its reset.';
-  if (status === 400 || status === 404 || /invalid.*model|model.*(not found|invalid|unsupported)|404/.test(diagnostic)) return `Invalid or unavailable Gemini model ID${selectedModel ? ` (${selectedModel})` : ''}. Verify the configured model name against the provider API.`;
-  if (status === 401 || status === 403 || /unauthorized|permission|api.?key|credential/.test(diagnostic)) return 'Gemini authentication or model-access failure. Verify the Production API key and Google AI project permissions.';
-  if (status === 504 || /timeout|timed out|deadline|abort/.test(diagnostic)) return 'Gemini request timeout. Check upstream latency and request size.';
-  return 'Unclassified Gemini/provider failure. Inspect the raw upstream response body and request logs.';
+  const upstream = `Upstream HTTP ${status ?? 'status unavailable'}; provider response: ${getProviderErrorExcerpt(rawResponseBody, message)}`;
+  if (/checkpoint|supabase|database|persist/.test(diagnostic)) return `Supabase checkpoint issue. ${upstream}`;
+  if (!isProviderConfigured('google')) return `Missing Gemini credentials: GEMINI_API_KEY (or GOOGLE_GENERATIVE_AI_API_KEY / GOOGLE_API_KEY) is not configured in Vercel Production. ${upstream}`;
+  if (status === 429 || /quota|rate.?limit|resource.?exhausted|429/.test(diagnostic)) return `Gemini rate limit or quota exhaustion. ${upstream}`;
+  if (status === 400 || status === 404 || /invalid.*model|model.*(not found|invalid|unsupported)|404/.test(diagnostic)) return `Invalid or unavailable Gemini model ID${selectedModel ? ` (${selectedModel})` : ''}. ${upstream}`;
+  if (status === 401 || status === 403 || /unauthorized|permission|api.?key|credential/.test(diagnostic)) return `Gemini authentication or model-access failure. ${upstream}`;
+  if (status === 504 || /timeout|timed out|deadline|abort/.test(diagnostic)) return `Gemini request timeout. ${upstream}`;
+  return `Unclassified Gemini/provider failure. ${upstream}`;
 }
 
 function isRepositoryTask(message: string) {
@@ -1288,9 +1309,11 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         : [];
       const messages: ModelMessage[] = [
         { role: "system", content: system },
-        ...contextSummary,
-        ...recentConversation,
-        { role: "user", content: withDocumentContext(conversationContext.currentMessage, documentAssetIds) },
+        ...mergeConsecutiveConversationTurns([
+          ...contextSummary,
+          ...recentConversation,
+          { role: "user", content: withDocumentContext(conversationContext.currentMessage, documentAssetIds) },
+        ]),
       ];
       const request = {
         model: selectedModel,
@@ -1840,16 +1863,16 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
     }
     } catch (error) {
       const providerStatus = error instanceof ModelProviderError
+        ? error.statusCode
+        : typeof error === 'object' && error !== null && 'status' in error && typeof error.status === 'number'
+          ? error.status
+          : null;
       const hasVerifiedFileWrites = toolExecutionState.toolResults.some(result => result.tool_name === 'save_project_files' && result.success);
       const contextOverflow = error instanceof Error && /context.{0,40}(?:exceed|limit|large)|exceed.{0,40}context|safe fallback provider limit/i.test(error.message);
       if (bramQuotaReservation && ((providerStatus !== null && providerStatus >= 500) || contextOverflow || (buildMode && !hasVerifiedFileWrites))) {
         await releaseBramMessageQuota(bramQuotaReservation).catch(() => false);
         bramQuotaReservation = null;
       }
-        ? error.statusCode
-        : typeof error === 'object' && error !== null && 'status' in error && typeof error.status === 'number'
-          ? error.status
-          : null;
       if (customAgentProviderStarted && customAgentReservedCredits !== null && !(providerStatus !== null && providerStatus >= 400 && providerStatus < 500)) {
         await settleCustomAgentUsage(customAgentReservedCredits);
       } else {
@@ -1873,7 +1896,7 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
       const rawResponseBody = error instanceof ModelProviderError ? error.rawResponseBody : upstreamError.responseBody ?? upstreamError.body ?? (upstreamError.response && typeof upstreamError.response === 'object' ? (upstreamError.response as Record<string, unknown>).body : undefined);
       const upstreamCode = typeof upstreamError.code === 'string' || typeof upstreamError.code === 'number' ? upstreamError.code : rawUpstreamCause && typeof rawUpstreamCause === 'object' && 'code' in rawUpstreamCause ? (rawUpstreamCause as { code?: unknown }).code : undefined;
       console.error('[BRAM_GEMINI_ERROR]', { status: providerStatus ?? upstreamError.status ?? upstreamError.statusCode ?? null, code: upstreamCode ?? null, message: providerFailureMessage, rawResponseBody: rawResponseBody ?? null });
-      const debugReason = getBramDebugReason(error, providerStatus, selectedModel);
+      const debugReason = getBramDebugReason(error, providerStatus, selectedModel, rawResponseBody);
       const diagnosticText = [providerFailureMessage, String(upstreamCode || ''), String(providerStatus || '')].join(' ').toLowerCase();
       const diagnosticHint = /api.?key|credential|unauthorized|permission|not configured|missing|401|403/.test(diagnosticText)
         ? 'Gemini authentication failed. Check GEMINI_API_KEY or GOOGLE_API_KEY in the Production environment.'
@@ -2127,7 +2150,7 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
     const outerCause = e instanceof ModelProviderError ? e.upstreamError : e instanceof Error ? e.cause : undefined;
     const outerRawBody = e instanceof ModelProviderError ? e.rawResponseBody : outerError.responseBody ?? outerError.body;
     const outerCode = outerError.code ?? (outerCause && typeof outerCause === 'object' && 'code' in outerCause ? (outerCause as { code?: unknown }).code : null);
-    const debugReason = getBramDebugReason(e, outerStatus, traceModel || undefined);
+    const debugReason = getBramDebugReason(e, outerStatus, traceModel || undefined, outerRawBody);
     console.error('[BRAM_GEMINI_ERROR]', { status: outerStatus, code: outerCode ?? null, message: e instanceof Error ? e.message : String(e), rawResponseBody: outerRawBody ?? null });
     if (e instanceof ModelProviderError) {
       return NextResponse.json({ error: getBramProviderErrorMessage(e.statusCode, e.message), ...classifyBramError(e.statusCode, e.message), ...(traceCanSeeProviderDiagnostics ? { debugReason } : {}) }, { status: e.statusCode });
