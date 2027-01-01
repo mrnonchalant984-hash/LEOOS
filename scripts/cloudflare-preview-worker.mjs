@@ -381,7 +381,7 @@ async function verifyNextStaticAssets(url) {
   const pageResponse = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(15_000) });
   if (!pageResponse.ok) throw new Error('Deployed Next.js Worker root returned HTTP ' + pageResponse.status + '.');
   const html = await pageResponse.text();
-  const assetPattern = new RegExp("(?:src|href)=[\"']([^\"'<>]*/_next/static/[^\"'<>]+)[\"']", 'gi');
+  const assetPattern = /(?:src|href)=["']([^"'<>]*\/_next\/static\/[^"'<>]+)["']/gi;
   const assets = [...new Set([...html.matchAll(assetPattern)].map(match => match[1].replaceAll('&amp;', '&')))];
   const isScript = asset => {
     const path = new URL(asset, url).pathname.toLowerCase();
