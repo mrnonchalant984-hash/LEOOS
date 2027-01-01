@@ -333,6 +333,7 @@ export function normalizeCompletedGeminiConversation(contents: Content[], toolRe
     const removed = turns.shift()!;
     totalChars -= (removed.parts || []).reduce((n, part) => n + (part.text?.length || 0), 0);
   }
+  while (turns[0]?.role === 'model') turns.shift();
   return turns;
 }
 

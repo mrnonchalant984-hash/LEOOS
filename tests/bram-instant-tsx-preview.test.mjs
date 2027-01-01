@@ -17,6 +17,8 @@ test('instant TSX preview emits a sandbox document for saved multi-file React so
   assert.ok(result.document.includes('fonts.googleapis.com/css2?family=Inter'));
   assert.ok(result.document.includes('Plus+Jakarta+Sans'));
   assert.ok(result.document.includes('id="braverton-preview-project-css"'));
+  assert.ok(result.document.includes('cdn.tailwindcss.com'));
+  assert.ok(result.document.includes('Plus+Jakarta+Sans'));
   assert.doesNotMatch(result.document, /cdn\.tailwindcss\.com["'] async/);
   assert.ok(result.document.includes('images.unsplash.com'));
   const marker = '<script type="module">';

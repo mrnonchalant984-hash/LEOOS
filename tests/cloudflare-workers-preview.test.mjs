@@ -68,6 +68,10 @@ test('Next.js projects use OpenNext and the instant compiler has bounded App Rou
   assert.ok(tsxPreviewSource.includes('braverton:navigate'));
   assert.ok(workerScript.includes("path.join(directory, '.open-next', 'assets', '_next', 'static')"));
   assert.ok(workerScript.includes('verifyNextStaticAssets(url)'));
+  assert.ok(workerScript.includes('OpenNext build emitted no CSS files'));
+  assert.ok(workerScript.includes('OpenNext emitted an empty CSS asset'));
+  assert.ok(workerScript.includes("contentType.includes('text/css')"));
+  assert.ok(workerScript.includes('Cloudflare stylesheet was served empty'));
   assert.ok(workerScript.includes("framework === 'nextjs'"));
   assert.equal(wranglerConfig.main, '.open-next/worker.js');
   assert.equal(wranglerConfig.assets.directory, '.open-next/assets');
@@ -207,8 +211,9 @@ test('Next.js scaffold preserves existing user layout and package dependencies',
   assert.equal(manifest.name, 'custom-app');
   assert.equal(manifest.dependencies.next, '15.2.0');
   assert.equal(manifest.dependencies.custom, '1.0.0');
-  assert.equal(scaffold.files['app/layout.tsx'], layout);
-  assert.equal(scaffold.addedFiles['app/layout.tsx'], undefined);
+  assert.ok(scaffold.files['app/layout.tsx'].includes(layout));
+  assert.match(scaffold.files['app/layout.tsx'], /import ['"]\\.\\/globals\\.css['"]/);
+  assert.equal(scaffold.addedFiles['app/layout.tsx'], scaffold.files['app/layout.tsx']);
   assert.equal(typeof manifest.dependencies['lucide-react'], 'string');
 });
 

@@ -185,6 +185,7 @@ function normalizeBramProviderHistory(history: Array<Record<string, unknown>>) {
   while (turns.length > 2 && totalChars > maxHistoryChars) {
     totalChars -= turns.shift()!.content.length;
   }
+  while (turns[0]?.role === 'assistant') turns.shift();
   return turns;
 }
 
