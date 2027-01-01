@@ -2073,27 +2073,29 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
   // Commit JSON response headers and a valid JSON whitespace prefix promptly.
   // The final JSON payload is appended once model/tool execution completes.
   const encoder = new TextEncoder();
+  let heartbeat: ReturnType<typeof setInterval> | undefined;
+  let streamClosed = false;
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
-      let closed = false;
-      const heartbeat = setInterval(() => {
+      const heartbeatId = setInterval(() => {
         // A single JSON document may contain whitespace between tokens. These
         // chunks keep proxies/mobile clients active without changing the JSON
         // response contract consumed by readJsonResponse().
-        if (closed) return;
+        if (streamClosed) return;
         try { controller.enqueue(encoder.encode(' ')); } catch {
-          closed = true;
-          clearInterval(heartbeat);
+          streamClosed = true;
+          clearInterval(heartbeatId);
         }
       }, 5000);
+      heartbeat = heartbeatId;
       const close = () => {
-        if (closed) return;
-        closed = true;
-        clearInterval(heartbeat);
+        if (streamClosed) return;
+        streamClosed = true;
+        if (heartbeat) clearInterval(heartbeat);
         try { controller.close(); } catch { /* The client may have cancelled. */ }
       };
       const write = (value: string) => {
-        if (closed) return;
+        if (streamClosed) return;
         try { controller.enqueue(encoder.encode(value)); } catch { close(); }
       };
       write(' ');
@@ -2126,6 +2128,8 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
     cancel() {
       // Stop the heartbeat immediately when the browser navigates away or
       // aborts the request; no background interval should survive disconnect.
+      streamClosed = true;
+      if (heartbeat) clearInterval(heartbeat);
     },
   });
   return new Response(stream, {
