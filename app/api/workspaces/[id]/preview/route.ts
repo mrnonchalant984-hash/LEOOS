@@ -213,8 +213,8 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
     ...(sourcePackage.dependencies && typeof sourcePackage.dependencies === 'object' ? sourcePackage.dependencies as Record<string, unknown> : {}),
     ...(sourcePackage.devDependencies && typeof sourcePackage.devDependencies === 'object' ? sourcePackage.devDependencies as Record<string, unknown> : {}),
   };
-  const hasNextAppRouter = Object.keys(sourceFiles).some(path => /^(?:src\\/)?app\\/(?:page|layout)\\.(?:tsx|ts|jsx|js)$/i.test(path));
-  const hasNextConfig = Object.keys(sourceFiles).some(path => /^next\\.config\\.(?:js|mjs|cjs|ts)$/i.test(path));
+  const hasNextAppRouter = Object.keys(sourceFiles).some(path => /^(?:src\/)?app\/(?:page|layout)\.(?:tsx|ts|jsx|js)$/i.test(path));
+  const hasNextConfig = Object.keys(sourceFiles).some(path => /^next\.config\.(?:js|mjs|cjs|ts)$/i.test(path));
   const isNextJsProject = (typeof sourceDependencies.next === 'string' && Boolean(sourceDependencies.next.trim())) || hasNextAppRouter || hasNextConfig;
   // Next.js App Router projects must go through OpenNext. The generic React
   // HTML fallback deliberately emits a "Braverton Preview" document and does
