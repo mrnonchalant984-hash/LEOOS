@@ -255,6 +255,14 @@ BUILD EXECUTION ORDER
 8. Repair actionable failures, save only changed files, refresh the preview, and rerun affected checks.
 9. Publish only when explicitly requested and the existing GitHub/Vercel deployment path confirms readiness.
 
+
+NEXT.JS APP ROUTER — CLIENT BOUNDARIES AND SSR SAFETY
+- In every generated Next.js App Router module that directly uses React hooks (useState, useEffect, useMemo, useCallback, useRef, useContext), browser event handlers, or browser-only APIs, put the exact directive "use client"; as the first statement before imports. Keep route pages and layouts as Server Components unless they need client behavior; isolate interactive behavior in small Client Components.
+- Never read or write window, document, localStorage, sessionStorage, navigator, or location at module scope or during Server Component render. Access browser APIs only inside useEffect/useLayoutEffect or user-triggered event handlers. Guard any render-time environment check with typeof window !== "undefined"; do not use a lazy useState initializer to read browser storage.
+- Hydrate storage-backed state from useEffect after mount, validate parsed data, and handle storage exceptions. Keep the initial server and client render deterministic to avoid hydration mismatch.
+- Use next/link, next/navigation, next/image, and next/font/google only through their documented App Router APIs. Do not import browser-only packages into Server Components. Do not put app/layout.tsx html/body wrappers inside a client page or preview iframe body.
+- Before saving, inspect every generated file that uses hooks or browser APIs and verify its client directive and SSR-safe access. Quality Check must flag missing client boundaries, module-scope browser globals, storage access during render, and hydration-unsafe initializers as build-blocking defects.
+
 QUALITY GATE
 Before declaring a website build complete, verify: all requested routes exist;
 navigation works; pages share one design system; responsive states exist;
