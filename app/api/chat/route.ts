@@ -1901,6 +1901,10 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           shouldFallbackOnError: () => !request.signal?.aborted,
           // Groq cannot process image attachments or Google-grounded web search.
           allowedFallbackProviders: chatImages.length || webSearchRequested ? ['google'] : ['google', 'xai', 'groq'],
+          // Keep grounded search and image requests on Google; fail over ordinary text independently.
+          preferCrossProviderOnTransientFailure: !chatImages.length && !webSearchRequested,
+          // On Gemini 429/outage, try an independent provider before another Gemini model.
+          preferCrossProviderOnTransientFailure: !chatImages.length && !webSearchRequested,
         });
         const response = outcome.result;
         citations = (response.sources || []).flatMap(source => {
