@@ -86,7 +86,7 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
     setGithubConnection(null);
     autoCreateAfterRef.current = '';
     onSelectElement?.(null);
-  }, [projectId, onSelectElement]);
+  }, [projectId]);
 
   const loadSavedFiles = useCallback(async () => {
     const accessToken = await getAccessToken();
