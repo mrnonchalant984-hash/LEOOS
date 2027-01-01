@@ -63,6 +63,17 @@ test('Bram workspace renders saved TSX instantly and refreshes after project sav
   assert.ok(source.includes('srcDoc={instantPreview.document}'));
   assert.ok(source.includes('sandbox="allow-scripts allow-forms"'));
 });
+test('hosted Cloudflare preview takes precedence over the instant iframe after deployment', () => {
+  const source = fs.readFileSync(new URL('../components/BramWorkspacePreview.tsx', import.meta.url), 'utf8');
+  const hostedBranch = source.indexOf('{url ? (');
+  const instantBranch = source.indexOf(') : showInstantPreview ? (');
+  assert.ok(hostedBranch >= 0 && instantBranch > hostedBranch);
+  assert.match(source, /candidate\.hostname\.endsWith\('\.workers\.dev'\)/);
+  assert.match(source, /braverton-preview-retry/);
+  assert.match(source, /Retry instant preview/);
+  assert.match(source, /instantPreviewAttempt/);
+});
+
 test('Preview and Code active pills use high-contrast text', () => {
   const source = fs.readFileSync(new URL('../components/LEOWidget.tsx', import.meta.url), 'utf8');
   assert.ok(source.includes('workspacePanelView === "preview" ? "bg-white text-neutral-950 font-semibold"'));
