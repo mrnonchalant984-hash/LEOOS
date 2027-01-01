@@ -98,7 +98,7 @@ export async function GET(req: NextRequest, { params }: RouteContext) {
     return getLivePreview(req, { params });
   }
   const { data: preview, error } = await adminSupabase().from('cloudflare_preview_jobs')
-    .select('id,status,branch_name,deployment_url,error_code,created_at,started_at,updated_at,completed_at,lease_owner')
+    .select('id,status,branch_name,deployment_url,error_code,created_at,started_at,completed_at,lease_owner')
     .eq('project_id', workspaceId)
     .eq('user_id', context.user.id)
     .order('created_at', { ascending: false })
@@ -117,7 +117,7 @@ export async function GET(req: NextRequest, { params }: RouteContext) {
       : false;
 
     if (preview.status === 'running') {
-      const startedAt = Date.parse(preview.started_at || preview.updated_at || preview.created_at || '');
+      const startedAt = Date.parse(preview.started_at || preview.created_at || '');
       let lastHeartbeatAt = Number.NaN;
       if (preview.lease_owner) {
         const { data: workerHeartbeat } = await adminSupabase()
