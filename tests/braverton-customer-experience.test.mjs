@@ -67,7 +67,7 @@ test('MCP connection errors identify setup blockers without false coming-soon cl
 
 test('the chat route keeps the complete current instruction and summarizes older conversation', async () => {
   const route = await read('app/api/chat/route.ts');
-  assert.ok(route.includes('buildBramConversationContext(history, message, conversationSummary, { model: selectedModel })'));
+  assert.ok(route.includes('buildBramConversationContext(providerHistory, message, conversationSummary, { model: selectedModel })'));
   const contextManager = await read('lib/bram/context-manager.ts');
   assert.ok(contextManager.includes('const RECENT_TURNS = 15'));
   assert.ok(route.includes('conversation_summary'));
