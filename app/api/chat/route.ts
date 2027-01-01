@@ -89,6 +89,54 @@ function mergeConsecutiveConversationTurns(messages: ModelMessage[]): ModelMessa
   }, []);
 }
 
+function normalizeBramProviderHistory(history: Array<Record<string, unknown>>) {
+  const turns: Array<{ role: 'user' | 'assistant'; content: string; document_asset_ids?: string[] }> = [];
+  for (const item of history) {
+    if (item.role !== 'user' && item.role !== 'assistant') continue;
+    const role = item.role;
+    const parts = Array.isArray(item.parts) ? item.parts as Array<Record<string, unknown>> : [];
+    const toolNames = parts.flatMap(part => {
+      const call = part.functionCall && typeof part.functionCall === 'object' ? part.functionCall as Record<string, unknown> : null;
+      const response = part.functionResponse && typeof part.functionResponse === 'object' ? part.functionResponse as Record<string, unknown> : null;
+      const name = call?.name || response?.name;
+      return typeof name === 'string' ? [name] : [];
+    });
+    const partText = parts.flatMap(part => typeof part.text === 'string' ? [part.text] : []).join('\n');
+    let content = typeof item.content === 'string' ? item.content : partText;
+    if (toolNames.length) {
+      const summary = '[Earlier completed tool activity summarized: ' + [...new Set(toolNames)].slice(0, 8).join(', ') + '.]';
+      content = content.trim() ? content.trim() + '\n\n' + summary : role === 'assistant' ? summary : '';
+    }
+    content = compactHistoricalMessage(role, content);
+    if (!content.trim()) continue;
+    const documentAssetIds = Array.isArray(item.document_asset_ids)
+      ? item.document_asset_ids.filter((id): id is string => typeof id === 'string')
+      : [];
+    const previous = turns[turns.length - 1];
+    if (previous?.role === role) {
+      previous.content += '\n\n' + content;
+      if (documentAssetIds.length) previous.document_asset_ids = [...new Set([...(previous.document_asset_ids || []), ...documentAssetIds])];
+    } else {
+      turns.push({ role, content, ...(documentAssetIds.length ? { document_asset_ids: documentAssetIds } : {}) });
+    }
+  }
+  return turns;
+}
+
+function extractRawProviderMessage(raw: unknown, fallback: string) {
+  let value: unknown = raw;
+  if (typeof raw === 'string') {
+    try { value = JSON.parse(raw); } catch { value = raw; }
+  }
+  if (value && typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    const nested = record.error && typeof record.error === 'object' ? record.error as Record<string, unknown> : null;
+    value = nested?.message || record.message || record.detail || record.error_description || value;
+  }
+  const message = typeof value === 'string' ? value : fallback;
+  return redactSensitiveText(message).slice(0, 200);
+}
+
 function buildContextualImagePrompt(message: string, history: Array<{ role: 'user' | 'assistant'; content: string }>) {
   const request = message.trim();
   if (request.length > 1600 || !/\b(this|that|it|same|above|previous|we discussed|described)\b/i.test(request)) return request;
@@ -1298,8 +1346,9 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
     } else if (explicitBuildIntent && requestedProjectType && projectBuilder && !buildMode) {
       reply = `I can help with a ${requestedProjectType.replaceAll("_", " ")} project. ${projectBuilder.message} I have not created or deployed a project yet.`;
     } else {
-      const conversationContext = buildBramConversationContext(history, message, conversationSummary, { model: selectedModel });
-      const recentSourceHistory = history.filter(item => item.content.trim()).slice(-15);
+      const providerHistory = normalizeBramProviderHistory(history as unknown as Array<Record<string, unknown>>);
+      const conversationContext = buildBramConversationContext(providerHistory, message, conversationSummary, { model: selectedModel });
+      const recentSourceHistory = providerHistory.filter(item => item.content.trim()).slice(-15);
       const recentConversation: ModelMessage[] = conversationContext.recent.map((item, index) => ({
         role: item.role,
         content: compactHistoricalMessage(item.role, withDocumentContext(item.content, recentSourceHistory[index]?.document_asset_ids)),
