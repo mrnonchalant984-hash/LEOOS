@@ -115,7 +115,8 @@ function isExplicitCodeGenerationPrompt(message: string) {
 }
 
 function explicitlyRequestsLiveWebFacts(message: string) {
-  return /\b(?:search (?:the )?web|web search|search online|browse (?:the )?web|research online|look up online|google (?:it|this|that)|find (?:the )?(?:latest|current|recent|today'?s?) (?:version|documentation|docs|pricing|release|news|availability|information))\b/i.test(message);
+  return /\b(?:search (?:the )?web|web search|search online|browse (?:the )?web|research online|look up online|google (?:it|this|that)|find (?:the )?(?:latest|current|recent|today'?s?) (?:version|documentation|docs|pricing|release|news|availability|information))\b/i.test(message) ||
+    /\b(?:latest|current|recent|today'?s?)\b.{0,80}\b(?:version|documentation|docs|pricing|release|news|availability|information|api reference)\b/i.test(message);
 }
 
 function isWorkspaceMutationIntent(message: string) {
