@@ -56,7 +56,7 @@ test('Gemini credentials support the Google GenAI environment name and fail with
 test('Gemini follow-up turns merge adjacent user messages and remove completed orphaned tool turns', () => {
   assert.match(chatRoute, /mergeConsecutiveConversationTurns/);
   assert.match(chatRoute, /functionCall\|function_response\|functionResponse/);
-  assert.match(chatRoute, /getProviderErrorExcerpt/);
+  assert.match(chatRoute, /extractRawProviderMessage/);
   assert.match(chatRoute, /Upstream HTTP /);
   assert.match(chatRoute, /getBramDebugReason\(error, providerStatus, selectedModel, rawResponseBody\)/);
   assert.match(provider, /normalizeCompletedGeminiConversation/);
