@@ -44,7 +44,7 @@ test('Bram Lite stream has a Flash fallback, empty-stream retry, and five-second
   assert.match(stream, /: keepalive\\n\\n/);
   assert.match(stream, /type: 'error', message, error: message/);
   const chat = await read('app/api/chat/route.ts');
-  assert.match(chat, /const heartbeat = setInterval\([\s\S]*5000/);
+  assert.match(chat, /const heartbeatId = setInterval\([\s\S]*5000/);
 });
 
 test('Bram explains remote MCP availability without claiming the user has connected a client', async () => {
