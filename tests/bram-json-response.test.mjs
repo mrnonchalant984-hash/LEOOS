@@ -46,7 +46,9 @@ test('Bram chat route retains JSON error responses for provider and unexpected f
   assert.match(route, /error: getBramProviderErrorMessage/);
   assert.doesNotMatch(route, /return NextResponse\.json\(\{ error: e\.message \}/);
   assert.match(route, /error: 'Bram could not complete this request\. The execution or checkpoint step failed\.'/);
-  assert.match(route, /classifyBramError\(500, error instanceof Error/);
+  assert.ok(route.includes('const classification = classifyBramError(outerStatus ??'));
+  assert.ok(route.includes('debugReason'));
+  assert.ok(route.includes('status: providerStatus !== null && providerStatus >= 400 && providerStatus <= 599'));
   assert.match(route, /classifyBramError\(error\.statusCode, error\.message/);
 });
 
