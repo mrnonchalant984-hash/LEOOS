@@ -24,6 +24,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Cache npm package downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: braverton-preview-npm-node22-v1
+          restore-keys: |
+            braverton-preview-npm-node22-
       - name: Validate protected worker configuration
         env:
           LEONARDX_BASE_URL: ${{ secrets.LEONARDX_BASE_URL }}
