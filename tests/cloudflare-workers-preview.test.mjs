@@ -55,7 +55,9 @@ test('Cloudflare Worker preview validator accepts static bundles and full Next.j
 });
 
 test('Next.js projects use OpenNext and the instant compiler has bounded App Router support', () => {
-  assert.match(previewRoute, /const isNextJsProject = typeof sourceDependencies\.next === 'string'/);
+  assert.ok(previewRoute.includes('const hasNextAppRouter ='));
+  assert.ok(previewRoute.includes('const hasNextConfig ='));
+  assert.ok(previewRoute.includes('|| hasNextAppRouter || hasNextConfig'));
   assert.match(previewRoute, /const instantReactFiles = isNextJsProject \? null/);
   assert.ok(tsxPreviewSource.includes('next/link'));
   assert.ok(tsxPreviewSource.includes('next/navigation'));
@@ -74,7 +76,9 @@ test('Next.js projects use OpenNext and the instant compiler has bounded App Rou
 });
 
 test('Next.js App Router projects cannot fall back to the generic Braverton Preview HTML shell', () => {
-  assert.match(previewRoute, /const isNextJsProject = typeof sourceDependencies\.next === 'string'/);
+  assert.ok(previewRoute.includes('const hasNextAppRouter ='));
+  assert.ok(previewRoute.includes('const hasNextConfig ='));
+  assert.ok(previewRoute.includes('|| hasNextAppRouter || hasNextConfig'));
   assert.match(previewRoute, /const instantReactFiles = isNextJsProject \? null : createInstantReactPreviewFiles/);
   assert.match(previewRoute, /The generic React HTML fallback deliberately emits a "Braverton Preview" document/);
   assert.match(reactPreview, /<title>Braverton Preview<\/title>/);
