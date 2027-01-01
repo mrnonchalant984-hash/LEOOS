@@ -1153,11 +1153,23 @@ export async function POST(req: NextRequest) {
       try {
         await ensureWorkspaceSourceIndexed(ctx.user.id, contextProjectId);
         const manifest = await getWorkspaceManifest(ctx.user.id, contextProjectId);
-        projectFilePathSummary = manifest.files.slice(0, 80).map(file => file.path).join(', ').slice(0, 8_000);
-        const retrieved = await retrieveProjectContext(ctx.user.id, contextProjectId, manifest.revision, message, 10);
+        // Keep routine conversation turns (especially greetings) lightweight.
+        // The manifest is sufficient to orient Bram; source content is retrieved
+        // only when the user asks to inspect, read, edit, repair, or review code.
+        const fileTree = manifest.files.slice(0, 80).map(file => {
+          const metadata = file as typeof file & { line_count?: number; lineCount?: number };
+          const lines = Number.isFinite(metadata.line_count) ? metadata.line_count : Number.isFinite(metadata.lineCount) ? metadata.lineCount : null;
+          return lines !== null ? `${file.path} (${lines} lines)` : file.path;
+        });
+        projectFilePathSummary = fileTree.join(', ').slice(0, 6_000);
+        const asksForSource = /\\b(read|open|inspect|review|audit|edit|change|update|fix|repair|refactor|debug|test|verify|explain|show|find)\\b[\\s\\S]{0,100}\\b(file|source|code|component|page|route|function|class|stylesheet|css|tsx|jsx|typescript|javascript)\\b|\\b(code review|review (?:my |the )?(?:project|code|files)|inspect (?:the )?(?:project|files|source)|edit (?:the )?(?:project|code|files))\\b/i.test(message);
+        if (!asksForSource) {
+          return `Selected project file tree (paths only; source not loaded):\\n${fileTree.join('\\n')}`.slice(0, 8_000);
+        }
+        const retrieved = await retrieveProjectContext(ctx.user.id, contextProjectId, manifest.revision, message, 4);
         projectRagCacheHit = retrieved.cacheHit;
         if (retrieved.cacheHit) traceCacheStatus = 'hit';
-        return formatProjectEvidence(contextProjectId, manifest.revision, retrieved.chunks);
+        return formatProjectEvidence(contextProjectId, manifest.revision, retrieved.chunks).slice(0, 12_000);
       } catch (workspaceError) {
         console.warn('Bram project retrieval unavailable', { projectId: project_id, userId: ctx.user.id, reason: workspaceError instanceof Error ? workspaceError.message : 'unknown' });
         return '\nThe selected project source index could not be retrieved. Do not claim to have inspected project files. Use authorized file-read tools before making file-specific claims.';
@@ -1167,6 +1179,9 @@ export async function POST(req: NextRequest) {
       .then(items => formatKnowledgeContext(items))
       .catch(() => '');
     [durableWorkspaceContext, knowledgeContext] = await Promise.all([projectContextTask, knowledgeContextTask]);
+    durableWorkspaceContext = durableWorkspaceContext.slice(0, 12_000);
+    knowledgeContext = knowledgeContext.slice(0, 8_000);
+    projectFilePathSummary = projectFilePathSummary.slice(0, 6_000);
     markTraceStage('context_retrieval');
     let capabilityContext = '';
     if (mode === 'tools' || buildMode || repositoryWorkflow || webResearchWorkflow || websiteWriteWorkflow || platformWriteWorkflow || platformOperationsWorkflow || websiteInsightsWorkflow || workspaceToolsRequested) {
