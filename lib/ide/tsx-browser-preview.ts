@@ -1,4 +1,4 @@
-import { BRAM_ESBUILD_LOADER_BY_EXTENSION } from '@/lib/ide/esbuild-source-validation';
+import { BRAM_ESBUILD_LOADER_BY_EXTENSION } from './esbuild-source-validation.ts';
 
 const MAX_SOURCE_FILES = 120;
 const MAX_SOURCE_BYTES = 2_500_000;
