@@ -191,19 +191,21 @@ function getProviderErrorExcerpt(rawResponseBody: unknown, fallbackMessage: stri
   return fallbackMessage.slice(0, 200);
 }
 
-function getBramDebugReason(error: unknown, status: number | null, selectedModel?: string, rawResponseBody?: unknown) {
+function getBramDebugReason(error: unknown, status: number | null, selectedModel?: string, rawProviderMessage = '') {
   const message = error instanceof Error ? error.message : String(error || 'Unknown error');
   const cause = error && typeof error === 'object' && 'cause' in error ? String((error as { cause?: unknown }).cause || '') : '';
   const code = error && typeof error === 'object' && 'code' in error ? String((error as { code?: unknown }).code || '') : '';
   const diagnostic = `${message} ${cause} ${code}`.toLowerCase();
-  const upstream = `Upstream HTTP ${status ?? 'status unavailable'}; provider response: ${getProviderErrorExcerpt(rawResponseBody, message)}`;
-  if (/checkpoint|supabase|database|persist/.test(diagnostic)) return `Supabase checkpoint issue. ${upstream}`;
-  if (!isProviderConfigured('google')) return `Missing Gemini credentials: GEMINI_API_KEY (or GOOGLE_GENERATIVE_AI_API_KEY / GOOGLE_API_KEY) is not configured in Vercel Production. ${upstream}`;
-  if (status === 429 || /quota|rate.?limit|resource.?exhausted|429/.test(diagnostic)) return `Gemini rate limit or quota exhaustion. ${upstream}`;
-  if (status === 400 || status === 404 || /invalid.*model|model.*(not found|invalid|unsupported)|404/.test(diagnostic)) return `Invalid or unavailable Gemini model ID${selectedModel ? ` (${selectedModel})` : ''}. ${upstream}`;
-  if (status === 401 || status === 403 || /unauthorized|permission|api.?key|credential/.test(diagnostic)) return `Gemini authentication or model-access failure. ${upstream}`;
-  if (status === 504 || /timeout|timed out|deadline|abort/.test(diagnostic)) return `Gemini request timeout. ${upstream}`;
-  return `Unclassified Gemini/provider failure. ${upstream}`;
+  let category = 'Unclassified Gemini/provider failure.';
+  if (/checkpoint|supabase|database|persist/.test(diagnostic)) category = 'Supabase checkpoint issue.';
+  else if (!isProviderConfigured('google')) category = 'Gemini credentials are not configured.';
+  else if (status === 429 || /quota|rate.?limit|resource.?exhausted|429/.test(diagnostic)) category = 'Gemini quota or rate-limit failure.';
+  else if (status === 503 || status === 502 || status === 500) category = 'Gemini/provider service failure.';
+  else if (status === 400 || status === 404 || /invalid.*model|model.*(not found|invalid|unsupported)|404/.test(diagnostic)) category = 'Gemini/provider request or model configuration failure.';
+  else if (status === 401 || status === 403 || /unauthorized|permission|api.?key|credential/.test(diagnostic)) category = 'Gemini authentication or model-access failure.';
+  else if (status === 504 || /timeout|timed out|deadline|abort/.test(diagnostic)) category = 'Gemini request timeout.';
+  const upstream = (rawProviderMessage || redactSensitiveText(message)).slice(0, 200);
+  return category + ' Upstream HTTP ' + (status === null ? 'unknown' : String(status)) + ': ' + upstream;
 }
 
 function isRepositoryTask(message: string) {
