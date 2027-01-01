@@ -342,9 +342,13 @@ async function buildNextProject(directory, workerName, usesTypeScript, reportSta
       throw Object.assign(new Error('Cloudflare Worker static asset directory or ASSETS binding is misconfigured.'), { code: 'preview_worker_configuration_failed' });
     }
   } catch (error) {
-    const detail = error && typeof error === 'object' && typeof error.stderr === 'string' ? error.stderr.slice(-4000) : '';
+    const record = error && typeof error === 'object' ? error : {};
+    const detail = typeof record.stderr === 'string' ? record.stderr.slice(-4000) : '';
     if (detail) console.error('Next.js preview build diagnostics (no credentials were passed to this process):\n' + detail);
-    throw Object.assign(new Error('Next.js preview build failed. Review the Cloudflare preview worker build log.'), { code: 'preview_build_failed' });
+    const message = typeof record.message === 'string' && record.message.startsWith('OpenNext')
+      ? record.message.slice(0, 400)
+      : 'Next.js preview build failed. Review the Cloudflare preview worker build log.';
+    throw Object.assign(new Error(message), { code: typeof record.code === 'string' ? record.code : 'preview_build_failed' });
   }
 }
 

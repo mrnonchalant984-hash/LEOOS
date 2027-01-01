@@ -98,6 +98,7 @@ export function buildInstantTsxPreview(files: Record<string, string>) {
         .replace(/^\s*@tailwind\s+(?:base|components|utilities)\s*;?\s*$/gm, '')
         .replace(/^\s*@import\s+["']tailwindcss["']\s*;?\s*$/gm, '')
         .replace(/^\s*@config\s+["'][^"']+["']\s*;?\s*$/gm, '')
+        .replace(/^\s*@import\s+url\(["'][^"']*fonts\.googleapis\.com[^"']*["']\)\s*;?\s*$/gm, '')
         .replace(/@theme\s*\{([^{}]*)\}/g, ':root {$1}');
       return '/* ' + path.replace(/\*\//g, '* /') + ' */\n' + browserCss;
     })

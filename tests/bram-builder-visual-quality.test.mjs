@@ -28,6 +28,7 @@ test('generated Next.js scaffold has matching Tailwind v4 and v3 configuration p
   assert.ok(scaffold.includes('tailwind.config.ts'));
   assert.ok(scaffold.includes('@import "tailwindcss"'));
   assert.ok(scaffold.includes('@tailwind base;'));
+  assert.ok(scaffold.includes('fonts.googleapis.com'));
   assert.ok(scaffold.includes("import './globals.css';"));
 });
 

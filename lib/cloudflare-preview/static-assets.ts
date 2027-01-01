@@ -276,20 +276,24 @@ export default config;
   const globalCssPath = appRoot + '/globals.css';
   const configRelativePath = appRoot === 'app' ? '../tailwind.config.ts' : '../../tailwind.config.ts';
   const v4Import = '@import "tailwindcss";';
+  const fontImport = '@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");';
   const v3Directives = '@tailwind base;\n@tailwind components;\n@tailwind utilities;';
   let globalCss = typeof files[globalCssPath] === 'string' ? files[globalCssPath] : '';
   if (!globalCss.trim()) {
     globalCss = isTailwindV4
-      ? v4Import + '\n@config "' + configRelativePath + '";\n@theme { --font-sans: "Inter", "Plus Jakarta Sans", ui-sans-serif, system-ui; }\n:root { color-scheme: light; }\nhtml, body { min-height: 100%; }\nbody { font-family: Inter, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif; }\n'
-      : v3Directives + '\n@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");\nhtml, body { min-height: 100%; }\nbody { font-family: Inter, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif; }\n';
+      ? fontImport + '\n' + v4Import + '\n@config "' + configRelativePath + '";\n@theme { --font-sans: "Inter", "Plus Jakarta Sans", ui-sans-serif, system-ui; }\n:root { color-scheme: light; }\nhtml, body { min-height: 100%; }\nbody { font-family: Inter, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif; }\n'
+      : fontImport + '\n' + v3Directives + '\nhtml, body { min-height: 100%; }\nbody { font-family: Inter, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif; }\n';
   } else if (isTailwindV4) {
     globalCss = globalCss.replace(/^\s*@tailwind\s+(?:base|components|utilities)\s*;?\s*$/gm, '');
     globalCss = globalCss.replace(/^\s*@import\s+["']tailwindcss["']\s*;?\s*$/gm, '');
-    if (!globalCss.includes(v4Import)) globalCss = v4Import + '\n' + globalCss;
+    if (!globalCss.includes('fonts.googleapis.com')) globalCss = fontImport + '\n' + globalCss;
+    if (!globalCss.includes(v4Import)) globalCss = globalCss.replace(fontImport + '\n', fontImport + '\n') + (globalCss.includes(fontImport) ? '' : '');
+    if (!globalCss.includes(v4Import)) globalCss = globalCss.replace(fontImport, fontImport + '\n' + v4Import);
     if (!globalCss.includes('@config')) globalCss = globalCss.replace(v4Import, v4Import + '\n@config "' + configRelativePath + '";');
     if (!globalCss.includes('--font-sans')) globalCss += '\n@theme { --font-sans: "Inter", "Plus Jakarta Sans", ui-sans-serif, system-ui; }\n';
   } else {
     globalCss = globalCss.replace(/^\s*@import\s+["']tailwindcss["']\s*;?\s*$/gm, '');
+    if (!globalCss.includes('fonts.googleapis.com')) globalCss = fontImport + '\n' + globalCss;
     for (const directive of ['@tailwind base;', '@tailwind components;', '@tailwind utilities;']) {
       if (!globalCss.includes(directive)) globalCss = directive + '\n' + globalCss;
     }
