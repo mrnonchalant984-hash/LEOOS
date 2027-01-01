@@ -17,16 +17,20 @@ function isTransientNetworkError(error: unknown) {
     (error instanceof TypeError && /fetch|network|socket/i.test(error.message));
 }
 
+function isMissingModelPricing(error: unknown) {
+  return Boolean(error && typeof error === 'object' && 'code' in error && (error as { code?: unknown }).code === 'model_pricing_missing');
+}
+
 export function isRetryableProviderFailure(error: unknown) {
   const status = providerStatus(error);
-  return status === 408 || status === 409 || status === 429 || (status !== null && status >= 500) ||
+  return isMissingModelPricing(error) || status === 408 || status === 409 || status === 429 || (status !== null && status >= 500) ||
     (status === 400 && error instanceof ModelProviderError && error.fallbackEligible) ||
     (status === null && isTransientNetworkError(error));
 }
 
 function isRetryableFallbackFailure(error: unknown) {
   const status = providerStatus(error);
-  return status === 408 || status === 409 || status === 429 ||
+  return isMissingModelPricing(error) || status === 408 || status === 409 || status === 429 ||
     (status !== null && status >= 500) ||
     (status === 400 && error instanceof ModelProviderError && error.fallbackEligible) ||
     (status === null && isTransientNetworkError(error));
