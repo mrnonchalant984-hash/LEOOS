@@ -31,14 +31,14 @@ test('Next.js instant preview compiles App Router routes, shims Next imports, an
     'app/tracker/page.tsx': 'import Image from "next/image"; export default function Tracker(){return <Image src="/logo.png" alt="Logo" width={20} height={20}/>} ',
   });
   assert.equal(result.supported, true);
-  assert.match(result.document, /next\\/link/);
-  assert.match(result.document, /next\\/navigation/);
-  assert.match(result.document, /next\\/image/);
-  assert.match(result.document, /next\\/font\\/google/);
+  assert.ok(result.document.includes('next/link'));
+  assert.ok(result.document.includes('next/navigation'));
+  assert.ok(result.document.includes('next/image'));
+  assert.ok(result.document.includes('next/font/google'));
   assert.match(result.document, /window.history.pushState/);
   assert.match(result.document, /TrackerPage/);
   assert.match(result.document, /app\\/globals.css/);
-  assert.match(result.document, /Retry instant preview/);
+  assert.ok(result.document.includes('Retry instant preview'));
   assert.match(result.document, /4000/);
   const marker = '<script type="module">';
   const scriptStart = result.document.indexOf(marker);
