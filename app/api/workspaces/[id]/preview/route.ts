@@ -106,6 +106,16 @@ export async function GET(req: NextRequest, { params }: RouteContext) {
     .maybeSingle();
   if (error) return NextResponse.json({ error: 'Preview status could not be loaded. Apply the Cloudflare preview migration.' }, { status: 503 });
 
+  let workerProgress: { stage?: string; last_seen_at?: string } | null = null;
+  if (preview?.lease_owner && preview.status === 'running') {
+    const { data } = await adminSupabase().from('cloudflare_preview_worker_heartbeats')
+      .select('last_seen_at,metadata')
+      .eq('worker_id', preview.lease_owner)
+      .maybeSingle();
+    const metadata = data?.metadata && typeof data.metadata === 'object' ? data.metadata as Record<string, unknown> : {};
+    workerProgress = { stage: typeof metadata.stage === 'string' ? metadata.stage : 'starting_preview_server', last_seen_at: data?.last_seen_at || undefined };
+  }
+
   // Reconcile both queue and worker liveness on every poll. Queued jobs have
   // no worker heartbeat; running jobs must have a recent heartbeat for their lease.
   let visiblePreview = preview;
@@ -120,12 +130,7 @@ export async function GET(req: NextRequest, { params }: RouteContext) {
       const startedAt = Date.parse(preview.started_at || preview.created_at || '');
       let lastHeartbeatAt = Number.NaN;
       if (preview.lease_owner) {
-        const { data: workerHeartbeat } = await adminSupabase()
-          .from('cloudflare_preview_worker_heartbeats')
-          .select('last_seen_at')
-          .eq('worker_id', preview.lease_owner)
-          .maybeSingle();
-        lastHeartbeatAt = Date.parse(workerHeartbeat?.last_seen_at || '');
+        lastHeartbeatAt = Date.parse(workerProgress?.last_seen_at || '');
       }
       const livenessAt = Number.isFinite(lastHeartbeatAt) ? lastHeartbeatAt : startedAt;
       timedOut = Number.isFinite(livenessAt) && now - livenessAt > 3 * 60_000;
@@ -153,7 +158,7 @@ export async function GET(req: NextRequest, { params }: RouteContext) {
       }
     }
   }
-  return NextResponse.json({ preview: visiblePreview }, { headers: { 'Cache-Control': 'no-store' } });
+  return NextResponse.json({ preview: visiblePreview ? { ...visiblePreview, worker_progress: workerProgress } : null }, { headers: { 'Cache-Control': 'no-store' } });
 }
 
 export async function POST(req: NextRequest, { params }: RouteContext) {
