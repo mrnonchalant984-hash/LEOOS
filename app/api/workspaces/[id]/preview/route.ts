@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getGitHubAppInstallationToken } from '@/lib/mcp/github-app-auth';
 import JSZip from 'jszip';
 import { adminSupabase, getProfile, isPlatformOwner } from '@/lib/auth';
 import { getEffectiveUserPlan, planAllows } from '@/lib/plan-access';
@@ -97,14 +98,67 @@ export async function GET(req: NextRequest, { params }: RouteContext) {
     return getLivePreview(req, { params });
   }
   const { data: preview, error } = await adminSupabase().from('cloudflare_preview_jobs')
-    .select('id,status,branch_name,deployment_url,error_code,created_at,completed_at')
+    .select('id,status,branch_name,deployment_url,error_code,created_at,started_at,completed_at,lease_owner')
     .eq('project_id', workspaceId)
     .eq('user_id', context.user.id)
     .order('created_at', { ascending: false })
     .limit(1)
     .maybeSingle();
   if (error) return NextResponse.json({ error: 'Preview status could not be loaded. Apply the Cloudflare preview migration.' }, { status: 503 });
-  return NextResponse.json({ preview }, { headers: { 'Cache-Control': 'no-store' } });
+
+  let workerProgress: { stage?: string; last_seen_at?: string } | null = null;
+  if (preview?.lease_owner && preview.status === 'running') {
+    const { data } = await adminSupabase().from('cloudflare_preview_worker_heartbeats')
+      .select('last_seen_at,metadata')
+      .eq('worker_id', preview.lease_owner)
+      .maybeSingle();
+    const metadata = data?.metadata && typeof data.metadata === 'object' ? data.metadata as Record<string, unknown> : {};
+    workerProgress = { stage: typeof metadata.stage === 'string' ? metadata.stage : 'starting_preview_server', last_seen_at: data?.last_seen_at || undefined };
+  }
+
+  // Reconcile both queue and worker liveness on every poll. Queued jobs have
+  // no worker heartbeat; running jobs must have a recent heartbeat for their lease.
+  let visiblePreview = preview;
+  if (preview && (preview.status === 'queued' || preview.status === 'running')) {
+    const now = Date.now();
+    const queuedAt = Date.parse(preview.created_at || '');
+    let timedOut = preview.status === 'queued'
+      ? Number.isFinite(queuedAt) && now - queuedAt > 3 * 60_000
+      : false;
+
+    if (preview.status === 'running') {
+      const startedAt = Date.parse(preview.started_at || preview.created_at || '');
+      let lastHeartbeatAt = Number.NaN;
+      if (preview.lease_owner) {
+        lastHeartbeatAt = Date.parse(workerProgress?.last_seen_at || '');
+      }
+      const livenessAt = Number.isFinite(lastHeartbeatAt) ? lastHeartbeatAt : startedAt;
+      timedOut = Number.isFinite(livenessAt) && now - livenessAt > 3 * 60_000;
+    }
+
+    if (timedOut) {
+      const { data: failedJob, error: staleUpdateError } = await adminSupabase()
+        .from('cloudflare_preview_jobs')
+        .update({
+          status: 'failed',
+          error_code: 'preview_worker_timeout',
+          completed_at: new Date().toISOString(),
+          lease_owner: null,
+          lease_expires_at: null,
+        })
+        .eq('id', preview.id)
+        .eq('user_id', context.user.id)
+        .in('status', ['queued', 'running'])
+        .select('id,status,branch_name,deployment_url,error_code,created_at,started_at,completed_at,lease_owner')
+        .maybeSingle();
+      if (staleUpdateError) {
+        console.error('Stale preview queue state could not be reconciled:', staleUpdateError.code || 'unknown');
+      } else if (failedJob) {
+        visiblePreview = failedJob;
+      }
+    }
+  }
+  return NextResponse.json({ preview: visiblePreview ? { ...visiblePreview, worker_progress: workerProgress } : null }, { headers: { 'Cache-Control': 'no-store' } });
 }
 
 export async function POST(req: NextRequest, { params }: RouteContext) {
@@ -191,6 +245,47 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
     console.error('Cloudflare preview admission returned no job.');
     return NextResponse.json({ error: 'A Cloudflare preview job could not be created.' }, { status: 503 });
   }
+
+  // Dispatch the worker immediately. The five-minute scheduled poll remains a
+  // recovery path, but it is too slow to be the primary trigger for a 3-minute
+  // stale-queue policy.
+  try {
+    const githubToken = await getGitHubAppInstallationToken({
+      owner: 'mrnonchalant984-hash',
+      repository: 'LEOOS',
+    });
+    const dispatch = await fetch(
+      'https://api.github.com/repos/mrnonchalant984-hash/LEOOS/actions/workflows/cloudflare-preview-worker.yml/dispatches',
+      {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer ' + githubToken,
+          Accept: 'application/vnd.github+json',
+          'X-GitHub-Api-Version': '2022-11-28',
+          'Content-Type': 'application/json',
+          'User-Agent': 'Braverton-Preview-Dispatcher',
+        },
+        body: JSON.stringify({ ref: 'main' }),
+        signal: AbortSignal.timeout(12_000),
+        cache: 'no-store',
+      },
+    );
+    if (dispatch.status !== 204) {
+      throw new Error('GitHub Actions workflow dispatch returned HTTP ' + dispatch.status + '.');
+    }
+  } catch (dispatchError) {
+    console.error('Cloudflare preview worker dispatch failed:', dispatchError instanceof Error ? dispatchError.message.slice(0, 240) : 'unknown error');
+    await db.from('cloudflare_preview_jobs').update({
+      status: 'failed',
+      error_code: 'preview_worker_configuration_failed',
+      completed_at: new Date().toISOString(),
+      static_files: {},
+    }).eq('id', job.id).eq('user_id', context.user.id).eq('status', 'queued');
+    return NextResponse.json({
+      error: 'The preview job was saved, but GitHub Actions could not start the preview worker. Check the Braverton GitHub App Actions permission and installation, then retry preview.',
+    }, { status: 503 });
+  }
+
   return NextResponse.json({
     preview: {
       id: job.id,

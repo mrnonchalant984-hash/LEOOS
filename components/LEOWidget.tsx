@@ -1,6 +1,7 @@
 "use client";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { isValidElement, useEffect, useRef, useState, type ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -337,6 +338,7 @@ function BramMarkdown({ content, onOpenPreview, onSaveCode }: { content: string;
   </div>;
 }
 export function LEOWidget({ full = false, initialSessionId = "", embedded = false, initialProjectId = "", initialProjectName = "", initialPrompt = "" }: { full?: boolean; initialSessionId?: string; embedded?: boolean; initialProjectId?: string; initialProjectName?: string; initialPrompt?: string }) {
+  const router = useRouter();
   const initialPromptApplied = useRef(false);
   const [isGuest, setIsGuest] = useState(true);
   const [guestTrialRemaining, setGuestTrialRemaining] = useState(3);
@@ -1544,9 +1546,98 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           headers: { "Content-Type": "application/json", "X-Braverton-Stream": "1", "Idempotency-Key": chatRequestBody.request_id, ...(t ? { Authorization: `Bearer ${t}` } : {}) },
           body: JSON.stringify(chatRequestBody),
         });
-        const parsedResponse = await readJsonResponse(r, "Bram is taking longer than expected. Please retry in a moment.");
-        const d: any = parsedResponse.data;
-        if (parsedResponse.error) throw new Error(parsedResponse.error);
+        let d: any = {};
+        let responseParseError = "";
+        const responseType = r.headers.get("content-type")?.toLowerCase() || "";
+        if (responseType.includes("text/event-stream") || responseType.includes("ndjson")) {
+          if (!r.body) throw new Error("Bram's response stream was empty. Please retry.");
+          const reader = r.body.getReader();
+          const decoder = new TextDecoder();
+          let buffer = "";
+          let streamResult: Record<string, any> | null = null;
+          let streamError = "";
+          const acceptFrame = (raw: string, eventName = "") => {
+            const trimmed = raw.trim();
+            if (!trimmed || trimmed.startsWith(":")) return;
+            let frame: Record<string, any>;
+            try { frame = JSON.parse(trimmed); } catch { return; }
+            const frameType = String(frame.type || eventName || "").toLowerCase();
+            if (frameType === "done" || frameType === "result" || eventName === "done" || eventName === "result") {
+              streamResult = frame;
+              if (frame.previewReady === true && typeof frame.projectId === "string" && /^[0-9a-f-]{36}$/i.test(frame.projectId)) {
+                const projectName = typeof frame.projectContext?.projectName === "string" ? frame.projectContext.projectName : typeof frame.projectName === "string" ? frame.projectName : "New project";
+                setWorkProject({ id: frame.projectId, name: projectName });
+                setWorkspaceMode("work");
+                setMobileWorkspaceTab("preview");
+                setProjectChecklist({ projectId: frame.projectId, checklist: null });
+                window.dispatchEvent(new CustomEvent("bram:workspace-saved", { detail: { projectId: frame.projectId, projectName, savedFiles: Array.isArray(frame.files) ? frame.files : [], savedAt: new Date().toISOString() } }));
+                void (async () => {
+                  const accessToken = await token();
+                  const sourceResponse = await fetch(`/api/workspaces/${encodeURIComponent(frame.projectId)}/source`, {
+                    headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {}, cache: "no-store",
+                  });
+                  const sourceData = await sourceResponse.json().catch(() => ({}));
+                  if (sourceResponse.ok) setWorkManifest(sourceData.data || null);
+                })().catch(() => setError("The project was saved, but Preview could not refresh its files."));
+              }
+            } else if (frameType === "error" || eventName === "error") {
+              streamError = typeof frame.error === "string" ? frame.error : "Bram could not complete this request.";
+              streamResult = frame;
+            }
+          };
+          const consumeSseBlock = (block: string) => {
+            let eventName = "";
+            const dataLines: string[] = [];
+            for (const line of block.split(/\r?\n/)) {
+              if (line.startsWith("event:")) eventName = line.slice(6).trim();
+              else if (line.startsWith("data:")) dataLines.push(line.slice(5).trimStart());
+            }
+            if (dataLines.length) acceptFrame(dataLines.join("\n"), eventName);
+          };
+          const consumeNdjsonLine = (line: string) => acceptFrame(line);
+          const isSse = responseType.includes("text/event-stream");
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            if (isSse) {
+              const blocks = buffer.split(/\r?\n\r?\n/);
+              buffer = blocks.pop() || "";
+              blocks.forEach(consumeSseBlock);
+            } else {
+              const lines = buffer.split(/\r?\n/);
+              buffer = lines.pop() || "";
+              lines.forEach(consumeNdjsonLine);
+            }
+            if (streamResult) break;
+          }
+          buffer += decoder.decode();
+          if (!streamResult && buffer.trim()) {
+            if (isSse) consumeSseBlock(buffer);
+            else consumeNdjsonLine(buffer);
+          }
+          if (!streamResult) {
+            await reader.cancel().catch(() => undefined);
+            throw new Error(streamError || "Bram's response stream ended before its completion event.");
+          }
+          d = streamResult;
+          if (streamError) {
+            d.error = typeof d.error === "string" ? d.error : streamError;
+            d._httpStatus = typeof d._httpStatus === "number" && d._httpStatus >= 400 ? d._httpStatus : 500;
+          }
+          if (d.previewReady === true && typeof d.projectId === "string" && /^[0-9a-f-]{36}$/i.test(d.projectId)) {
+            d.projectContext = d.projectContext && typeof d.projectContext === "object"
+              ? d.projectContext
+              : { projectId: d.projectId, projectName: typeof d.projectName === "string" ? d.projectName : "New project" };
+            if (!Array.isArray(d.savedFiles) && Array.isArray(d.files)) d.savedFiles = d.files;
+          }
+          await reader.cancel().catch(() => undefined);
+        } else {
+          const parsedResponse = await readJsonResponse(r, "Bram is taking longer than expected. Please retry in a moment.");
+          d = parsedResponse.data;
+          responseParseError = parsedResponse.error || "";
+        }
+        if (responseParseError) throw new Error(responseParseError);
         const effectiveStatus = typeof d?._httpStatus === 'number' ? d._httpStatus : r.status;
         if (effectiveStatus >= 400) {
           if (d?.code === 'PLAN_LIMIT_REACHED') setPlanQuotaLock({ ...d, reached: true });
@@ -1564,7 +1655,6 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           return;
         }
         if (d?.code === 'BRAM_REQUEST_IN_PROGRESS') throw new Error(d.error || 'This request is still processing. Wait a moment before retrying.');
-        if (parsedResponse.error) throw new Error(parsedResponse.error);
         if (d.requiresAuth === true) { setGuestTrialRemaining(0); setSignInPromptOpen(true); setMessages(current => [...current, { role: "assistant", content: typeof d.reply === "string" ? d.reply : (d.message || "Sign in free to unlock project saving and live previews.") }]); setError(""); return; }
         if (!r.ok) {
           if (/github app|github integration|connect github|install.*github/i.test(String(d.error || ''))) {
@@ -3345,7 +3435,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
               <Link href="/app/artifacts" title="Artifacts" className="flex items-center gap-3 rounded-lg px-3 py-1.5 text-sm text-zinc-300 hover:bg-white/5"><Compass size={16}/>{sidebarExpanded && "Artifacts"}</Link>
               <button type="button" onClick={() => { setSettingsOpen(true); setMemoryOpen(false); }} title="Settings" className="flex w-full items-center gap-3 rounded-lg px-3 py-1.5 text-left text-sm text-zinc-300 hover:bg-white/5"><Settings2 size={16}/>{sidebarExpanded && "Settings"}</button>
               <Link href="/app/customize" title="Customize workspace" className="flex items-center gap-3 rounded-lg px-3 py-1.5 text-sm text-zinc-300 hover:bg-white/5"><Settings2 size={16}/>{sidebarExpanded && "Customize"}</Link>
-              <div className="relative"><button type="button" onClick={() => setAccountMenuOpen((open) => !open)} title="Account menu" aria-expanded={accountMenuOpen} className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm text-zinc-300 hover:bg-white/5"><UserCircle size={17}/>{sidebarExpanded && <span className="min-w-0 flex-1 truncate">{welcomeName} <span className="text-[10px] text-zinc-600">· {plan || "Free"}</span></span>}</button>{accountMenuOpen && sidebarExpanded && <div className="absolute bottom-full left-0 z-50 mb-2 w-56 rounded-xl border border-white/15 bg-[#191919] p-1.5 shadow-2xl"><p className="truncate px-2.5 py-1.5 text-[10px] text-zinc-600">{welcomeName} · {plan || "Free"}</p><Link href="/settings" className="block rounded-lg px-2.5 py-2 text-xs text-zinc-300 hover:bg-white/5">Settings</Link><Link href="/pricing" className="block rounded-lg px-2.5 py-2 text-xs text-zinc-300 hover:bg-white/5">Upgrade plan</Link><Link href="/plugins" className="block rounded-lg px-2.5 py-2 text-xs text-zinc-300 hover:bg-white/5">Apps and extensions</Link><Link href="/developers" className="block rounded-lg px-2.5 py-2 text-xs text-zinc-300 hover:bg-white/5">Learn more</Link><Link href="/api-keys" className="block rounded-lg px-2.5 py-2 text-xs text-zinc-300 hover:bg-white/5">Get API keys</Link><Link href="/support" className="block rounded-lg px-2.5 py-2 text-xs text-zinc-300 hover:bg-white/5">Get help</Link><div className="my-1 border-t border-white/10"/><button type="button" onClick={async () => { const client = getBrowserSupabase(); if (client) await client.auth.signOut(); window.location.href = "/auth"; }} className="block w-full rounded-lg px-2.5 py-2 text-left text-xs text-red-300 hover:bg-red-500/10">Log out</button></div>}</div>
+              <div className="relative"><button type="button" onClick={() => setAccountMenuOpen((open) => !open)} title="Account menu" aria-expanded={accountMenuOpen} className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm text-zinc-300 hover:bg-white/5"><UserCircle size={17}/>{sidebarExpanded && <span className="min-w-0 flex-1 truncate">{welcomeName} <span className="text-[10px] text-zinc-600">· {plan || "Free"}</span></span>}</button>{accountMenuOpen && sidebarExpanded && <div className="absolute bottom-full left-0 z-50 mb-2 w-56 rounded-xl border border-white/15 bg-[#191919] p-1.5 shadow-2xl"><p className="truncate px-2.5 py-1.5 text-[10px] text-zinc-600">{welcomeName} · {plan || "Free"}</p><Link href="/settings" className="block rounded-lg px-2.5 py-2 text-xs text-zinc-300 hover:bg-white/5">Settings</Link><Link href="/pricing" className="block rounded-lg px-2.5 py-2 text-xs text-zinc-300 hover:bg-white/5">Upgrade plan</Link><Link href="/plugins" className="block rounded-lg px-2.5 py-2 text-xs text-zinc-300 hover:bg-white/5">Apps and extensions</Link><Link href="/developers" className="block rounded-lg px-2.5 py-2 text-xs text-zinc-300 hover:bg-white/5">Learn more</Link><Link href="/api-keys" className="block rounded-lg px-2.5 py-2 text-xs text-zinc-300 hover:bg-white/5">Get API keys</Link><Link href="/support" className="block rounded-lg px-2.5 py-2 text-xs text-zinc-300 hover:bg-white/5">Get help</Link><div className="my-1 border-t border-white/10"/><button type="button" onClick={async () => { const client = getBrowserSupabase(); if (client) await client.auth.signOut(); router.push("/auth"); }} className="block w-full rounded-lg px-2.5 py-2 text-left text-xs text-red-300 hover:bg-red-500/10">Log out</button></div>}</div>
             </div>
           </aside>
           {mobileSidebarOpen && (

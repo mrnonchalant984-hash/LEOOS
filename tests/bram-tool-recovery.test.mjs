@@ -26,7 +26,7 @@ test('fallback Gemini HTTP 502 is surfaced with both provider failures', async (
   await assert.rejects(generateWithExplicitFallback(PRIMARY, FALLBACK, async model => {
     calls.push(model);
     throw new ModelProviderError(model === PRIMARY ? 'primary unavailable' : 'fallback unavailable', model === PRIMARY ? 503 : 502);
-  }, () => true, { maxTransientRetries: 0 }), /Primary model gemini-4-hydrogen and the available Gemini\/xAI Grok\/Groq fallback chain failed/);
+  }, () => true, { maxTransientRetries: 0 }), /Primary model gemini-4-hydrogen failed \(HTTP 503\); fallback chain also failed/);
   assert.deepEqual(calls, [PRIMARY, FALLBACK]);
 });
 
@@ -211,11 +211,12 @@ test('provider continuation is bounded and the chat route returns partial result
   assert.match(registry, /consumeProviderCall\(executionState, 24\)/);
 });
 
-test('chat route flushes a valid JSON response promptly without an SSE lifecycle', async () => {
+test('chat route streams progress and a structured completion event while preserving JSON fast paths', async () => {
   const route = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
   assert.match(route, /return NextResponse\.json\(/);
   assert.match(route, /new ReadableStream/);
-  assert.match(route, /Content-Type': 'application\/json; charset=utf-8'/);
+  assert.match(route, /writeEvent\('progress'/);
+  assert.match(route, /writeEvent\(isError \? 'error' : 'done'/);
+  assert.match(route, /'Content-Type': 'text\/event-stream; charset=utf-8'/);
   assert.match(route, /_httpStatus: response\.status/);
-  assert.doesNotMatch(route, /text\/event-stream/);
 });

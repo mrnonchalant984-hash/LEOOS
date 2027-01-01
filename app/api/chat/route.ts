@@ -106,6 +106,19 @@ function isExplicitBuildIntent(message: string) {
   return isExplicitWebsiteBuildRequest(message);
 }
 
+function isExplicitCodeGenerationPrompt(message: string) {
+  const text = message.trim();
+  if (!text) return false;
+  const action = /\b(?:build|create|implement|write|generate|scaffold|develop)\b/i;
+  const artifact = /\b(?:code|source files?|file structure|folder structure|react|next(?:\.js)?|tailwind|typescript|javascript|component|frontend|ui|user interface|stylesheet|page layout|api route)\b/i;
+  return action.test(text) && artifact.test(text);
+}
+
+function explicitlyRequestsLiveWebFacts(message: string) {
+  return /\b(?:search (?:the )?web|web search|search online|browse (?:the )?web|research online|look up online|google (?:it|this|that)|find (?:the )?(?:latest|current|recent|today'?s?) (?:version|documentation|docs|pricing|release|news|availability|information))\b/i.test(message) ||
+    /\b(?:latest|current|recent|today'?s?)\b.{0,80}\b(?:version|documentation|docs|pricing|release|news|availability|information|api reference)\b/i.test(message);
+}
+
 function isWorkspaceMutationIntent(message: string) {
   return isExplicitWorkspaceWriteRequest(message);
 }
@@ -417,7 +430,12 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ reply: 'Bram is temporarily unavailable because the configured AI provider has reached a limit or is not responding. No project changes were made. Please try again later.', guest: true, serviceUnavailable: true }, { status: 200, headers: { 'Cache-Control': 'no-store' } });
       }
     }
-    const bramRoute = routeBramRequest(message);
+    const codeGenerationIntent = isExplicitCodeGenerationPrompt(message);
+    const explicitLiveWebFacts = requestedWebSearch === true || explicitlyRequestsLiveWebFacts(message) || isWebsiteResearchIntent(message);
+    const routedRequest = routeBramRequest(message);
+    const bramRoute = codeGenerationIntent && !explicitLiveWebFacts
+      ? { ...routedRequest, intent: 'edit' as const, specialistRole: 'builder' as const, reason: 'Explicit code-generation request routed directly to Builder without web research.' }
+      : routedRequest;
     traceSpecialistRole = bramRoute.specialistRole;
     if (ctx) {
       await startBramExecution({
@@ -586,6 +604,32 @@ export async function POST(req: NextRequest) {
         assetId?: string;
         document_asset_ids?: string[];
       }>;
+      // Persist the user's request before provider/tool work starts. A failed or
+      // timed-out build must never make the original instruction disappear.
+      const requestAlreadySaved = history.some((item) =>
+        item.role === 'user' && (item as Record<string, unknown>).request_id === requestId
+      );
+      if (!requestAlreadySaved) {
+        const durableUserTurn = {
+          role: 'user' as const,
+          content: message,
+          request_id: requestId,
+          ...(documentAssetIds.length ? { document_asset_ids: documentAssetIds } : {}),
+          ...(imageAssetIds.length ? { image_asset_ids: imageAssetIds } : {}),
+        };
+        const durableMessages = [...history, durableUserTurn];
+        const { error: durableSaveError } = await db.from('chats_v2')
+          .update({
+            messages: durableMessages,
+            title: message.slice(0, 60),
+            session_metadata: existingSessionMetadata,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', session_id)
+          .eq('user_id', ctx.user.id);
+        if (durableSaveError) throw new Error('Your message could not be saved to conversation history. Please retry; no project build was started.');
+        history = durableMessages;
+      }
     }
     const recentUserMessages = history.slice(-12).filter((item) => item.role === "user");
     const hasRecentBuildRequest = recentUserMessages.some((item) => isExplicitBuildIntent(item.content));
@@ -663,10 +707,10 @@ export async function POST(req: NextRequest) {
     const websiteWriteWorkflow = Boolean(ctx && !customAgent && isWebsiteWriteIntent(message));
     const browserWorkflow = Boolean(ctx && !customAgent && isBrowserTaskIntent(message, typeof project_id === 'string' && PROJECT_ID_RE.test(project_id)));
     const explicitWebSearchIntent = /\b(?:web search|search (?:the )?web|search online|google (?:it|this|that)|look up online|research online)\b/i.test(message);
-    const explicitLiveLookupRequested = requestedWebSearch === true || (isWebsiteResearchIntent(message) && (!browserWorkflow || explicitWebSearchIntent));
+    const explicitLiveLookupRequested = requestedWebSearch === true || explicitlyRequestsLiveWebFacts(message) || (isWebsiteResearchIntent(message) && (!browserWorkflow || explicitWebSearchIntent));
     const webResearchWorkflow = Boolean(ctx && !customAgent && !disableWebSearchTools && (buildMode
       ? explicitLiveLookupRequested
-      : (websiteWriteWorkflow || requestedWebSearch === true || ((!browserWorkflow || explicitWebSearchIntent) && (isWebsiteResearchIntent(message) || shouldUseWebSearch(message))))));
+      : ((websiteWriteWorkflow && (!codeGenerationIntent || explicitLiveLookupRequested)) || requestedWebSearch === true || ((!codeGenerationIntent || explicitLiveLookupRequested) && (!browserWorkflow || explicitWebSearchIntent) && (isWebsiteResearchIntent(message) || shouldUseWebSearch(message))))));
     const repositoryWriteWorkflow = Boolean(repositoryWorkflow && isRepositoryWriteIntent(message));
     // Enable approved remote MCP write tools for explicit platform operations,
     // not only website-content edits. The remote executor still rechecks the
@@ -692,7 +736,7 @@ export async function POST(req: NextRequest) {
     // Explicit research and the user's Web Search toggle use the authenticated
     // Tavily tool even inside build/repository workflows; they are not rejected
     // merely because the request also asks Bram to perform other work.
-    const webSearchRequested = !disableWebSearchTools && !webResearchWorkflow && mode !== 'tools' && (!buildMode || explicitLiveLookupRequested) && (requestedWebSearch === true || ((!browserWorkflow || explicitWebSearchIntent) && shouldUseWebSearch(message)));
+    const webSearchRequested = !disableWebSearchTools && !webResearchWorkflow && mode !== 'tools' && (!codeGenerationIntent || explicitLiveLookupRequested) && (!buildMode || explicitLiveLookupRequested) && (requestedWebSearch === true || ((!browserWorkflow || explicitWebSearchIntent) && shouldUseWebSearch(message)));
     if (mode === "tools" || requestedCustomAgentId || buildMode || repositoryWorkflow || webResearchWorkflow || websiteWriteWorkflow || platformWriteWorkflow || platformOperationsWorkflow || integrationStatusWorkflow || websiteInsightsWorkflow || pricingWorkflow || browserWorkflow || recoveredProjectBrowserWorkflow) {
       if (!ctx) return NextResponse.json({ error: "Sign in to use account and approved MCP tools." }, { status: 401 });
       const limited = await enforceUserRateLimit(ctx.user.id, requestedCustomAgentId ? 'leo-custom-agent-run' : buildMode ? 'leo-chat-build' : repositoryWorkflow ? 'leo-chat-repository' : 'leo-chat-tools', 10, 60);
@@ -1645,7 +1689,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
                 if (sourceId && PROJECT_ID_RE.test(sourceId) && projectName && (payload.success === true || payload.created === true || context)) {
                   createdProjectContext = { projectId: sourceId, projectName, ...(typeof context?.websiteProjectId === 'string' ? { websiteProjectId: context.websiteProjectId } : {}) };
                 }
-                if (fastInitialBuildMode && toolName === 'save_project_files' && payload.success === true && payload.persisted === true && payload.readback_verified === true && Array.isArray(payload.verified_files)) {
+                if (toolName === 'save_project_files' && payload.success === true && payload.persisted === true && payload.readback_verified === true && Array.isArray(payload.verified_files)) {
                   const savedFiles = payload.verified_files.filter((file): file is string => typeof file === 'string' && file.length > 0);
                   if (sourceId && PROJECT_ID_RE.test(sourceId) && projectName && savedFiles.length > 0) {
                     completedBuildResult = { projectId: sourceId, projectName, savedFiles };
@@ -1920,7 +1964,11 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
         : history;
       const messages = [
         ...persistedHistory,
-        { role: "user" as const, content: message, ...(documentAssetIds.length ? { document_asset_ids: documentAssetIds, documents: attachedDocumentCards } : {}), ...(imageAssetIds.length ? { image_asset_ids: imageAssetIds, images: attachedImageCards } : {}) },
+        ...(persistedHistory.some(item => item.role === 'user' && (item as Record<string, unknown>).request_id === requestId) ? [] : [{
+          role: "user" as const, content: message, request_id: requestId,
+          ...(documentAssetIds.length ? { document_asset_ids: documentAssetIds, documents: attachedDocumentCards } : {}),
+          ...(imageAssetIds.length ? { image_asset_ids: imageAssetIds, images: attachedImageCards } : {}),
+        }]),
         { role: "assistant" as const, content: reply, ...(createdProjectContext ? { projectContext: createdProjectContext } : {}), ...(integrationCard && !hasPriorIntegrationCard ? { integrationCard } : {}), ...(deploymentResult ? { deploymentResult } : {}), ...(citations.length ? { citations } : {}), ...(generatedImage ? { image: generatedImage.image, assetId: generatedImage.assetId } : {}), ...(generatedImages.length ? { generatedImages } : {}) },
       ];
       const chat = {
@@ -2017,8 +2065,8 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
     ));
     return NextResponse.json({
       reply: safeReply,
-      ...(completedBuildResult ? { savedFiles: completedBuildResult.savedFiles } : {}),
-      ...(createdProjectContext ? { projectContext: createdProjectContext, session_metadata: { projectContext: createdProjectContext } } : {}),
+      ...(completedBuildResult ? { projectId: completedBuildResult.projectId, files: completedBuildResult.savedFiles, savedFiles: completedBuildResult.savedFiles } : {}),
+      ...(createdProjectContext ? { projectId: createdProjectContext.projectId, projectContext: createdProjectContext, session_metadata: { projectContext: createdProjectContext } } : {}),
       ...(integrationCard ? { integrationCard } : {}),
       ...(deploymentResult ? { deploymentResult } : {}),
       ...(citations.length ? { citations } : {}),
@@ -2070,24 +2118,14 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
   ]);
   if (earlyResponse) return earlyResponse;
 
-  // Commit JSON response headers and a valid JSON whitespace prefix promptly.
-  // The final JSON payload is appended once model/tool execution completes.
+  // Stream progress and one authoritative completion frame. The browser can
+  // hydrate the saved project as soon as the done event arrives; it must not
+  // attempt to parse this multi-frame body as one JSON document.
   const encoder = new TextEncoder();
   let heartbeat: ReturnType<typeof setInterval> | undefined;
   let streamClosed = false;
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
-      const heartbeatId = setInterval(() => {
-        // A single JSON document may contain whitespace between tokens. These
-        // chunks keep proxies/mobile clients active without changing the JSON
-        // response contract consumed by readJsonResponse().
-        if (streamClosed) return;
-        try { controller.enqueue(encoder.encode(' ')); } catch {
-          streamClosed = true;
-          clearInterval(heartbeatId);
-        }
-      }, 5000);
-      heartbeat = heartbeatId;
       const close = () => {
         if (streamClosed) return;
         streamClosed = true;
@@ -2098,36 +2136,54 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
         if (streamClosed) return;
         try { controller.enqueue(encoder.encode(value)); } catch { close(); }
       };
-      write(' ');
+      const writeEvent = (event: string, data: Record<string, unknown>) => {
+        write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+      };
+      writeEvent('progress', { type: 'progress', status: 'working' });
+      const heartbeatId = setInterval(() => write(': keep-alive\n\n'), 15000);
+      heartbeat = heartbeatId;
       void responsePromise.then(async response => {
         try {
           const rawBody = await response.text();
-          let payload: unknown;
+          let payload: Record<string, unknown>;
           try {
-            const parsed = JSON.parse(rawBody);
+            const parsed: unknown = JSON.parse(rawBody);
             payload = parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-              ? parsed
-              : { error: 'Bram returned an invalid response payload.', finishReason: null };
+              ? parsed as Record<string, unknown>
+              : { error: 'Bram returned an invalid response payload.' };
           } catch {
-            payload = { error: 'Bram returned an empty or truncated response. Response exceeded the safe JSON limit; retry with a shorter build request.', finishReason: 'INVALID_JSON' };
+            payload = { error: 'Bram returned an empty or truncated response. Please retry with a shorter build request.', finishReason: 'INVALID_JSON' };
           }
-          if (payload && typeof payload === 'object' && !Array.isArray(payload)) {
-            payload = { ...(payload as Record<string, unknown>), _httpStatus: response.status };
-          }
-          write(JSON.stringify(payload));
+          const projectContext = payload.projectContext && typeof payload.projectContext === 'object'
+            ? payload.projectContext as Record<string, unknown>
+            : null;
+          const projectId = typeof payload.projectId === 'string'
+            ? payload.projectId
+            : typeof projectContext?.projectId === 'string' ? projectContext.projectId : null;
+          const files = Array.isArray(payload.files)
+            ? payload.files
+            : Array.isArray(payload.savedFiles) ? payload.savedFiles : [];
+          const isError = response.status >= 400 || typeof payload.error === 'string';
+          writeEvent(isError ? 'error' : 'done', {
+            ...payload,
+            type: isError ? 'error' : 'done',
+            projectId,
+            files,
+            reply: typeof payload.reply === 'string' ? payload.reply : '',
+            previewReady: !isError && Boolean(projectId && files.length > 0),
+            _httpStatus: response.status,
+          });
         } catch {
-          write(JSON.stringify({ error: 'Bram is temporarily unavailable. Please retry in a moment.', finishReason: null, _httpStatus: 503 }));
+          writeEvent('error', { type: 'error', error: 'Bram is temporarily unavailable. Please retry in a moment.', _httpStatus: 503 });
         } finally {
           close();
         }
       }).catch(() => {
-        write(JSON.stringify({ error: 'Bram is temporarily unavailable. Please retry in a moment.', finishReason: null, _httpStatus: 503 }));
+        writeEvent('error', { type: 'error', error: 'Bram is temporarily unavailable. Please retry in a moment.', _httpStatus: 503 });
         close();
       });
     },
     cancel() {
-      // Stop the heartbeat immediately when the browser navigates away or
-      // aborts the request; no background interval should survive disconnect.
       streamClosed = true;
       if (heartbeat) clearInterval(heartbeat);
     },
@@ -2135,8 +2191,9 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
   return new Response(stream, {
     status: 200,
     headers: {
-      'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': 'no-store, no-transform',
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache, no-transform',
+      'Connection': 'keep-alive',
       'X-Accel-Buffering': 'no',
     },
   });

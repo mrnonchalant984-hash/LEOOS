@@ -211,16 +211,25 @@ export async function generateWithExplicitFallback<T>(
         if (!isRetryableFallbackFailure(fallbackError) || !shouldFallbackOnError(fallbackError)) throw fallbackError;
       }
     }
-    const status = safeErrorStatus(lastError) || safeErrorStatus(primaryError) || 503;
-    const rawResponseBody = lastError instanceof ModelProviderError ? lastError.rawResponseBody
-      : lastError && typeof lastError === 'object' ? (lastError as Record<string, unknown>).responseBody ?? (lastError as Record<string, unknown>).body : undefined;
+    // Preserve the original provider failure as the primary diagnostic. A local
+    // fallback context guard or a secondary 413 must not erase Gemini's 429.
+    const primaryStatus = safeErrorStatus(primaryError);
+    const latestFallbackStatus = safeErrorStatus(lastError);
+    const status = primaryStatus || latestFallbackStatus || 503;
+    const rawResponseBody = primaryError instanceof ModelProviderError ? primaryError.rawResponseBody
+      : primaryError && typeof primaryError === 'object'
+        ? (primaryError as Record<string, unknown>).responseBody ?? (primaryError as Record<string, unknown>).body
+        : undefined;
+    const fallbackSummary = lastError instanceof Error
+      ? lastError.name + ': ' + lastError.message.slice(0, 240)
+      : 'Unknown fallback failure';
     throw new ModelProviderError(
-      `Primary model ${primary.model} and the available Gemini/xAI Grok/Groq fallback chain failed. Latest provider status: HTTP ${status}.`,
+      `Primary model ${primary.model} failed${primaryStatus ? ` (HTTP ${primaryStatus})` : ''}; fallback chain also failed (${fallbackSummary}).`,
       status,
       false,
       undefined,
       rawResponseBody,
-      lastError,
+      primaryError,
     );
   }
 }

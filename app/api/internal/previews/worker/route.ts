@@ -92,6 +92,15 @@ export async function POST(req: NextRequest) {
     .select('id').maybeSingle();
   if (error) return NextResponse.json({ error: 'Worker lease could not be refreshed.' }, { status: 503 });
   if (!job) return NextResponse.json({ error: 'Worker lease is no longer active.' }, { status: 409 });
-  await heartbeat(workerId, 'running', id);
-  return NextResponse.json({ ok: true, leaseExpiresInSeconds: 1800 }, { headers: { 'Cache-Control': 'no-store' } });
+  const stage = typeof value.stage === 'string' && /^[a-z_]{3,48}$/.test(value.stage) ? value.stage : 'starting_preview_server';
+  const { error: heartbeatError } = await db.from('cloudflare_preview_worker_heartbeats').upsert({
+    worker_id: workerId,
+    status: 'running',
+    job_id: id,
+    last_seen_at: new Date().toISOString(),
+    error_code: null,
+    metadata: { source: 'github_actions', stage },
+  }, { onConflict: 'worker_id' });
+  if (heartbeatError) return NextResponse.json({ error: 'Worker progress could not be persisted.' }, { status: 503 });
+  return NextResponse.json({ ok: true, stage, leaseExpiresInSeconds: 1800 }, { headers: { 'Cache-Control': 'no-store' } });
 }
