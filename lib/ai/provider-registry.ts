@@ -285,11 +285,13 @@ export function normalizeCompletedGeminiConversation(contents: Content[], toolRe
     '- ' + result.tool_name + ': ' + (result.success ? 'completed' : 'failed') + ' — ' + result.result.slice(0, 700)
   ).join('\n');
   const names = [...removedToolNames].slice(0, 12);
-  const summaryText = [
-    'Summary of completed operations from the earlier build turn (do not repeat these operations):',
-    names.length ? 'Tool turns compacted: ' + names.join(', ') : '',
-    completed,
-  ].filter(Boolean).join('\n');
+  const summaryText = names.length || completed
+    ? [
+        'Summary of completed operations from the earlier build turn (do not repeat these operations):',
+        names.length ? 'Tool turns compacted: ' + names.join(', ') : '',
+        completed,
+      ].filter(Boolean).join('\n')
+    : '';
   if (summaryText) {
     const summaryPart: Part = { text: summaryText };
     const last = turns[turns.length - 1];
