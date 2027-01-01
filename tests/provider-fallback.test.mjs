@@ -10,7 +10,7 @@ test('Gemini Flash-Lite recovers through the secondary Gemini coding model after
   const calls = [];
   const outcome = await generateWithExplicitFallback(
     PRIMARY,
-    [SECONDARY, 'xai/grok-3', 'groq/qwen/qwen3-32b'],
+    [SECONDARY, 'xai/grok-3', 'groq/qwen/qwen3.8-27b'],
     async model => {
       calls.push(model);
       if (model === PRIMARY) throw new ModelProviderError('Gemini quota exceeded', 429, true);
