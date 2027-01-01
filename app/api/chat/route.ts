@@ -1,5 +1,5 @@
 import { recordAiUsageFinancials } from '@/lib/ai/usage-financials';
-import { buildBramConversationContext, classifyBramError, compactBramMessagesForFallback, getBramProviderErrorMessage, getBramUploadContextLimitMessage, MAX_BRAM_DOCUMENT_CONTEXT_CHARS, MAX_BRAM_MESSAGE_CHARS } from '@/lib/bram/context-manager';
+import { buildBramConversationContext, classifyBramError, compactBramMessagesForFallback, compactBramToolDefinitionsForFallback, MAX_BRAM_FALLBACK_CONTEXT_CHARS, getBramProviderErrorMessage, getBramUploadContextLimitMessage, MAX_BRAM_DOCUMENT_CONTEXT_CHARS, MAX_BRAM_MESSAGE_CHARS } from '@/lib/bram/context-manager';
 import { createHash, randomUUID } from 'node:crypto';
 import { after, NextRequest, NextResponse } from "next/server";
 import { getLeoSystemPrompt, LEO_PLAN_TERMINOLOGY } from "@/lib/leo-system-prompt";
@@ -1482,15 +1482,25 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         const failedToolCallAttempts = new Map<string, number>();
         markTraceStage('provider_preparation');
         const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels, model => {
-          const providerRequest = ['groq', 'xai'].includes(resolveModel(model).provider)
-            ? { ...request, messages: compactBramMessagesForFallback(request.messages) }
-            : request;
+          const providerName = resolveModel(model).provider;
+          const compactFallbackContext = model !== selectedModel || ['groq', 'xai'].includes(providerName);
+          const compactMessages = compactFallbackContext
+            ? compactBramMessagesForFallback(request.messages, MAX_BRAM_FALLBACK_CONTEXT_CHARS - 12_000)
+            : request.messages;
+          const compactTools = compactFallbackContext
+            ? compactBramToolDefinitionsForFallback(
+                selectedTools,
+                Math.max(0, MAX_BRAM_FALLBACK_CONTEXT_CHARS -
+                  compactMessages.reduce((total, item) => total + item.content.length, 0) - 512),
+              )
+            : selectedTools;
+          const providerRequest = compactFallbackContext ? { ...request, messages: compactMessages } : request;
           return generateTextWithTools({
           ...providerRequest,
           signal: AbortSignal.any([req.signal, AbortSignal.timeout(fastInitialBuildMode ? 60_000 : 60_000)]),
           executionState: toolExecutionState,
           model,
-          tools: selectedTools,
+          tools: compactTools,
           requiredToolSequence: [
             ...(browserWorkflow && selectedTools.some(tool => tool.name === 'bram_computer_use') ? ['bram_computer_use'] : []),
             ...(webResearchWorkflow && selectedTools.some(tool => tool.name === 'web_research') ? ['web_research'] : []),
