@@ -31,7 +31,7 @@ export async function validateBramSourceSyntax(files: Record<string, string>): P
       return null;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      return path + ': ' + message.split(/\\r?\\n/).slice(0, 4).join(' ').slice(0, 700);
+      return path + ': ' + message.split(/\r?\n/).slice(0, 4).join(' ').slice(0, 700);
     }
   }));
   return results.filter((diagnostic): diagnostic is string => Boolean(diagnostic));
