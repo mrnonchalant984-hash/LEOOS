@@ -1570,11 +1570,11 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           const consumeSseBlock = (block: string) => {
             let eventName = "";
             const dataLines: string[] = [];
-            for (const line of block.split(/\\r?\\n/)) {
+            for (const line of block.split(/\r?\n/)) {
               if (line.startsWith("event:")) eventName = line.slice(6).trim();
               else if (line.startsWith("data:")) dataLines.push(line.slice(5).trimStart());
             }
-            if (dataLines.length) acceptFrame(dataLines.join("\\n"), eventName);
+            if (dataLines.length) acceptFrame(dataLines.join("\n"), eventName);
           };
           const consumeNdjsonLine = (line: string) => acceptFrame(line);
           const isSse = responseType.includes("text/event-stream");
@@ -1583,11 +1583,11 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             if (done) break;
             buffer += decoder.decode(value, { stream: true });
             if (isSse) {
-              const blocks = buffer.split(/\\r?\\n\\r?\\n/);
+              const blocks = buffer.split(/\r?\n\r?\n/);
               buffer = blocks.pop() || "";
               blocks.forEach(consumeSseBlock);
             } else {
-              const lines = buffer.split(/\\r?\\n/);
+              const lines = buffer.split(/\r?\n/);
               buffer = lines.pop() || "";
               lines.forEach(consumeNdjsonLine);
             }
