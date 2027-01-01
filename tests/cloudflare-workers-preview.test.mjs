@@ -212,7 +212,7 @@ test('Next.js scaffold preserves existing user layout and package dependencies',
   assert.equal(manifest.dependencies.next, '15.2.0');
   assert.equal(manifest.dependencies.custom, '1.0.0');
   assert.ok(scaffold.files['app/layout.tsx'].includes(layout));
-  assert.match(scaffold.files['app/layout.tsx'], /import ['"]\\.\\/globals\\.css['"]/);
+  assert.ok(scaffold.files['app/layout.tsx'].includes("import './globals.css';"));
   assert.equal(scaffold.addedFiles['app/layout.tsx'], scaffold.files['app/layout.tsx']);
   assert.equal(typeof manifest.dependencies['lucide-react'], 'string');
 });
@@ -314,5 +314,6 @@ test('Next.js scaffold chooses matching Tailwind v3 PostCSS and CSS directives',
   assert.match(scaffold.files['app/globals.css'], /@tailwind base;/);
   assert.match(scaffold.files['app/globals.css'], /@tailwind components;/);
   assert.match(scaffold.files['app/globals.css'], /@tailwind utilities;/);
+  assert.ok(scaffold.files['app/globals.css'].indexOf('fonts.googleapis.com') < scaffold.files['app/globals.css'].indexOf('@tailwind base;'));
   assert.doesNotMatch(scaffold.files['app/globals.css'], /@import ["']tailwindcss["']/);
 });

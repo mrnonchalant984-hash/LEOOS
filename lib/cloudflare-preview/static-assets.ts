@@ -287,16 +287,21 @@ export default config;
     globalCss = globalCss.replace(/^\s*@tailwind\s+(?:base|components|utilities)\s*;?\s*$/gm, '');
     globalCss = globalCss.replace(/^\s*@import\s+["']tailwindcss["']\s*;?\s*$/gm, '');
     if (!globalCss.includes('fonts.googleapis.com')) globalCss = fontImport + '\n' + globalCss;
-    if (!globalCss.includes(v4Import)) globalCss = globalCss.replace(fontImport + '\n', fontImport + '\n') + (globalCss.includes(fontImport) ? '' : '');
-    if (!globalCss.includes(v4Import)) globalCss = globalCss.replace(fontImport, fontImport + '\n' + v4Import);
+    if (!globalCss.includes(v4Import)) {
+      const fontImportIndex = globalCss.indexOf(fontImport);
+      globalCss = fontImportIndex === 0
+        ? fontImport + '\n' + v4Import + globalCss.slice(fontImport.length)
+        : v4Import + '\n' + globalCss;
+    }
     if (!globalCss.includes('@config')) globalCss = globalCss.replace(v4Import, v4Import + '\n@config "' + configRelativePath + '";');
     if (!globalCss.includes('--font-sans')) globalCss += '\n@theme { --font-sans: "Inter", "Plus Jakarta Sans", ui-sans-serif, system-ui; }\n';
   } else {
-    globalCss = globalCss.replace(/^\s*@import\s+["']tailwindcss["']\s*;?\s*$/gm, '');
+    globalCss = globalCss
+      .replace(/^\s*@import\s+["']tailwindcss["']\s*;?\s*$/gm, '')
+      .replace(/^\s*@tailwind\s+(?:base|components|utilities)\s*;?\s*$/gm, '');
     if (!globalCss.includes('fonts.googleapis.com')) globalCss = fontImport + '\n' + globalCss;
-    for (const directive of ['@tailwind base;', '@tailwind components;', '@tailwind utilities;']) {
-      if (!globalCss.includes(directive)) globalCss = directive + '\n' + globalCss;
-    }
+    globalCss = globalCss.replace(fontImport + '\n', '');
+    globalCss = fontImport + '\n' + v3Directives + '\n' + globalCss;
   }
   setFile(globalCssPath, globalCss);
 
