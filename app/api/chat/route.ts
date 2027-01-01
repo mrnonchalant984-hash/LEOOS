@@ -2075,11 +2075,28 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
-      controller.enqueue(encoder.encode(' '));
-      // JSON whitespace is a valid prefix and keeps mobile connections active while Bram works.
+      let closed = false;
       const heartbeat = setInterval(() => {
-        try { controller.enqueue(encoder.encode(' ')); } catch { /* Client disconnected. */ }
+        // A single JSON document may contain whitespace between tokens. These
+        // chunks keep proxies/mobile clients active without changing the JSON
+        // response contract consumed by readJsonResponse().
+        if (closed) return;
+        try { controller.enqueue(encoder.encode(' ')); } catch {
+          closed = true;
+          clearInterval(heartbeat);
+        }
       }, 5000);
+      const close = () => {
+        if (closed) return;
+        closed = true;
+        clearInterval(heartbeat);
+        try { controller.close(); } catch { /* The client may have cancelled. */ }
+      };
+      const write = (value: string) => {
+        if (closed) return;
+        try { controller.enqueue(encoder.encode(value)); } catch { close(); }
+      };
+      write(' ');
       void responsePromise.then(async response => {
         try {
           const rawBody = await response.text();
@@ -2095,18 +2112,20 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
           if (payload && typeof payload === 'object' && !Array.isArray(payload)) {
             payload = { ...(payload as Record<string, unknown>), _httpStatus: response.status };
           }
-          controller.enqueue(encoder.encode(JSON.stringify(payload)));
+          write(JSON.stringify(payload));
         } catch {
-          controller.enqueue(encoder.encode(JSON.stringify({ error: 'Bram is temporarily unavailable. Please retry in a moment.', finishReason: null, _httpStatus: 503 })));
+          write(JSON.stringify({ error: 'Bram is temporarily unavailable. Please retry in a moment.', finishReason: null, _httpStatus: 503 }));
         } finally {
-          clearInterval(heartbeat);
-          controller.close();
+          close();
         }
       }).catch(() => {
-        clearInterval(heartbeat);
-        controller.enqueue(encoder.encode(JSON.stringify({ error: 'Bram is temporarily unavailable. Please retry in a moment.', finishReason: null, _httpStatus: 503 })));
-        controller.close();
+        write(JSON.stringify({ error: 'Bram is temporarily unavailable. Please retry in a moment.', finishReason: null, _httpStatus: 503 }));
+        close();
       });
+    },
+    cancel() {
+      // Stop the heartbeat immediately when the browser navigates away or
+      // aborts the request; no background interval should survive disconnect.
     },
   });
   return new Response(stream, {
