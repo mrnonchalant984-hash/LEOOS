@@ -188,10 +188,10 @@ test('page-only Next.js output is scaffolded into a complete Cloudflare preview 
   const validation = validateCloudflareWorkerPreviewFiles(scaffold.files);
   assert.equal(validation.ok, true);
   if (validation.ok) assert.equal(validation.framework, 'nextjs');
-  assert.match(scaffold.files['app/layout.tsx'], /globals\\.css/);
+  assert.match(scaffold.files['app/layout.tsx'], /globals\.css/);
   assert.match(scaffold.files['app/globals.css'], /@import ["']tailwindcss["']/);
   assert.match(scaffold.files['app/globals.css'], /@config/);
-  assert.match(scaffold.files['postcss.config.mjs'], /@tailwindcss\\/postcss/);
+  assert.match(scaffold.files['postcss.config.mjs'], /@tailwindcss\/postcss/);
   assert.match(scaffold.files['tailwind.config.ts'], /content:/);
   assert.match(scaffold.files['app/layout.tsx'], /<html lang="en">/);
 });
@@ -305,7 +305,7 @@ test('Next.js scaffold chooses matching Tailwind v3 PostCSS and CSS directives',
   const manifest = JSON.parse(scaffold.files['package.json']);
   assert.equal(manifest.devDependencies.tailwindcss, '^3.4.17');
   assert.equal(manifest.devDependencies.autoprefixer, '^10.4.21');
-  assert.match(scaffold.files['postcss.config.mjs'], /tailwindcss: \\{\\}, autoprefixer: \\{\\}/);
+  assert.match(scaffold.files['postcss.config.mjs'], /tailwindcss: \{\}, autoprefixer: \{\}/);
   assert.match(scaffold.files['app/globals.css'], /@tailwind base;/);
   assert.match(scaffold.files['app/globals.css'], /@tailwind components;/);
   assert.match(scaffold.files['app/globals.css'], /@tailwind utilities;/);

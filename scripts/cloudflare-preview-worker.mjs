@@ -404,9 +404,10 @@ async function verifyNextStaticAssets(url) {
   const isStyle = asset => new URL(asset, url).pathname.toLowerCase().endsWith('.css');
   const scripts = uniqueAssets.filter(isScript);
   const styles = uniqueAssets.filter(isStyle);
+  const assetsToVerify = [...styles, ...scripts.slice(0, 16)];
   if (!scripts.length) throw new Error('Deployed Worker HTML did not reference any /_next/static JavaScript chunks; the response may be a blank preview shell.');
   if (!styles.length) throw new Error('Deployed Worker HTML did not reference any /_next/static CSS chunks.');
-  for (const asset of uniqueAssets.slice(0, 32)) {
+  for (const asset of assetsToVerify) {
     const assetUrl = new URL(asset, url);
     if (assetUrl.origin !== new URL(url).origin || !assetUrl.pathname.startsWith('/_next/static/')) throw new Error('Next.js static asset URL escaped the deployed Worker origin.');
     const response = await fetch(assetUrl, { redirect: 'manual', signal: AbortSignal.timeout(12_000) });

@@ -266,9 +266,10 @@ const config: Config = {
 export default config;
 `);
   const postcssPath = ['postcss.config.mjs', 'postcss.config.js', 'postcss.config.cjs'].find(path => typeof files[path] === 'string') || 'postcss.config.mjs';
-  const postcssContent = postcssPath.endsWith('.cjs')
-    ? (isTailwindV4 ? "module.exports = { plugins: { '@tailwindcss/postcss': {} } };\n" : "module.exports = { plugins: { tailwindcss: {}, autoprefixer: {} } };\n")
-    : (isTailwindV4 ? "export default { plugins: { '@tailwindcss/postcss': {} } };\n" : "export default { plugins: { tailwindcss: {}, autoprefixer: {} } };\n");
+  const useEsmPostcss = postcssPath.endsWith('.mjs') || (postcssPath.endsWith('.js') && existing.type === 'module');
+  const postcssContent = useEsmPostcss
+    ? (isTailwindV4 ? "export default { plugins: { '@tailwindcss/postcss': {} } };\\n" : "export default { plugins: { tailwindcss: {}, autoprefixer: {} } };\\n")
+    : (isTailwindV4 ? "module.exports = { plugins: { '@tailwindcss/postcss': {} } };\\n" : "module.exports = { plugins: { tailwindcss: {}, autoprefixer: {} } };\\n");
   const currentPostcss = typeof files[postcssPath] === 'string' ? files[postcssPath] : '';
   if (!currentPostcss.includes(isTailwindV4 ? '@tailwindcss/postcss' : 'tailwindcss')) setFile(postcssPath, postcssContent);
 

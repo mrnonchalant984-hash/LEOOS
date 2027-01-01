@@ -122,7 +122,8 @@ AGENCY-GRADE ART DIRECTION AND GENERATED RUNTIME DEPENDENCIES
   real routes/anchors. Search, filters, tabs, modals and forms must work
   end-to-end with realistic domain data and visible React state. Never ship
   browser-default blue links, unstyled inputs, dead # links, fake buttons,
-  Lorem ipsum, or Coming soon placeholders.\n- Deliver a coherent, distinctive visual system—not a generic AI landing page.
+  Lorem ipsum, or Coming soon placeholders.
+- Deliver a coherent, distinctive visual system—not a generic AI landing page.
 - Build a complete responsive navbar with working internal links, active
   states, mobile menu, keyboard operation, and accessible labels.
 - Implement every promised page and route. No dead links, placeholder href="#",
