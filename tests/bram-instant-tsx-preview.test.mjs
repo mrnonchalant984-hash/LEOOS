@@ -37,6 +37,7 @@ test('Next.js instant preview compiles App Router routes, strips document wrappe
   assert.ok(result.document.includes('/tracker'));
   assert.ok(result.document.includes('data-braverton-document-root'));
   assert.ok(result.document.includes('data-braverton-document-body'));
+  assert.ok(result.document.includes('braverton-preview-project-css'));
   assert.ok(result.document.includes('Retry instant preview'));
   assert.ok(result.document.includes('4000'));
   assert.ok(result.document.includes('braverton:navigate'));
