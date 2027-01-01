@@ -232,7 +232,7 @@ function isProviderMessage(message: ModelMessage): message is { role: 'user' | '
 }
 
 function asProviderMessages(messages: ModelMessage[]) {
-  return messages.filter(isProviderMessage).map(message => ({ role: message.role, content: message.content }));
+  return messages.filter(isProviderMessage).map(message => ({ role: message.role, content: message.content.trim() })).filter(message => message.content.length > 0);
 }
 
 function providerContents(messages: ModelMessage[], images: TextGenerationRequest['images'] = []): Content[] {
@@ -274,16 +274,29 @@ export function normalizeCompletedGeminiConversation(contents: Content[], toolRe
       if (typeof call?.name === 'string') removedToolNames.add(call.name);
       if (typeof response?.name === 'string') removedToolNames.add(response.name);
     }
-    const parts = item.parts.filter(part => !part.functionCall && !part.functionResponse);
+    const parts = item.parts.filter(part =>
+      !part.functionCall &&
+      !part.functionResponse &&
+      typeof part.text === 'string' &&
+      part.text.trim().length > 0
+    ).map(part => ({ text: part.text!.trim() }));
     if (!parts.length) continue;
     const previous = turns[turns.length - 1];
     if (previous?.role === item.role) previous.parts = [...(previous.parts || []), ...parts];
     else turns.push({ role: item.role, parts: [...parts] });
   }
   while (turns[0]?.role === 'model') turns.shift();
-  const completed = toolResults.slice(-20).map(result =>
-    '- ' + result.tool_name + ': ' + (result.success ? 'completed' : 'failed') + ' — ' + result.result.slice(0, 700)
-  ).join('\n');
+  const completed = toolResults.slice(-20).map(result => {
+    let savedPaths: string[] = [];
+    try {
+      const payload = JSON.parse(result.result) as Record<string, unknown>;
+      const values = payload.verified_files ?? payload.saved_files;
+      if (Array.isArray(values)) savedPaths = values.filter((value): value is string => typeof value === 'string').slice(0, 30);
+    } catch { /* Tool output is intentionally not replayed into a later provider prompt. */ }
+    const isSave = ['save_project_files', 'write_workspace_source_file'].includes(result.tool_name);
+    return '- ' + result.tool_name + ': ' + (result.success ? 'completed' : 'failed') +
+      (isSave && savedPaths.length ? '; saved files: ' + savedPaths.join(', ') : '');
+  }).join('\n');
   const names = [...removedToolNames].slice(0, 12);
   const summaryText = names.length || completed
     ? [
