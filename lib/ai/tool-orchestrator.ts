@@ -1437,7 +1437,7 @@ export async function createUserAssistantTools(
       const keyHash = createHash('sha256').update(`${userId}:${projectId}:${brief}:${JSON.stringify(files)}`).digest('hex');
       const hex = keyHash.slice(0, 32).split(''); hex[12] = '5'; hex[16] = ((parseInt(hex[16], 16) & 3) | 8).toString(16);
       const idempotencyKey = `${hex.slice(0,8).join('')}-${hex.slice(8,12).join('')}-${hex.slice(12,16).join('')}-${hex.slice(16,20).join('')}-${hex.slice(20,32).join('')}`;
-      const headers = new Headers(options.request.headers); headers.delete('content-length'); headers.set('content-type', 'application/json');
+      const headers = new Headers(options.request.headers); headers.delete('content-length'); headers.set('content-type', 'application/json'); if (process.env.CRON_SECRET?.trim()) headers.set('x-braverton-chat-build', process.env.CRON_SECRET.trim());
       const deployRequest = new NextRequest(new URL('/api/build-deploy', options.request.url), { method: 'POST', headers, body: JSON.stringify({ project_id: websiteProject.id, prompt: brief, generated_files: files, source: 'leo_chat', background: true, idempotency_key: idempotencyKey }) });
       const response = await buildDeployPost(deployRequest);
       const body = await response.json().catch(() => null) as Record<string, unknown> | null;
