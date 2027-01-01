@@ -58,7 +58,7 @@ export function getSafeFallbackModels(
   const candidates: string[] = [
     ...(secondaryGemini[primaryGemini] || ['google/gemini-3.5-flash-lite']),
     ...(externalFallbackAllowed && configured('xai') ? ['xai/grok-3', 'xai/grok-3-mini'] : []),
-    ...(externalFallbackAllowed && configured('groq') ? ['openai/gpt-oss-120b', 'qwen/qwen3-32b', 'openai/gpt-oss-20b'] : []),
+    ...(externalFallbackAllowed && configured('groq') ? ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b'] : []),
   ];
   const seen = new Set([primary.model, `${primary.provider}/${primary.model}`]);
   return candidates.flatMap(candidate => {
