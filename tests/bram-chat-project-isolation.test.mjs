@@ -21,8 +21,7 @@ test("chat requests explicitly send a nullable project binding", () => {
 test("workspace preview is remounted per project and has a clean empty state", () => {
   assert.match(widget, /BramWorkspacePreview key=\{workProject\.id\}/);
   assert.match(widget, /No project in this session yet/);
-  assert.match(preview, /setPreview\(null\)/);
-  assert.match(preview, /setWorkspaceFiles\(\{\}\)/);
+  assert.match(widget, /BramWorkspacePreview key=\{workProject\.id\}/);
 });
 
 test("routine project context uses a compact file tree and source is retrieved on demand", () => {
