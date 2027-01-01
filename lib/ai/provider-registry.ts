@@ -232,7 +232,7 @@ function isProviderMessage(message: ModelMessage): message is { role: 'user' | '
 }
 
 function asProviderMessages(messages: ModelMessage[]) {
-  return messages.filter(isProviderMessage).map(message => ({ role: message.role, content: message.content }));
+  return messages.filter(isProviderMessage).map(message => ({ role: message.role, content: message.content.trim() })).filter(message => message.content.length > 0);
 }
 
 function providerContents(messages: ModelMessage[], images: TextGenerationRequest['images'] = []): Content[] {
@@ -266,6 +266,7 @@ function providerContents(messages: ModelMessage[], images: TextGenerationReques
 export function normalizeCompletedGeminiConversation(contents: Content[], toolResults: ToolExecutionState['toolResults']): Content[] {
   const turns: Content[] = [];
   const removedToolNames = new Set<string>();
+  const removedSavedPaths = new Set<string>();
   for (const item of contents) {
     if (!item || (item.role !== 'user' && item.role !== 'model') || !Array.isArray(item.parts)) continue;
     for (const part of item.parts) {
@@ -273,31 +274,66 @@ export function normalizeCompletedGeminiConversation(contents: Content[], toolRe
       const response = part.functionResponse;
       if (typeof call?.name === 'string') removedToolNames.add(call.name);
       if (typeof response?.name === 'string') removedToolNames.add(response.name);
+      const responseBody = response?.response && typeof response.response === 'object' ? response.response as Record<string, unknown> : {};
+      let verifiedResponse = responseBody;
+      if (typeof responseBody.result === 'string') {
+        try { const parsed = JSON.parse(responseBody.result); if (parsed && typeof parsed === 'object') verifiedResponse = parsed as Record<string, unknown>; }
+        catch { /* Do not replay raw provider tool results. */ }
+      }
+      for (const key of ['verified_files', 'saved_files']) {
+        const values = verifiedResponse[key];
+        if (Array.isArray(values)) for (const value of values) if (typeof value === 'string') removedSavedPaths.add(value.slice(0, 160));
+      }
     }
-    const parts = item.parts.filter(part => !part.functionCall && !part.functionResponse);
-    if (!parts.length) continue;
+    const rawText = item.parts
+      .filter(part => !part.functionCall && !part.functionResponse && typeof part.text === 'string' && part.text.trim())
+      .map(part => part.text!.trim()).join('\n\n');
+    if (!rawText) continue;
+    const limit = item.role === 'user' ? 12_000 : 3_000;
+    const text = rawText.length > limit
+      ? '[Earlier message compacted to preserve active project context.]\n\n' + rawText.slice(-limit + 68)
+      : rawText;
     const previous = turns[turns.length - 1];
-    if (previous?.role === item.role) previous.parts = [...(previous.parts || []), ...parts];
-    else turns.push({ role: item.role, parts: [...parts] });
+    if (previous?.role === item.role) {
+      const merged = [...(previous.parts || []).map(part => part.text || ''), text].filter(Boolean).join('\n\n');
+      previous.parts = [{ text: merged.length > limit ? merged.slice(-limit) : merged }];
+    } else turns.push({ role: item.role, parts: [{ text }] });
   }
   while (turns[0]?.role === 'model') turns.shift();
-  const completed = toolResults.slice(-20).map(result =>
-    '- ' + result.tool_name + ': ' + (result.success ? 'completed' : 'failed') + ' — ' + result.result.slice(0, 700)
-  ).join('\n');
+  const completed = toolResults.slice(-20).map(result => {
+    let savedPaths: string[] = [];
+    try {
+      const payload = JSON.parse(result.result) as Record<string, unknown>;
+      const values = payload.verified_files ?? payload.saved_files;
+      if (Array.isArray(values)) savedPaths = values.filter((value): value is string => typeof value === 'string').slice(0, 30);
+    } catch { /* Tool output is intentionally omitted from future prompts. */ }
+    const isSave = ['save_project_files', 'write_workspace_source_file'].includes(result.tool_name);
+    return '- ' + result.tool_name + ': ' + (result.success ? 'completed' : 'failed') +
+      (isSave && result.success && savedPaths.length ? '; saved files: ' + savedPaths.join(', ') : '');
+  }).join('\n');
   const names = [...removedToolNames].slice(0, 12);
-  const summaryText = names.length || completed
-    ? [
-        'Summary of completed operations from the earlier build turn (do not repeat these operations):',
-        names.length ? 'Tool turns compacted: ' + names.join(', ') : '',
-        completed,
-      ].filter(Boolean).join('\n')
+  const pathSummary = [...removedSavedPaths].slice(0, 40);
+  const summaryText = names.length || completed || pathSummary.length
+    ? ['Summary of completed operations from the earlier build turn (do not repeat these operations):',
+      names.length ? 'Tool turns compacted: ' + names.join(', ') : '',
+      pathSummary.length ? 'Saved project file paths: ' + pathSummary.join(', ') : '',
+      completed].filter(Boolean).join('\n')
     : '';
   if (summaryText) {
-    const summaryPart: Part = { text: summaryText };
+    const summaryPart: Part = { text: summaryText.slice(0, 4_000) };
     const last = turns[turns.length - 1];
     if (last?.role === 'user') last.parts = [...(last.parts || []), summaryPart];
     else turns.push({ role: 'user', parts: [summaryPart] });
   }
+  const maxHistoryChars = 36_000;
+  const maxHistoryTurns = 24;
+  while (turns.length > maxHistoryTurns) turns.shift();
+  let totalChars = turns.reduce((sum, turn) => sum + (turn.parts || []).reduce((n, part) => n + (part.text?.length || 0), 0), 0);
+  while (turns.length > 2 && totalChars > maxHistoryChars) {
+    const removed = turns.shift()!;
+    totalChars -= (removed.parts || []).reduce((n, part) => n + (part.text?.length || 0), 0);
+  }
+  while (turns[0]?.role === 'model') turns.shift();
   return turns;
 }
 

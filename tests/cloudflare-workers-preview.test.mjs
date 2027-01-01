@@ -68,6 +68,10 @@ test('Next.js projects use OpenNext and the instant compiler has bounded App Rou
   assert.ok(tsxPreviewSource.includes('braverton:navigate'));
   assert.ok(workerScript.includes("path.join(directory, '.open-next', 'assets', '_next', 'static')"));
   assert.ok(workerScript.includes('verifyNextStaticAssets(url)'));
+  assert.ok(workerScript.includes('OpenNext build emitted no CSS files'));
+  assert.ok(workerScript.includes('OpenNext emitted an empty CSS asset'));
+  assert.ok(workerScript.includes("contentType.includes('text/css')"));
+  assert.ok(workerScript.includes('Cloudflare stylesheet was served empty'));
   assert.ok(workerScript.includes("framework === 'nextjs'"));
   assert.equal(wranglerConfig.main, '.open-next/worker.js');
   assert.equal(wranglerConfig.assets.directory, '.open-next/assets');
@@ -180,7 +184,7 @@ test('page-only Next.js output is scaffolded into a complete Cloudflare preview 
   const scaffold = ensureNextJsPreviewScaffold({
     'app/page.tsx': 'export default function Page() { return <main>Ready</main>; }',
   });
-  assert.deepEqual(Object.keys(scaffold.addedFiles).sort(), ['app/layout.tsx', 'next.config.mjs', 'package.json', 'tsconfig.json']);
+  assert.deepEqual(Object.keys(scaffold.addedFiles).sort(), ['app/globals.css', 'app/layout.tsx', 'next.config.mjs', 'package.json', 'postcss.config.mjs', 'tailwind.config.ts', 'tsconfig.json']);
   const manifest = JSON.parse(scaffold.files['package.json']);
   for (const dependency of ['next', 'react', 'react-dom', 'lucide-react', 'framer-motion', 'tailwindcss']) {
     assert.equal(typeof manifest.dependencies[dependency], 'string', dependency + ' must be installed');
@@ -188,6 +192,11 @@ test('page-only Next.js output is scaffolded into a complete Cloudflare preview 
   const validation = validateCloudflareWorkerPreviewFiles(scaffold.files);
   assert.equal(validation.ok, true);
   if (validation.ok) assert.equal(validation.framework, 'nextjs');
+  assert.match(scaffold.files['app/layout.tsx'], /globals\.css/);
+  assert.match(scaffold.files['app/globals.css'], /@import ["']tailwindcss["']/);
+  assert.match(scaffold.files['app/globals.css'], /@config/);
+  assert.match(scaffold.files['postcss.config.mjs'], /tailwindcss/);
+  assert.match(scaffold.files['tailwind.config.ts'], /content:/);
   assert.match(scaffold.files['app/layout.tsx'], /<html lang="en">/);
 });
 
@@ -202,8 +211,9 @@ test('Next.js scaffold preserves existing user layout and package dependencies',
   assert.equal(manifest.name, 'custom-app');
   assert.equal(manifest.dependencies.next, '15.2.0');
   assert.equal(manifest.dependencies.custom, '1.0.0');
-  assert.equal(scaffold.files['app/layout.tsx'], layout);
-  assert.equal(scaffold.addedFiles['app/layout.tsx'], undefined);
+  assert.ok(scaffold.files['app/layout.tsx'].includes(layout));
+  assert.ok(scaffold.files['app/layout.tsx'].includes("import './globals.css';"));
+  assert.equal(scaffold.addedFiles['app/layout.tsx'], scaffold.files['app/layout.tsx']);
   assert.equal(typeof manifest.dependencies['lucide-react'], 'string');
 });
 
@@ -289,4 +299,21 @@ test('instant preview falls back when browser code references server environment
   assert.equal(createInstantReactPreviewFiles({
     'app/page.tsx': 'async function Page(){return <main/>} export default Page;',
   }), null);
+});
+
+
+test('Next.js scaffold chooses matching Tailwind v3 PostCSS and CSS directives', () => {
+  const scaffold = ensureNextJsPreviewScaffold({
+    'app/page.tsx': 'export default function Page() { return <main className="p-8">Ready</main>; }',
+    'package.json': JSON.stringify({ devDependencies: { tailwindcss: '^3.4.17' } }),
+  });
+  const manifest = JSON.parse(scaffold.files['package.json']);
+  assert.equal(manifest.devDependencies.tailwindcss, '^3.4.17');
+  assert.equal(manifest.devDependencies.autoprefixer, '^10.4.21');
+  assert.match(scaffold.files['postcss.config.mjs'], /tailwindcss/);
+  assert.match(scaffold.files['app/globals.css'], /@tailwind base;/);
+  assert.match(scaffold.files['app/globals.css'], /@tailwind components;/);
+  assert.match(scaffold.files['app/globals.css'], /@tailwind utilities;/);
+  assert.ok(scaffold.files['app/globals.css'].indexOf('fonts.googleapis.com') < scaffold.files['app/globals.css'].indexOf('@tailwind base;'));
+  assert.doesNotMatch(scaffold.files['app/globals.css'], /@import ["']tailwindcss["']/);
 });

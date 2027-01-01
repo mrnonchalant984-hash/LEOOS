@@ -886,7 +886,30 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
     setActiveChatId(sid);
     localStorage.setItem("leo_chat_id", sid);
     setMessages([]);
+    setWorkProject(null);
+    setWorkManifest(null);
+    setProjectResources(null);
+    setProjectChecklist(null);
+    setWorkspaceCollectionError("");
+    setWorkspaceCollectionBusy(false);
+    setWorkspaceFileContent("");
+    setEditingWorkspaceFile("");
+    setWorkspaceFileDirty(false);
+    setWorkspaceRevisions([]);
+    setPreviewUpdateAvailable(false);
+    setSelectedPreviewElement(null);
     setInput("");
+    // A new conversation must not inherit an explicit project selection from
+    // the previous URL. Project selection is restored only by an explicit
+    // project URL or by the saved conversation's own session metadata.
+    const nextUrl = new URL(window.location.href);
+    nextUrl.searchParams.delete("project_id");
+    nextUrl.searchParams.delete("projectId");
+    nextUrl.searchParams.delete("project_name");
+    nextUrl.searchParams.delete("projectName");
+    window.history.replaceState({}, "", nextUrl.pathname + nextUrl.search + nextUrl.hash);
+    setWorkspacePanelView("preview");
+    setMobileWorkspaceTab("chat");
     setPendingImages([]);
     setPendingDocuments([]);
     setReplacingImageId(null);
@@ -977,6 +1000,14 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
 
 
   async function openSavedChat(chat: ChatHistoryItem) {
+    setWorkProject(null);
+    setWorkManifest(null);
+    setProjectResources(null);
+    setProjectChecklist(null);
+    setWorkspaceCollectionError("");
+    setWorkspaceFileContent("");
+    setEditingWorkspaceFile("");
+    setSelectedPreviewElement(null);
     sidRef.current = chat.id;
     setActiveChatId(chat.id);
     chatPinnedToBottom.current = true;
@@ -992,6 +1023,18 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "This conversation could not be restored from your account.");
+        const restoredCardProject = Array.isArray(data.messages)
+          ? [...data.messages].reverse().find((item: Msg) => item.integrationCard?.project?.id)?.integrationCard?.project
+          : null;
+        const savedProjectId = data.projectContext?.projectId || restoredCardProject?.id;
+        const savedProject = typeof savedProjectId === "string" && /^[0-9a-f-]{36}$/i.test(savedProjectId)
+          ? { id: savedProjectId, name: data.projectContext?.projectName || restoredCardProject?.name || "Current project" }
+          : null;
+        setWorkProject(savedProject);
+        setWorkManifest(null);
+        setProjectResources(null);
+        setProjectChecklist(null);
+        if (savedProject) setWorkspaceMode("work");
         if (Array.isArray(data.messages) && data.messages.length) {
           setMessages(data.messages);
           try { localStorage.setItem(`leo_chat_${chat.id}`, JSON.stringify(data.messages)); } catch {}
@@ -1540,7 +1583,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         }
         const activeGuestSessionId = isGuest ? (guestSessionId || crypto.randomUUID()) : "";
         if (isGuest && !guestSessionId) { setGuestSessionId(activeGuestSessionId); try { sessionStorage.setItem("braverton:guest-session", activeGuestSessionId); } catch {} }
-        const chatRequestBody = { session_id: sidRef.current, message: next, design_preset: designPreset, workspace_context: !isGuest, ...(isGuest ? { guest_session_id: activeGuestSessionId } : {}), ...(!isGuest && workProject ? { project_id: workProject.id } : {}), ...(previewElementForRequest && workProject ? { selected_element: previewElementForRequest } : {}), mode: effectiveMode, request_id: retryRequestId, ...(attachedTool ? { tool_name: attachedTool.name } : {}), ...(attachedAgent ? { custom_agent_id: attachedAgent.id } : {}), ...(selectedModel !== 'auto' && selectedModel !== 'unavailable' ? { model: selectedModel } : {}), ...(forceWebSearch ? { web_search: true } : {}), ...(attachedDocuments.length ? { document_asset_ids: attachedDocuments.map(document => document.assetId) } : {}), ...(attachedImages.length ? { image_asset_ids: attachedImages.map(image => image.assetId) } : {}), local_context: { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", local_datetime: new Date().toString(), ...(localContextEnabled && localLocation ? { location: localLocation } : {}) } };
+        const chatRequestBody = { session_id: sidRef.current, message: next, design_preset: designPreset, workspace_context: !isGuest, ...(isGuest ? { guest_session_id: activeGuestSessionId } : {}), project_id: workProject?.id || null, ...(previewElementForRequest && workProject ? { selected_element: previewElementForRequest } : {}), mode: effectiveMode, request_id: retryRequestId, ...(attachedTool ? { tool_name: attachedTool.name } : {}), ...(attachedAgent ? { custom_agent_id: attachedAgent.id } : {}), ...(selectedModel !== 'auto' && selectedModel !== 'unavailable' ? { model: selectedModel } : {}), ...(forceWebSearch ? { web_search: true } : {}), ...(attachedDocuments.length ? { document_asset_ids: attachedDocuments.map(document => document.assetId) } : {}), ...(attachedImages.length ? { image_asset_ids: attachedImages.map(image => image.assetId) } : {}), local_context: { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", local_datetime: new Date().toString(), ...(localContextEnabled && localLocation ? { location: localLocation } : {}) } };
         const r = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json", "X-Braverton-Stream": "1", "Idempotency-Key": chatRequestBody.request_id, ...(t ? { Authorization: `Bearer ${t}` } : {}) },
@@ -3532,7 +3575,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
                   <button type="button" onClick={() => { setWorkspacePanelView("code"); if (!editingWorkspaceFile) { const firstFile = workManifest?.files.find(file => file.kind === "text"); if (firstFile) void openWorkspaceFile(firstFile.path); } }} aria-pressed={workspacePanelView === "code"} disabled={!workManifest?.files.some(file => file.kind === "text")} className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${workspacePanelView === "code" ? "bg-white text-neutral-950 font-semibold" : "text-zinc-400 hover:text-white"} disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-white/50`}><Code2 size={13} className="mr-1 inline"/>Code</button>
                 </div>
               </header>
-              {workspacePanelView === "preview" ? <div className="min-h-0 flex-1"><BramWorkspacePreview projectId={workProject.id} projectName={workProject.name} onSelectElement={setSelectedPreviewElement} onRequestEdit={(prompt, element) => { setSelectedPreviewElement(element); setInput(prompt); }} /></div> : <section className="grid min-h-0 flex-1 grid-cols-[minmax(125px,30%)_minmax(0,1fr)] text-zinc-200">
+              {workspacePanelView === "preview" ? <div className="min-h-0 flex-1"><BramWorkspacePreview key={workProject.id} projectId={workProject.id} projectName={workProject.name} onSelectElement={setSelectedPreviewElement} onRequestEdit={(prompt, element) => { setSelectedPreviewElement(element); setInput(prompt); }} /></div> : <section className="grid min-h-0 flex-1 grid-cols-[minmax(125px,30%)_minmax(0,1fr)] text-zinc-200">
                 <aside className="min-h-0 overflow-y-auto border-r border-white/10 bg-[#101116] p-2" aria-label="Project files">
                   <p className="px-2 py-2 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">Project files</p>
                   {!workManifest && <p className="px-2 py-3 text-xs text-zinc-500">Loading saved project files…</p>}
@@ -3548,7 +3591,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
                   <div className="shrink-0 border-t border-white/10 px-3 py-2 text-[10px] text-zinc-500">Edits save to this project&apos;s workspace source. Preview uses the same project.</div>
                 </div>
               </section>}
-            </div></div> : <aside aria-label="Project preview" className={`min-h-0 min-w-0 flex-1 flex-col border-l border-white/10 bg-[#0E0E12] text-zinc-400 lg:flex lg:w-1/2 lg:min-w-[440px] lg:flex-none ${mobileWorkspaceTab === "preview" ? "flex" : "hidden"}`}><header className="flex items-center justify-between border-b border-[#333333] bg-[#1E1E1E] px-3 py-3"><span className="text-xs text-zinc-500">Live preview</span><div><p className="text-[10px] font-semibold uppercase tracking-[.14em] text-violet-400">Live workspace</p><h2 className="text-sm font-semibold text-zinc-200">Project preview</h2></div><span className="rounded-full border border-white/10 px-2.5 py-1 text-[10px] text-zinc-500">Waiting for project</span></header><div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-4"><div className="max-w-sm text-center"><div className="mx-auto grid h-11 w-11 place-items-center rounded-2xl bg-white/[.06] text-zinc-400"><Monitor size={21}/></div><h3 className="mt-3 text-sm font-semibold text-zinc-200">Your preview will appear here</h3><p className="mt-2 text-xs leading-5 text-zinc-500">Keep chatting with Bram. Once a project is created or connected, its real preview will load in this panel.</p></div></div><footer className="border-t border-white/10 bg-[#111116] px-3 py-2 text-[10px] text-zinc-500">No project is connected yet · Nothing has been deployed</footer></aside>}
+            </div></div> : <aside aria-label="Project preview" className={`min-h-0 min-w-0 flex-1 flex-col border-l border-white/10 bg-[#0E0E12] text-zinc-400 lg:flex lg:w-1/2 lg:min-w-[440px] lg:flex-none ${mobileWorkspaceTab === "preview" ? "flex" : "hidden"}`}><header className="flex items-center justify-between border-b border-[#333333] bg-[#1E1E1E] px-3 py-3"><span className="text-xs text-zinc-500">Live preview</span><div><p className="text-[10px] font-semibold uppercase tracking-[.14em] text-violet-400">Live workspace</p><h2 className="text-sm font-semibold text-zinc-200">Project preview</h2></div><span className="rounded-full border border-white/10 px-2.5 py-1 text-[10px] text-zinc-500">Waiting for project</span></header><div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-4"><div className="max-w-sm text-center"><div className="mx-auto grid h-11 w-11 place-items-center rounded-2xl bg-white/[.06] text-zinc-400"><Monitor size={21}/></div><h3 className="mt-3 text-sm font-semibold text-zinc-200">Your preview will appear here</h3><p className="mt-2 text-xs leading-5 text-zinc-500">No project in this session yet — describe what you want to build in Chat to generate a live preview.</p></div></div><footer className="border-t border-white/10 bg-[#111116] px-3 py-2 text-[10px] text-zinc-500">No project is connected yet · Nothing has been deployed</footer></aside>}
             </div>
             {voiceOpen && (
               <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xl">

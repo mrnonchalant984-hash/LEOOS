@@ -59,6 +59,13 @@ test('Gemini follow-up turns merge adjacent user messages and remove completed o
   assert.match(chatRoute, /extractRawProviderMessage/);
   assert.match(chatRoute, /Upstream HTTP /);
   assert.match(chatRoute, /getBramDebugReason.*debugStatus.*rawProviderMessage/);
+  assert.match(chatRoute, /debugReason,/);
+  assert.match(chatRoute, /status: providerStatus !== null && providerStatus >= 400 && providerStatus <= 599/);
+  assert.match(chatRoute, /retryBramHistoryContextOnce/);
+  assert.match(chatRoute, /const isStructuredToolPayload =/);
+  assert.match(chatRoute, /if \(!message\.content\.trim\(\)\) return turns/);
+  assert.match(chatRoute, /buildBramHistoryRecoveryMessages/);
+  assert.match(chatRoute, /projectFilePathSummary/);
   assert.match(provider, /normalizeCompletedGeminiConversation/);
   assert.match(provider, /!part\.functionCall && !part\.functionResponse/);
   assert.match(provider, /Summary of completed operations from the earlier build turn/);
@@ -68,6 +75,8 @@ test('Gemini history is reduced to alternating user/model turns with no provider
   assert.match(provider, /message\.role === 'assistant' \? 'model' : 'user'/);
   assert.match(provider, /while \(normalizedMessages\[0\]\?\.role === 'assistant'\) normalizedMessages\.shift\(\)/);
   assert.match(provider, /if \(previous\?\.role === message\.role\) previous\.content \+=/);
+  assert.match(provider, /typeof part\.text === 'string'/);
+  assert.match(provider, /saved files: /);
   assert.match(chatRoute, /export const maxDuration = 60/);
   assert.match(chatRoute, /BRAM_GEMINI_ERROR/);
 });
