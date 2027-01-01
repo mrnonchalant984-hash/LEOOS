@@ -63,15 +63,27 @@ test('Bram build responses enforce token completion and the route execution wind
 });
 
 
-test('Bram streamed chat keeps the JSON response alive and cleans up heartbeats on disconnect', async () => {
+test('Bram streamed chat emits a final SSE result and the client parses frames incrementally', async () => {
   const route = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
   const widget = await readFile(new URL('../components/LEOWidget.tsx', import.meta.url), 'utf8');
-  assert.match(route, /req\.headers\.get\('x-braverton-stream'\) !== '1'/);
+  assert.match(route, /req\\.headers\\.get\\('x-braverton-stream'\\) !== '1'/);
   assert.match(route, /new ReadableStream<Uint8Array>/);
-  assert.match(route, /controller\.enqueue\(encoder\.encode\(' '\)\)/);
-  assert.match(route, /}, 5000\)/);
-  assert.match(route, /cancel\(\)[\s\S]*?clearInterval\(heartbeat\)/);
-  assert.match(route, /'Content-Type': 'application\/json; charset=utf-8'/);
+  assert.match(route, /writeEvent\\('progress'/);
+  assert.match(route, /writeEvent\\(isError \\? 'error' : 'done'/);
+  assert.match(route, /previewReady: !isError && Boolean\\(projectId && files\\.length > 0\\)/);
+  assert.match(route, /cancel\\(\\)[\\s\\S]*?clearInterval\\(heartbeat\\)/);
+  assert.match(route, /'Content-Type': 'text\\/event-stream; charset=utf-8'/);
   assert.match(route, /'X-Accel-Buffering': 'no'/);
-  assert.match(widget, /readJsonResponse\(r,/);
+  assert.match(widget, /r\\.body\\.getReader\\(\\)/);
+  assert.match(widget, /frameType === "done"/);
+  assert.match(widget, /d\\.previewReady === true/);
+  assert.match(widget, /readJsonResponse\\(r,/);
+});
+
+test('Bram routes explicit code generation to Builder unless live web facts are requested', async () => {
+  const route = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
+  assert.match(route, /function isExplicitCodeGenerationPrompt/);
+  assert.match(route, /specialistRole: 'builder'/);
+  assert.match(route, /!codeGenerationIntent \\|\\| explicitLiveLookupRequested/);
+  assert.match(route, /const webSearchRequested = [\\s\\S]*?!codeGenerationIntent \\|\\| explicitLiveLookupRequested/);
 });
