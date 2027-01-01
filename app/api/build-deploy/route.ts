@@ -205,7 +205,8 @@ export async function POST(req: NextRequest) {
     const internalBuildWorker = Boolean(workerSecret && workerHeader === workerSecret && workerJobId && /^[0-9a-f-]{36}$/i.test(workerJobId) && workerLeaseId && /^[0-9a-f-]{36}$/i.test(workerLeaseId));
     // A server-originated deployment from Bram chat has already reserved its single message quota in /api/chat.
     // Authenticate this internal handoff with the server-only cron secret; never trust a client boolean.
-    const chatBuildAuthorized = Boolean(workerSecret && req.headers.get('x-braverton-chat-build') === workerSecret);
+    const chatBuildSecret = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || workerSecret;
+    const chatBuildAuthorized = Boolean(chatBuildSecret && req.headers.get('x-braverton-chat-build') === chatBuildSecret);
     const browserContext = internalBuildWorker ? null : await getProfile(req);
     let ctx: { user: { id: string; email?: string | null; email_confirmed_at?: string | null }; profile: { role?: string | null; email?: string | null } } | null = browserContext
       ? { user: { id: browserContext.user.id, email: browserContext.user.email, email_confirmed_at: browserContext.user.email_confirmed_at }, profile: browserContext.profile }
