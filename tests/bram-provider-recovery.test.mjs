@@ -60,6 +60,7 @@ test('Gemini follow-up turns merge adjacent user messages and remove completed o
   assert.match(chatRoute, /Upstream HTTP /);
   assert.match(chatRoute, /getBramDebugReason.*debugStatus.*rawProviderMessage/);
   assert.match(chatRoute, /debugReason,/);
+  assert.match(chatRoute, /status: providerStatus !== null && providerStatus >= 400 && providerStatus <= 599/);
   assert.match(chatRoute, /retryBramHistoryContextOnce/);
   assert.match(chatRoute, /buildBramHistoryRecoveryMessages/);
   assert.match(chatRoute, /projectFilePathSummary/);

@@ -2074,7 +2074,7 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
         ...classifyBramError(providerStatus || 500, providerFailureMessage),
         request_id: requestId,
         resumable: Boolean(checkpointId),
-      }, { status: 500 });
+      }, { status: providerStatus !== null && providerStatus >= 400 && providerStatus <= 599 ? providerStatus : 500 });
     }
     let customAgentCreditsUsed = 0;
     if (customAgent && !owner) {
