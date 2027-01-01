@@ -1562,6 +1562,22 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             const frameType = String(frame.type || eventName || "").toLowerCase();
             if (frameType === "done" || frameType === "result" || eventName === "done" || eventName === "result") {
               streamResult = frame;
+              if (frame.previewReady === true && typeof frame.projectId === "string" && /^[0-9a-f-]{36}$/i.test(frame.projectId)) {
+                const projectName = typeof frame.projectContext?.projectName === "string" ? frame.projectContext.projectName : typeof frame.projectName === "string" ? frame.projectName : "New project";
+                setWorkProject({ id: frame.projectId, name: projectName });
+                setWorkspaceMode("work");
+                setMobileWorkspaceTab("preview");
+                setProjectChecklist({ projectId: frame.projectId, checklist: null });
+                window.dispatchEvent(new CustomEvent("bram:workspace-saved", { detail: { projectId: frame.projectId, projectName, savedFiles: Array.isArray(frame.files) ? frame.files : [], savedAt: new Date().toISOString() } }));
+                void (async () => {
+                  const accessToken = await token();
+                  const sourceResponse = await fetch(`/api/workspaces/${encodeURIComponent(frame.projectId)}/source`, {
+                    headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {}, cache: "no-store",
+                  });
+                  const sourceData = await sourceResponse.json().catch(() => ({}));
+                  if (sourceResponse.ok) setWorkManifest(sourceData.data || null);
+                })().catch(() => setError("The project was saved, but Preview could not refresh its files."));
+              }
             } else if (frameType === "error" || eventName === "error") {
               streamError = typeof frame.error === "string" ? frame.error : "Bram could not complete this request.";
               streamResult = frame;
