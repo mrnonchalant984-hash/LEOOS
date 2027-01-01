@@ -214,21 +214,97 @@ export function ensureNextJsPreviewScaffold(value: unknown): { files: Record<str
   const appRoot = ['app/page.tsx','app/page.jsx','app/page.js'].some(path => Object.hasOwn(files, path)) ? 'app' :
     ['src/app/page.tsx','src/app/page.jsx','src/app/page.js'].some(path => Object.hasOwn(files, path)) ? 'src/app' : '';
   if (!appRoot) return { files, addedFiles };
-  const add = (path: string, content: string) => {
+  const setFile = (path: string, content: string) => {
+    if (typeof files[path] === 'string' && files[path] === content) return;
+    files[path] = content;
+    addedFiles[path] = content;
+  };
+  const addFile = (path: string, content: string) => {
     if (typeof files[path] === 'string' && files[path].trim()) return;
-    files[path] = content; addedFiles[path] = content;
+    setFile(path, content);
   };
   let existing: Record<string, any> = {};
-  try { const parsed = JSON.parse(files['package.json'] || ''); if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) existing = parsed; } catch { /* Replace malformed manifests. */ }
-  const required = { next: '^16.3.6', react: '^19.1.0', 'react-dom': '^19.1.0', 'lucide-react': '^0.468.0', 'framer-motion': '^11.18.2', tailwindcss: '^4.1.13' };
-  const dependencies = { ...(existing.dependencies && typeof existing.dependencies === 'object' ? existing.dependencies : {}) };
-  for (const [name, version] of Object.entries(required)) dependencies[name] = dependencies[name] || existing.devDependencies?.[name] || version;
-  const manifest = { ...existing, name: existing.name || 'braverton-preview', private: true, scripts: { dev: 'next dev', build: 'next build', start: 'next start', ...(existing.scripts || {}) }, dependencies };
-  const packageContent = JSON.stringify(manifest, null, 2) + '\n';
-  if (files['package.json'] !== packageContent) { files['package.json'] = packageContent; addedFiles['package.json'] = packageContent; }
-  add(appRoot + '/layout.tsx', "import type { ReactNode } from 'react';\n\nexport const metadata = { title: 'Braverton Project', description: 'A project preview built with Braverton.' };\n\nexport default function RootLayout({ children }: { children: ReactNode }) {\n  return <html lang=\"en\"><body>{children}</body></html>;\n}\n");
-  add('tsconfig.json', '{\n  "compilerOptions": { "target": "ES2017", "lib": ["dom", "dom.iterable", "esnext"], "allowJs": true, "skipLibCheck": true, "strict": false, "noEmit": true, "esModuleInterop": true, "module": "esnext", "moduleResolution": "bundler", "resolveJsonModule": true, "isolatedModules": true, "jsx": "preserve", "incremental": true, "plugins": [{ "name": "next" }] },\n  "include": ["next-env.d.ts", ".next/types/**/*.ts", "**/*.ts", "**/*.tsx"],\n  "exclude": ["node_modules"]\n}\n');
-  add('next.config.mjs', '/** @type {import(\'next\').NextConfig} */\nconst nextConfig = {};\nexport default nextConfig;\n');
+  try {
+    const parsed = JSON.parse(files['package.json'] || '');
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) existing = parsed;
+  } catch { /* Replace malformed manifests with a valid preview manifest. */ }
+  const existingDependencies = existing.dependencies && typeof existing.dependencies === 'object' ? existing.dependencies : {};
+  const existingDevDependencies = existing.devDependencies && typeof existing.devDependencies === 'object' ? existing.devDependencies : {};
+  const declaredTailwind = String(existingDependencies.tailwindcss || existingDevDependencies.tailwindcss || '^4.1.13');
+  const tailwindMajor = Number(declaredTailwind.match(/\d+/)?.[0] || 4);
+  const isTailwindV4 = tailwindMajor >= 4;
+  const required = { next: '^16.3.6', react: '^19.1.0', 'react-dom': '^19.1.0', 'lucide-react': '^0.468.0', 'framer-motion': '^11.18.2', tailwindcss: declaredTailwind };
+  const dependencies = { ...existingDependencies };
+  for (const [name, version] of Object.entries(required)) dependencies[name] = dependencies[name] || existingDevDependencies[name] || version;
+  const devDependencies = { ...existingDevDependencies };
+  if (isTailwindV4) {
+    devDependencies['@tailwindcss/postcss'] = devDependencies['@tailwindcss/postcss'] || existingDependencies['@tailwindcss/postcss'] || String(dependencies.tailwindcss);
+    devDependencies.postcss = devDependencies.postcss || existingDependencies.postcss || '^8.5.6';
+  } else {
+    devDependencies.postcss = devDependencies.postcss || existingDependencies.postcss || '^8.5.6';
+    devDependencies.autoprefixer = devDependencies.autoprefixer || existingDependencies.autoprefixer || '^10.4.21';
+  }
+  setFile('package.json', JSON.stringify({ ...existing, name: existing.name || 'braverton-preview', private: true,
+    scripts: { dev: 'next dev', build: 'next build', start: 'next start', ...(existing.scripts || {}) },
+    dependencies, devDependencies }, null, 2) + '\n');
+
+  addFile('tailwind.config.ts', `import type { Config } from 'tailwindcss';
+
+const config: Config = {
+  content: [
+    './app/**/*.{js,ts,jsx,tsx,mdx}',
+    './pages/**/*.{js,ts,jsx,tsx,mdx}',
+    './components/**/*.{js,ts,jsx,tsx,mdx}',
+    './src/**/*.{js,ts,jsx,tsx,mdx}',
+  ],
+  theme: { extend: { fontFamily: { sans: ['Inter', 'Plus Jakarta Sans', 'ui-sans-serif', 'system-ui'] } } },
+  plugins: [],
+};
+
+export default config;
+`);
+  const postcssPath = ['postcss.config.mjs', 'postcss.config.js', 'postcss.config.cjs'].find(path => typeof files[path] === 'string') || 'postcss.config.mjs';
+  const postcssContent = postcssPath.endsWith('.cjs')
+    ? (isTailwindV4 ? "module.exports = { plugins: { '@tailwindcss/postcss': {} } };\\n" : "module.exports = { plugins: { tailwindcss: {}, autoprefixer: {} } };\\n")
+    : (isTailwindV4 ? "export default { plugins: { '@tailwindcss/postcss': {} } };\\n" : "export default { plugins: { tailwindcss: {}, autoprefixer: {} } };\\n");
+  const currentPostcss = typeof files[postcssPath] === 'string' ? files[postcssPath] : '';
+  if (!currentPostcss.includes(isTailwindV4 ? '@tailwindcss/postcss' : 'tailwindcss')) setFile(postcssPath, postcssContent);
+
+  const globalCssPath = appRoot + '/globals.css';
+  const configRelativePath = appRoot === 'app' ? '../tailwind.config.ts' : '../../tailwind.config.ts';
+  const v4Import = '@import "tailwindcss";';
+  const v3Directives = '@tailwind base;\\n@tailwind components;\\n@tailwind utilities;';
+  let globalCss = typeof files[globalCssPath] === 'string' ? files[globalCssPath] : '';
+  if (!globalCss.trim()) {
+    globalCss = isTailwindV4
+      ? v4Import + '\\n@config "' + configRelativePath + '";\\n@theme { --font-sans: "Inter", "Plus Jakarta Sans", ui-sans-serif, system-ui; }\\n:root { color-scheme: light; }\\nhtml, body { min-height: 100%; }\\nbody { font-family: Inter, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif; }\\n'
+      : v3Directives + '\\n@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");\\nhtml, body { min-height: 100%; }\\nbody { font-family: Inter, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif; }\\n';
+  } else if (isTailwindV4) {
+    globalCss = globalCss.replace(/^\\s*@tailwind\\s+(?:base|components|utilities)\\s*;?\\s*$/gm, '');
+    globalCss = globalCss.replace(/^\\s*@import\\s+["']tailwindcss["']\\s*;?\\s*$/gm, '');
+    if (!globalCss.includes(v4Import)) globalCss = v4Import + '\\n' + globalCss;
+    if (!globalCss.includes('@config')) globalCss = globalCss.replace(v4Import, v4Import + '\\n@config "' + configRelativePath + '";');
+    if (!globalCss.includes('--font-sans')) globalCss += '\\n@theme { --font-sans: "Inter", "Plus Jakarta Sans", ui-sans-serif, system-ui; }\\n';
+  } else {
+    globalCss = globalCss.replace(/^\\s*@import\\s+["']tailwindcss["']\\s*;?\\s*$/gm, '');
+    for (const directive of ['@tailwind base;', '@tailwind components;', '@tailwind utilities;']) {
+      if (!globalCss.includes(directive)) globalCss = directive + '\\n' + globalCss;
+    }
+  }
+  setFile(globalCssPath, globalCss);
+
+  const layoutPath = appRoot + '/layout.tsx';
+  addFile(layoutPath, "import type { ReactNode } from 'react';\\nimport './globals.css';\\n\\nexport const metadata = { title: 'Braverton Project', description: 'A project preview built with Braverton.' };\\n\\nexport default function RootLayout({ children }: { children: ReactNode }) {\\n  return <html lang=\\"en\\"><body>{children}</body></html>;\\n}\\n");
+  let layout = files[layoutPath];
+  if (!/import\\s+["'][^"']*globals\\.css["']/.test(layout)) {
+    const directive = layout.match(/^\\s*(["'])use client\\1\\s*;?/);
+    layout = directive
+      ? layout.slice(0, directive[0].length) + "\\nimport './globals.css';" + layout.slice(directive[0].length)
+      : "import './globals.css';\\n" + layout;
+    setFile(layoutPath, layout);
+  }
+  addFile('tsconfig.json', '{\\n  "compilerOptions": { "target": "ES2017", "lib": ["dom", "dom.iterable", "esnext"], "allowJs": true, "skipLibCheck": true, "strict": false, "noEmit": true, "esModuleInterop": true, "module": "esnext", "moduleResolution": "bundler", "resolveJsonModule": true, "isolatedModules": true, "jsx": "preserve", "incremental": true, "plugins": [{ "name": "next" }] },\\n  "include": ["next-env.d.ts", ".next/types/**/*.ts", "**/*.ts", "**/*.tsx"],\\n  "exclude": ["node_modules"]\\n}\\n');
+  addFile('next.config.mjs', "/** @type {import('next').NextConfig} */\\nconst nextConfig = {};\\nexport default nextConfig;\\n");
   return { files, addedFiles };
 }
 /**
