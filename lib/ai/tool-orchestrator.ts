@@ -14,6 +14,7 @@ import { fetchPublicText } from '@/lib/public-site-fetch';
 import { extractHtmlTitle, publicResourceToMarkdown } from '@/lib/public-site-markdown';
 import { getPlan, getPlanPriceNgn, type ProjectType } from '@/lib/pricing';
 import { getBramFileBatchLimit } from '@/lib/bram/file-batch-limits';
+import { validateBramSourceSyntax } from '@/lib/ide/esbuild-source-validation';
 import { getEffectiveUserPlan, planAllows } from '@/lib/plan-access';
 import { normalizeIdePath, validateIdeFiles } from '@/lib/ide-files';
 import { POST as buildDeployPost } from '@/app/api/build-deploy/route';
@@ -1249,6 +1250,13 @@ export async function createUserAssistantTools(
       Object.assign(files, scaffold.addedFiles);
       if (Object.keys(files).length > fileBatchLimit) return { text: `Files were not saved: the complete generated batch (including required preview scaffolding) exceeds your ${effectiveFilePlan.key} plan limit of ${fileBatchLimit} files. Split the work into sequential batches.`, isError: true };
       if (!validateIdeFiles(files)) return { text: 'Files were not saved: one or more paths or file sizes exceed the workspace limits.', isError: true };
+      const syntaxDiagnostics = await validateBramSourceSyntax(files);
+      if (syntaxDiagnostics.length) {
+        return {
+          text: 'Quality Check blocked this save because esbuild found source syntax errors. Repair the listed files and retry save_project_files before deployment:\\n' + syntaxDiagnostics.slice(0, 12).join('\\n'),
+          isError: true,
+        };
+      }
 
       const suppliedProjectId = typeof (args.projectId ?? args.project_id) === 'string' ? String(args.projectId ?? args.project_id).trim() : '';
       const validProjectId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(suppliedProjectId);
