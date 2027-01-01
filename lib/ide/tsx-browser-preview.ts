@@ -93,7 +93,14 @@ export function buildInstantTsxPreview(files: Record<string, string>) {
   ).join('');
   const cssText = Object.entries(compilerFiles)
     .filter(([path, source]) => path.toLowerCase().endsWith('.css') && !path.toLowerCase().endsWith('.module.css') && typeof source === 'string')
-    .map(([path, source]) => '/* ' + path.replace(/\*\//g, '* /') + ' */\n' + source.replace(/^\s*@tailwind\s+(?:base|components|utilities)\s*;\s*$/gm, ''))
+    .map(([path, source]) => {
+      const browserCss = source
+        .replace(/^\s*@tailwind\s+(?:base|components|utilities)\s*;?\s*$/gm, '')
+        .replace(/^\s*@import\s+["']tailwindcss["']\s*;?\s*$/gm, '')
+        .replace(/^\s*@config\s+["'][^"']+["']\s*;?\s*$/gm, '')
+        .replace(/@theme\s*\{([^{}]*)\}/g, ':root {$1}');
+      return '/* ' + path.replace(/\*\//g, '* /') + ' */\n' + browserCss;
+    })
     .join('\n');
   const projectCss = cssText
     ? '<style id="braverton-preview-project-css">' + cssText.replace(/<\/style/gi, '<\\/style') + '</style>'
@@ -126,8 +133,9 @@ export function buildInstantTsxPreview(files: Record<string, string>) {
     'window.__bravertonMountPreview=()=>createRoot(document.getElementById("root")).render(React.createElement(PreviewErrorBoundary,null,React.createElement(PreviewApp)));',
   ].join('\n');
 
-  const html = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="' + csp + '">' +
-    '<script type="importmap">' + importMapJson + '</script><script src="https://cdn.tailwindcss.com" async></script>' + projectCss + '<style>html,body,#root{min-height:100%;margin:0}body{font-family:Inter,system-ui,sans-serif}#root{min-height:100vh}</style></head><body><div id="root" style="padding:24px;color:#64748b;font:14px system-ui">Compiling saved project…</div>' +
+  const fontLinks = '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">';
+  const html = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="' + csp + '">' + fontLinks +
+    '<script type="importmap">' + importMapJson + '</script><script src="https://cdn.tailwindcss.com"></script>' + projectCss + '<style>html,body,#root{min-height:100%;margin:0}body{font-family:Inter,"Plus Jakarta Sans",system-ui,sans-serif}#root{min-height:100vh}</style></head><body><div id="root" style="padding:24px;color:#64748b;font:14px system-ui">Compiling saved project…</div>' +
     '<script type="module">const files=' + fileJson + ';const routes=' + routeJson + ';const entry=' + jsonForScript(routes[0].path) + ';const external=' + jsonForScript(external) + ';' +
     'const root=document.getElementById("root");let run=0;const report=m=>{run++;const message=String(m&&m.message||m||"Unknown instant preview error").slice(0,240);window.parent.postMessage({type:"braverton-preview-error",message},"*");const card=document.createElement("section");card.style.cssText="max-width:560px;margin:28px auto;padding:22px;border:1px solid #fecaca;border-radius:16px;background:#fff7f7;color:#7f1d1d;font:14px/1.5 system-ui";const title=document.createElement("h2");title.textContent="Instant preview could not start";title.style.cssText="font-size:16px;font-weight:700;margin:0 0 8px";const detail=document.createElement("p");detail.textContent=message;detail.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 16px";const button=document.createElement("button");button.textContent="Retry instant preview";button.style.cssText="border:0;border-radius:9px;padding:10px 14px;background:#6d28d9;color:white;font-weight:600;cursor:pointer";button.onclick=()=>start();card.append(title,detail,button);root.replaceChildren(card)};' +
     'addEventListener("error",event=>report(event.error||event.message||"Preview runtime error"));addEventListener("unhandledrejection",event=>report(event.reason||"Unhandled preview promise rejection"));' +

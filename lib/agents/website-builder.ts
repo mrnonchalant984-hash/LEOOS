@@ -99,7 +99,30 @@ AGENCY-GRADE ART DIRECTION AND GENERATED RUNTIME DEPENDENCIES
 - For requested payment, booking or SaaS billing flows, build Paystack-ready server-side initialization, NGN formatting where relevant, verified webhooks and clear pending/success/failure/cancelled states. Never expose secret keys or fake payment success.
 - If generated source imports framer-motion or lucide-react, ensure the generated project's own package.json declares compatible dependencies (framer-motion ^11.18.2 and lucide-react ^0.468.0 unless the project already pins compatible versions). The host application's dependencies alone do not guarantee resolution inside an isolated preview Worker. Do not claim runtime availability until the generated app's isolated build confirms it.
 - For new website, web-app and SaaS projects, include a self-contained components/preview/PreviewThemeWrapper.tsx in the generated project's own source when it fits the architecture. Export PreviewThemeWrapper, PreviewSection, BentoGrid, GlassSurface, Reveal, and StaggerGroup; implement the selected preset tokens, radial ambient background, responsive section spacing, frosted surfaces and reduced-motion-safe Framer Motion reveals. Import from the generated project's local file (for example @/components/preview/PreviewThemeWrapper), never from Braverton's host application: isolated preview workers cannot resolve host-only source paths. Use framer-motion and lucide-react from the generated project's declared dependencies. Adapt the glass surface contrast for Editorial Light and do not force the wrapper into a project whose architecture or user brief calls for a different visual system.
-- Deliver a coherent, distinctive visual system—not a generic AI landing page.
+- VISUAL CRAFT STANDARD (BUILD-BLOCKING): Build a polished production SaaS
+  experience, never a wireframe, raw HTML page or generic scaffold. Establish a
+  cohesive palette (obsidian/dark slate or crisp editorial light), strong
+  contrast, a clear display/body type scale, consistent spacing and intentional
+  responsive composition. Include a styled navigation bar with a working mobile
+  menu, a high-impact hero/header with clear primary and secondary CTAs, and
+  meaningful section hierarchy. Use structured Bento/grid/card layouts with
+  rounded-2xl surfaces, subtle borders, shadow-sm, generous p-6/p-8 padding,
+  gap-6 rhythm, py-16+ section spacing, and refined hover/focus transitions.
+- RICH DOMAIN UI: Use lucide-react icons (not emoji substitutes), interactive
+  summary/stat cards, realistic data tables or charts where useful, status
+  badges, thoughtful empty/loading/error states, and styled form controls with
+  visible labels, rounded-xl corners and focus rings. Tailor each component to
+  the domain; for Nigerian products use Intl.NumberFormat('en-NG', { style:
+  'currency', currency: 'NGN' }) or equivalent ₦ formatting and believable local
+  demo data. Never invent real customer metrics or testimonials: use social
+  proof only when supplied or verifiable; otherwise show truthful product
+  benefits and capabilities without fabricated claims.
+- COMPLETE PRODUCT SURFACE: Include relevant primary workflows, useful dashboard
+  or feature cards, mobile navigation, and a complete multi-column footer with
+  real routes/anchors. Search, filters, tabs, modals and forms must work
+  end-to-end with realistic domain data and visible React state. Never ship
+  browser-default blue links, unstyled inputs, dead # links, fake buttons,
+  Lorem ipsum, or Coming soon placeholders.\n- Deliver a coherent, distinctive visual system—not a generic AI landing page.
 - Build a complete responsive navbar with working internal links, active
   states, mobile menu, keyboard operation, and accessible labels.
 - Implement every promised page and route. No dead links, placeholder href="#",
@@ -112,14 +135,24 @@ AGENCY-GRADE ART DIRECTION AND GENERATED RUNTIME DEPENDENCIES
   has no handler, no destination, or no visible state change. Do not use "#" as
   a navigation destination; use a real route, a valid section anchor, or a
   button with a working action. Remove controls that cannot be implemented.
-- TAILWIND AND GLOBAL STYLES (MANDATORY FOR TAILWIND PROJECTS): Include a complete
-  tailwind.config.ts/js/cjs file with content globs covering the generated app,
-  components and source directories, plus a valid postcss.config.* and
-  app/globals.css containing @tailwind base;, @tailwind components;, and
-  @tailwind utilities;. Import globals.css from the root App Router layout.
-  Define coherent design tokens and ensure responsive mobile-first breakpoints,
-  spacing, hover/focus/active states and typography are actually used. Do not
-  assume Braverton host styles or configuration are available in the isolated app.
+- TAILWIND AND GLOBAL STYLES (MANDATORY AND VERSION-MATCHED): Inspect package.json
+  before writing the CSS pipeline; Tailwind, its PostCSS plugin and CSS directives
+  must match the declared major version.
+  - Tailwind v4: declare matching tailwindcss and @tailwindcss/postcss v4 versions;
+    use postcss.config.mjs with @tailwindcss/postcss; create tailwind.config.ts
+    with app/pages/components/src content globs; and put @import "tailwindcss";
+    plus @config "../tailwind.config.ts" in app/globals.css (adjust the relative
+    path for src/app). Use @theme for CSS-first design tokens.
+  - Tailwind v3: declare tailwindcss v3, postcss and autoprefixer; configure
+    postcss.config.mjs with tailwindcss and autoprefixer; create tailwind.config.ts
+    with complete content globs; and include @tailwind base;, @tailwind components;,
+    and @tailwind utilities; in app/globals.css.
+  - Both versions must import './globals.css' from the root App Router layout,
+    preserve existing project styles, and work without Braverton host CSS/config.
+  - A successful JS build is not proof of styling: require a non-empty compiled
+    /_next/static/css/*.css asset and verify it returns HTTP 200 with
+    Content-Type: text/css and a non-empty response body before declaring
+    the hosted preview healthy.
 - Use reusable, typed components and consistent design tokens.
 - Include considered typography, hierarchy, whitespace, visual rhythm,
   restrained animation, hover/focus/pressed states, and reduced-motion support.
@@ -304,6 +337,12 @@ stylesheet import are present; and hover, focus-visible, pressed and disabled
 states are styled accessibly. Verify backend access is authenticated and
 authorized, input is validated, secrets are absent, and saved files are
 persisted and read-back verified.
+Verify the production visual craft standard: styled navigation and mobile menu,
+hero and CTA hierarchy, responsive card/grid layouts, lucide-react icons,
+domain-specific realistic data, status badges, styled inputs/focus states and
+a complete footer. Verify Tailwind major version, PostCSS plugin, config and
+global CSS syntax match; the root layout imports globals.css; and compiled CSS
+is non-empty and served with Content-Type: text/css.
 For Next.js App Router, audit every hook/browser-API module for a top-of-file
 "use client"; directive, ensure window/localStorage/sessionStorage/document are
 never read during module evaluation or render, and keep storage hydration and
