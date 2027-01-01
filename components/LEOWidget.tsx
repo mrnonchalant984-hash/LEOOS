@@ -1655,7 +1655,6 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           return;
         }
         if (d?.code === 'BRAM_REQUEST_IN_PROGRESS') throw new Error(d.error || 'This request is still processing. Wait a moment before retrying.');
-        if (parsedResponse.error) throw new Error(parsedResponse.error);
         if (d.requiresAuth === true) { setGuestTrialRemaining(0); setSignInPromptOpen(true); setMessages(current => [...current, { role: "assistant", content: typeof d.reply === "string" ? d.reply : (d.message || "Sign in free to unlock project saving and live previews.") }]); setError(""); return; }
         if (!r.ok) {
           if (/github app|github integration|connect github|install.*github/i.test(String(d.error || ''))) {
