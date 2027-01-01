@@ -683,7 +683,7 @@ export async function POST(req: NextRequest) {
     const explicitLiveLookupRequested = requestedWebSearch === true || explicitlyRequestsLiveWebFacts(message) || (isWebsiteResearchIntent(message) && (!browserWorkflow || explicitWebSearchIntent));
     const webResearchWorkflow = Boolean(ctx && !customAgent && !disableWebSearchTools && (buildMode
       ? explicitLiveLookupRequested
-      : (websiteWriteWorkflow || requestedWebSearch === true || ((!codeGenerationIntent || explicitLiveLookupRequested) && (!browserWorkflow || explicitWebSearchIntent) && (isWebsiteResearchIntent(message) || shouldUseWebSearch(message))))));
+      : ((websiteWriteWorkflow && (!codeGenerationIntent || explicitLiveLookupRequested)) || requestedWebSearch === true || ((!codeGenerationIntent || explicitLiveLookupRequested) && (!browserWorkflow || explicitWebSearchIntent) && (isWebsiteResearchIntent(message) || shouldUseWebSearch(message))))));
     const repositoryWriteWorkflow = Boolean(repositoryWorkflow && isRepositoryWriteIntent(message));
     // Enable approved remote MCP write tools for explicit platform operations,
     // not only website-content edits. The remote executor still rechecks the
