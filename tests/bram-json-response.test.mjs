@@ -61,3 +61,17 @@ test('Bram build responses enforce token completion and the route execution wind
   assert.match(provider, /Response exceeded token limit/);
   assert.match(route, /finishReason: \/Response exceeded token limit/);
 });
+
+
+test('Bram streamed chat keeps the JSON response alive and cleans up heartbeats on disconnect', async () => {
+  const route = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
+  const widget = await readFile(new URL('../components/LEOWidget.tsx', import.meta.url), 'utf8');
+  assert.match(route, /req\.headers\.get\('x-braverton-stream'\) !== '1'/);
+  assert.match(route, /new ReadableStream<Uint8Array>/);
+  assert.match(route, /controller\.enqueue\(encoder\.encode\(' '\)\)/);
+  assert.match(route, /}, 5000\)/);
+  assert.match(route, /cancel\(\)[\s\S]*?clearInterval\(heartbeat\)/);
+  assert.match(route, /'Content-Type': 'application\/json; charset=utf-8'/);
+  assert.match(route, /'X-Accel-Buffering': 'no'/);
+  assert.match(widget, /readJsonResponse\(r,/);
+});
