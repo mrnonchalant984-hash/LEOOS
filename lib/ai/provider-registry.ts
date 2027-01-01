@@ -256,6 +256,36 @@ function providerContents(messages: ModelMessage[], images: TextGenerationReques
   }));
 }
 
+/**
+ * Completed tool-call turns are useful execution history but must not be replayed
+ * as live Gemini function calls on a later continuation. Keep readable text,
+ * discard functionCall/functionResponse parts, and restore strict user/model
+ * alternation. Pending calls are deliberately handled by the checkpoint recovery
+ * path and are never passed through this completed-history compactor.
+ */
+function normalizeCompletedGeminiConversation(contents: Content[], toolResults: ToolExecutionState['toolResults']): Content[] {
+  const turns: Content[] = [];
+  for (const item of contents) {
+    if (!item || (item.role !== 'user' && item.role !== 'model') || !Array.isArray(item.parts)) continue;
+    const parts = item.parts.filter(part => !part.functionCall && !part.functionResponse);
+    if (!parts.length) continue;
+    const previous = turns[turns.length - 1];
+    if (previous?.role === item.role) previous.parts = [...(previous.parts || []), ...parts];
+    else turns.push({ role: item.role, parts: [...parts] });
+  }
+  while (turns[0]?.role === 'model') turns.shift();
+  const completed = toolResults.slice(-20).map(result =>
+    `- ${result.tool_name}: ${result.success ? 'completed' : 'failed'} — ${result.result.slice(0, 700)}`
+  ).join('\\n');
+  if (completed) {
+    const summaryPart: Part = { text: 'Summary of completed operations from the earlier build turn (do not repeat these operations):\\n' + completed };
+    const last = turns[turns.length - 1];
+    if (last?.role === 'user') last.parts = [...(last.parts || []), summaryPart];
+    else turns.push({ role: 'user', parts: [summaryPart] });
+  }
+  return turns;
+}
+
 export function toolArguments(value: unknown) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   let serialized: string;
@@ -586,7 +616,9 @@ async function generateTextWithToolsUnchecked(
   if (requiredToolNames.some(name => !request.tools.some(tool => tool.name === name))) throw new ModelProviderError('A required project tool is not available for this request.', 400);
   const nextRequiredToolName = () => requiredToolNames.find(name => !executionState.toolResults.some(result => result.tool_name === name && result.success));
   const contents: Content[] = Array.isArray(executionState.conversation)
-    ? executionState.conversation as Content[]
+    ? executionState.pendingToolCalls.length || executionState.pendingResultParts.length
+      ? executionState.conversation as Content[]
+      : normalizeCompletedGeminiConversation(executionState.conversation as Content[], executionState.toolResults)
     : providerContents(request.messages, request.images);
   const definitions = request.tools.map(tool => ({
     name: tool.name,
