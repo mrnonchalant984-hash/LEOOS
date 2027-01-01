@@ -58,7 +58,7 @@ test('Gemini follow-up turns merge adjacent user messages and remove completed o
   assert.match(chatRoute, /functionCall\|function_response\|functionResponse/);
   assert.match(chatRoute, /extractRawProviderMessage/);
   assert.match(chatRoute, /Upstream HTTP /);
-  assert.match(chatRoute, /getBramDebugReason\(error, providerStatus, selectedModel, rawResponseBody\)/);
+  assert.match(chatRoute, /getBramDebugReason.*debugStatus.*rawProviderMessage/);
   assert.match(provider, /normalizeCompletedGeminiConversation/);
   assert.match(provider, /!part\.functionCall && !part\.functionResponse/);
   assert.match(provider, /Summary of completed operations from the earlier build turn/);
