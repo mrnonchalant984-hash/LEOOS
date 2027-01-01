@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getGitHubAppInstallationToken } from '@/lib/mcp/github-app-auth';
 import JSZip from 'jszip';
 import { adminSupabase, getProfile, isPlatformOwner } from '@/lib/auth';
 import { getEffectiveUserPlan, planAllows } from '@/lib/plan-access';
@@ -239,6 +240,47 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
     console.error('Cloudflare preview admission returned no job.');
     return NextResponse.json({ error: 'A Cloudflare preview job could not be created.' }, { status: 503 });
   }
+
+  // Dispatch the worker immediately. The five-minute scheduled poll remains a
+  // recovery path, but it is too slow to be the primary trigger for a 3-minute
+  // stale-queue policy.
+  try {
+    const githubToken = await getGitHubAppInstallationToken({
+      owner: 'mrnonchalant984-hash',
+      repository: 'LEOOS',
+    });
+    const dispatch = await fetch(
+      'https://api.github.com/repos/mrnonchalant984-hash/LEOOS/actions/workflows/cloudflare-preview-worker.yml/dispatches',
+      {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer ' + githubToken,
+          Accept: 'application/vnd.github+json',
+          'X-GitHub-Api-Version': '2022-11-28',
+          'Content-Type': 'application/json',
+          'User-Agent': 'Braverton-Preview-Dispatcher',
+        },
+        body: JSON.stringify({ ref: 'main' }),
+        signal: AbortSignal.timeout(12_000),
+        cache: 'no-store',
+      },
+    );
+    if (dispatch.status !== 204) {
+      throw new Error('GitHub Actions workflow dispatch returned HTTP ' + dispatch.status + '.');
+    }
+  } catch (dispatchError) {
+    console.error('Cloudflare preview worker dispatch failed:', dispatchError instanceof Error ? dispatchError.message.slice(0, 240) : 'unknown error');
+    await db.from('cloudflare_preview_jobs').update({
+      status: 'failed',
+      error_code: 'preview_worker_configuration_failed',
+      completed_at: new Date().toISOString(),
+      static_files: {},
+    }).eq('id', job.id).eq('user_id', context.user.id).eq('status', 'queued');
+    return NextResponse.json({
+      error: 'The preview job was saved, but GitHub Actions could not start the preview worker. Check the Braverton GitHub App Actions permission and installation, then retry preview.',
+    }, { status: 503 });
+  }
+
   return NextResponse.json({
     preview: {
       id: job.id,
