@@ -215,6 +215,16 @@ test('instant React preview declines server-only, async, CSS-module, and existin
   }), null);
 });
 
+test('Next.js Cloudflare builds require emitted ASSETS-bound chunks and verify their live HTTP responses', () => {
+  assert.match(workerScript, /\.open-next', 'assets', '_next', 'static'/);
+  assert.match(workerScript, /wrangler\.assets\?\.directory !== '\.open-next\/assets'/);
+  assert.match(workerScript, /wrangler\.assets\?\.binding !== 'ASSETS'/);
+  assert.match(workerScript, /async function verifyNextStaticAssets/);
+  assert.match(workerScript, /_next\\/static\\/JavaScript chunks/);
+  assert.match(workerScript, /returned HTTP/);
+  assert.match(workerScript, /HTTP 200/);
+});
+
 test('Cloudflare preview worker deploys the generated React entry as static assets without OpenNext', () => {
   assert.match(workerScript, /previewRuntime\?\.framework === 'react'/);
   assert.match(workerScript, /delete staticFiles\['braverton-preview-runtime\.json'\]/);
