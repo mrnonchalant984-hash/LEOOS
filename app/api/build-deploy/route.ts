@@ -203,6 +203,9 @@ export async function POST(req: NextRequest) {
     const workerJobId = req.headers.get('x-leonardx-build-job-id');
     const workerLeaseId = req.headers.get('x-leonardx-build-worker-id');
     const internalBuildWorker = Boolean(workerSecret && workerHeader === workerSecret && workerJobId && /^[0-9a-f-]{36}$/i.test(workerJobId) && workerLeaseId && /^[0-9a-f-]{36}$/i.test(workerLeaseId));
+    // A server-originated deployment from Bram chat has already reserved its single message quota in /api/chat.
+    // Authenticate this internal handoff with the server-only cron secret; never trust a client boolean.
+    const chatBuildAuthorized = Boolean(workerSecret && req.headers.get('x-braverton-chat-build') === workerSecret);
     const browserContext = internalBuildWorker ? null : await getProfile(req);
     let ctx: { user: { id: string; email?: string | null; email_confirmed_at?: string | null }; profile: { role?: string | null; email?: string | null } } | null = browserContext
       ? { user: { id: browserContext.user.id, email: browserContext.user.email, email_confirmed_at: browserContext.user.email_confirmed_at }, profile: browserContext.profile }
@@ -296,7 +299,7 @@ export async function POST(req: NextRequest) {
     // message allowance. Background workers do not reserve again: their originating
     // request already passed this gate before the job was queued.
     const founderQuotaBypass = owner || isBramQuotaFounder(ctx.profile, ctx.user.email, ctx.user.id);
-    if (!internalBuildWorker && !founderQuotaBypass) {
+    if (!internalBuildWorker && !chatBuildAuthorized && !founderQuotaBypass) {
       try {
         const quota = await reserveBramMessageQuota(ctx.user.id, plan);
         if (!quota.allowed) {
