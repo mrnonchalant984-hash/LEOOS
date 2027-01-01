@@ -1,8 +1,8 @@
 import { transform } from 'esbuild';
-import { BRAM_ESBUILD_LOADER_BY_EXTENSION, getBramEsbuildLoader } from './esbuild-loader-map';
+import { BRAM_ESBUILD_LOADER_BY_EXTENSION, getBramEsbuildLoader } from './esbuild-loader-map.ts';
 
 export { BRAM_ESBUILD_LOADER_BY_EXTENSION, getBramEsbuildLoader };
-export type { BramEsbuildLoader } from './esbuild-loader-map';
+export type { BramEsbuildLoader } from './esbuild-loader-map.ts';
 
 export async function validateBramSourceSyntax(files: Record<string, string>): Promise<string[]> {
   const results = await Promise.all(Object.entries(files).map(async ([path, source]) => {
