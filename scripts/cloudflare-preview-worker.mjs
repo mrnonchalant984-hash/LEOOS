@@ -232,7 +232,7 @@ async function normalizeLegacyRobotsTextRoute(directory) {
   }
 }
 
-async function buildNextProject(directory, workerName, usesTypeScript) {
+async function buildNextProject(directory, workerName, usesTypeScript, reportStage) {
   const packagePath = path.join(directory, 'package.json');
   const packageJson = JSON.parse(await readFile(packagePath, 'utf8'));
   const currentDependencies = packageJson.dependencies && typeof packageJson.dependencies === 'object'
@@ -305,17 +305,19 @@ async function buildNextProject(directory, workerName, usesTypeScript) {
   }
 
   const env = buildEnvironment();
-  const installEnv = { ...env, NODE_ENV: 'development', npm_config_production: 'false' };
+  const installEnv = { ...env, NODE_ENV: 'development', npm_config_production: 'false', npm_config_prefer_offline: 'true' };
   try {
-    await execFileAsync('npm', ['install', '--include=dev', '--no-audit', '--no-fund'], {
+    await reportStage('installing_packages');
+    await execFileAsync('npm', ['install', '--include=dev', '--prefer-offline', '--no-audit', '--no-fund'], {
       cwd: directory, env: installEnv, timeout: 600_000, windowsHide: true, maxBuffer: 4_000_000,
     });
     const installedNext = JSON.parse(await readFile(path.join(directory, 'node_modules', 'next', 'package.json'), 'utf8')).version;
     const openNextVersion = getOpenNextVersionForNext(installedNext);
     console.log('Using Next.js ' + installedNext + ', OpenNext ' + openNextVersion + ', Wrangler ' + WORKER_WRANGLER_VERSION + '.');
-    await execFileAsync('npm', ['install', '--include=dev', '--no-save', '--no-audit', '--no-fund', '@opennextjs/cloudflare@' + openNextVersion, 'wrangler@' + WORKER_WRANGLER_VERSION], {
+    await execFileAsync('npm', ['install', '--include=dev', '--no-save', '--prefer-offline', '--no-audit', '--no-fund', '@opennextjs/cloudflare@' + openNextVersion, 'wrangler@' + WORKER_WRANGLER_VERSION], {
       cwd: directory, env: installEnv, timeout: 600_000, windowsHide: true, maxBuffer: 4_000_000,
     });
+    await reportStage('starting_preview_server');
     await writeWranglerConfig(directory, workerName, 'nextjs');
     await execFileAsync('npx', ['opennextjs-cloudflare', 'build'], {
       cwd: directory, env, timeout: 600_000, windowsHide: true, maxBuffer: 4_000_000,
@@ -429,24 +431,31 @@ async function main() {
   const claim = validateClaimIdentity(payload.job);
   let job;
   let heartbeatTimer;
+  let currentStage = 'starting_preview_server';
   let directory;
   let status = 'failed';
   let result;
   try {
     job = validateJob(payload.job, expectedPrefix);
     const heartbeatUrl = new URL('/api/internal/previews/worker', baseUrl);
+    const reportStage = async (stage) => {
+      currentStage = stage;
+      await requestJson(heartbeatUrl, secret, { id: job.id, workerId: job.workerId, stage });
+      console.log('Preview progress: ' + stage);
+    };
     heartbeatTimer = setInterval(() => {
-      requestJson(heartbeatUrl, secret, { id: job.id, workerId: job.workerId }).catch(error => {
+      requestJson(heartbeatUrl, secret, { id: job.id, workerId: job.workerId, stage: currentStage }).catch(error => {
         console.error('Cloudflare preview worker heartbeat failed: ' + (error instanceof Error ? error.message.slice(0, 240) : 'unknown error'));
       });
-    }, 60_000);
+    }, 15_000);
     heartbeatTimer.unref?.();
+    await reportStage('installing_packages');
     directory = await mkdtemp(path.join(os.tmpdir(), 'braverton-cloudflare-worker-preview-'));
     const subdomain = await getWorkersSubdomain(accountId, cloudflareToken);
     if (job.framework === 'nextjs') {
       await writeProjectFiles(directory, job.files);
       const usesTypeScript = Object.keys(job.files).some(filePath => filePath.endsWith('.ts') || filePath.endsWith('.tsx') || filePath === 'tsconfig.json');
-      await buildNextProject(directory, job.workerName, usesTypeScript);
+      await buildNextProject(directory, job.workerName, usesTypeScript, reportStage);
     } else {
       const assetsDirectory = path.join(directory, 'preview-assets');
       const staticFiles = { ...job.files };
@@ -457,9 +466,11 @@ async function main() {
         'utf8');
       await writeWranglerConfig(directory, job.workerName, 'static');
     }
+    await reportStage('deploying_preview');
     await deployWorker(directory, cloudflareToken, accountId);
     const url = 'https://' + job.workerName + '.' + subdomain + '.workers.dev';
     console.log('Checking deployed Worker preview URL: ' + url);
+    await reportStage('verifying_preview');
     const verifiedUrl = await waitForWorker(url, directory, job.workerName, cloudflareToken, accountId);
     status = 'deployed';
     result = { id: job.id, workerId: job.workerId, status, url: verifiedUrl };
