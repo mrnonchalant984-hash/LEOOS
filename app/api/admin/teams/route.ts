@@ -18,9 +18,18 @@ export async function GET(req: NextRequest) {
     db.from('braverton_team_agents').select('team_id,agent_id,created_at').in('team_id', ids),
     db.from('braverton_team_projects').select('team_id,project_id,created_at').in('team_id', ids),
   ]);
+  const memberIds = [...new Set((members.data || []).map(row => row.user_id))];
+  const { data: profiles } = memberIds.length
+    ? await db.from('profiles').select('id,email,full_name').in('id', memberIds)
+    : { data: [] };
+  const profileById = new Map((profiles || []).map(profile => [profile.id, profile]));
   return NextResponse.json({ teams: (teams || []).map(team => ({
     ...team,
-    members: (members.data || []).filter(row => row.team_id === team.id),
+    members: (members.data || []).filter(row => row.team_id === team.id).map(row => ({
+      ...row,
+      email: profileById.get(row.user_id)?.email || null,
+      full_name: profileById.get(row.user_id)?.full_name || null,
+    })),
     agents: (agents.data || []).filter(row => row.team_id === team.id),
     projects: (projects.data || []).filter(row => row.team_id === team.id),
   })) }, { headers: { 'Cache-Control': 'no-store' } });
@@ -66,7 +75,7 @@ export async function PATCH(req: NextRequest) {
   if (req.headers.get('origin') !== new URL(req.url).origin) return NextResponse.json({ error: 'Invalid request origin.' }, { status: 403 });
   const owner = await requireOwner(req);
   if (!owner) return NextResponse.json({ error: 'Owner authorization required.' }, { status: 403 });
-  const body = await req.json().catch(() => null) as { teamId?: unknown; action?: unknown; userId?: unknown; role?: unknown; responsibilities?: unknown; agentId?: unknown; projectId?: unknown; name?: unknown; description?: unknown; country?: unknown; state?: unknown; city?: unknown; locationLabel?: unknown; isVirtual?: unknown } | null;
+  const body = await req.json().catch(() => null) as { teamId?: unknown; action?: unknown; userId?: unknown; memberEmail?: unknown; role?: unknown; responsibilities?: unknown; agentId?: unknown; projectId?: unknown; name?: unknown; description?: unknown; country?: unknown; state?: unknown; city?: unknown; locationLabel?: unknown; isVirtual?: unknown } | null;
   if (typeof body?.teamId !== 'string') return NextResponse.json({ error: 'Team ID is required.' }, { status: 400 });
   const db = adminSupabase();
   if (body.action === 'team_update') {
@@ -87,19 +96,32 @@ export async function PATCH(req: NextRequest) {
     return error ? NextResponse.json({ error: 'Team could not be updated.' }, { status: 503 }) : data ? NextResponse.json({ team:data }) : NextResponse.json({ error:'Team not found.' },{status:404});
   }
   if (body.action === 'member_add' || body.action === 'member_remove') {
-    if (typeof body.userId !== 'string') return NextResponse.json({ error: 'Member ID is required.' }, { status: 400 });
+    let userId = typeof body.userId === 'string' ? body.userId.trim() : '';
+    if (body.action === 'member_add' && !userId && typeof body.memberEmail === 'string') {
+      const email = body.memberEmail.trim().toLowerCase();
+      if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return NextResponse.json({ error: 'Enter a valid Braverton account email.' }, { status: 400 });
+      }
+      const { data: profile, error: profileError } = await db.from('profiles').select('id').eq('email', email).maybeSingle();
+      if (profileError) return NextResponse.json({ error: 'The account could not be verified.' }, { status: 503 });
+      if (!profile) return NextResponse.json({ error: 'No Braverton account was found for this email. Ask the person to create an account first, then assign their registered email.' }, { status: 404 });
+      userId = profile.id;
+    }
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId)) {
+      return NextResponse.json({ error: body.action === 'member_remove' ? 'A valid member account is required.' : 'Enter the member account email or profile UUID.' }, { status: 400 });
+    }
     if (body.action === 'member_remove') {
-      const { error } = await db.from('braverton_team_members').delete().eq('team_id', body.teamId).eq('user_id', body.userId);
+      const { error } = await db.from('braverton_team_members').delete().eq('team_id', body.teamId).eq('user_id', userId);
       return error ? NextResponse.json({ error: 'Member could not be removed.' }, { status: 503 }) : NextResponse.json({ ok: true });
     }
     const role = body.role === 'leader' ? 'leader' : 'member';
     if (role === 'leader') await db.from('braverton_team_members').update({ member_role: 'member' }).eq('team_id', body.teamId).eq('member_role', 'leader');
     const { error } = await db.from('braverton_team_members').upsert({
-      team_id: body.teamId, user_id: body.userId, member_role: role,
+      team_id: body.teamId, user_id: userId, member_role: role,
       responsibilities: typeof body.responsibilities === 'string' ? body.responsibilities.slice(0, 2000) : '',
       added_by: owner.user.id,
     }, { onConflict: 'team_id,user_id' });
-    return error ? NextResponse.json({ error: 'Member could not be assigned.' }, { status: 503 }) : NextResponse.json({ ok: true });
+    return error ? NextResponse.json({ error: 'Member could not be assigned.' }, { status: 503 }) : NextResponse.json({ ok: true, userId });
   }
   if (body.action === 'agent_add' || body.action === 'agent_remove') {
     if (typeof body.agentId !== 'string' || !getAgent(body.agentId)) return NextResponse.json({ error: 'Unknown registered engineer.' }, { status: 400 });
