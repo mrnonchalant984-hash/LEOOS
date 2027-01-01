@@ -23,7 +23,8 @@ test('Bram project collections are keyed by project ID instead of clearing state
   assert.match(widget, /projectResources, setProjectResources\] = useState<\{ projectId: string;/);
   assert.match(widget, /projectChecklist, setProjectChecklist\] = useState<\{ projectId: string;/);
   assert.doesNotMatch(widget, /setProjectResources\(\[\]\)/);
-  assert.doesNotMatch(widget, /setProjectChecklist\(null\)/);
+  const newChat = widget.slice(widget.indexOf('async function startNewChat'), widget.indexOf('async function token'));
+  assert.match(newChat, /setProjectChecklist\(null\)/);
   assert.match(widget, /activeProjectResources = projectResources && workProject && projectResources\.projectId === workProject\.id/);
 });
 
