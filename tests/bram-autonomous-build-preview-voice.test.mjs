@@ -52,7 +52,7 @@ test('new website builds use the full bounded engineering workflow instead of th
   assert.match(chat, /const fastInitialBuildMode = false/);
   assert.match(chat, /maxToolTurns: fastInitialBuildMode \? 1 : 12/);
   assert.match(chat, /maxToolCalls: fastInitialBuildMode \? 1 : 24/);
-  assert.match(chat, /providerTimeoutMs: 60_000/);
+  assert.match(chat, /providerTimeoutMs: 48_000/);
   assert.match(chat, /'save_project_files', 'get_project_preview_status', 'run_project_operation', 'get_project_operation_status'/);
   assert.match(chat, /selectedModel = fastInitialBuildMode \? getDefaultTextModel\('coding'\) : bramRoute\.model/);
   assert.match(prompt, /Target 4–5 meaningful, production-quality source files/);
