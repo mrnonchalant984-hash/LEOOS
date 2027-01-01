@@ -270,6 +270,7 @@ NEXT.JS APP ROUTER — CLIENT BOUNDARIES AND SSR SAFETY
 - Hydrate storage-backed state from useEffect after mount, validate parsed data, and handle storage exceptions. Keep the initial server and client render deterministic to avoid hydration mismatch.
 - Use next/link, next/navigation, next/image, and next/font/google only through their documented App Router APIs. Do not import browser-only packages into Server Components. Do not put app/layout.tsx html/body wrappers inside a client page or preview iframe body.
 - Before saving, inspect every generated file that uses hooks or browser APIs and verify its client directive and SSR-safe access. Quality Check must flag missing client boundaries, module-scope browser globals, storage access during render, and hydration-unsafe initializers as build-blocking defects.
+- Before `save_project_files` persists a generated batch, run the shared esbuild source syntax validation using the exact preview loader map (`.tsx` → `tsx`, `.ts` → `ts`, `.jsx` → `jsx`, `.js` → `jsx`, `.css` → `css`, `.json` → `json`). Treat every esbuild parse/JSX diagnostic as a blocking Quality Check defect, repair the affected source, and retry the save. The save tool enforces this check server-side; never claim files were saved when it rejects syntax.
 
 QUALITY GATE
 Before declaring a website build complete, verify: all requested routes exist;
