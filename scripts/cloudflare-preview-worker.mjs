@@ -381,11 +381,15 @@ async function verifyNextStaticAssets(url) {
   const pageResponse = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(15_000) });
   if (!pageResponse.ok) throw new Error('Deployed Next.js Worker root returned HTTP ' + pageResponse.status + '.');
   const html = await pageResponse.text();
-  const referenced = [...html.matchAll(/(?:src|href)=["']([^"'<>]*\\/_next\\/static\\/[^"'<>]+)["']/gi)]
-    .map(match => match[1].replaceAll('&amp;', '&'));
-  const assets = [...new Set(referenced)];
-  const scripts = assets.filter(asset => /\\.m?js(?:[?#]|$)/i.test(asset));
-  const styles = assets.filter(asset => /\\.css(?:[?#]|$)/i.test(asset));
+  const assetPattern = new RegExp("(?:src|href)=[\"']([^\"'<>]*/_next/static/[^\"'<>]+)[\"']", 'gi');
+  const assets = [...new Set([...html.matchAll(assetPattern)].map(match => match[1].replaceAll('&amp;', '&')))];
+  const isScript = asset => {
+    const path = new URL(asset, url).pathname.toLowerCase();
+    return path.endsWith('.js') || path.endsWith('.mjs');
+  };
+  const isStyle = asset => new URL(asset, url).pathname.toLowerCase().endsWith('.css');
+  const scripts = assets.filter(isScript);
+  const styles = assets.filter(isStyle);
   if (!scripts.length) throw new Error('Deployed Worker HTML did not reference any /_next/static JavaScript chunks; the response may be a blank preview shell.');
   if (!styles.length) throw new Error('Deployed Worker HTML did not reference any /_next/static CSS chunks.');
   for (const asset of assets.slice(0, 32)) {
@@ -394,16 +398,16 @@ async function verifyNextStaticAssets(url) {
       throw new Error('Next.js static asset URL escaped the deployed Worker origin.');
     }
     const response = await fetch(assetUrl, { redirect: 'manual', signal: AbortSignal.timeout(12_000) });
-    const contentType = response.headers.get('content-type') || '';
+    const contentType = (response.headers.get('content-type') || '').toLowerCase();
     if (response.status !== 200) {
       await response.body?.cancel();
       throw new Error('Cloudflare static asset ' + assetUrl.pathname.slice(0, 180) + ' returned HTTP ' + response.status + '.');
     }
-    if (assetUrl.pathname.endsWith('.js') && !/(?:javascript|ecmascript)/i.test(contentType)) {
+    if (isScript(asset) && !contentType.includes('javascript') && !contentType.includes('ecmascript')) {
       await response.body?.cancel();
       throw new Error('Cloudflare JavaScript chunk was served with an invalid content type: ' + contentType.slice(0, 100) + '.');
     }
-    if (assetUrl.pathname.endsWith('.css') && !/text\\/css/i.test(contentType)) {
+    if (isStyle(asset) && !contentType.includes('text/css')) {
       await response.body?.cancel();
       throw new Error('Cloudflare stylesheet was served with an invalid content type: ' + contentType.slice(0, 100) + '.');
     }
