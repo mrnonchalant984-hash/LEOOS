@@ -1603,7 +1603,10 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             throw new Error(streamError || "Bram's response stream ended before its completion event.");
           }
           d = streamResult;
-          if (streamError) responseParseError = streamError;
+          if (streamError) {
+            d.error = typeof d.error === "string" ? d.error : streamError;
+            d._httpStatus = typeof d._httpStatus === "number" && d._httpStatus >= 400 ? d._httpStatus : 500;
+          }
           if (d.previewReady === true && typeof d.projectId === "string" && /^[0-9a-f-]{36}$/i.test(d.projectId)) {
             d.projectContext = d.projectContext && typeof d.projectContext === "object"
               ? d.projectContext
