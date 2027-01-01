@@ -382,8 +382,8 @@ async function verifyNextStaticAssets(url) {
   if (!pageResponse.ok) throw new Error('Deployed Next.js Worker root returned HTTP ' + pageResponse.status + '.');
   const html = await pageResponse.text();
   const assets = [];
-  for (const match of html.matchAll(/<(?:script|link)\\b[^>]*>/gi)) {
-    const attribute = match[0].match(/\\b(?:src|href)=["']([^"']+)["']/i);
+  for (const match of html.matchAll(/<(?:script|link)\b[^>]*>/gi)) {
+    const attribute = match[0].match(/\b(?:src|href)=["']([^"']+)["']/i);
     if (attribute && attribute[1].includes('/_next/static/')) assets.push(attribute[1].replaceAll('&amp;', '&'));
   }
   const uniqueAssets = [...new Set(assets)];
