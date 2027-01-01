@@ -89,6 +89,13 @@ export function buildInstantTsxPreview(files: Record<string, string>) {
   const fontShim = [...fontNames].map(name =>
     'export const ' + name + '=(options={})=>({className:"font-google-' + name.toLowerCase() + '",style:{fontFamily:"' + name + '"},variable:options.variable||""});'
   ).join('');
+  const cssText = Object.entries(compilerFiles)
+    .filter(([path, source]) => path.toLowerCase().endsWith('.css') && !path.toLowerCase().endsWith('.module.css') && typeof source === 'string')
+    .map(([path, source]) => '/* ' + path.replace(/\*\//g, '* /') + ' */\n' + source.replace(/^\s*@tailwind\s+(?:base|components|utilities)\s*;\s*$/gm, ''))
+    .join('\n');
+  const projectCss = cssText
+    ? '<style id="braverton-preview-project-css">' + cssText.replace(/<\/style/gi, '<\\/style') + '</style>'
+    : '';
   const fileJson = jsonForScript(compilerFiles).replace(/<\/script/gi, '<\\/script');
   const routeJson = jsonForScript(routes);
   const importMapJson = jsonForScript(importMap).replace(/<\/script/gi, '<\\/script');
@@ -117,7 +124,7 @@ export function buildInstantTsxPreview(files: Record<string, string>) {
   ].join('\n');
 
   const html = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="' + csp + '">' +
-    '<script type="importmap">' + importMapJson + '</script><script src="https://cdn.tailwindcss.com" async></script><style>html,body,#root{min-height:100%;margin:0}body{font-family:Inter,system-ui,sans-serif}#root{min-height:100vh}</style></head><body><div id="root" style="padding:24px;color:#64748b;font:14px system-ui">Compiling saved project…</div>' +
+    '<script type="importmap">' + importMapJson + '</script><script src="https://cdn.tailwindcss.com" async></script>' + projectCss + '<style>html,body,#root{min-height:100%;margin:0}body{font-family:Inter,system-ui,sans-serif}#root{min-height:100vh}</style></head><body><div id="root" style="padding:24px;color:#64748b;font:14px system-ui">Compiling saved project…</div>' +
     '<script type="module">const files=' + fileJson + ';const routes=' + routeJson + ';const entry=' + jsonForScript(routes[0].path) + ';const external=' + jsonForScript(external) + ';' +
     'const root=document.getElementById("root");let run=0;const report=m=>{const message=String(m&&m.message||m||"Unknown instant preview error").slice(0,240);window.parent.postMessage({type:"braverton-preview-error",message},"*");const card=document.createElement("section");card.style.cssText="max-width:560px;margin:28px auto;padding:22px;border:1px solid #fecaca;border-radius:16px;background:#fff7f7;color:#7f1d1d;font:14px/1.5 system-ui";const title=document.createElement("h2");title.textContent="Instant preview could not start";title.style.cssText="font-size:16px;font-weight:700;margin:0 0 8px";const detail=document.createElement("p");detail.textContent=message;detail.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 16px";const button=document.createElement("button");button.textContent="Retry instant preview";button.style.cssText="border:0;border-radius:9px;padding:10px 14px;background:#6d28d9;color:white;font-weight:600;cursor:pointer";button.onclick=()=>start();card.append(title,detail,button);root.replaceChildren(card)};' +
     'addEventListener("error",event=>report(event.error||event.message||"Preview runtime error"));addEventListener("unhandledrejection",event=>report(event.reason||"Unhandled preview promise rejection"));' +
