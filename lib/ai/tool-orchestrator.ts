@@ -1247,6 +1247,7 @@ export async function createUserAssistantTools(
       }
       const scaffold = ensureNextJsPreviewScaffold(files);
       Object.assign(files, scaffold.addedFiles);
+      if (Object.keys(files).length > fileBatchLimit) return { text: `Files were not saved: the complete generated batch (including required preview scaffolding) exceeds your ${effectiveFilePlan.key} plan limit of ${fileBatchLimit} files. Split the work into sequential batches.`, isError: true };
       if (!validateIdeFiles(files)) return { text: 'Files were not saved: one or more paths or file sizes exceed the workspace limits.', isError: true };
 
       const suppliedProjectId = typeof (args.projectId ?? args.project_id) === 'string' ? String(args.projectId ?? args.project_id).trim() : '';
