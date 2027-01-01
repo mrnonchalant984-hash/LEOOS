@@ -11,10 +11,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: leonardx-cloudflare-preview-worker
-  cancel-in-progress: false
-
 jobs:
   poll:
     runs-on: ubuntu-latest
