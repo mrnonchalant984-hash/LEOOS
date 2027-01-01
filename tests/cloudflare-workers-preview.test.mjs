@@ -23,7 +23,7 @@ const migration = await readFile(new URL('../supabase/migrations/20261122172741_
 const previewRoute = await readFile(new URL('../app/api/workspaces/[id]/preview/route.ts', import.meta.url), 'utf8');
 const reactPreview = await readFile(new URL('../lib/cloudflare-preview/react-preview.ts', import.meta.url), 'utf8');
 const previewQuotaMigration = await readFile(new URL('../supabase/migrations/20261201090000_fix_preview_build_quota_separation.sql', import.meta.url), 'utf8');
-const reactPreviewSource = await readFile(new URL('../lib/cloudflare-preview/react-preview.ts', import.meta.url), 'utf8');
+const tsxPreviewSource = await readFile(new URL('../lib/ide/tsx-browser-preview.ts', import.meta.url), 'utf8');
 const wranglerConfig = JSON.parse(await readFile(new URL('../wrangler.jsonc', import.meta.url), 'utf8'));
 const openNextConfig = await readFile(new URL('../open-next.config.ts', import.meta.url), 'utf8');
 
@@ -54,17 +54,19 @@ test('Cloudflare Worker preview validator accepts static bundles and full Next.j
   }
 });
 
-test('Next.js projects use OpenNext instead of the generic blank React preview shell', () => {
+test('Next.js projects use OpenNext and the instant compiler has bounded App Router support', () => {
   assert.match(previewRoute, /const isNextJsProject = typeof sourceDependencies\.next === 'string'/);
   assert.match(previewRoute, /const instantReactFiles = isNextJsProject \? null/);
-  assert.match(reactPreviewSource, /\(async \(\) => \{/);
-  assert.match(reactPreviewSource, /await compile\(/);
-  assert.match(reactPreviewSource, /4000/);
-  assert.match(reactPreviewSource, /unhandledrejection/);
-  assert.match(workerScript, /\.open-next', 'assets', '_next', 'static'/);
-  assert.match(workerScript, /wrangler\.assets\?\.directory !== '\.open-next\/assets'/);
-  assert.match(workerScript, /verifyNextStaticAssets\(url\)/);
-  assert.match(workerScript, /framework === 'nextjs'/);
+  assert.ok(tsxPreviewSource.includes('next/link'));
+  assert.ok(tsxPreviewSource.includes('next/navigation'));
+  assert.ok(tsxPreviewSource.includes('next/image'));
+  assert.ok(tsxPreviewSource.includes('next/font/google'));
+  assert.ok(tsxPreviewSource.includes('4000'));
+  assert.ok(tsxPreviewSource.includes('unhandledrejection'));
+  assert.ok(tsxPreviewSource.includes('braverton:navigate'));
+  assert.ok(workerScript.includes("path.join(directory, '.open-next', 'assets', '_next', 'static')"));
+  assert.ok(workerScript.includes('verifyNextStaticAssets(url)'));
+  assert.ok(workerScript.includes("framework === 'nextjs'"));
   assert.equal(wranglerConfig.main, '.open-next/worker.js');
   assert.equal(wranglerConfig.assets.directory, '.open-next/assets');
   assert.equal(wranglerConfig.assets.binding, 'ASSETS');
