@@ -17,6 +17,7 @@ type PreviewJob = {
   started_at?: string;
   updated_at?: string;
   completed_at?: string | null;
+  worker_progress?: { stage?: string; last_seen_at?: string } | null;
 };
 
 async function getAccessToken() {
@@ -377,13 +378,29 @@ export function BramWorkspacePreview({ projectId, projectName, onRequestEdit, on
     return () => window.removeEventListener('bram:workspace-saved', clearRedoAfterEdit);
   }, [projectId]);
 
+  const previewStartedAtRef = useRef<number>(Date.now());
   useEffect(() => {
     if (preview?.status !== 'queued' && preview?.status !== 'running') return;
-    const interval = window.setInterval(() => {
-      void refresh().catch(cause => setError(cause instanceof Error ? cause.message : 'Preview status could not be loaded.'));
-    }, 5000);
-    return () => window.clearInterval(interval);
-  }, [preview?.status, refresh]);
+    if (preview.status === 'queued') previewStartedAtRef.current = preview.created_at ? Date.parse(preview.created_at) : Date.now();
+    let active = true;
+    let timer: number | undefined;
+    let inFlight = false;
+    const poll = async () => {
+      if (!active || inFlight) return;
+      inFlight = true;
+      try { await refresh(); }
+      catch (cause) { if (active) setError(cause instanceof Error ? cause.message : 'Preview status could not be loaded.'); }
+      finally {
+        inFlight = false;
+        if (active) {
+          const elapsed = Date.now() - previewStartedAtRef.current;
+          timer = window.setTimeout(poll, elapsed < 30_000 ? 1_500 : 3_000);
+        }
+      }
+    };
+    timer = window.setTimeout(poll, 1_500);
+    return () => { active = false; if (timer) window.clearTimeout(timer); };
+  }, [preview?.status, preview?.created_at, refresh]);
 
   async function loadBrowserHistory() {
     setBrowserHistoryBusy(true);
