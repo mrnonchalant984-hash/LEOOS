@@ -1544,9 +1544,79 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
           headers: { "Content-Type": "application/json", "X-Braverton-Stream": "1", "Idempotency-Key": chatRequestBody.request_id, ...(t ? { Authorization: `Bearer ${t}` } : {}) },
           body: JSON.stringify(chatRequestBody),
         });
-        const parsedResponse = await readJsonResponse(r, "Bram is taking longer than expected. Please retry in a moment.");
-        const d: any = parsedResponse.data;
-        if (parsedResponse.error) throw new Error(parsedResponse.error);
+        let d: any = {};
+        let responseParseError = "";
+        const responseType = r.headers.get("content-type")?.toLowerCase() || "";
+        if (responseType.includes("text/event-stream") || responseType.includes("ndjson")) {
+          if (!r.body) throw new Error("Bram's response stream was empty. Please retry.");
+          const reader = r.body.getReader();
+          const decoder = new TextDecoder();
+          let buffer = "";
+          let streamResult: Record<string, any> | null = null;
+          let streamError = "";
+          const acceptFrame = (raw: string, eventName = "") => {
+            const trimmed = raw.trim();
+            if (!trimmed || trimmed.startsWith(":")) return;
+            let frame: Record<string, any>;
+            try { frame = JSON.parse(trimmed); } catch { return; }
+            const frameType = String(frame.type || eventName || "").toLowerCase();
+            if (frameType === "done" || frameType === "result" || eventName === "done" || eventName === "result") {
+              streamResult = frame;
+            } else if (frameType === "error" || eventName === "error") {
+              streamError = typeof frame.error === "string" ? frame.error : "Bram could not complete this request.";
+              streamResult = frame;
+            }
+          };
+          const consumeSseBlock = (block: string) => {
+            let eventName = "";
+            const dataLines: string[] = [];
+            for (const line of block.split(/\\r?\\n/)) {
+              if (line.startsWith("event:")) eventName = line.slice(6).trim();
+              else if (line.startsWith("data:")) dataLines.push(line.slice(5).trimStart());
+            }
+            if (dataLines.length) acceptFrame(dataLines.join("\\n"), eventName);
+          };
+          const consumeNdjsonLine = (line: string) => acceptFrame(line);
+          const isSse = responseType.includes("text/event-stream");
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            if (isSse) {
+              const blocks = buffer.split(/\\r?\\n\\r?\\n/);
+              buffer = blocks.pop() || "";
+              blocks.forEach(consumeSseBlock);
+            } else {
+              const lines = buffer.split(/\\r?\\n/);
+              buffer = lines.pop() || "";
+              lines.forEach(consumeNdjsonLine);
+            }
+            if (streamResult) break;
+          }
+          buffer += decoder.decode();
+          if (!streamResult && buffer.trim()) {
+            if (isSse) consumeSseBlock(buffer);
+            else consumeNdjsonLine(buffer);
+          }
+          if (!streamResult) {
+            await reader.cancel().catch(() => undefined);
+            throw new Error(streamError || "Bram's response stream ended before its completion event.");
+          }
+          d = streamResult;
+          if (streamError) responseParseError = streamError;
+          if (d.previewReady === true && typeof d.projectId === "string" && /^[0-9a-f-]{36}$/i.test(d.projectId)) {
+            d.projectContext = d.projectContext && typeof d.projectContext === "object"
+              ? d.projectContext
+              : { projectId: d.projectId, projectName: typeof d.projectName === "string" ? d.projectName : "New project" };
+            if (!Array.isArray(d.savedFiles) && Array.isArray(d.files)) d.savedFiles = d.files;
+          }
+          await reader.cancel().catch(() => undefined);
+        } else {
+          const parsedResponse = await readJsonResponse(r, "Bram is taking longer than expected. Please retry in a moment.");
+          d = parsedResponse.data;
+          responseParseError = parsedResponse.error || "";
+        }
+        if (responseParseError) throw new Error(responseParseError);
         const effectiveStatus = typeof d?._httpStatus === 'number' ? d._httpStatus : r.status;
         if (effectiveStatus >= 400) {
           if (d?.code === 'PLAN_LIMIT_REACHED') setPlanQuotaLock({ ...d, reached: true });
