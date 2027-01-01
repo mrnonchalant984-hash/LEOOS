@@ -47,6 +47,9 @@ test('each public plan enforces the exact file batch ceiling and Founder uses th
 });
 
 test('chat-triggered project file saves do not reserve a second Bram message quota', async () => {
-  const orchestrator = await read('lib/ai/tool-orchestrator.ts');
+  const [orchestrator, deploy] = await Promise.all([read('lib/ai/tool-orchestrator.ts'), read('app/api/build-deploy/route.ts')]);
   assert.doesNotMatch(orchestrator, /reserveBramMessageQuota/);
+  assert.match(orchestrator, /x-braverton-chat-build/);
+  assert.match(deploy, /chatBuildAuthorized/);
+  assert.match(deploy, /!internalBuildWorker && !chatBuildAuthorized && !founderQuotaBypass/);
 });
