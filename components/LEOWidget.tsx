@@ -898,7 +898,6 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
     setWorkspaceRevisions([]);
     setPreviewUpdateAvailable(false);
     setSelectedPreviewElement(null);
-    setProjectResources(null);
     setInput("");
     // A new conversation must not inherit an explicit project selection from
     // the previous URL. Project selection is restored only by an explicit
@@ -1001,6 +1000,14 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
 
 
   async function openSavedChat(chat: ChatHistoryItem) {
+    setWorkProject(null);
+    setWorkManifest(null);
+    setProjectResources(null);
+    setProjectChecklist(null);
+    setWorkspaceCollectionError("");
+    setWorkspaceFileContent("");
+    setEditingWorkspaceFile("");
+    setSelectedPreviewElement(null);
     sidRef.current = chat.id;
     setActiveChatId(chat.id);
     chatPinnedToBottom.current = true;
