@@ -1840,6 +1840,12 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
     }
     } catch (error) {
       const providerStatus = error instanceof ModelProviderError
+      const hasVerifiedFileWrites = toolExecutionState.toolResults.some(result => result.tool_name === 'save_project_files' && result.success);
+      const contextOverflow = error instanceof Error && /context.{0,40}(?:exceed|limit|large)|exceed.{0,40}context|safe fallback provider limit/i.test(error.message);
+      if (bramQuotaReservation && ((providerStatus !== null && providerStatus >= 500) || contextOverflow || (buildMode && !hasVerifiedFileWrites))) {
+        await releaseBramMessageQuota(bramQuotaReservation).catch(() => false);
+        bramQuotaReservation = null;
+      }
         ? error.statusCode
         : typeof error === 'object' && error !== null && 'status' in error && typeof error.status === 'number'
           ? error.status
