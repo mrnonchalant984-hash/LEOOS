@@ -22,7 +22,12 @@ export async function reservePlatformSpend(input: {
   inputTokens: number;
   outputTokens: number;
 }) {
+  // Pre-revenue policy: budget enforcement is opt-in. Provider calls must not fail
+  // merely because the founder has not configured a spend-control row yet.
   if (isTestRuntime()) return { id: 'test-reservation', estimatedUsd: 0, warning: false };
+  if (process.env.BRAVERTON_SPEND_CONTROLS_ENFORCED !== 'true') {
+    return { id: 'spend-controls-disabled', estimatedUsd: 0, warning: false };
+  }
   const { adminSupabase } = await import('@/lib/auth');
   const db = adminSupabase();
   const requestId = input.requestId || randomUUID();
@@ -51,7 +56,7 @@ export async function reservePlatformSpend(input: {
 }
 
 export async function settlePlatformSpend(reservationId: string, usage: SpendUsage | null, providerSuccess = true) {
-  if (isTestRuntime()) return true;
+  if (isTestRuntime() || reservationId === 'spend-controls-disabled') return true;
   try {
     const { adminSupabase } = await import('@/lib/auth');
     const db = adminSupabase();
