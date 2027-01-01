@@ -286,7 +286,7 @@ export default config;
   } else if (isTailwindV4) {
     globalCss = globalCss.replace(/^\s*@tailwind\s+(?:base|components|utilities)\s*;?\s*$/gm, '');
     globalCss = globalCss.replace(/^\s*@import\s+["']tailwindcss["']\s*;?\s*$/gm, '');
-    if (!globalCss.includes('fonts.googleapis.com')) globalCss = fontImport + '\n' + globalCss;
+    if (!globalCss.includes(fontImport)) globalCss = fontImport + '\n' + globalCss;
     if (!globalCss.includes(v4Import)) {
       const fontImportIndex = globalCss.indexOf(fontImport);
       globalCss = fontImportIndex === 0
@@ -299,7 +299,7 @@ export default config;
     globalCss = globalCss
       .replace(/^\s*@import\s+["']tailwindcss["']\s*;?\s*$/gm, '')
       .replace(/^\s*@tailwind\s+(?:base|components|utilities)\s*;?\s*$/gm, '');
-    if (!globalCss.includes('fonts.googleapis.com')) globalCss = fontImport + '\n' + globalCss;
+    if (!globalCss.includes(fontImport)) globalCss = fontImport + '\n' + globalCss;
     globalCss = globalCss.replace(fontImport + '\n', '');
     globalCss = fontImport + '\n' + v3Directives + '\n' + globalCss;
   }
