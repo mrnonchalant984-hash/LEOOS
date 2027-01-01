@@ -81,7 +81,7 @@ function mergeConsecutiveConversationTurns(messages: ModelMessage[]): ModelMessa
   return messages.reduce<ModelMessage[]>((turns, message) => {
     if (!message.content.trim()) return turns;
     const previous = turns[turns.length - 1];
-    if (previous && previous.role === message.role && (message.role === 'user' || message.role === 'assistant')) previous.content = compactHistoricalMessage(role, previous.content + '\n\n' + message.content.trim());
+    if (previous && previous.role === message.role && (message.role === 'user' || message.role === 'assistant')) previous.content = compactHistoricalMessage(message.role, previous.content + '\n\n' + message.content.trim());
     else turns.push({ ...message, content: message.content.trim() });
     return turns;
   }, []);
