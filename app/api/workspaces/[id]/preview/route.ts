@@ -202,7 +202,22 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
 
   // Browser-renderable React/Next pages use a preview-only HTML entry. The
   // original workspace source is never scaffolded, rewritten, or overwritten.
-  const instantReactFiles = createInstantReactPreviewFiles(compatiblePreviewSource);
+  const sourceFiles = compatiblePreviewSource && typeof compatiblePreviewSource === 'object'
+    ? compatiblePreviewSource as Record<string, unknown>
+    : {};
+  const sourcePackage = (() => {
+    try { return JSON.parse(typeof sourceFiles['package.json'] === 'string' ? sourceFiles['package.json'] as string : '{}') as Record<string, unknown>; }
+    catch { return {}; }
+  })();
+  const sourceDependencies = {
+    ...(sourcePackage.dependencies && typeof sourcePackage.dependencies === 'object' ? sourcePackage.dependencies as Record<string, unknown> : {}),
+    ...(sourcePackage.devDependencies && typeof sourcePackage.devDependencies === 'object' ? sourcePackage.devDependencies as Record<string, unknown> : {}),
+  };
+  const isNextJsProject = typeof sourceDependencies.next === 'string' && Boolean(sourceDependencies.next.trim());
+  // Next.js App Router projects must go through OpenNext. The generic React
+  // HTML fallback deliberately emits a "Braverton Preview" document and does
+  // not execute the user's root layout or server-rendered route tree.
+  const instantReactFiles = isNextJsProject ? null : createInstantReactPreviewFiles(compatiblePreviewSource);
   const scaffold = instantReactFiles
     ? { files: instantReactFiles, addedFiles: {} }
     : ensureNextJsPreviewScaffold(compatiblePreviewSource);
