@@ -412,7 +412,7 @@ async function verifyNextStaticAssets(url) {
   console.log('Cloudflare Worker static asset verification passed (' + assets.length + ' referenced assets; JS and CSS returned HTTP 200).');
 }
 
-async function waitForWorker(url, directory, workerName, token, accountId) {
+async function waitForWorker(url, directory, workerName, token, accountId, framework) {
   let lastStatus = 'no response';
   let diagnosticsCaptured = false;
   for (let attempt = 0; attempt < 24; attempt++) {
@@ -424,8 +424,8 @@ async function waitForWorker(url, directory, workerName, token, accountId) {
       lastStatus = 'HTTP ' + response.status;
       if (response.status >= 200 && response.status < 400) {
         await response.body?.cancel();
-        await verifyNextStaticAssets(url);
-        console.log('Cloudflare Worker preview health and static assets passed (' + lastStatus + ').');
+        if (framework === 'nextjs') await verifyNextStaticAssets(url);
+        console.log('Cloudflare Worker preview health' + (framework === 'nextjs' ? ' and static assets' : '') + ' passed (' + lastStatus + ').');
         return url;
       }
       console.log('Cloudflare Worker preview health check ' + (attempt + 1) + '/24 returned ' + lastStatus + '.');
@@ -517,7 +517,7 @@ async function main() {
     const url = 'https://' + job.workerName + '.' + subdomain + '.workers.dev';
     console.log('Checking deployed Worker preview URL: ' + url);
     await reportStage('verifying_preview');
-    const verifiedUrl = await waitForWorker(url, directory, job.workerName, cloudflareToken, accountId);
+    const verifiedUrl = await waitForWorker(url, directory, job.workerName, cloudflareToken, accountId, job.framework);
     status = 'deployed';
     result = { id: job.id, workerId: job.workerId, status, url: verifiedUrl };
   } catch (error) {
