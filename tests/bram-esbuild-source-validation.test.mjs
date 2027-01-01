@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   BRAM_ESBUILD_LOADER_BY_EXTENSION,
   getBramEsbuildLoader,
@@ -44,4 +45,14 @@ test('pre-save esbuild validation blocks malformed JSX with the exact source pat
   assert.equal(diagnostics.length, 1);
   assert.match(diagnostics[0], /^app\/page\.tsx:/);
   assert.match(diagnostics[0], /Expected|closing|Unexpected|JSX/i);
+});
+
+test('save_project_files runs the shared esbuild Quality Check before any project persistence', () => {
+  const orchestrator = readFileSync(new URL('../lib/ai/tool-orchestrator.ts', import.meta.url), 'utf8');
+  const saveStart = orchestrator.indexOf("if (reference.kind === 'save_project_files')");
+  const validation = orchestrator.indexOf('await validateBramSourceSyntax(files)', saveStart);
+  const projectResolution = orchestrator.indexOf('const suppliedProjectId', saveStart);
+  assert.ok(saveStart >= 0 && validation > saveStart);
+  assert.ok(projectResolution > validation, 'syntax validation must happen before project lookup or file persistence');
+  assert.match(orchestrator, /Quality Check blocked this save because esbuild found source syntax errors/);
 });
