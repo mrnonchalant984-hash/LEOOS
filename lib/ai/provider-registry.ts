@@ -266,6 +266,7 @@ function providerContents(messages: ModelMessage[], images: TextGenerationReques
 export function normalizeCompletedGeminiConversation(contents: Content[], toolResults: ToolExecutionState['toolResults']): Content[] {
   const turns: Content[] = [];
   const removedToolNames = new Set<string>();
+  const removedSavedPaths = new Set<string>();
   for (const item of contents) {
     if (!item || (item.role !== 'user' && item.role !== 'model') || !Array.isArray(item.parts)) continue;
     for (const part of item.parts) {
@@ -273,6 +274,19 @@ export function normalizeCompletedGeminiConversation(contents: Content[], toolRe
       const response = part.functionResponse;
       if (typeof call?.name === 'string') removedToolNames.add(call.name);
       if (typeof response?.name === 'string') removedToolNames.add(response.name);
+      const callArgs = call?.args && typeof call.args === 'object' ? call.args as Record<string, unknown> : {};
+      const responseBody = response?.response && typeof response.response === 'object' ? response.response as Record<string, unknown> : {};
+      const callFiles = Array.isArray(callArgs.files) ? callArgs.files : [];
+      for (const file of callFiles) {
+        if (file && typeof file === 'object' && typeof (file as Record<string, unknown>).path === 'string') {
+          removedSavedPaths.add(String((file as Record<string, unknown>).path).slice(0, 160));
+        }
+      }
+      if (typeof callArgs.path === 'string' && call?.name === 'write_workspace_source_file') removedSavedPaths.add(callArgs.path.slice(0, 160));
+      for (const key of ['verified_files', 'saved_files']) {
+        const values = responseBody[key];
+        if (Array.isArray(values)) for (const value of values) if (typeof value === 'string') removedSavedPaths.add(value.slice(0, 160));
+      }
     }
     const parts = item.parts.filter(part =>
       !part.functionCall &&
@@ -298,10 +312,12 @@ export function normalizeCompletedGeminiConversation(contents: Content[], toolRe
       (isSave && savedPaths.length ? '; saved files: ' + savedPaths.join(', ') : '');
   }).join('\n');
   const names = [...removedToolNames].slice(0, 12);
-  const summaryText = names.length || completed
+  const pathSummary = [...removedSavedPaths].slice(0, 40);
+  const summaryText = names.length || completed || pathSummary.length
     ? [
         'Summary of completed operations from the earlier build turn (do not repeat these operations):',
         names.length ? 'Tool turns compacted: ' + names.join(', ') : '',
+        pathSummary.length ? 'Saved project file paths: ' + pathSummary.join(', ') : '',
         completed,
       ].filter(Boolean).join('\n')
     : '';

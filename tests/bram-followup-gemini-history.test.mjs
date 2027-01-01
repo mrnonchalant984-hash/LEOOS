@@ -16,7 +16,7 @@ test('completed Gemini tool-call and response parts are summarized and removed f
   const serialized = JSON.stringify(normalized);
   assert.doesNotMatch(serialized, /functionCall|functionResponse/);
   assert.match(serialized, /save_project_files/);
-  assert.match(serialized, /saved files: app\\/page\\.tsx, app\\/globals\\.css/);
+  assert.ok(serialized.includes('Saved project file paths: app/page.tsx, app/globals.css'));
   assert.doesNotMatch(serialized, /persisted and read-back verified/);
 });
 

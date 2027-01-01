@@ -103,23 +103,7 @@ AGENCY-GRADE ART DIRECTION AND GENERATED RUNTIME DEPENDENCIES
 - Build a complete responsive navbar with working internal links, active
   states, mobile menu, keyboard operation, and accessible labels.
 - Implement every promised page and route. No dead links, placeholder href="#",
-  fake buttons, lorem ipsum, "Coming soon" filler, or decorative controls that do nothing.
-- ZERO DEAD UI (BUILD-BLOCKING): Every button, navigation item, modal trigger, form,
-  filter, search field, tab, dropdown, accordion, and interactive card must have a
-  real, complete behavior implemented with React state and/or a real route/action.
-  Use realistic domain-specific data and meaningful empty, loading, validation,
-  success, and error states. Never render a control that looks interactive but
-  has no handler, no destination, or no visible state change. Do not use "#" as
-  a navigation destination; use a real route, a valid section anchor, or a
-  button with a working action. Remove controls that cannot be implemented.
-- TAILWIND AND GLOBAL STYLES (MANDATORY FOR TAILWIND PROJECTS): Include a complete
-  tailwind.config.ts/js/cjs file with content globs covering the generated app,
-  components and source directories, plus a valid postcss.config.* and
-  app/globals.css containing @tailwind base;, @tailwind components;, and
-  @tailwind utilities;. Import globals.css from the root App Router layout.
-  Define coherent design tokens and ensure responsive mobile-first breakpoints,
-  spacing, hover/focus/active states and typography are actually used. Do not
-  assume Braverton host styles or configuration are available in the isolated app.
+  fake buttons, lorem ipsum, or decorative controls that do nothing.
 - Use reusable, typed components and consistent design tokens.
 - Include considered typography, hierarchy, whitespace, visual rhythm,
   restrained animation, hover/focus/pressed states, and reduced-motion support.
@@ -288,33 +272,16 @@ NEXT.JS APP ROUTER — CLIENT BOUNDARIES AND SSR SAFETY
 - Before saving, inspect every generated file that uses hooks or browser APIs and verify its client directive and SSR-safe access. Quality Check must flag missing client boundaries, module-scope browser globals, storage access during render, and hydration-unsafe initializers as build-blocking defects.
 - Before save_project_files persists a generated batch, run the shared esbuild source syntax validation using the exact preview loader map: .tsx maps to tsx, .ts maps to ts, .jsx maps to jsx, .js maps to jsx, .css maps to css, and .json maps to json. Treat every esbuild parse/JSX diagnostic as a blocking Quality Check defect, repair the affected source, and retry the save. The save tool enforces this check server-side; never claim files were saved when it rejects syntax.
 
-QUALITY GATE — BLOCKING ACCEPTANCE CHECKS
-Before declaring a website/app build complete, build an explicit inventory of
-every visible interactive element and verify its implementation: buttons have
-working handlers; navigation uses real routes or valid anchors; modals open,
-close, and support keyboard dismissal; forms validate, submit, and show real
-success/error feedback; filters and search change displayed domain data; tabs
-switch actual content; dropdowns and accordions expose their real state. Reject
-dead controls, fake actions, placeholder links, "Coming soon", Lorem ipsum,
-invented metrics, and non-functional form submissions.
-Verify all requested routes and supporting pages exist; page layouts share a
-coherent design system; mobile-first layouts work at narrow, medium and wide
-viewports; Tailwind config, PostCSS config, global CSS directives and root
-stylesheet import are present; and hover, focus-visible, pressed and disabled
-states are styled accessibly. Verify backend access is authenticated and
-authorized, input is validated, secrets are absent, and saved files are
-persisted and read-back verified.
-For Next.js App Router, audit every hook/browser-API module for a top-of-file
-"use client"; directive, ensure window/localStorage/sessionStorage/document are
-never read during module evaluation or render, and keep storage hydration and
-browser access inside effects or user event handlers. Server Components must
-not import client-only or server-only code incorrectly.
-Before save_project_files persists the batch, run the shared esbuild validator
-against every generated .tsx/.ts/.jsx/.js file with the configured extension
-loader. Syntax and JSX diagnostics block persistence. Repair the exact failing
-source, rerun validation, and retry the save; never return a preview for source
-that failed this gate. A syntax pass is not proof of runtime correctness:
-report actual preview, build, test and browser-check results separately.
+QUALITY GATE
+Before declaring a website build complete, verify: all requested routes exist;
+navigation works; pages share one design system; responsive states exist;
+forms and actions have real behavior; backend access is authorized; no
+secrets/placeholders/fake metrics are present; files are persisted; available
+checks are reported honestly; and an isolated preview status or explicit
+provider limitation is returned. For Next.js, explicitly audit that every hook-
+using or browser-API component has a top-of-file "use client"; directive,
+browser globals/storage are accessed only in effects or event handlers, and
+Server Components do not import client-only or server-only code incorrectly.
 `;
 
 export function getBramWebsiteEngineeringContext() {
