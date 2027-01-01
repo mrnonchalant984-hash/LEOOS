@@ -1948,7 +1948,11 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
       const upstreamCode = typeof upstreamError.code === 'string' || typeof upstreamError.code === 'number' ? upstreamError.code : rawUpstreamCause && typeof rawUpstreamCause === 'object' && 'code' in rawUpstreamCause ? (rawUpstreamCause as { code?: unknown }).code : undefined;
       console.error('[BRAM_GEMINI_ERROR]', { status: providerStatus ?? upstreamError.status ?? upstreamError.statusCode ?? null, code: upstreamCode ?? null, message: providerFailureMessage, rawResponseBody: rawResponseBody ?? null });
       const rawProviderMessage = extractRawProviderMessage(rawResponseBody, providerFailureMessage);
-      const debugReason = getBramDebugReason(error, providerStatus, selectedModel, rawProviderMessage);
+      const debugStatus = typeof providerStatus === 'number' ? providerStatus
+        : typeof upstreamError.status === 'number' ? upstreamError.status
+          : typeof upstreamError.statusCode === 'number' ? upstreamError.statusCode
+            : null;
+      const debugReason = getBramDebugReason(error, debugStatus, selectedModel, rawProviderMessage);
       const diagnosticText = [providerFailureMessage, String(upstreamCode || ''), String(providerStatus || '')].join(' ').toLowerCase();
       const diagnosticHint = /api.?key|credential|unauthorized|permission|not configured|missing|401|403/.test(diagnosticText)
         ? 'Gemini authentication failed. Check GEMINI_API_KEY or GOOGLE_API_KEY in the Production environment.'
