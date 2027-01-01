@@ -109,7 +109,7 @@ function isExplicitBuildIntent(message: string) {
 function isExplicitCodeGenerationPrompt(message: string) {
   const text = message.trim();
   if (!text) return false;
-  const action = /\b(?:build|create|implement|write|generate|scaffold|develop|code)\b/i;
+  const action = /\b(?:build|create|implement|write|generate|scaffold|develop)\b/i;
   const artifact = /\b(?:code|source files?|file structure|folder structure|react|next(?:\.js)?|tailwind|typescript|javascript|component|frontend|ui|user interface|stylesheet|page layout|api route)\b/i;
   return action.test(text) && artifact.test(text);
 }
