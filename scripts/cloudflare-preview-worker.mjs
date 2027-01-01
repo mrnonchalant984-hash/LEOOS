@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {
@@ -322,6 +322,15 @@ async function buildNextProject(directory, workerName, usesTypeScript, reportSta
     await execFileAsync('npx', ['opennextjs-cloudflare', 'build'], {
       cwd: directory, env, timeout: 600_000, windowsHide: true, maxBuffer: 4_000_000,
     });
+    const staticDirectory = path.join(directory, '.open-next', 'assets', '_next', 'static');
+    const staticAssets = await readdir(staticDirectory, { recursive: true });
+    if (!staticAssets.some(file => /\.(?:js|css)$/i.test(String(file)))) {
+      throw Object.assign(new Error('OpenNext build did not emit JavaScript or CSS under .open-next/assets/_next/static.'), { code: 'preview_build_failed' });
+    }
+    const wrangler = JSON.parse(await readFile(path.join(directory, 'wrangler.jsonc'), 'utf8'));
+    if (wrangler.assets?.directory !== '.open-next/assets' || wrangler.assets?.binding !== 'ASSETS') {
+      throw Object.assign(new Error('Cloudflare Worker static asset directory or ASSETS binding is misconfigured.'), { code: 'preview_worker_configuration_failed' });
+    }
   } catch (error) {
     const detail = error && typeof error === 'object' && typeof error.stderr === 'string' ? error.stderr.slice(-4000) : '';
     if (detail) console.error('Next.js preview build diagnostics (no credentials were passed to this process):\n' + detail);
@@ -368,6 +377,41 @@ async function captureWorkerRuntimeLogs(directory, workerName, token, accountId,
   return diagnosticStatus;
 }
 
+async function verifyNextStaticAssets(url) {
+  const pageResponse = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(15_000) });
+  if (!pageResponse.ok) throw new Error('Deployed Next.js Worker root returned HTTP ' + pageResponse.status + '.');
+  const html = await pageResponse.text();
+  const referenced = [...html.matchAll(/(?:src|href)=["']([^"'<>]*\\/_next\\/static\\/[^"'<>]+)["']/gi)]
+    .map(match => match[1].replaceAll('&amp;', '&'));
+  const assets = [...new Set(referenced)];
+  const scripts = assets.filter(asset => /\\.m?js(?:[?#]|$)/i.test(asset));
+  const styles = assets.filter(asset => /\\.css(?:[?#]|$)/i.test(asset));
+  if (!scripts.length) throw new Error('Deployed Worker HTML did not reference any /_next/static JavaScript chunks; the response may be a blank preview shell.');
+  if (!styles.length) throw new Error('Deployed Worker HTML did not reference any /_next/static CSS chunks.');
+  for (const asset of assets.slice(0, 32)) {
+    const assetUrl = new URL(asset, url);
+    if (assetUrl.origin !== new URL(url).origin || !assetUrl.pathname.startsWith('/_next/static/')) {
+      throw new Error('Next.js static asset URL escaped the deployed Worker origin.');
+    }
+    const response = await fetch(assetUrl, { redirect: 'manual', signal: AbortSignal.timeout(12_000) });
+    const contentType = response.headers.get('content-type') || '';
+    if (response.status !== 200) {
+      await response.body?.cancel();
+      throw new Error('Cloudflare static asset ' + assetUrl.pathname.slice(0, 180) + ' returned HTTP ' + response.status + '.');
+    }
+    if (assetUrl.pathname.endsWith('.js') && !/(?:javascript|ecmascript)/i.test(contentType)) {
+      await response.body?.cancel();
+      throw new Error('Cloudflare JavaScript chunk was served with an invalid content type: ' + contentType.slice(0, 100) + '.');
+    }
+    if (assetUrl.pathname.endsWith('.css') && !/text\\/css/i.test(contentType)) {
+      await response.body?.cancel();
+      throw new Error('Cloudflare stylesheet was served with an invalid content type: ' + contentType.slice(0, 100) + '.');
+    }
+    await response.body?.cancel();
+  }
+  console.log('Cloudflare Worker static asset verification passed (' + assets.length + ' referenced assets; JS and CSS returned HTTP 200).');
+}
+
 async function waitForWorker(url, directory, workerName, token, accountId) {
   let lastStatus = 'no response';
   let diagnosticsCaptured = false;
@@ -379,7 +423,9 @@ async function waitForWorker(url, directory, workerName, token, accountId) {
       });
       lastStatus = 'HTTP ' + response.status;
       if (response.status >= 200 && response.status < 400) {
-        console.log('Cloudflare Worker preview health check passed (' + lastStatus + ').');
+        await response.body?.cancel();
+        await verifyNextStaticAssets(url);
+        console.log('Cloudflare Worker preview health and static assets passed (' + lastStatus + ').');
         return url;
       }
       console.log('Cloudflare Worker preview health check ' + (attempt + 1) + '/24 returned ' + lastStatus + '.');
