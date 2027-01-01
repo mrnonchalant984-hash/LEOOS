@@ -604,6 +604,32 @@ export async function POST(req: NextRequest) {
         assetId?: string;
         document_asset_ids?: string[];
       }>;
+      // Persist the user's request before provider/tool work starts. A failed or
+      // timed-out build must never make the original instruction disappear.
+      const requestAlreadySaved = history.some((item) =>
+        item.role === 'user' && (item as Record<string, unknown>).request_id === requestId
+      );
+      if (!requestAlreadySaved) {
+        const durableUserTurn = {
+          role: 'user' as const,
+          content: message,
+          request_id: requestId,
+          ...(documentAssetIds.length ? { document_asset_ids: documentAssetIds } : {}),
+          ...(imageAssetIds.length ? { image_asset_ids: imageAssetIds } : {}),
+        };
+        const durableMessages = [...history, durableUserTurn];
+        const { error: durableSaveError } = await db.from('chats_v2')
+          .update({
+            messages: durableMessages,
+            title: message.slice(0, 60),
+            session_metadata: existingSessionMetadata,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', session_id)
+          .eq('user_id', ctx.user.id);
+        if (durableSaveError) throw new Error('Your message could not be saved to conversation history. Please retry; no project build was started.');
+        history = durableMessages;
+      }
     }
     const recentUserMessages = history.slice(-12).filter((item) => item.role === "user");
     const hasRecentBuildRequest = recentUserMessages.some((item) => isExplicitBuildIntent(item.content));
@@ -1938,7 +1964,11 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
         : history;
       const messages = [
         ...persistedHistory,
-        { role: "user" as const, content: message, ...(documentAssetIds.length ? { document_asset_ids: documentAssetIds, documents: attachedDocumentCards } : {}), ...(imageAssetIds.length ? { image_asset_ids: imageAssetIds, images: attachedImageCards } : {}) },
+        ...(persistedHistory.some(item => item.role === 'user' && (item as Record<string, unknown>).request_id === requestId) ? [] : [{
+          role: "user" as const, content: message, request_id: requestId,
+          ...(documentAssetIds.length ? { document_asset_ids: documentAssetIds, documents: attachedDocumentCards } : {}),
+          ...(imageAssetIds.length ? { image_asset_ids: imageAssetIds, images: attachedImageCards } : {}),
+        }]),
         { role: "assistant" as const, content: reply, ...(createdProjectContext ? { projectContext: createdProjectContext } : {}), ...(integrationCard && !hasPriorIntegrationCard ? { integrationCard } : {}), ...(deploymentResult ? { deploymentResult } : {}), ...(citations.length ? { citations } : {}), ...(generatedImage ? { image: generatedImage.image, assetId: generatedImage.assetId } : {}), ...(generatedImages.length ? { generatedImages } : {}) },
       ];
       const chat = {
