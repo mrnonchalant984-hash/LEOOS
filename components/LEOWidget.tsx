@@ -886,7 +886,31 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
     setActiveChatId(sid);
     localStorage.setItem("leo_chat_id", sid);
     setMessages([]);
+    setWorkProject(null);
+    setWorkManifest(null);
+    setProjectResources(null);
+    setProjectChecklist(null);
+    setWorkspaceCollectionError("");
+    setWorkspaceCollectionBusy(false);
+    setWorkspaceFileContent("");
+    setEditingWorkspaceFile("");
+    setWorkspaceFileDirty(false);
+    setWorkspaceRevisions([]);
+    setPreviewUpdateAvailable(false);
+    setSelectedPreviewElement(null);
+    setProjectResources(null);
     setInput("");
+    // A new conversation must not inherit an explicit project selection from
+    // the previous URL. Project selection is restored only by an explicit
+    // project URL or by the saved conversation's own session metadata.
+    const nextUrl = new URL(window.location.href);
+    nextUrl.searchParams.delete("project_id");
+    nextUrl.searchParams.delete("projectId");
+    nextUrl.searchParams.delete("project_name");
+    nextUrl.searchParams.delete("projectName");
+    window.history.replaceState({}, "", nextUrl.pathname + nextUrl.search + nextUrl.hash);
+    setWorkspacePanelView("preview");
+    setMobileWorkspaceTab("chat");
     setPendingImages([]);
     setPendingDocuments([]);
     setReplacingImageId(null);
@@ -992,6 +1016,14 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "This conversation could not be restored from your account.");
+        const savedProject = data.projectContext?.projectId && /^[0-9a-f-]{36}$/i.test(data.projectContext.projectId)
+          ? { id: data.projectContext.projectId, name: data.projectContext.projectName || "Current project" }
+          : null;
+        setWorkProject(savedProject);
+        setWorkManifest(null);
+        setProjectResources(null);
+        setProjectChecklist(null);
+        if (savedProject) setWorkspaceMode("work");
         if (Array.isArray(data.messages) && data.messages.length) {
           setMessages(data.messages);
           try { localStorage.setItem(`leo_chat_${chat.id}`, JSON.stringify(data.messages)); } catch {}
@@ -1540,7 +1572,7 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
         }
         const activeGuestSessionId = isGuest ? (guestSessionId || crypto.randomUUID()) : "";
         if (isGuest && !guestSessionId) { setGuestSessionId(activeGuestSessionId); try { sessionStorage.setItem("braverton:guest-session", activeGuestSessionId); } catch {} }
-        const chatRequestBody = { session_id: sidRef.current, message: next, design_preset: designPreset, workspace_context: !isGuest, ...(isGuest ? { guest_session_id: activeGuestSessionId } : {}), ...(!isGuest && workProject ? { project_id: workProject.id } : {}), ...(previewElementForRequest && workProject ? { selected_element: previewElementForRequest } : {}), mode: effectiveMode, request_id: retryRequestId, ...(attachedTool ? { tool_name: attachedTool.name } : {}), ...(attachedAgent ? { custom_agent_id: attachedAgent.id } : {}), ...(selectedModel !== 'auto' && selectedModel !== 'unavailable' ? { model: selectedModel } : {}), ...(forceWebSearch ? { web_search: true } : {}), ...(attachedDocuments.length ? { document_asset_ids: attachedDocuments.map(document => document.assetId) } : {}), ...(attachedImages.length ? { image_asset_ids: attachedImages.map(image => image.assetId) } : {}), local_context: { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", local_datetime: new Date().toString(), ...(localContextEnabled && localLocation ? { location: localLocation } : {}) } };
+        const chatRequestBody = { session_id: sidRef.current, message: next, design_preset: designPreset, workspace_context: !isGuest, ...(isGuest ? { guest_session_id: activeGuestSessionId } : {}), project_id: workProject?.id || null, ...(previewElementForRequest && workProject ? { selected_element: previewElementForRequest } : {}), mode: effectiveMode, request_id: retryRequestId, ...(attachedTool ? { tool_name: attachedTool.name } : {}), ...(attachedAgent ? { custom_agent_id: attachedAgent.id } : {}), ...(selectedModel !== 'auto' && selectedModel !== 'unavailable' ? { model: selectedModel } : {}), ...(forceWebSearch ? { web_search: true } : {}), ...(attachedDocuments.length ? { document_asset_ids: attachedDocuments.map(document => document.assetId) } : {}), ...(attachedImages.length ? { image_asset_ids: attachedImages.map(image => image.assetId) } : {}), local_context: { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", local_datetime: new Date().toString(), ...(localContextEnabled && localLocation ? { location: localLocation } : {}) } };
         const r = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json", "X-Braverton-Stream": "1", "Idempotency-Key": chatRequestBody.request_id, ...(t ? { Authorization: `Bearer ${t}` } : {}) },
