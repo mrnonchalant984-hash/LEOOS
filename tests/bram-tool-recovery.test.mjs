@@ -213,10 +213,10 @@ test('provider continuation is bounded and the chat route returns partial result
 
 test('chat route streams progress and a structured completion event while preserving JSON fast paths', async () => {
   const route = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
-  assert.match(route, /return NextResponse\\.json\\(/);
+  assert.match(route, /return NextResponse\.json\(/);
   assert.match(route, /new ReadableStream/);
-  assert.match(route, /writeEvent\\('progress'/);
-  assert.match(route, /writeEvent\\(isError \\? 'error' : 'done'/);
-  assert.match(route, /'Content-Type': 'text\\/event-stream; charset=utf-8'/);
-  assert.match(route, /_httpStatus: response\\.status/);
-});;
+  assert.match(route, /writeEvent\('progress'/);
+  assert.match(route, /writeEvent\(isError \? 'error' : 'done'/);
+  assert.match(route, /'Content-Type': 'text\/event-stream; charset=utf-8'/);
+  assert.match(route, /_httpStatus: response\.status/);
+});
