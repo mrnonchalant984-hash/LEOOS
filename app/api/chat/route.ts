@@ -1903,11 +1903,15 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
       });
       if (error instanceof ModelProviderError) {
         if (checkpointId && ctx) await releaseCheckpoint(false).catch(() => undefined);
+        const classification = classifyBramError(error.statusCode, error.message);
+        const providerDiagnostic = traceCanSeeProviderDiagnostics
+          ? { diagnostic: { ...upstreamDetails, hint: diagnosticHint, selected_model: selectedModel }, debugReason }
+          : {};
         return NextResponse.json({
+          ...classification,
           error: getBramProviderErrorMessage(error.statusCode, error.message),
           finishReason: /Response exceeded token limit/i.test(error.message) ? 'MAX_TOKENS' : undefined,
-          ...(traceCanSeeProviderDiagnostics ? { diagnostic: { ...upstreamDetails, hint: diagnosticHint, selected_model: selectedModel }, debugReason } : {}),
-          ...classifyBramError(error.statusCode, error.message),
+          ...providerDiagnostic,
           request_id: requestId,
           resumable: Boolean(checkpointId),
         }, { status: error.statusCode });
