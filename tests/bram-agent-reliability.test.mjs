@@ -129,7 +129,7 @@ test('fallback registry orders secondary Gemini, xAI Grok and then Groq', () => 
     'xai/grok-3',
     'xai/grok-3-mini',
     'groq/openai/gpt-oss-120b',
-    'groq/qwen/qwen3-32b',
+    'groq/qwen/qwen3.8-27b',
   ]);
 });
 
