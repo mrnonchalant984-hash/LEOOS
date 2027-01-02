@@ -157,7 +157,9 @@ export function getDefaultTextModel(mode: 'chat' | 'reasoning' | 'research' | 'c
 function isRecentlyUnavailableGemini(model: string) {
   const health = modelHealth.get(model);
   const checkedAt = health ? Date.parse(health.checkedAt) : Number.NaN;
-  return health?.status === 'unavailable' && Number.isFinite(checkedAt) && Date.now() - checkedAt < 60_000;
+  const statusCode = health?.statusCode;
+  const transientFailure = statusCode === 404 || statusCode === 408 || statusCode === 429 || (typeof statusCode === 'number' && statusCode >= 500);
+  return health?.status === 'unavailable' && transientFailure && Number.isFinite(checkedAt) && Date.now() - checkedAt < 60_000;
 }
 
 export function getAutoChatModel() {
