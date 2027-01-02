@@ -41,5 +41,5 @@ export function routeBramRequest(message: string, explicitModel?: string): BramR
   const resolved = resolveModel(model);
   const reasoningFallback = false;
   return { intent, complexity, model: resolved.provider + '/' + resolved.model, specialistRole, reasoningFallback,
-    reason: codingIntent ? 'Software engineering work routed to Gemini 3.8 Flash for fast code generation; Deep Reasoning uses the explicitly selected reasoning model.' : complexity === 'low' ? 'Simple conversation routed to Gemini Flash-Lite.' : 'Research, analysis and ordinary questions routed to Gemini Flash-Lite.' };
+    reason: intent === 'architecture' && !implementationIntent ? 'Pure architectural analysis uses the reasoning route when entitled; implementation requests stay on Gemini 3.8 Flash.' : codingIntent ? 'Software engineering work routed to Gemini 3.8 Flash for fast code generation; Deep Reasoning uses the explicitly selected reasoning model.' : complexity === 'low' ? 'Simple conversation routed to Gemini Flash-Lite.' : 'Research, analysis and ordinary questions routed to Gemini Flash-Lite.' };
 }
