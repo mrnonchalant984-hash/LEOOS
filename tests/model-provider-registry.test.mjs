@@ -5,7 +5,7 @@ import { isGoogleProviderFallbackEligible, sanitizeGeminiFunctionSchema } from '
 
 test('Gemini transient errors are eligible for fallback while auth and invalid requests are not', () => {
   for (const status of [408, 429, 500, 503, 504]) assert.equal(isGoogleProviderFallbackEligible('google', status), true);
-  for (const status of [400, 401, 403, 404]) assert.equal(isGoogleProviderFallbackEligible('google', status), false);
+  for (const status of [400, 401, 403, 404]) assert.equal(isGoogleProviderFallbackEligible('google', status), false);\n  assert.equal(isGoogleProviderFallbackEligible('google', 404, 'models/gemini-test not found for API version'), true);
   assert.equal(isGoogleProviderFallbackEligible('groq', 400), false);
 });
 
@@ -24,7 +24,7 @@ test('Gemini function schemas are sanitized recursively for supported tool calls
 
 test('Bram speed modes resolve to the approved free-tier Gemini model IDs', () => {
   assert.deepEqual(resolveModel('bram_lite'), { provider: 'google', model: 'gemini-3.5-flash-lite' });
-  assert.deepEqual(resolveModel('bram_fast'), { provider: 'google', model: 'gemini-3.5-flash-lite' });
+  assert.deepEqual(resolveModel('bram_fast'), { provider: 'google', model: 'gemini-3.8-flash' });
   assert.deepEqual(resolveModel('bram_pro'), { provider: 'google', model: 'gemini-4-hydrogen' });
   assert.deepEqual(resolveModel('google/gemini-3.5-flash-lite'), { provider: 'google', model: 'gemini-3.5-flash-lite' });
   assert.deepEqual(resolveModel('gemini-4-hydrogen'), { provider: 'google', model: 'gemini-4-hydrogen' });
@@ -37,11 +37,11 @@ test('Bram speed modes resolve to the approved free-tier Gemini model IDs', () =
 test('model catalogue contains approved Gemini, xAI and Groq entries', () => {
   const models = getModelProviderStatus();
   assert.deepEqual(models.filter(model => model.provider === 'google').map(model => model.model), [
-    'gemini-3.5-flash-lite', 'gemini-4-hydrogen',
+    'gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-hydrogen',
   ]);
   assert.equal(models.filter(model => model.provider === 'groq').length, 3);
   assert.equal(models.filter(model => model.provider === 'xai').length, 2);
-  assert.equal(new Set(models.map(model => model.model)).size, 7);
+  assert.equal(new Set(models.map(model => model.model)).size, 8);
   assert.ok(models.every(model => typeof model.configured === 'boolean'));
   assert.doesNotMatch(JSON.stringify(models), /api.?key|sk-[A-Za-z0-9_-]{12,}/i);
 });
@@ -101,14 +101,14 @@ test('tool-enabled platform spend reserves the full bounded tool-turn budget', a
 
 import { routeBramRequest } from '../lib/bram/routing.ts';
 
-test('automatic task routing sends ordinary explanations to Flash-Lite and coding work to Hydrogen', () => {
+test('automatic task routing sends ordinary explanations to Flash-Lite and coding work to Gemini 3.8 Flash', () => {
   const previous = { key: process.env.GEMINI_API_KEY, coding: process.env.GEMINI_CODING_MODEL, legacyCoding: process.env.LEO_CODING_MODEL };
   try {
     process.env.GEMINI_API_KEY = 'test-key';
     delete process.env.GEMINI_CODING_MODEL;
     delete process.env.LEO_CODING_MODEL;
     assert.equal(routeBramRequest('Explain how database indexes work.').model, 'google/gemini-3.5-flash-lite');
-    assert.equal(routeBramRequest('Build a complete multi-file website.').model, 'google/gemini-4-hydrogen');
+    assert.equal(routeBramRequest('Build a complete multi-file website.').model, 'google/gemini-3.8-flash');
     process.env.GEMINI_CODING_MODEL = 'gemini-4-hydrogen';
     assert.equal(getDefaultTextModel('coding'), 'google/gemini-4-hydrogen');
   } finally {
