@@ -22,7 +22,7 @@ export class ModelProviderError extends Error {
 
 const MODEL_PRESETS: Record<string, { name: string; provider: ModelProvider; model: string; capabilities: string[] }> = {
   'google/gemini-3.5-flash-lite': { name: 'Gemini 3.5 Flash-Lite', provider: 'google', model: 'gemini-3.5-flash-lite', capabilities: ['text', 'tools', 'multimodal'] },
-
+  'google/gemini-3.8-flash': { name: 'Gemini 3.8 Flash', provider: 'google', model: 'gemini-3.8-flash', capabilities: ['text', 'tools', 'multimodal', 'coding'] },
   'google/gemini-4-hydrogen': { name: 'Gemini Hydrogen', provider: 'google', model: 'gemini-4-hydrogen', capabilities: ['text', 'tools', 'multimodal', 'coding'] },
   'xai/grok-3': { name: 'xAI Grok 3 (fallback)', provider: 'xai', model: 'grok-3', capabilities: ['text', 'tools', 'coding'] },
   'xai/grok-3-mini': { name: 'xAI Grok 3 Mini (fallback)', provider: 'xai', model: 'grok-3-mini', capabilities: ['text', 'tools'] },
@@ -41,7 +41,7 @@ function configuredProvider(provider: ModelProvider): boolean {
 
 const BRAM_MODEL_PREFERENCES: Record<string, string> = {
   bram_lite: 'google/gemini-3.5-flash-lite',
-  bram_fast: 'google/gemini-3.5-flash-lite',
+  bram_fast: 'google/gemini-3.8-flash',
   bram_pro: 'google/gemini-4-hydrogen',
 };
 
@@ -101,7 +101,7 @@ export function getModelProviderStatus() {
 }
 
 // Only real Google Gemini API model IDs are allowed through resolveModel().
-const SUPPORTED_GEMINI_TEXT_MODELS = new Set(['gemini-3.5-flash-lite', 'gemini-4-hydrogen']);
+const SUPPORTED_GEMINI_TEXT_MODELS = new Set(['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-hydrogen']);
 const SUPPORTED_XAI_MODELS = new Set(['grok-3', 'grok-3-mini']);
 
 export function resolveModel(modelName: string): { provider: ModelProvider; model: string } {
@@ -142,12 +142,15 @@ export function getDefaultTextModel(mode: 'chat' | 'reasoning' | 'research' | 'c
       const resolved = resolveModel(configuredId);
       const allowedForMode = mode === 'chat'
         ? resolved.provider === 'google' && resolved.model === 'gemini-3.5-flash-lite'
-        : resolved.provider === 'google' && resolved.model.startsWith('gemini-4-');
+        : mode === 'coding'
+          ? resolved.provider === 'google' && resolved.model === 'gemini-3.8-flash'
+          : resolved.provider === 'google' && resolved.model === 'gemini-4-hydrogen';
       if (configuredProvider(resolved.provider) && allowedForMode) return `${resolved.provider}/${resolved.model}`;
     } catch { /* Ignore paid, retired, or invalid overrides and use the free default. */ }
   }
   if (!configuredProvider('google')) throw new ModelProviderError('Gemini is not configured. Set GEMINI_API_KEY, GOOGLE_GENERATIVE_AI_API_KEY, or GOOGLE_API_KEY before using Bram chat.', 503);
-  if (mode === 'coding' || mode === 'reasoning') return 'google/gemini-4-hydrogen';
+  if (mode === 'coding') return 'google/gemini-3.8-flash';
+  if (mode === 'reasoning') return 'google/gemini-4-hydrogen';
   return 'google/gemini-3.5-flash-lite';
 }
 
