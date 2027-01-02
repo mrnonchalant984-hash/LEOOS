@@ -53,7 +53,7 @@ test('a valid Gemini agent override is preserved and local model configuration c
   }
 });
 
-test('only software-engineering agent tasks select Gemini 3.8 Flash; research and reasoning stay on Flash-Lite', () => {
+test('software-engineering agents use Gemini 3.8 Flash while research and general reasoning use Flash-Lite', () => {
   const previous = process.env.GEMINI_API_KEY;
   try {
     process.env.GEMINI_API_KEY = 'configured';
