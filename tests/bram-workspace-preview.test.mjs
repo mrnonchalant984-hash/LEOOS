@@ -6,7 +6,7 @@ test('Bram Work mode keeps the chat and sandboxed project preview in one respons
   const widget = await readFile(new URL('../components/LEOWidget.tsx', import.meta.url), 'utf8');
   const preview = await readFile(new URL('../components/BramWorkspacePreview.tsx', import.meta.url), 'utf8');
 
-  assert.match(widget, /BramWorkspacePreview projectId=\{workProject\.id\}/);
+  assert.match(widget, /BramWorkspacePreview key=\{workProject\.id\} projectId=\{workProject\.id\}/);
   assert.match(widget, /lg:flex-row/);
   assert.ok(widget.includes('mobileWorkspaceTab === "chat"'));
   assert.ok(widget.includes('mobileWorkspaceTab === "preview"'));
@@ -23,7 +23,8 @@ test('Bram project collections are keyed by project ID instead of clearing state
   assert.match(widget, /projectResources, setProjectResources\] = useState<\{ projectId: string;/);
   assert.match(widget, /projectChecklist, setProjectChecklist\] = useState<\{ projectId: string;/);
   assert.doesNotMatch(widget, /setProjectResources\(\[\]\)/);
-  assert.doesNotMatch(widget, /setProjectChecklist\(null\)/);
+  const newChat = widget.slice(widget.indexOf('async function startNewChat'), widget.indexOf('async function token'));
+  assert.match(newChat, /setProjectChecklist\(null\)/);
   assert.match(widget, /activeProjectResources = projectResources && workProject && projectResources\.projectId === workProject\.id/);
 });
 

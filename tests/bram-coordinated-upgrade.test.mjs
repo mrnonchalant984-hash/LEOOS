@@ -53,7 +53,7 @@ test('thread context keeps fifteen recent messages and injects the stored summar
   assert.match(context, /const RECENT_TURNS = 15/);
   assert.match(context, /persistedSummary = ''/);
   assert.match(chat, /conversation_summary/);
-  assert.match(chat, /buildBramConversationContext\(history, message, conversationSummary, \{ model: selectedModel \}\)/);
+  assert.match(chat, /buildBramConversationContext\(providerHistory, message, conversationSummary, \{ model: selectedModel \}\)/);
   assert.match(stream, /conversation_summary/);
   assert.match(migration, /add column if not exists conversation_summary text/);
   assert.match(migration, /summary_message_count integer not null default 0/);

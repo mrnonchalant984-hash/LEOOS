@@ -91,7 +91,7 @@ test('Bram uses free-tier Gemini models and explicit Gemini fallbacks', async ()
   assert.ok(fallback.includes('xai/grok-3'));
   assert.ok(fallback.includes('gemini-4-hydrogen'));
   assert.ok(fallback.includes('openai/gpt-oss-20b'));
-  assert.ok(fallback.includes('qwen/qwen3-32b'));
+  assert.ok(fallback.includes('qwen/qwen3.8-27b'));
   const catalog = await readFile(new URL('../lib/ai/model-catalog.ts', import.meta.url), 'utf8');
   assert.ok(catalog.includes("bram_pro: 'google/gemini-4-hydrogen'"));
   assert.doesNotMatch(catalog, /gemini-2\.5-(?:flash|pro)|gemini-(?:neon|carbon)/);

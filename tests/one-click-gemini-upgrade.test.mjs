@@ -39,7 +39,7 @@ test('Gemini secondary and external fallback routing respect the 64k input budge
   const belowBudget = getSafeFallbackModels('google/gemini-3.5-flash-lite', undefined, false, configured, undefined, undefined, 63_999, 64_000);
   assert.deepEqual(belowBudget.slice(0, 5), [
     'google/gemini-4-hydrogen', 'xai/grok-3', 'xai/grok-3-mini',
-    'groq/openai/gpt-oss-120b', 'groq/qwen/qwen3-32b',
+    'groq/openai/gpt-oss-120b', 'groq/qwen/qwen3.8-27b',
   ]);
   assert.deepEqual(getSafeFallbackModels('google/gemini-3.5-flash-lite', undefined, false, configured, undefined, undefined, 64_000, 64_000), ['google/gemini-4-hydrogen']);
 });

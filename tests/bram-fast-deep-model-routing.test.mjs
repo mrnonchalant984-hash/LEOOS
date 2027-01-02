@@ -17,7 +17,7 @@ test('fallback order is secondary Gemini, then xAI Grok, then Groq', () => {
   const configured = () => true;
   assert.deepEqual(getSafeFallbackModels('google/gemini-3.5-flash-lite', undefined, false, configured, undefined, undefined, 4499).slice(0, 5), [
     'google/gemini-4-hydrogen', 'xai/grok-3', 'xai/grok-3-mini',
-    'groq/openai/gpt-oss-120b', 'groq/qwen/qwen3-32b',
+    'groq/openai/gpt-oss-120b', 'groq/qwen/qwen3.8-27b',
   ]);
   assert.equal(getSafeFallbackModels('google/gemini-4-hydrogen', undefined, false, configured)[0], 'google/gemini-3.5-flash-lite');
 });

@@ -18,6 +18,10 @@ function isDeadlineExceeded(error: unknown) {
   return providerStatus(error) === 504 || /DEADLINE_EXCEEDED|deadline expired|HTTP\s*504/i.test(message);
 }
 
+function isMissingModelPricing(error: unknown) {
+  return Boolean(error && typeof error === 'object' && 'code' in error && (error as { code?: unknown }).code === 'model_pricing_missing');
+}
+
 function isTransientNetworkError(error: unknown) {
   if (!(error instanceof Error)) return false;
   const cause = 'cause' in error && error.cause && typeof error.cause === 'object'
@@ -31,14 +35,14 @@ function isTransientNetworkError(error: unknown) {
 
 export function isRetryableProviderFailure(error: unknown) {
   const status = providerStatus(error);
-  return isDeadlineExceeded(error) || status === 408 || status === 409 || status === 429 || (status !== null && status >= 500) ||
+  return isMissingModelPricing(error) || isDeadlineExceeded(error) || status === 408 || status === 409 || status === 429 || (status !== null && status >= 500) ||
     ((status === 400 || status === 404) && error instanceof ModelProviderError && error.fallbackEligible) ||
     (status === null && isTransientNetworkError(error));
 }
 
 function isRetryableFallbackFailure(error: unknown) {
   const status = providerStatus(error);
-  return isDeadlineExceeded(error) || status === 408 || status === 409 || status === 429 ||
+  return isMissingModelPricing(error) || isDeadlineExceeded(error) || status === 408 || status === 409 || status === 429 ||
     (status !== null && status >= 500) ||
     ((status === 400 || status === 404) && error instanceof ModelProviderError && error.fallbackEligible) ||
     (status === null && isTransientNetworkError(error));
@@ -67,7 +71,7 @@ export function getSafeFallbackModels(
   const candidates: string[] = [
     ...(secondaryGemini[primaryGemini] || ['google/gemini-3.8-flash', 'google/gemini-3.5-flash-lite']),
     ...(externalFallbackAllowed && configured('xai') ? ['xai/grok-3', 'xai/grok-3-mini'] : []),
-    ...(externalFallbackAllowed && configured('groq') ? ['openai/gpt-oss-120b', 'qwen/qwen3-32b', 'openai/gpt-oss-20b'] : []),
+    ...(externalFallbackAllowed && configured('groq') ? ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b'] : []),
   ];
   const seen = new Set([primary.model, `${primary.provider}/${primary.model}`]);
   return candidates.flatMap(candidate => {

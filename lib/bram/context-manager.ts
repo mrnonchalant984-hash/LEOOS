@@ -82,10 +82,13 @@ export function compactBramMessagesForFallback<T extends { role: string; content
   maxChars = MAX_BRAM_FALLBACK_CONTEXT_CHARS,
 ): T[] {
   const system = messages.filter(item => item.role === 'system' || item.role === 'developer');
+  // System/developer instructions are sometimes appended by multiple routing layers.
+  // Keep the first exact copy only; the complete current user specification is never shortened.
+  const uniqueSystem = [...new Map(system.map(item => [item.content.trim(), item])).values()];
   const currentIndex = messages.map(item => item.role).lastIndexOf('user');
   if (currentIndex < 0) return messages;
   const current = messages[currentIndex];
-  const mandatory = [...system, current];
+  const mandatory = [...uniqueSystem, current];
   const mandatoryChars = mandatory.reduce((sum, item) => sum + item.content.length, 0);
   if (mandatoryChars > maxChars) throw new RangeError('The current instruction and required system context exceed the safe fallback provider limit. Split source material into separate files; keep the complete project requirements in the current instruction.');
   let remaining = maxChars - mandatoryChars;
@@ -105,7 +108,42 @@ export function compactBramMessagesForFallback<T extends { role: string; content
     remaining -= content.length;
     break;
   }
-  return [...system, ...retained, current];
+  return [...uniqueSystem, ...retained, current];
+}
+
+/**
+ * Shrink fallback tool metadata without changing tool names, required fields, or validation schemas.
+ * Descriptions are advisory; the executable schema remains intact.
+ */
+export function compactBramToolDefinitionsForFallback<T extends { name: string; description?: string; inputSchema?: unknown }>(
+  tools: T[],
+  maxChars = 8_000,
+): T[] {
+  const seen = new Set<string>();
+  const compactSchema = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(compactSchema);
+    if (!value || typeof value !== 'object') return value;
+    const output: Record<string, unknown> = {};
+    for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
+      if (key === 'description' || key === 'examples' || key === 'example') continue;
+      output[key] = compactSchema(child);
+    }
+    return output;
+  };
+  const compacted = tools.filter(tool => {
+    if (!tool?.name || seen.has(tool.name)) return false;
+    seen.add(tool.name);
+    return true;
+  }).map(tool => ({
+    ...tool,
+    description: typeof tool.description === 'string' ? tool.description.slice(0, 240) : tool.description,
+    ...(tool.inputSchema !== undefined ? { inputSchema: compactSchema(tool.inputSchema) } : {}),
+  })) as T[];
+  const size = compacted.reduce((total, tool) => total + JSON.stringify(tool).length, 0);
+  if (size > Math.max(0, maxChars)) {
+    throw new RangeError('Fallback tool definitions exceed the reserved provider context budget.');
+  }
+  return compacted;
 }
 
 

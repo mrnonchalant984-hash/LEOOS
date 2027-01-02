@@ -9,7 +9,7 @@ test('Bram keeps Code and Preview inside the same Main Chat project workspace', 
   assert.match(widget, /workspacePanelView/);
   assert.match(widget, /setWorkspacePanelView\("preview"\)/);
   assert.match(widget, /setWorkspacePanelView\("code"\)/);
-  assert.match(widget, /<BramWorkspacePreview projectId=\{workProject\.id\}/);
+  assert.match(widget, /<BramWorkspacePreview key=\{workProject\.id\} projectId=\{workProject\.id\}/);
 });
 
 test('Code view reads and saves actual persisted workspace files', () => {

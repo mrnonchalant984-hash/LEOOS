@@ -30,5 +30,8 @@ test('founder dashboard uses authenticated live company and spend-control endpoi
   assert.match(component, /api\/admin\/founder\/overview/);
   assert.match(component, /api\/admin\/spend-controls/);
   assert.match(route, /requireTrustedOwner/);
+  assert.match(route, /enforceUserRateLimit/);
+  assert.match(route, /admin-spend-controls-write/);
+  assert.match(route, /contentLength > 4096/);
   assert.match(route, /hard_stop: true/);
 });
