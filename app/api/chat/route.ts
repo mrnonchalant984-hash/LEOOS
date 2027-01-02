@@ -1677,7 +1677,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
             ...(webResearchWorkflow && selectedTools.some(tool => tool.name === 'web_research') ? ['web_research'] : []),
             ...(fastInitialBuildMode ? ['save_project_files'] : buildMode ? [
               'save_project_files', 'get_project_preview_status', 'run_project_operation', 'get_project_operation_status',
-            ] : codeSaveFollowUp ? ['save_project_files'] : []),
+            ].filter(name => selectedTools.some(tool => tool.name === name)) : codeSaveFollowUp ? ['save_project_files'] : []),
           ] }),
           executeTool: async (toolName, toolArgs, signal) => {
             const eventSessionId = typeof session_id === 'string' && PROJECT_ID_RE.test(session_id) ? session_id : '';
