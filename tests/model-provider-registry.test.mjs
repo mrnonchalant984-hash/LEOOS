@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getAutoCodingModel, getDefaultTextModel, getModelProviderStatus, resolveModel } from '../lib/ai/model-catalog.ts';
+import { getAutoChatModel, getAutoCodingModel, getDefaultTextModel, getModelProviderStatus, recordModelHealth, resolveModel } from '../lib/ai/model-catalog.ts';
 import { isGoogleProviderFallbackEligible, sanitizeGeminiFunctionSchema } from '../lib/ai/provider-registry.ts';
 
 test('Gemini transient errors are eligible for fallback while auth and invalid requests are not', () => {
@@ -47,6 +47,22 @@ test('model catalogue contains approved Gemini, xAI and Groq entries', () => {
   assert.equal(new Set(models.map(model => model.model)).size, 8);
   assert.ok(models.every(model => typeof model.configured === 'boolean'));
   assert.doesNotMatch(JSON.stringify(models), /api.?key|sk-[A-Za-z0-9_-]{12,}/i);
+});
+
+
+test('Auto routes around recently unavailable Gemini models without selecting Hydrogen', () => {
+  const previous = process.env.GEMINI_API_KEY;
+  try {
+    process.env.GEMINI_API_KEY = 'test-key';
+    recordModelHealth('google/gemini-3.5-flash-lite', false, 429);
+    assert.equal(getAutoChatModel(), 'google/gemini-3.8-flash');
+    recordModelHealth('google/gemini-3.8-flash', false, 503);
+    assert.equal(getAutoCodingModel(), 'google/gemini-3.5-flash-lite');
+  } finally {
+    recordModelHealth('google/gemini-3.5-flash-lite', true);
+    recordModelHealth('google/gemini-3.8-flash', true);
+    if (previous === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = previous;
+  }
 });
 
 test('default chat and research model is Gemini 3.5 Flash-Lite; invalid overrides are ignored', () => {
