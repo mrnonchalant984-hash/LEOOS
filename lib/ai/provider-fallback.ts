@@ -15,7 +15,7 @@ function isDeadlineExceeded(error: unknown) {
   const message = [record.message, record.errorMessage, diagnostic.errorMessage]
     .filter((value): value is string => typeof value === 'string')
     .join(' ');
-  return providerStatus(error) === 504 || /DEADLINE_EXCEEDED|deadline expired|HTTP\\s*504/i.test(message);
+  return providerStatus(error) === 504 || /DEADLINE_EXCEEDED|deadline expired|HTTP\s*504/i.test(message);
 }
 
 function isTransientNetworkError(error: unknown) {
