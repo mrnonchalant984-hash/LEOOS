@@ -5,7 +5,8 @@ import { isGoogleProviderFallbackEligible, sanitizeGeminiFunctionSchema } from '
 
 test('Gemini transient errors are eligible for fallback while auth and invalid requests are not', () => {
   for (const status of [408, 429, 500, 503, 504]) assert.equal(isGoogleProviderFallbackEligible('google', status), true);
-  for (const status of [400, 401, 403, 404]) assert.equal(isGoogleProviderFallbackEligible('google', status), false);\n  assert.equal(isGoogleProviderFallbackEligible('google', 404, 'models/gemini-test not found for API version'), true);
+  for (const status of [400, 401, 403, 404]) assert.equal(isGoogleProviderFallbackEligible('google', status), false);
+  assert.equal(isGoogleProviderFallbackEligible('google', 400, 'prompt exceeds the context window'), true);\n  assert.equal(isGoogleProviderFallbackEligible('google', 404, 'models/gemini-test not found for API version'), true);
   assert.equal(isGoogleProviderFallbackEligible('groq', 400), false);
 });
 
