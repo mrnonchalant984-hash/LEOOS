@@ -13,7 +13,7 @@ const CHECK = /\b(?:test|verify|audit|inspect|review|check|validate|lint|typeche
 const PUBLISH = /\b(?:deploy|publish|release|production)\b/i;
 const RESEARCH = /\b(?:research|latest|current|compare|sources|news)\b/i;
 const approvedLiteModel = 'google/gemini-3.5-flash-lite';
-const approvedFastModel = 'google/gemini-3.5-flash-lite';
+const approvedFastModel = 'google/gemini-3.8-flash';
 // An unapproved model ID is never selected by automatic routing.
 export function routeBramRequest(message: string, explicitModel?: string): BramRoute {
   const text = message.trim();
@@ -38,5 +38,5 @@ export function routeBramRequest(message: string, explicitModel?: string): BramR
   const resolved = resolveModel(model);
   const reasoningFallback = false;
   return { intent, complexity, model: resolved.provider + '/' + resolved.model, specialistRole, reasoningFallback,
-    reason: codingIntent ? 'Software engineering work routed to the configured Gemini coding model.' : complexity === 'low' ? 'Simple conversation routed to Gemini Flash-Lite.' : 'Research, analysis and ordinary questions routed to Gemini Flash-Lite.' };
+    reason: codingIntent ? 'Software engineering work routed to Gemini 3.8 Flash for fast code generation; Deep Reasoning uses the explicitly selected reasoning model.' : complexity === 'low' ? 'Simple conversation routed to Gemini Flash-Lite.' : 'Research, analysis and ordinary questions routed to Gemini Flash-Lite.' };
 }
