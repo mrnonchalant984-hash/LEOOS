@@ -54,7 +54,7 @@ export function isGoogleProviderFallbackEligible(provider: ModelProvider, status
   // A model-not-found 404 is model-specific: rotate to a verified catalog model.
   // Other 404s and INVALID_ARGUMENT (400) remain non-retryable configuration errors.
   const missingModel = status === 404 && /model.{0,40}(?:not found|does not exist|unknown)|(?:not found|does not exist).{0,40}model/i.test(message);
-  const contextOverflow = status === 400 && /context.{0,32}(?:overflow|window|length|limit)|(?:prompt|input|request).{0,32}(?:too long|too large|exceeds? (?:the )?(?:context|token)|token limit)|maximum.{0,24}tokens/i.test(message);
+  const contextOverflow = status === 400 && /context.{0,32}(?:overflow|window|length|limit|budget)|(?:prompt|input|request).{0,32}(?:too long|too large|exceeds? (?:the )?(?:context|token)|token limit)|tool definitions?.{0,60}(?:exceed|overflow|budget|too large)|reserved provider context budget|maximum.{0,24}tokens/i.test(message);
   return provider === 'google' && (missingModel || contextOverflow || status === 408 || status === 429 || (status !== null && status >= 500));
 }
 
