@@ -100,7 +100,7 @@ function safeErrorStatus(error: unknown) {
 
 function isCrossProviderFirstFailure(error: unknown) {
   const status = providerStatus(error);
-  return status === 408 || status === 429 || (status !== null && status >= 500) ||
+  return status === 404 || status === 408 || status === 429 || (status !== null && status >= 500) ||
     (status === null && isTransientNetworkError(error));
 }
 
@@ -144,7 +144,8 @@ export async function generateWithExplicitFallback<T>(
     } catch { /* Ignore unsupported fallback IDs; never send unvalidated model names upstream. */ }
   }
   const maxFallbackAttempts = Math.max(0, Math.min(6, Math.trunc(options.maxFallbackAttempts ?? (Array.isArray(fallbackModel) ? candidates.length : 1))));
-  const maxTransientRetries = Math.max(0, Math.min(3, Math.trunc(options.maxTransientRetries ?? 2)));
+  // Rotate immediately instead of retrying the same model after quota, overload, deadline, or model-ID failures.
+  const maxTransientRetries = Math.max(0, Math.min(3, Math.trunc(options.maxTransientRetries ?? 0)));
   const baseRetryDelayMs = Math.max(50, Math.min(2_000, Math.trunc(options.baseRetryDelayMs ?? 450)));
   const delay = options.delayFn || ((ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms)));
   const runWithRetry = async (modelId: string) => {
@@ -155,7 +156,8 @@ export async function generateWithExplicitFallback<T>(
         lastError = error;
         // A Gemini deadline is not useful to retry on the same model: immediately
         // hand the request to the fast-model fallback instead of repeating a 504.
-        if (isDeadlineExceeded(error) || !isRetryableProviderFailure(error) || attempt >= maxTransientRetries || !shouldFallbackOnError(error)) throw error;
+        const status = providerStatus(error);
+        if (isDeadlineExceeded(error) || status === 404 || status === 429 || status === 503 || status === 504 || !isRetryableProviderFailure(error) || attempt >= maxTransientRetries || !shouldFallbackOnError(error)) throw error;
         const delayMs = Math.min(4_000, baseRetryDelayMs * (2 ** attempt));
         logFallbackEvent('bram.ai.overload_retry', { model: modelId, attempt: attempt + 1, status_code: safeErrorStatus(error), delay_ms: delayMs });
         await delay(delayMs);
