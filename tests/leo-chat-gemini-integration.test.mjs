@@ -59,7 +59,7 @@ test('Bram autonomously executes explicit research and website-build requests wi
   assert.ok(route.includes("webResearchWorkflow ? 'web_research'"));
   assert.ok(route.includes("buildMode ? 'save_project_files'"));
   assert.match(route, /REQUEST-SCOPED EXECUTION TOOLS \(authoritative for this turn\)/);
-  assert.match(route, /maxToolCalls: fastInitialBuildMode \? 1 : selectedTool \? 1 : buildMode \? 24 : 16/);
+  assert.match(route, /maxToolCalls: fastInitialBuildMode \? 3 : selectedTool \? 1 : buildMode \? 24 : 16/);
   assert.match(toolOrchestrator, /if \(options\?\.allowWebResearch\)/);
   assert.match(toolOrchestrator, /name: 'web_research'/);
 });
@@ -132,7 +132,7 @@ test('Leo chat includes retrieved knowledge context without trusting retrieved c
 });
 
 test('main Bram build and repair turns can run detected framework operations and evidence-backed browser QA', () => {
-  assert.match(route, /allowProjectExecution: buildMode \|\| repairRequest/);
+  assert.match(route, /allowProjectExecution: buildMode \|\| workspaceBuildRequest \|\| repairRequest/);
   assert.match(route, /registerProductivityTools: workspaceContextEnabled === true \|\| productivityWorkflow \|\| buildMode \|\| repairRequest/);
   assert.match(route, /allowEngineeringWorkflowUpdates: buildMode \|\| repairRequest/);
   assert.match(toolOrchestrator, /allowBuildActions \|\| options\.allowEngineeringWorkflowUpdates/);
