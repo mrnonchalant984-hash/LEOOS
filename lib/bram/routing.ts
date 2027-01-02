@@ -33,7 +33,7 @@ export function routeBramRequest(message: string, explicitModel?: string): BramR
     return { intent, complexity, model: resolved.provider + '/' + resolved.model, specialistRole, reasoningFallback: false, reason: 'User-selected approved model' };
   }
   const implementationIntent = EDIT.test(text);
-  const codingIntent = ['edit', 'debug', 'publish'].includes(intent) || (intent === 'architecture' && implementationIntent);
+  const codingIntent = implementationIntent;
   const model = intent === 'architecture' && !implementationIntent
     ? getDefaultTextModel('reasoning')
     : codingIntent ? getAutoCodingModel() : approvedLiteModel;
