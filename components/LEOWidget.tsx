@@ -1611,11 +1611,13 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             }
             if (frameType === "done" || frameType === "result" || eventName === "done" || eventName === "result") {
               streamResult = frame;
-              if (frame.previewReady === true && typeof frame.projectId === "string" && /^[0-9a-f-]{36}$/i.test(frame.projectId)) {
+              const checkpointSaved = frame.checkpointSaved === true;
+              if ((frame.previewReady === true || checkpointSaved) && typeof frame.projectId === "string" && /^[0-9a-f-]{36}$/i.test(frame.projectId)) {
                 const projectName = typeof frame.projectContext?.projectName === "string" ? frame.projectContext.projectName : typeof frame.projectName === "string" ? frame.projectName : "New project";
                 setWorkProject({ id: frame.projectId, name: projectName });
                 setWorkspaceMode("work");
-                setMobileWorkspaceTab("preview");
+                setMobileWorkspaceTab(frame.previewReady === true ? "preview" : "chat");
+                if (checkpointSaved && frame.previewReady !== true) setActivityLabel("Workspace checkpoint saved. Preview is still preparing...");
                 setProjectChecklist({ projectId: frame.projectId, checklist: null });
                 window.dispatchEvent(new CustomEvent("bram:workspace-saved", { detail: { projectId: frame.projectId, projectName, savedFiles: Array.isArray(frame.files) ? frame.files : [], savedAt: new Date().toISOString() } }));
                 void (async () => {
