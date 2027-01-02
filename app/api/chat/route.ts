@@ -917,6 +917,7 @@ export async function POST(req: NextRequest) {
       try {
         const resolvedRequested = resolveModel(requestedModel.trim());
         if (resolvedRequested.model === 'gemini-3.5-flash-lite') requestedBramModelId = 'bram_lite';
+        else if (resolvedRequested.model === 'gemini-3.8-flash') requestedBramModelId = 'bram_fast';
         else if (resolvedRequested.model === 'gemini-4-hydrogen') requestedBramModelId = 'bram_pro';
       } catch { /* The normal model validation below returns the unsupported-model response. */ }
     }
@@ -1172,7 +1173,11 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
       if (!ctx) return NextResponse.json({ error: "Sign in to generate and save images." }, { status: 401 });
     } else if (selectedModel.toLowerCase() === 'auto') {
       try {
-        selectedModel = fastInitialBuildMode ? getDefaultTextModel('coding') : bramRoute.model;
+        selectedModel = mode === 'deep'
+          ? getDefaultTextModel('reasoning')
+          : (codeGenerationIntent || buildMode || bramRoute.specialistRole === 'builder')
+            ? getDefaultTextModel('coding')
+            : bramRoute.model;
       } catch (error) {
         return NextResponse.json({ error: getBramProviderErrorMessage(error instanceof ModelProviderError ? error.statusCode : 503) }, { status: 503 });
       }
@@ -1196,7 +1201,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
     }
     if (!fastInitialBuildMode && selectedModelPreference === 'auto' && ctx && agentPlan && !privilegedModelAccess && bramRoute.complexity === 'high') {
       const proAccess = getBramModelEntitlement(agentPlan.key, 'bram_pro', privilegedModelAccess).access;
-      if (proAccess === 'locked') selectedModel = fastQuotaExhausted ? 'google/gemini-3.5-flash-lite' : 'google/gemini-3.5-flash-lite';
+      if (proAccess === 'locked') selectedModel = 'google/gemini-3.8-flash';
     }
     traceModel = selectedModel;
     if (customAgent && !owner) {
