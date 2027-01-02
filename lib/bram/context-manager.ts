@@ -111,42 +111,6 @@ export function compactBramMessagesForFallback<T extends { role: string; content
   return [...uniqueSystem, ...retained, current];
 }
 
-/**
- * Shrink fallback tool metadata without changing tool names, required fields, or validation schemas.
- * Descriptions are advisory; the executable schema remains intact.
- */
-export function compactBramToolDefinitionsForFallback<T extends { name: string; description?: string; inputSchema?: unknown }>(
-  tools: T[],
-  maxChars = 8_000,
-): T[] {
-  const seen = new Set<string>();
-  const compactSchema = (value: unknown): unknown => {
-    if (Array.isArray(value)) return value.map(compactSchema);
-    if (!value || typeof value !== 'object') return value;
-    const output: Record<string, unknown> = {};
-    for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
-      if (key === 'description' || key === 'examples' || key === 'example') continue;
-      output[key] = compactSchema(child);
-    }
-    return output;
-  };
-  const compacted = tools.filter(tool => {
-    if (!tool?.name || seen.has(tool.name)) return false;
-    seen.add(tool.name);
-    return true;
-  }).map(tool => ({
-    ...tool,
-    description: typeof tool.description === 'string' ? tool.description.slice(0, 240) : tool.description,
-    ...(tool.inputSchema !== undefined ? { inputSchema: compactSchema(tool.inputSchema) } : {}),
-  })) as T[];
-  const size = compacted.reduce((total, tool) => total + JSON.stringify(tool).length, 0);
-  if (size > Math.max(0, maxChars)) {
-    throw new RangeError('Fallback tool definitions exceed the reserved provider context budget.');
-  }
-  return compacted;
-}
-
-
 /** Keep external fallback function schemas task-scoped and within a conservative budget. */
 export const MAX_BRAM_FALLBACK_TOOL_DEFINITION_CHARS = 12_000;
 const BUILDER_FALLBACK_TOOL_PRIORITY = [
