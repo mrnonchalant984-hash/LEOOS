@@ -1,4 +1,4 @@
-import { getAutoChatModel, getAutoCodingModel, getDefaultTextModel, isProviderConfigured, resolveModel, getModelProviderStatus } from './model-catalog.ts';
+import { getAutoChatModel, getAutoCodingModel, isProviderConfigured, resolveModel, getModelProviderStatus } from './model-catalog.ts';
 import type { AgentDefinition } from '@/lib/agents/types';
 
 /** Built-in agents use free-tier Gemini models only. */
