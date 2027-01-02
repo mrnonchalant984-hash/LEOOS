@@ -63,6 +63,7 @@ test('software-engineering agents use Gemini 3.8 Flash while research and genera
     assert.equal(selectAgentModel(reasoningAgent, 'Analyze the trade-offs').model, 'google/gemini-3.5-flash-lite');
     assert.equal(selectAgentModel(researchAgent, 'Research current options').model, 'google/gemini-3.5-flash-lite');
     assert.equal(selectAgentModel(codingAgent, 'Build a multi-file website').model, 'google/gemini-3.8-flash');
+    assert.equal(selectAgentModel(reasoningAgent, 'Design a scalable system architecture without writing code').model, 'google/gemini-4-hydrogen');
   } finally {
     if (previous === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = previous;
   }
