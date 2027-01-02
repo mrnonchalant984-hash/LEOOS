@@ -1,5 +1,5 @@
 import { recordAiUsageFinancials } from '@/lib/ai/usage-financials';
-import { buildBramConversationContext, classifyBramError, compactBramMessagesForFallback, getBramProviderErrorMessage, getBramUploadContextLimitMessage, MAX_BRAM_DOCUMENT_CONTEXT_CHARS, MAX_BRAM_MESSAGE_CHARS } from '@/lib/bram/context-manager';
+import { buildBramConversationContext, classifyBramError, compactBramMessagesForFallback, compactBramToolDefinitionsForFallback, getBramProviderErrorMessage, getBramUploadContextLimitMessage, MAX_BRAM_DOCUMENT_CONTEXT_CHARS, MAX_BRAM_MESSAGE_CHARS } from '@/lib/bram/context-manager';
 import { createHash, randomUUID } from 'node:crypto';
 import { after, NextRequest, NextResponse } from "next/server";
 import { getLeoSystemPrompt, LEO_PLAN_TERMINOLOGY } from "@/lib/leo-system-prompt";
@@ -1487,6 +1487,24 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         const failedToolCallAttempts = new Map<string, number>();
         markTraceStage('provider_preparation');
         const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels, model => {
+          const externalFallback = ['groq', 'xai'].includes(resolveModel(model).provider);
+          const fallbackBuilderTools = externalFallback && buildMode
+            ? compactBramToolDefinitionsForFallback(selectedTools)
+            : selectedTools;
+          const fallbackRequiredSequence = externalFallback && buildMode
+            ? (fastInitialBuildMode
+              ? ['save_project_files']
+              : [
+                  ...(workspaceContextEnabled && fallbackBuilderTools.some(tool => tool.name === 'report_execution_plan') ? ['report_execution_plan'] : []),
+                  'save_project_files',
+                  'get_project_preview_status',
+                  'run_project_operation',
+                  'get_project_operation_status',
+                ].filter(name => fallbackBuilderTools.some(tool => tool.name === name)))
+            : undefined;
+          const fallbackRequiredToolName = externalFallback && buildMode
+            ? (fallbackBuilderTools.some(tool => tool.name === 'save_project_files') ? 'save_project_files' : undefined)
+            : undefined;
           const providerRequest = ['groq', 'xai'].includes(resolveModel(model).provider)
             ? { ...request, messages: compactBramMessagesForFallback(request.messages) }
             : request;
@@ -1495,15 +1513,15 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           signal: AbortSignal.any([req.signal, AbortSignal.timeout(fastInitialBuildMode ? 60_000 : 60_000)]),
           executionState: toolExecutionState,
           model,
-          tools: selectedTools,
-          requiredToolSequence: [
+          tools: fallbackBuilderTools,
+          ...(fallbackRequiredSequence ? { requiredToolSequence: fallbackRequiredSequence } : { requiredToolSequence: [
             ...(browserWorkflow && selectedTools.some(tool => tool.name === 'bram_computer_use') ? ['bram_computer_use'] : []),
             ...(webResearchWorkflow && selectedTools.some(tool => tool.name === 'web_research') ? ['web_research'] : []),
             ...(fastInitialBuildMode ? ['save_project_files'] : buildMode ? [
               ...(workspaceContextEnabled && selectedTools.some(tool => tool.name === 'report_execution_plan') ? ['report_execution_plan'] : []),
               'save_project_files', 'get_project_preview_status', 'run_project_operation', 'get_project_operation_status',
             ] : codeSaveFollowUp ? ['save_project_files'] : []),
-          ],
+          ] }),
           executeTool: async (toolName, toolArgs, signal) => {
             const eventSessionId = typeof session_id === 'string' && PROJECT_ID_RE.test(session_id) ? session_id : '';
             const eventRequestId = PROJECT_ID_RE.test(requestId) ? requestId : executionId;
@@ -1724,7 +1742,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
             return toolResult;
           },
           maxToolCalls: selectedTool ? 1 : buildMode ? 24 : 16,
-          ...((selectedTool?.name || explicitDeploymentIntent && (project_id || activeProjectId) || buildMode || browserWorkflow || webResearchWorkflow || previewCreateWorkflow || previewStatusWorkflow || integrationStatusWorkflow) ? { requiredToolName: selectedTool?.name || (explicitDeploymentIntent && (project_id || activeProjectId) ? 'deploy_project' : buildMode && requestedProjectType === 'game' && !project_id ? 'create_project' : buildMode ? 'save_project_files' : browserWorkflow ? 'bram_computer_use' : webResearchWorkflow ? 'web_research' : previewCreateWorkflow ? 'create_project_preview' : previewStatusWorkflow ? 'get_project_preview_status' : 'get_project_integrations') } : {}),
+          ...((selectedTool?.name || explicitDeploymentIntent && (project_id || activeProjectId) || buildMode || browserWorkflow || webResearchWorkflow || previewCreateWorkflow || previewStatusWorkflow || integrationStatusWorkflow) ? { requiredToolName: externalFallback && buildMode ? fallbackRequiredToolName : selectedTool?.name || (explicitDeploymentIntent && (project_id || activeProjectId) ? 'deploy_project' : buildMode && requestedProjectType === 'game' && !project_id ? 'create_project' : buildMode ? 'save_project_files' : browserWorkflow ? 'bram_computer_use' : webResearchWorkflow ? 'web_research' : previewCreateWorkflow ? 'create_project_preview' : previewStatusWorkflow ? 'get_project_preview_status' : 'get_project_integrations') } : {}),
         });
         }, undefined, {
           // Shared execution state and idempotent tool execution preserve completed work across provider changes.
