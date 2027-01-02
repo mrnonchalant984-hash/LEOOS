@@ -1663,8 +1663,8 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
             ? compactBramToolDefinitionsForFallback(selectedTools, Math.max(0, MAX_BRAM_FALLBACK_CONTEXT_CHARS - compactMessages.reduce((total, item) => total + item.content.length, 0) - 512))
             : selectedTools;
           const compactTools = compactFallbackContext && buildMode ? fallbackBuilderTools : selectedTools;
-          const fallbackRequiredSequence = isFallbackModel && buildMode ? ['save_project_files'] : undefined;
-          const fallbackRequiredToolName = isFallbackModel && buildMode ? 'save_project_files' : undefined;
+          const fallbackRequiredSequence = isFallbackModel && buildMode ? (fastInitialBuildMode ? ['report_execution_plan', 'create_project', 'save_project_files'] : ['save_project_files']) : undefined;
+          const fallbackRequiredToolName = isFallbackModel && buildMode ? (fastInitialBuildMode ? 'report_execution_plan' : 'save_project_files') : undefined;
           const providerRequest = compactFallbackContext ? { ...request, messages: compactMessages } : request;
           return retryBramHistoryContextOnce(providerRequest.messages, projectFilePathSummary, recoveryMessages => generateTextWithTools({
           ...providerRequest,
@@ -1907,7 +1907,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
             return toolResult;
           },
           maxToolCalls: fastInitialBuildMode ? 3 : selectedTool ? 1 : buildMode ? 24 : 16,
-          ...((selectedTool?.name || explicitDeploymentIntent && (project_id || activeProjectId) || buildMode || browserWorkflow || webResearchWorkflow || previewCreateWorkflow || previewStatusWorkflow || integrationStatusWorkflow) ? { requiredToolName: selectedTool?.name || (isFallbackModel && buildMode ? fallbackRequiredToolName : (explicitDeploymentIntent && (project_id || activeProjectId) ? 'deploy_project' : buildMode && requestedProjectType === 'game' && !project_id ? 'create_project' : buildMode ? 'save_project_files' : browserWorkflow ? 'bram_computer_use' : webResearchWorkflow ? 'web_research' : previewCreateWorkflow ? 'create_project_preview' : previewStatusWorkflow ? 'get_project_preview_status' : 'get_project_integrations')) } : {}),
+          ...((selectedTool?.name || explicitDeploymentIntent && (project_id || activeProjectId) || buildMode || browserWorkflow || webResearchWorkflow || previewCreateWorkflow || previewStatusWorkflow || integrationStatusWorkflow) ? { requiredToolName: selectedTool?.name || (fastInitialBuildMode ? 'report_execution_plan' : isFallbackModel && buildMode ? fallbackRequiredToolName : (explicitDeploymentIntent && (project_id || activeProjectId) ? 'deploy_project' : buildMode && requestedProjectType === 'game' && !project_id ? 'create_project' : buildMode ? 'save_project_files' : browserWorkflow ? 'bram_computer_use' : webResearchWorkflow ? 'web_research' : previewCreateWorkflow ? 'create_project_preview' : previewStatusWorkflow ? 'get_project_preview_status' : 'get_project_integrations')) } : {}),
         }));
         }, undefined, {
           // Shared execution state and idempotent tool execution preserve completed work across provider changes.
