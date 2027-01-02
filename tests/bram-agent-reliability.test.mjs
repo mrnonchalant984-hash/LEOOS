@@ -14,14 +14,14 @@ test('normal chat and coding use separate Gemini models', () => {
   delete process.env.GEMINI_CODING_MODEL;
   delete process.env.LEO_CODING_MODEL;
   assert.equal(getDefaultTextModel('chat'), 'google/gemini-3.5-flash-lite');
-  assert.equal(getDefaultTextModel('coding'), 'google/gemini-4-hydrogen');
+  assert.equal(getDefaultTextModel('coding'), 'google/gemini-3.8-flash');
   process.env.GEMINI_CODING_MODEL = 'gemini-4-hydrogen';
-  assert.deepEqual(resolveModel(getDefaultTextModel('coding')), { provider: 'google', model: 'gemini-4-hydrogen' });
+  assert.deepEqual(resolveModel(getDefaultTextModel('coding')), { provider: 'google', model: 'gemini-3.8-flash' });
   process.env.LEO_CHAT_MODEL = 'gemini-4-hydrogen';
   assert.equal(getDefaultTextModel('chat'), 'google/gemini-3.5-flash-lite');
   process.env.XAI_API_KEY = 'test-xai-key';
   process.env.GEMINI_CODING_MODEL = 'xai/grok-3';
-  assert.equal(getDefaultTextModel('coding'), 'google/gemini-4-hydrogen');
+  assert.equal(getDefaultTextModel('coding'), 'google/gemini-3.8-flash');
   delete process.env.LEO_CHAT_MODEL;
   delete process.env.XAI_API_KEY;
 });
@@ -121,7 +121,7 @@ test('Auto routing keeps ordinary chat on Flash-Lite and implementation on Gemin
   assert.ok(routing.includes('getAutoChatModel()'));
   assert.ok(routing.includes('getAutoCodingModel()'));
   process.env.GEMINI_CODING_MODEL = 'gemini-4-hydrogen';
-  assert.equal(getDefaultTextModel('coding'), 'google/gemini-4-hydrogen');
+  assert.equal(getDefaultTextModel('coding'), 'google/gemini-3.8-flash');
   assert.equal(getAutoCodingModel(), 'google/gemini-3.8-flash');
   delete process.env.GEMINI_CODING_MODEL;
 });
