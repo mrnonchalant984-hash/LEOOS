@@ -29,7 +29,7 @@ import { enforceUserRateLimit, enforceIpRateLimit, enforceDimensionRateLimit } f
 import { enforceLeoCodeDailyQuota } from '@/lib/leocode-entitlement';
 import { getActiveDeveloperPlan, getUserDeveloperAgent } from '@/lib/developer-agents';
 import { calculateApiCredits, type ApiModel } from '@/lib/api-plan-catalog';
-import { getBramModelPreferenceFallback, getDefaultTextModel, getModelProviderStatus, isProviderConfigured, resolveModel } from '@/lib/ai/model-catalog';
+import { getBramModelPreferenceFallback, getAutoCodingModel, getDefaultTextModel, getModelProviderStatus, isProviderConfigured, resolveModel } from '@/lib/ai/model-catalog';
 import { requestsImageGeneration } from '@/lib/ai/chat-image-intent';
 import { generateAndPersistImage, generateMultipleAndPersistImages } from '@/lib/generation/images';
 import { inspectImageUpload, MAX_STUDIO_IMAGE_BYTES } from '@/lib/generation/image-input';
@@ -1335,7 +1335,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         selectedModel = mode === 'deep'
           ? getDefaultTextModel('reasoning')
           : (codeGenerationIntent || buildMode || bramRoute.specialistRole === 'builder')
-            ? getDefaultTextModel('coding')
+            ? getAutoCodingModel()
             : bramRoute.model;
       } catch (error) {
         return NextResponse.json({ error: getBramProviderErrorMessage(error instanceof ModelProviderError ? error.statusCode : 503) }, { status: 503 });
