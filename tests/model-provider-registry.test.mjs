@@ -56,6 +56,7 @@ test('Auto routes around recently unavailable Gemini models without selecting Hy
     process.env.GEMINI_API_KEY = 'test-key';
     recordModelHealth('google/gemini-3.5-flash-lite', false, 429);
     assert.equal(getAutoChatModel(), 'google/gemini-3.8-flash');
+    recordModelHealth('google/gemini-3.5-flash-lite', true);
     recordModelHealth('google/gemini-3.8-flash', false, 503);
     assert.equal(getAutoCodingModel(), 'google/gemini-3.5-flash-lite');
   } finally {
