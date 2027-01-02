@@ -80,7 +80,9 @@ export function getSafeFallbackModels(
       const key = `${fallback.provider}/${fallback.model}`;
       const entry = getModelProviderStatus().find(model => model.provider === fallback.provider && model.model === fallback.model);
       const checkedAt = entry?.health_checked_at ? Date.parse(entry.health_checked_at) : Number.NaN;
-      const recentlyUnavailable = entry?.health_status === 'unavailable' && Number.isFinite(checkedAt) && Date.now() - checkedAt < 60_000;
+      const healthStatusCode = entry?.health_status_code;
+      const transientHealthFailure = healthStatusCode === 404 || healthStatusCode === 408 || healthStatusCode === 429 || (typeof healthStatusCode === 'number' && healthStatusCode >= 500);
+      const recentlyUnavailable = entry?.health_status === 'unavailable' && transientHealthFailure && Number.isFinite(checkedAt) && Date.now() - checkedAt < 60_000;
       if (!['google', 'xai', 'groq'].includes(fallback.provider) || !configured(fallback.provider) || seen.has(key) || !entry || recentlyUnavailable ||
           (requiredCapability && !entry.capabilities.includes(requiredCapability))) return [];
       seen.add(key);
