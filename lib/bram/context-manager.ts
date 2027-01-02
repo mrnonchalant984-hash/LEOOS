@@ -114,6 +114,8 @@ export function compactBramMessagesForFallback<T extends { role: string; content
 /** Keep external fallback function schemas task-scoped and within a conservative budget. */
 export const MAX_BRAM_FALLBACK_TOOL_DEFINITION_CHARS = 12_000;
 const BUILDER_FALLBACK_TOOL_PRIORITY = [
+  'report_execution_plan',
+  'create_project',
   'save_project_files',
   'read_workspace_source_file',
   'get_project_files',
