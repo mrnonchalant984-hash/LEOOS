@@ -24,6 +24,23 @@ test('Gemini Flash-Lite recovers through the secondary Gemini coding model after
   assert.equal(outcome.result.text, 'recovered');
 });
 
+test('a model-specific 404 immediately rotates to the next Gemini model without retrying the missing model', async () => {
+  const calls = [];
+  const outcome = await generateWithExplicitFallback(
+    PRIMARY,
+    [SECONDARY],
+    async model => {
+      calls.push(model);
+      if (model === PRIMARY) throw new ModelProviderError('models/gemini-3.5-flash-lite not found', 404, true);
+      return { text: 'recovered from model 404' };
+    },
+    () => true,
+  );
+  assert.deepEqual(calls, [PRIMARY, SECONDARY]);
+  assert.equal(outcome.fallback_used, true);
+  assert.equal(outcome.result.text, 'recovered from model 404');
+});
+
 test('xAI Grok is attempted after the secondary Gemini model when cross-provider priority is enabled', async () => {
   const calls = [];
   const outcome = await generateWithExplicitFallback(
