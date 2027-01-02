@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getDefaultTextModel, getModelProviderStatus, resolveModel } from '../lib/ai/model-catalog.ts';
+import { getAutoCodingModel, getDefaultTextModel, getModelProviderStatus, resolveModel } from '../lib/ai/model-catalog.ts';
 import { isGoogleProviderFallbackEligible, sanitizeGeminiFunctionSchema } from '../lib/ai/provider-registry.ts';
 
 test('Gemini transient errors are eligible for fallback while auth and invalid requests are not', () => {
@@ -114,6 +114,8 @@ test('automatic task routing sends ordinary explanations to Flash-Lite and codin
     assert.equal(routeBramRequest('Design a scalable system architecture without writing code.').model, 'google/gemini-4-hydrogen');
     process.env.GEMINI_CODING_MODEL = 'gemini-4-hydrogen';
     assert.equal(getDefaultTextModel('coding'), 'google/gemini-4-hydrogen');
+    assert.equal(getAutoCodingModel(), 'google/gemini-3.8-flash');
+    assert.equal(routeBramRequest('Build a complete multi-file website.').model, 'google/gemini-3.8-flash');
   } finally {
     if (previous.key === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = previous.key;
     if (previous.coding === undefined) delete process.env.GEMINI_CODING_MODEL; else process.env.GEMINI_CODING_MODEL = previous.coding;
