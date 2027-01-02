@@ -70,7 +70,7 @@ test('Builder fallback tool compaction drops optional declarations instead of th
     } },
   ];
   assert.doesNotThrow(() => compactBramToolDefinitionsForFallback(tools, 600));
-  const [tool] = compactBramToolDefinitionsForFallback(tools, 2_000);
+  const [tool] = compactBramToolDefinitionsForFallback(tools, 600);
   assert.ok(tool);
   assert.deepEqual(tool.inputSchema.required, ['project_id', 'files']);
   assert.equal('optional_metadata' in (tool.inputSchema.properties || {}), false);
