@@ -239,6 +239,7 @@ export async function GET(req: NextRequest) {
   });
 }
 export async function POST(req: NextRequest) {
+  let streamCheckpoint: { projectId: string; projectName: string; savedFiles: string[] } | null = null;
   const responsePromise = withOperationalMonitoring(req, 'leo.ai.request', async ({ reportFailure }) => {
   let customAgentUsageId: string | null = null;
   let customAgentReservedCredits: number | null = null;
@@ -688,7 +689,7 @@ export async function POST(req: NextRequest) {
     // A brand-new website MVP can be generated and persisted in one bounded tool call.
     // Existing-project edits and game builds retain their full engineering workflow.
     // New-project builds use the same inspect/plan/save/verify/preview tool workflow as edits.
-    const fastInitialBuildMode = false;
+    const fastInitialBuildMode = Boolean(buildMode && !hasActiveProject && requestedProjectType !== 'game' && !explicitDeploymentIntent);
     // Preview requests are operational workspace actions even when the user says
     // "trigger" or "run" rather than "create". Force the matching existing
     // preview tool so Bram cannot answer from a stale capability description.
@@ -1449,7 +1450,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           const saveProjectFilesTool = available.tools.find(tool => tool.name === 'save_project_files');
           if (saveProjectFilesTool && !selectedTools.some(tool => tool.name === 'save_project_files')) selectedTools.unshift(saveProjectFilesTool);
         }
-        if (workspaceContextEnabled && !fastInitialBuildMode) {
+        if (workspaceContextEnabled && !fastInitialBuildMode && !buildMode) {
           const planTool = available.tools.find(tool => tool.name === 'report_execution_plan');
           if (planTool && !selectedTools.some(tool => tool.name === 'report_execution_plan')) selectedTools.unshift(planTool);
         }
@@ -1463,7 +1464,8 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         // summary is descriptive; only these registered tools can actually execute.
         if (messages[0]?.role === 'system') {
           messages[0].content += `\n\nREQUEST-SCOPED EXECUTION TOOLS (authoritative for this turn):\n${selectedTools.map(tool => `- ${tool.name}: ${tool.description.slice(0, 220)}`).join('\n') || '- none'}\nUse these registered tools to execute the user's request. Do not claim an absent tool is available. Do not tell the user to say the word or repeat an instruction. If a required tool is absent, explain the verified registration gap.`;
-          if (workspaceContextEnabled && !fastInitialBuildMode) messages[0].content += `\nFor a project implementation, call report_execution_plan first with the real ordered steps, before any source-file write or build operation. Then execute the work; never present a plan as completed work.`;
+          if (workspaceContextEnabled && !fastInitialBuildMode && !buildMode) messages[0].content += `\nFor a project implementation, call report_execution_plan first with the real ordered steps, before any source-file write or build operation. Then execute the work; never present a plan as completed work.`;
+          if (buildMode) messages[0].content += `\nBUILDER PLAN-TO-BUILD RULE: Plan internally, then execute in this same model turn. Do not stop after a written plan, ask the user to say Go ahead, or emit promises such as “I’m initializing the workspace” without calling save_project_files immediately. For a new project, save_project_files creates and binds the workspace atomically. For an existing project, inspect only as needed, then persist the requested source changes in this same turn. A successful tool result is required before claiming files were saved.`;
         }
         if (customAgent) customAgentProviderStarted = true;
         const estimatedInputTokens = chatImages.length || webSearchRequested
@@ -1487,23 +1489,22 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
         const failedToolCallAttempts = new Map<string, number>();
         markTraceStage('provider_preparation');
         const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels, model => {
-          const externalFallback = ['groq', 'xai'].includes(resolveModel(model).provider);
-          const fallbackBuilderTools = externalFallback && buildMode
+          const isFallbackModel = `${resolveModel(model).provider}/${resolveModel(model).model}` !== `${resolveModel(selectedModel).provider}/${resolveModel(selectedModel).model}`;
+          const fallbackBuilderTools = isFallbackModel && buildMode
             ? compactBramToolDefinitionsForFallback(selectedTools)
             : selectedTools;
-          const fallbackRequiredSequence = externalFallback && buildMode
+          const fallbackRequiredSequence = isFallbackModel && buildMode
             ? (fastInitialBuildMode
               ? ['save_project_files']
               : [
-                  ...(workspaceContextEnabled && fallbackBuilderTools.some(tool => tool.name === 'report_execution_plan') ? ['report_execution_plan'] : []),
                   'save_project_files',
                   'get_project_preview_status',
                   'run_project_operation',
                   'get_project_operation_status',
                 ].filter(name => fallbackBuilderTools.some(tool => tool.name === name)))
             : undefined;
-          const fallbackRequiredToolName = externalFallback && buildMode ? 'save_project_files' : undefined;
-          const providerRequest = ['groq', 'xai'].includes(resolveModel(model).provider)
+          const fallbackRequiredToolName = isFallbackModel && buildMode ? 'save_project_files' : undefined;
+          const providerRequest = isFallbackModel
             ? { ...request, messages: compactBramMessagesForFallback(request.messages) }
             : request;
           return generateTextWithTools({
@@ -1516,7 +1517,6 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
             ...(browserWorkflow && selectedTools.some(tool => tool.name === 'bram_computer_use') ? ['bram_computer_use'] : []),
             ...(webResearchWorkflow && selectedTools.some(tool => tool.name === 'web_research') ? ['web_research'] : []),
             ...(fastInitialBuildMode ? ['save_project_files'] : buildMode ? [
-              ...(workspaceContextEnabled && selectedTools.some(tool => tool.name === 'report_execution_plan') ? ['report_execution_plan'] : []),
               'save_project_files', 'get_project_preview_status', 'run_project_operation', 'get_project_operation_status',
             ] : codeSaveFollowUp ? ['save_project_files'] : []),
           ] }),
@@ -1582,7 +1582,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
               return { text: 'This exact operation has already failed twice in this turn. I stopped retrying it to avoid repeating the same failure; correct the inputs or start a new request after resolving the blocker.', isError: true };
             }
             await recordToolLifecycle('started', 'running');
-            const requiresExecutionPlan = workspaceContextEnabled && !fastInitialBuildMode && ['write_workspace_source_file', 'save_project_files', 'run_project_operation', 'build_and_deploy_project', 'create_project_preview', 'create_project', 'save_website_intake', 'create_website_from_intake', 'github_commit_files', 'github_create_file', 'vercel_deploy_git_repo'].includes(toolName);
+            const requiresExecutionPlan = workspaceContextEnabled && !fastInitialBuildMode && !buildMode && ['write_workspace_source_file', 'save_project_files', 'run_project_operation', 'build_and_deploy_project', 'create_project_preview', 'create_project', 'save_website_intake', 'create_website_from_intake', 'github_commit_files', 'github_create_file', 'vercel_deploy_git_repo'].includes(toolName);
             if (requiresExecutionPlan && !executionPlanReported) {
               await recordToolLifecycle('failed', 'failed');
               return { text: 'Report the concise ordered execution plan with report_execution_plan before performing project writes, builds, commits or deployments.', isError: true };
@@ -1714,6 +1714,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
                   const savedFiles = payload.verified_files.filter((file): file is string => typeof file === 'string' && file.length > 0);
                   if (sourceId && PROJECT_ID_RE.test(sourceId) && projectName && savedFiles.length > 0) {
                     completedBuildResult = { projectId: sourceId, projectName, savedFiles };
+                    streamCheckpoint = { projectId: sourceId, projectName, savedFiles };
                   }
                 }
                 const collectVerified = (value: unknown): void => {
@@ -1740,7 +1741,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
             return toolResult;
           },
           maxToolCalls: selectedTool ? 1 : buildMode ? 24 : 16,
-          ...((selectedTool?.name || explicitDeploymentIntent && (project_id || activeProjectId) || buildMode || browserWorkflow || webResearchWorkflow || previewCreateWorkflow || previewStatusWorkflow || integrationStatusWorkflow) ? { requiredToolName: externalFallback && buildMode ? fallbackRequiredToolName : selectedTool?.name || (explicitDeploymentIntent && (project_id || activeProjectId) ? 'deploy_project' : buildMode && requestedProjectType === 'game' && !project_id ? 'create_project' : buildMode ? 'save_project_files' : browserWorkflow ? 'bram_computer_use' : webResearchWorkflow ? 'web_research' : previewCreateWorkflow ? 'create_project_preview' : previewStatusWorkflow ? 'get_project_preview_status' : 'get_project_integrations') } : {}),
+          ...((selectedTool?.name || explicitDeploymentIntent && (project_id || activeProjectId) || buildMode || browserWorkflow || webResearchWorkflow || previewCreateWorkflow || previewStatusWorkflow || integrationStatusWorkflow) ? { requiredToolName: isFallbackModel && buildMode ? fallbackRequiredToolName : selectedTool?.name || (explicitDeploymentIntent && (project_id || activeProjectId) ? 'deploy_project' : buildMode && requestedProjectType === 'game' && !project_id ? 'create_project' : buildMode ? 'save_project_files' : browserWorkflow ? 'bram_computer_use' : webResearchWorkflow ? 'web_research' : previewCreateWorkflow ? 'create_project_preview' : previewStatusWorkflow ? 'get_project_preview_status' : 'get_project_integrations') } : {}),
         });
         }, undefined, {
           // Shared execution state and idempotent tool execution preserve completed work across provider changes.
@@ -2144,6 +2145,7 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
   // attempt to parse this multi-frame body as one JSON document.
   const encoder = new TextEncoder();
   let heartbeat: ReturnType<typeof setInterval> | undefined;
+  let deadlineTimer: ReturnType<typeof setTimeout> | undefined;
   let streamClosed = false;
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
@@ -2151,6 +2153,7 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
         if (streamClosed) return;
         streamClosed = true;
         if (heartbeat) clearInterval(heartbeat);
+        if (deadlineTimer) clearTimeout(deadlineTimer);
         try { controller.close(); } catch { /* The client may have cancelled. */ }
       };
       const write = (value: string) => {
@@ -2161,8 +2164,34 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
         write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
       };
       writeEvent('progress', { type: 'progress', status: 'working' });
-      const heartbeatId = setInterval(() => write(': keep-alive\n\n'), 15000);
+      const progressStatuses = ['Generating files...', 'Saving workspace...', 'Preparing preview...'];
+      let progressIndex = 0;
+      const heartbeatId = setInterval(() => {
+        writeEvent('progress', { type: 'progress', status: progressStatuses[progressIndex % progressStatuses.length] });
+        progressIndex += 1;
+        write(': keep-alive\n\n');
+      }, 3000);
       heartbeat = heartbeatId;
+      deadlineTimer = setTimeout(() => {
+        const checkpoint = streamCheckpoint;
+        writeEvent('done', {
+          type: 'done',
+          reply: checkpoint
+            ? 'The build reached its response deadline. Your verified workspace files have been saved; preview follow-up may still be processing.'
+            : 'The build reached its response deadline before a verified file save completed. No files are being reported as saved.',
+          partialBuild: true,
+          checkpointSaved: Boolean(checkpoint),
+          ...(checkpoint ? {
+            projectId: checkpoint.projectId,
+            projectName: checkpoint.projectName,
+            projectContext: { projectId: checkpoint.projectId, projectName: checkpoint.projectName },
+            files: checkpoint.savedFiles,
+            savedFiles: checkpoint.savedFiles,
+            previewReady: true,
+          } : { previewReady: false }),
+        });
+        close();
+      }, 46_000);
       void responsePromise.then(async response => {
         try {
           const rawBody = await response.text();
