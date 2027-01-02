@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveModel, getDefaultTextModel, ModelProviderError } from '../lib/ai/model-catalog.ts';
+import { resolveModel, getDefaultTextModel, getAutoCodingModel, ModelProviderError } from '../lib/ai/model-catalog.ts';
 import { toolArguments, getGeminiSamplingConfig } from '../lib/ai/provider-registry.ts';
 import { generateWithExplicitFallback } from '../lib/ai/provider-fallback.ts';
 import { buildBramConversationContext } from '../lib/bram/context-manager.ts';
@@ -26,8 +26,10 @@ test('normal chat and coding use separate Gemini models', () => {
   delete process.env.XAI_API_KEY;
 });
 
-test('unverified Gemini 3.8 IDs are rejected', () => {
-  assert.throws(() => resolveModel('google/gemini-3.8-flash'), ModelProviderError);
+test('Gemini 3.8 Flash is an approved Auto coding model', () => {
+  assert.deepEqual(resolveModel('google/gemini-3.8-flash'), { provider: 'google', model: 'gemini-3.8-flash' });
+  process.env.GEMINI_API_KEY = 'test-key';
+  assert.equal(getAutoCodingModel(), 'google/gemini-3.8-flash');
 });
 
 test('Gemini 4 sampling config omits temperature', () => {
@@ -41,18 +43,18 @@ test('workspace tool arguments above 16 KB are accepted up to 512 KB', () => {
   assert.equal(toolArguments({ source: 'x'.repeat(540_000) }), null);
 });
 
-test('bounded exponential backoff retries a transient provider failure', async () => {
-  let attempts = 0;
+test('a 429 rotates immediately to the alternate Gemini model without sleeping or retrying the primary', async () => {
+  const calls = [];
   const delays = [];
   const result = await generateWithExplicitFallback(
-    'google/gemini-3.5-flash-lite', [],
-    async () => { attempts += 1; if (attempts === 1) throw new ModelProviderError('temporary overload', 429); return 'recovered'; },
+    'google/gemini-3.5-flash-lite', ['google/gemini-3.8-flash'],
+    async model => { calls.push(model); if (calls.length === 1) throw new ModelProviderError('temporary overload', 429, true); return 'recovered'; },
     () => true,
-    { maxTransientRetries: 1, delayFn: async ms => { delays.push(ms); } },
+    { delayFn: async ms => { delays.push(ms); } },
   );
   assert.equal(result.result, 'recovered');
-  assert.equal(attempts, 2);
-  assert.deepEqual(delays, [450]);
+  assert.deepEqual(calls, ['google/gemini-3.5-flash-lite', 'google/gemini-3.8-flash']);
+  assert.deepEqual(delays, []);
 });
 
 test('Gemini to xAI fallback retains completed tool results in shared state', async () => {
@@ -110,22 +112,24 @@ test('workspace persistence requires persisted and readback-verified evidence', 
   })), true);
 });
 
-test('request routing keeps ordinary explanations on Flash-Lite and coding tasks on the configured coding model', () => {
+test('Auto routing keeps ordinary chat on Flash-Lite and implementation on Gemini 3.8 Flash', () => {
   process.env.GEMINI_API_KEY = 'test-key';
   delete process.env.GEMINI_CODING_MODEL;
   delete process.env.LEO_CODING_MODEL;
   const routing = fs.readFileSync(new URL('../lib/bram/routing.ts', import.meta.url), 'utf8');
-  assert.match(routing, /const model = codingIntent \? getDefaultTextModel\('coding'\) : approvedFastModel/);
-  assert.ok(routing.includes("const approvedFastModel = 'google/gemini-3.5-flash-lite';"));
-  process.env.GEMINI_CODING_MODEL = 'gemini-3.8-flash';
+  assert.match(routing, /const codingIntent = implementationIntent/);
+  assert.ok(routing.includes('getAutoChatModel()'));
+  assert.ok(routing.includes('getAutoCodingModel()'));
+  process.env.GEMINI_CODING_MODEL = 'gemini-4-hydrogen';
   assert.equal(getDefaultTextModel('coding'), 'google/gemini-4-hydrogen');
+  assert.equal(getAutoCodingModel(), 'google/gemini-3.8-flash');
   delete process.env.GEMINI_CODING_MODEL;
 });
 
 test('fallback registry orders secondary Gemini, xAI Grok and then Groq', () => {
   const candidates = getSafeFallbackModels('google/gemini-3.5-flash-lite', undefined, false, () => true);
   assert.deepEqual(candidates.slice(0, 5), [
-    'google/gemini-4-hydrogen',
+    'google/gemini-3.8-flash',
     'xai/grok-3',
     'xai/grok-3-mini',
     'groq/openai/gpt-oss-120b',
