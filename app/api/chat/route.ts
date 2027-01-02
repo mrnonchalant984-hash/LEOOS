@@ -377,6 +377,7 @@ export async function GET(req: NextRequest) {
 }
 export async function POST(req: NextRequest) {
   let streamCheckpoint: { projectId: string; projectName: string; savedFiles: string[] } | null = null;
+  let pendingSavePromise: Promise<unknown> | null = null;
   const responsePromise = withOperationalMonitoring(req, 'leo.ai.request', async ({ reportFailure }) => {
   let bramQuotaReservation: { userId: string; windowStart: string } | null = null;
   let customAgentUsageId: string | null = null;
@@ -1786,7 +1787,13 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
                   }
                 }
               } else {
-                toolResult = await available.execute(toolName, toolArgs, signal);
+                const execution = available.execute(toolName, toolArgs, signal);
+                if (toolName === 'save_project_files') pendingSavePromise = execution;
+                try {
+                  toolResult = await execution;
+                } finally {
+                  if (toolName === 'save_project_files' && pendingSavePromise === execution) pendingSavePromise = null;
+                }
               }
             } catch (toolError) {
               traceToolErrors.push(`${toolName}: ${toolError instanceof Error ? toolError.message : 'Unknown tool execution error'}`);
@@ -2360,7 +2367,14 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
         write(': keep-alive\n\n');
       }, 3000);
       heartbeat = heartbeatId;
-      deadlineTimer = setTimeout(() => {
+      deadlineTimer = setTimeout(async () => {
+        const pendingSave = pendingSavePromise;
+        if (pendingSave) {
+          await Promise.race([
+            pendingSave.catch(() => undefined),
+            new Promise<void>(resolve => setTimeout(resolve, 8_000)),
+          ]);
+        }
         const checkpoint = streamCheckpoint;
         writeEvent('done', {
           type: 'done',
