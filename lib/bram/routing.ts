@@ -1,4 +1,4 @@
-import { getDefaultTextModel, resolveModel } from '../ai/model-catalog.ts';
+import { getAutoCodingModel, getDefaultTextModel, resolveModel } from '../ai/model-catalog.ts';
 export type BramRoute = {
   intent: 'conversation' | 'edit' | 'architecture' | 'debug' | 'quality' | 'research' | 'browser_check' | 'publish';
   complexity: 'low' | 'medium' | 'high';
@@ -37,7 +37,7 @@ export function routeBramRequest(message: string, explicitModel?: string): BramR
   const codingIntent = ['edit', 'debug', 'publish'].includes(intent) || (intent === 'architecture' && implementationIntent);
   const model = intent === 'architecture' && !implementationIntent
     ? getDefaultTextModel('reasoning')
-    : codingIntent ? getDefaultTextModel('coding') : approvedLiteModel;
+    : codingIntent ? getAutoCodingModel() : approvedLiteModel;
   const resolved = resolveModel(model);
   const reasoningFallback = false;
   return { intent, complexity, model: resolved.provider + '/' + resolved.model, specialistRole, reasoningFallback,
