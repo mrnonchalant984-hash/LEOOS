@@ -1502,9 +1502,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
                   'get_project_operation_status',
                 ].filter(name => fallbackBuilderTools.some(tool => tool.name === name)))
             : undefined;
-          const fallbackRequiredToolName = externalFallback && buildMode
-            ? (fallbackBuilderTools.some(tool => tool.name === 'save_project_files') ? 'save_project_files' : undefined)
-            : undefined;
+          const fallbackRequiredToolName = externalFallback && buildMode ? 'save_project_files' : undefined;
           const providerRequest = ['groq', 'xai'].includes(resolveModel(model).provider)
             ? { ...request, messages: compactBramMessagesForFallback(request.messages) }
             : request;
