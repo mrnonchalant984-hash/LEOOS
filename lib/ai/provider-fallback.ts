@@ -79,7 +79,9 @@ export function getSafeFallbackModels(
       const fallback = resolveModel(candidate);
       const key = `${fallback.provider}/${fallback.model}`;
       const entry = getModelProviderStatus().find(model => model.provider === fallback.provider && model.model === fallback.model);
-      if (!['google', 'xai', 'groq'].includes(fallback.provider) || !configured(fallback.provider) || seen.has(key) || !entry ||
+      const checkedAt = entry?.health_checked_at ? Date.parse(entry.health_checked_at) : Number.NaN;
+      const recentlyUnavailable = entry?.health_status === 'unavailable' && Number.isFinite(checkedAt) && Date.now() - checkedAt < 60_000;
+      if (!['google', 'xai', 'groq'].includes(fallback.provider) || !configured(fallback.provider) || seen.has(key) || !entry || recentlyUnavailable ||
           (requiredCapability && !entry.capabilities.includes(requiredCapability))) return [];
       seen.add(key);
       return [key];
