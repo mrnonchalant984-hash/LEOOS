@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ModelProviderError, resolveModel } from '../lib/ai/model-catalog.ts';
+import { ModelProviderError, recordModelHealth, resolveModel } from '../lib/ai/model-catalog.ts';
 import { generateWithExplicitFallback, getSafeFallbackModels, isRetryableProviderFailure } from '../lib/ai/provider-fallback.ts';
 
 const PRIMARY = 'google/gemini-3.5-flash-lite';
@@ -130,6 +130,19 @@ test('external fallbacks are available below, but not at or above, the 64k token
     'groq/openai/gpt-oss-120b', 'groq/qwen/qwen3.8-27b', 'groq/openai/gpt-oss-20b',
   ]);
   assert.deepEqual(getSafeFallbackModels(PRIMARY, undefined, false, configured, undefined, undefined, 64_000, 64_000), [SECONDARY]);
+});
+
+
+test('fallback selection skips a Gemini model marked unavailable in the recent health window', () => {
+  const configured = () => true;
+  try {
+    recordModelHealth(SECONDARY, false, 503);
+    const fallbacks = getSafeFallbackModels(PRIMARY, undefined, false, configured, undefined, undefined, 0, 64_000);
+    assert.notEqual(fallbacks[0], SECONDARY);
+    assert.ok(fallbacks.includes('xai/grok-3'));
+  } finally {
+    recordModelHealth(SECONDARY, true);
+  }
 });
 
 test('branded model preferences resolve only to the active Flash-Lite and Hydrogen models', () => {
