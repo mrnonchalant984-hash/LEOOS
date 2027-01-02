@@ -157,7 +157,7 @@ export async function generateWithExplicitFallback<T>(
         // A Gemini deadline is not useful to retry on the same model: immediately
         // hand the request to the fast-model fallback instead of repeating a 504.
         const status = providerStatus(error);
-        if (isDeadlineExceeded(error) || status === 404 || status === 429 || status === 503 || status === 504 || !isRetryableProviderFailure(error) || attempt >= maxTransientRetries || !shouldFallbackOnError(error)) throw error;
+        if (isDeadlineExceeded(error) || status === 404 || status === 429 || status === 503 || status === 504 || (status === 400 && error instanceof ModelProviderError && error.fallbackEligible) || !isRetryableProviderFailure(error) || attempt >= maxTransientRetries || !shouldFallbackOnError(error)) throw error;
         const delayMs = Math.min(4_000, baseRetryDelayMs * (2 ** attempt));
         logFallbackEvent('bram.ai.overload_retry', { model: modelId, attempt: attempt + 1, status_code: safeErrorStatus(error), delay_ms: delayMs });
         await delay(delayMs);
