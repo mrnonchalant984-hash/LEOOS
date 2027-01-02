@@ -50,10 +50,11 @@ export type TextGenerationResult = {
 export type AssistantTool = { name: string; description: string; inputSchema: Record<string, unknown> };
 export type AssistantToolExecutor = (name: string, args: Record<string, unknown>, signal?: AbortSignal) => Promise<{ text: string; isError?: boolean }>;
 
-export function isGoogleProviderFallbackEligible(provider: ModelProvider, status: number | null) {
-  // INVALID_ARGUMENT (400) is a request/schema/model configuration defect, not a transient outage.
-  // Do not hide it by switching models; only retry transient provider failures.
-  return provider === 'google' && (status === 408 || status === 429 || (status !== null && status >= 500));
+export function isGoogleProviderFallbackEligible(provider: ModelProvider, status: number | null, message = '') {
+  // A model-not-found 404 is model-specific: rotate to a verified catalog model.
+  // Other 404s and INVALID_ARGUMENT (400) remain non-retryable configuration errors.
+  const missingModel = status === 404 && /model.{0,40}(?:not found|does not exist|unknown)|(?:not found|does not exist).{0,40}model/i.test(message);
+  return provider === 'google' && (missingModel || status === 408 || status === 429 || (status !== null && status >= 500));
 }
 
 const GEMINI_SCHEMA_KEYS = new Set([
@@ -216,7 +217,7 @@ async function withProviderError<T>(provider: ModelProvider, model: string, requ
           : safeStatus === 429 ? 'reached a rate or quota limit'
             : safeStatus >= 500 ? 'is temporarily unavailable'
               : 'rejected the generation request';
-    const fallbackEligible = isGoogleProviderFallbackEligible(provider, safeStatus);
+    const fallbackEligible = isGoogleProviderFallbackEligible(provider, safeStatus, diagnostic);
     const diagnostic = safeProviderDiagnostic(error);
     const rawResponseBody = await getRawProviderResponseBody(error);
     const providerDiagnostic = { provider, modelId: model, httpStatus: safeStatus, errorMessage: diagnostic };
