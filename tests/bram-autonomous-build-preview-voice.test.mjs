@@ -50,8 +50,8 @@ test('new website builds save the first MVP in the same turn before preview foll
   const prompt = await read('lib/agents/website-builder.ts');
   const tools = await read('lib/ai/tool-orchestrator.ts');
   assert.match(chat, /const fastInitialBuildMode = Boolean\(buildMode && !hasActiveProject/);
-  assert.match(chat, /maxToolTurns: fastInitialBuildMode \? 2 : 12/);
-  assert.match(chat, /maxToolCalls: fastInitialBuildMode \? 1 : selectedTool \? 1 : buildMode \? 24 : 16/);
+  assert.match(chat, /maxToolTurns: fastInitialBuildMode \? 4 : 12/);
+  assert.match(chat, /maxToolCalls: fastInitialBuildMode \? 3 : selectedTool \? 1 : buildMode \? 24 : 16/);
   assert.match(chat, /}, 48_000\);/);
   assert.match(chat, /'save_project_files', 'get_project_preview_status', 'run_project_operation', 'get_project_operation_status'/);
   assert.match(chat, /getAutoCodingModel\(\)/);
