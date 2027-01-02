@@ -7,7 +7,7 @@ const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8'
 
 test('Bram model preferences map to the existing approved backend model IDs', () => {
   assert.deepEqual(resolveModel('bram_lite'), { provider: 'google', model: 'gemini-3.5-flash-lite' });
-  assert.deepEqual(resolveModel('bram_fast'), { provider: 'google', model: 'gemini-3.5-flash-lite' });
+  assert.deepEqual(resolveModel('bram_fast'), { provider: 'google', model: 'gemini-3.8-flash' });
   assert.deepEqual(resolveModel('bram_pro'), { provider: 'google', model: 'gemini-4-hydrogen' });
   assert.equal(resolveModel('google/gemini-3.5-flash-lite').model, 'gemini-3.5-flash-lite');
   assert.equal(resolveModel('google/gemini-3.5-flash-lite').model, 'gemini-3.5-flash-lite');
