@@ -154,4 +154,9 @@ export function getDefaultTextModel(mode: 'chat' | 'reasoning' | 'research' | 'c
   return 'google/gemini-3.5-flash-lite';
 }
 
+export function getAutoCodingModel() {
+  if (!configuredProvider('google')) throw new ModelProviderError('Gemini is not configured. Set GEMINI_API_KEY, GOOGLE_GENERATIVE_AI_API_KEY, or GOOGLE_API_KEY before using Bram chat.', 503);
+  return 'google/gemini-3.8-flash';
+}
+
 export function isProviderConfigured(provider: ModelProvider) { return configuredProvider(provider); }
