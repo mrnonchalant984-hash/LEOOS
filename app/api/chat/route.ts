@@ -1045,7 +1045,7 @@ export async function POST(req: NextRequest) {
         if (!projectAllowed) {
           projectBuilder = { projectType: requestedProjectType, status: "plan_upgrade", message: "This project type requires a plan upgrade.", href: "/pricing", provider: provider.id };
         } else {
-          projectBuilder = { projectType: requestedProjectType, status: "ready", message: "Start project setup. Your project will be saved before building begins.", href: `/setup?project_type=${encodeURIComponent(requestedProjectType)}`, provider: provider.id };
+          projectBuilder = { projectType: requestedProjectType, status: "ready", message: "Ready to create and save the project workspace now. Persist the requested first files in this same turn; deployment remains a separate action.", href: `/setup?project_type=${encodeURIComponent(requestedProjectType)}`, provider: provider.id };
         }
       }
       builderContext = `\nRequested project type: ${requestedProjectType}. Current builder state: ${projectBuilder.message} Never claim a project has been created, built, tested, or deployed until the corresponding operation confirms it.`;
