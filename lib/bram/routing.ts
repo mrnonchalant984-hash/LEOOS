@@ -1,4 +1,4 @@
-import { getAutoCodingModel, getDefaultTextModel, resolveModel } from '../ai/model-catalog.ts';
+import { getAutoChatModel, getAutoCodingModel, getDefaultTextModel, resolveModel } from '../ai/model-catalog.ts';
 export type BramRoute = {
   intent: 'conversation' | 'edit' | 'architecture' | 'debug' | 'quality' | 'research' | 'browser_check' | 'publish';
   complexity: 'low' | 'medium' | 'high';
@@ -12,7 +12,6 @@ const EDIT = /\b(?:build|create|implement|generate|scaffold|write|edit|update|mo
 const CHECK = /\b(?:test|verify|audit|inspect|review|check|validate|lint|typecheck|browser check)\b/i;
 const PUBLISH = /\b(?:deploy|publish|release|production)\b/i;
 const RESEARCH = /\b(?:research|latest|current|compare|sources|news)\b/i;
-const approvedLiteModel = 'google/gemini-3.5-flash-lite';
 // An unapproved model ID is never selected by automatic routing.
 export function routeBramRequest(message: string, explicitModel?: string): BramRoute {
   const text = message.trim();
@@ -36,7 +35,7 @@ export function routeBramRequest(message: string, explicitModel?: string): BramR
   const codingIntent = implementationIntent;
   const model = intent === 'architecture' && !implementationIntent
     ? getDefaultTextModel('reasoning')
-    : codingIntent ? getAutoCodingModel() : approvedLiteModel;
+    : codingIntent ? getAutoCodingModel() : getAutoChatModel();
   const resolved = resolveModel(model);
   const reasoningFallback = false;
   return { intent, complexity, model: resolved.provider + '/' + resolved.model, specialistRole, reasoningFallback,
