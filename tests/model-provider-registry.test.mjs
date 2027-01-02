@@ -113,6 +113,7 @@ test('automatic task routing sends ordinary explanations to Flash-Lite and codin
     assert.equal(routeBramRequest('Explain how database indexes work.').model, 'google/gemini-3.5-flash-lite');
     assert.equal(routeBramRequest('Build a complete multi-file website.').model, 'google/gemini-3.8-flash');
     assert.equal(routeBramRequest('Design a scalable system architecture without writing code.').model, 'google/gemini-4-hydrogen');
+    assert.equal(routeBramRequest('Design a scalable system architecture and generate the files.').model, 'google/gemini-3.8-flash');
     process.env.GEMINI_CODING_MODEL = 'gemini-4-hydrogen';
     assert.equal(getDefaultTextModel('coding'), 'google/gemini-4-hydrogen');
     assert.equal(getAutoCodingModel(), 'google/gemini-3.8-flash');
