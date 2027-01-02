@@ -111,37 +111,82 @@ export function compactBramMessagesForFallback<T extends { role: string; content
   return [...uniqueSystem, ...retained, current];
 }
 
-/**
- * Shrink fallback tool metadata without changing tool names, required fields, or validation schemas.
- * Descriptions are advisory; the executable schema remains intact.
- */
-export function compactBramToolDefinitionsForFallback<T extends { name: string; description?: string; inputSchema?: unknown }>(
-  tools: T[],
-  maxChars = 8_000,
-): T[] {
-  const seen = new Set<string>();
-  const compactSchema = (value: unknown): unknown => {
-    if (Array.isArray(value)) return value.map(compactSchema);
-    if (!value || typeof value !== 'object') return value;
-    const output: Record<string, unknown> = {};
-    for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
-      if (key === 'description' || key === 'examples' || key === 'example') continue;
-      output[key] = compactSchema(child);
-    }
-    return output;
+/** Keep external fallback function schemas task-scoped and within a conservative budget. */
+export const MAX_BRAM_FALLBACK_TOOL_DEFINITION_CHARS = 12_000;
+const BUILDER_FALLBACK_TOOL_PRIORITY = [
+  'report_execution_plan',
+  'create_project',
+  'save_project_files',
+  'read_workspace_source_file',
+  'get_project_files',
+  'get_workspace_source_manifest',
+] as const;
+
+type FallbackToolDefinition = {
+  name: string;
+  description: string;
+  inputSchema: Record<string, unknown>;
+};
+
+function compactFallbackSchema(value: unknown, requiredOnly = false, depth = 0): Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value) || depth > 8) return { type: 'string' };
+  const source = value as Record<string, unknown>;
+  const output: Record<string, unknown> = {};
+  if (typeof source.type === 'string') output.type = source.type;
+  if (typeof source.description === 'string') output.description = source.description.slice(0, 72);
+  if (Array.isArray(source.enum)) output.enum = source.enum.slice(0, 12);
+  if (source.nullable === true) output.nullable = true;
+  const required = Array.isArray(source.required)
+    ? source.required.filter((name): name is string => typeof name === 'string')
+    : [];
+  if (required.length) output.required = required;
+  if (source.type === 'object' && source.properties && typeof source.properties === 'object' && !Array.isArray(source.properties)) {
+    const entries = Object.entries(source.properties as Record<string, unknown>);
+    const kept = requiredOnly ? entries.filter(([name]) => required.includes(name)) : entries.slice(0, 18);
+    output.properties = Object.fromEntries(kept.map(([name, schema]) => [
+      name,
+      compactFallbackSchema(schema, requiredOnly, depth + 1),
+    ]));
+    if (!requiredOnly && source.additionalProperties === false) output.additionalProperties = false;
+  }
+  if (source.type === 'array' && source.items) output.items = compactFallbackSchema(source.items, requiredOnly, depth + 1);
+  return output;
+}
+
+function compactFallbackTool(tool: FallbackToolDefinition, requiredOnly = false): FallbackToolDefinition {
+  return {
+    name: tool.name,
+    description: tool.description.slice(0, requiredOnly ? 48 : 120),
+    inputSchema: compactFallbackSchema(tool.inputSchema, requiredOnly),
   };
-  const compacted = tools.filter(tool => {
-    if (!tool?.name || seen.has(tool.name)) return false;
-    seen.add(tool.name);
-    return true;
-  }).map(tool => ({
-    ...tool,
-    description: typeof tool.description === 'string' ? tool.description.slice(0, 240) : tool.description,
-    ...(tool.inputSchema !== undefined ? { inputSchema: compactSchema(tool.inputSchema) } : {}),
-  })) as T[];
-  const size = compacted.reduce((total, tool) => total + JSON.stringify(tool).length, 0);
-  if (size > Math.max(0, maxChars)) {
-    throw new RangeError('Fallback tool definitions exceed the reserved provider context budget.');
+}
+
+/**
+ * Builder fallbacks must never inherit research, browser, MCP, integration, or
+ * platform-admin declarations. Preserve the verified workspace write/read/list
+ * tools, and degrade optional schema detail before omitting any optional tool.
+ */
+export function compactBramToolDefinitionsForFallback<T extends FallbackToolDefinition>(
+  tools: T[],
+  maxChars = MAX_BRAM_FALLBACK_TOOL_DEFINITION_CHARS,
+): T[] {
+  const byName = new Map(tools.map(tool => [tool.name, tool]));
+  const ordered = BUILDER_FALLBACK_TOOL_PRIORITY
+    .map(name => byName.get(name))
+    .filter((tool): tool is T => Boolean(tool));
+  const compacted: T[] = [];
+  const sizeOf = (items: T[]) => items.reduce((sum, tool) =>
+    sum + JSON.stringify({ name: tool.name, description: tool.description, inputSchema: tool.inputSchema }).length, 0);
+  for (const original of ordered) {
+    const compact = compactFallbackTool(original) as T;
+    if (sizeOf([...compacted, compact]) <= maxChars) {
+      compacted.push(compact);
+      continue;
+    }
+    const minimal = compactFallbackTool(original, true) as T;
+    if (sizeOf([...compacted, minimal]) <= maxChars) compacted.push(minimal);
+    // Optional read/list tools are omitted if the hard budget is still exhausted.
+    // Never throw a local budget exception that masks the upstream provider error.
   }
   return compacted;
 }

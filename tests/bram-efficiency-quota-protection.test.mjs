@@ -27,7 +27,8 @@ test('fallback compaction deduplicates system context and budgets tool definitio
   assert.match(context, /MAX_BRAM_FALLBACK_CONTEXT_CHARS = 64_000/);
   assert.match(context, /new Map\(system\.map/);
   assert.match(context, /compactBramToolDefinitionsForFallback/);
-  assert.match(context, /size > Math\.max\(0, maxChars\)/);
+  assert.match(context, /sizeOf\(\[\.\.\.compacted, compact\]\) <= maxChars/);
+  assert.match(context, /sizeOf\(\[\.\.\.compacted, minimal\]\) <= maxChars/);
   assert.match(route, /MAX_BRAM_FALLBACK_CONTEXT_CHARS - 12_000/);
   assert.match(route, /compactBramToolDefinitionsForFallback/);
 });

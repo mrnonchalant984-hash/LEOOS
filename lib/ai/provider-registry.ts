@@ -50,10 +50,12 @@ export type TextGenerationResult = {
 export type AssistantTool = { name: string; description: string; inputSchema: Record<string, unknown> };
 export type AssistantToolExecutor = (name: string, args: Record<string, unknown>, signal?: AbortSignal) => Promise<{ text: string; isError?: boolean }>;
 
-export function isGoogleProviderFallbackEligible(provider: ModelProvider, status: number | null) {
-  // INVALID_ARGUMENT (400) is a request/schema/model configuration defect, not a transient outage.
-  // Do not hide it by switching models; only retry transient provider failures.
-  return provider === 'google' && (status === 408 || status === 429 || (status !== null && status >= 500));
+export function isGoogleProviderFallbackEligible(provider: ModelProvider, status: number | null, message = '') {
+  // A model-not-found 404 is model-specific: rotate to a verified catalog model.
+  // Other 404s and INVALID_ARGUMENT (400) remain non-retryable configuration errors.
+  const missingModel = status === 404 && /model.{0,40}(?:not found|does not exist|unknown)|(?:not found|does not exist).{0,40}model/i.test(message);
+  const contextOverflow = status === 400 && /context.{0,32}(?:overflow|window|length|limit|budget)|(?:prompt|input|request).{0,32}(?:too long|too large|exceeds? (?:the )?(?:context|token)|token limit)|tool definitions?.{0,60}(?:exceed|overflow|budget|too large)|reserved provider context budget|maximum.{0,24}tokens/i.test(message);
+  return provider === 'google' && (missingModel || contextOverflow || status === 408 || status === 429 || (status !== null && status >= 500));
 }
 
 const GEMINI_SCHEMA_KEYS = new Set([
@@ -216,8 +218,8 @@ async function withProviderError<T>(provider: ModelProvider, model: string, requ
           : safeStatus === 429 ? 'reached a rate or quota limit'
             : safeStatus >= 500 ? 'is temporarily unavailable'
               : 'rejected the generation request';
-    const fallbackEligible = isGoogleProviderFallbackEligible(provider, safeStatus);
     const diagnostic = safeProviderDiagnostic(error);
+    const fallbackEligible = isGoogleProviderFallbackEligible(provider, safeStatus, diagnostic);
     const rawResponseBody = await getRawProviderResponseBody(error);
     const providerDiagnostic = { provider, modelId: model, httpStatus: safeStatus, errorMessage: diagnostic };
     console.error(JSON.stringify({ event: 'bram.provider.request_failed', provider, model, status_code: safeStatus, error_type: error instanceof Error ? error.name : 'unknown', upstream_error: diagnostic }));
@@ -597,7 +599,7 @@ async function generateGroqTextWithTools(
     const calls = assistant?.tool_calls || [];
     if (!calls.length) {
       const requiredTool = nextRequiredToolName();
-      if (requiredTool && requiredToolRetryCount < 2) {
+      if (requiredTool && requiredToolRetryCount < 1) {
         requiredToolRetryCount += 1;
         messages.push({ role: 'user', content: `The required operation ${requiredTool} has not run yet. Call that exact registered function now with valid arguments. Do not answer or claim completion before the required tool returns.` });
         await persist('required_tool_call_retry');
@@ -865,7 +867,7 @@ async function generateTextWithToolsUnchecked(
     }
     if (!calls.length) {
       const requiredTool = nextRequiredToolName();
-      if (requiredTool && requiredToolRetryCount < 2) {
+      if (requiredTool && requiredToolRetryCount < 1) {
         requiredToolRetryCount += 1;
         contents.push({ role: 'user', parts: [{ text: `The required operation ${requiredTool} has not run yet. Call that exact registered function now with valid arguments. Do not answer or claim completion before the required tool returns.` }] });
         await persistCheckpoint('required_tool_call_retry');

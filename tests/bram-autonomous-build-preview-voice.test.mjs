@@ -45,16 +45,17 @@ test('website engineering contract requires automatic persistence and verified C
   assert.match(tools, /await postAsUser\(options\.request!, `\/api\/workspaces\/\$\{encodeURIComponent\(sourceId\)\}\/preview`/);
 });
 
-test('new website builds use the full bounded engineering workflow instead of the retired one-call shortcut', async () => {
+test('new website builds save the first MVP in the same turn before preview follow-up', async () => {
   const chat = await read('app/api/chat/route.ts');
   const prompt = await read('lib/agents/website-builder.ts');
   const tools = await read('lib/ai/tool-orchestrator.ts');
-  assert.match(chat, /const fastInitialBuildMode = false/);
-  assert.match(chat, /maxToolTurns: fastInitialBuildMode \? 1 : 12/);
-  assert.match(chat, /maxToolCalls: fastInitialBuildMode \? 1 : 24/);
-  assert.match(chat, /providerTimeoutMs: 48_000/);
+  assert.match(chat, /const fastInitialBuildMode = Boolean\(buildMode && !hasActiveProject/);
+  assert.match(chat, /maxToolTurns: fastInitialBuildMode \? 4 : 12/);
+  assert.match(chat, /maxToolCalls: fastInitialBuildMode \? 3 : selectedTool \? 1 : buildMode \? 24 : 16/);
+  assert.match(chat, /}, 48_000\);/);
   assert.match(chat, /'save_project_files', 'get_project_preview_status', 'run_project_operation', 'get_project_operation_status'/);
-  assert.match(chat, /selectedModel = fastInitialBuildMode \? getDefaultTextModel\('coding'\) : bramRoute\.model/);
+  assert.match(chat, /getAutoCodingModel\(\)/);
+  assert.match(chat, /BUILDER PLAN-TO-BUILD RULE/);
   assert.match(prompt, /Target 4–5 meaningful, production-quality source files/);
   assert.match(prompt, /Existing-project edits must first read the owner's current source files/);
   assert.match(prompt, /For every successful source save, automatically invoke the Braverton-managed isolated preview operation/i);

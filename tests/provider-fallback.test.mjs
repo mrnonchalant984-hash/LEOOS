@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ModelProviderError, resolveModel } from '../lib/ai/model-catalog.ts';
+import { ModelProviderError, recordModelHealth, resolveModel } from '../lib/ai/model-catalog.ts';
 import { generateWithExplicitFallback, getSafeFallbackModels, isRetryableProviderFailure } from '../lib/ai/provider-fallback.ts';
 
 const PRIMARY = 'google/gemini-3.5-flash-lite';
-const SECONDARY = 'google/gemini-4-hydrogen';
+const SECONDARY = 'google/gemini-3.8-flash';
 
 test('Gemini Flash-Lite recovers through the secondary Gemini coding model after a transient failure', async () => {
   const calls = [];
@@ -17,11 +17,28 @@ test('Gemini Flash-Lite recovers through the secondary Gemini coding model after
       return { text: 'recovered' };
     },
     () => true,
-    { maxTransientRetries: 0 },
+    {},
   );
   assert.deepEqual(calls, [PRIMARY, SECONDARY]);
   assert.equal(outcome.fallback_used, true);
   assert.equal(outcome.result.text, 'recovered');
+});
+
+test('a model-specific 404 immediately rotates to the next Gemini model without retrying the missing model', async () => {
+  const calls = [];
+  const outcome = await generateWithExplicitFallback(
+    PRIMARY,
+    [SECONDARY],
+    async model => {
+      calls.push(model);
+      if (model === PRIMARY) throw new ModelProviderError('models/gemini-3.5-flash-lite not found', 404, true);
+      return { text: 'recovered from model 404' };
+    },
+    () => true,
+  );
+  assert.deepEqual(calls, [PRIMARY, SECONDARY]);
+  assert.equal(outcome.fallback_used, true);
+  assert.equal(outcome.result.text, 'recovered from model 404');
 });
 
 test('xAI Grok is attempted after the secondary Gemini model when cross-provider priority is enabled', async () => {
@@ -115,11 +132,24 @@ test('external fallbacks are available below, but not at or above, the 64k token
   assert.deepEqual(getSafeFallbackModels(PRIMARY, undefined, false, configured, undefined, undefined, 64_000, 64_000), [SECONDARY]);
 });
 
+
+test('fallback selection skips a Gemini model marked unavailable in the recent health window', () => {
+  const configured = () => true;
+  try {
+    recordModelHealth(SECONDARY, false, 503);
+    const fallbacks = getSafeFallbackModels(PRIMARY, undefined, false, configured, undefined, undefined, 0, 64_000);
+    assert.notEqual(fallbacks[0], SECONDARY);
+    assert.ok(fallbacks.includes('xai/grok-3'));
+  } finally {
+    recordModelHealth(SECONDARY, true);
+  }
+});
+
 test('branded model preferences resolve only to the active Flash-Lite and Hydrogen models', () => {
   assert.deepEqual(resolveModel('bram_lite'), { provider: 'google', model: 'gemini-3.5-flash-lite' });
-  assert.deepEqual(resolveModel('bram_fast'), { provider: 'google', model: 'gemini-3.5-flash-lite' });
+  assert.deepEqual(resolveModel('bram_fast'), { provider: 'google', model: 'gemini-3.8-flash' });
   assert.deepEqual(resolveModel('bram_pro'), { provider: 'google', model: 'gemini-4-hydrogen' });
-  assert.throws(() => resolveModel('google/gemini-3.8-flash'), /approved Gemini/i);
+  assert.deepEqual(resolveModel('google/gemini-3.8-flash'), { provider: 'google', model: 'gemini-3.8-flash' });
 });
 
 test('an unconfigured Gemini primary tries the configured independent Groq provider', async () => {

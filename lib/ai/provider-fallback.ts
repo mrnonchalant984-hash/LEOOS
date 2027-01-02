@@ -6,6 +6,22 @@ function providerStatus(error: unknown) {
   return null;
 }
 
+function isDeadlineExceeded(error: unknown) {
+  if (!error || typeof error !== 'object') return false;
+  const record = error as Record<string, unknown>;
+  const diagnostic = record.providerDiagnostic && typeof record.providerDiagnostic === 'object'
+    ? record.providerDiagnostic as Record<string, unknown>
+    : {};
+  const message = [record.message, record.errorMessage, diagnostic.errorMessage]
+    .filter((value): value is string => typeof value === 'string')
+    .join(' ');
+  return providerStatus(error) === 504 || /DEADLINE_EXCEEDED|deadline expired|HTTP\s*504/i.test(message);
+}
+
+function isMissingModelPricing(error: unknown) {
+  return Boolean(error && typeof error === 'object' && 'code' in error && (error as { code?: unknown }).code === 'model_pricing_missing');
+}
+
 function isTransientNetworkError(error: unknown) {
   if (!(error instanceof Error)) return false;
   const cause = 'cause' in error && error.cause && typeof error.cause === 'object'
@@ -17,22 +33,18 @@ function isTransientNetworkError(error: unknown) {
     (error instanceof TypeError && /fetch|network|socket/i.test(error.message));
 }
 
-function isMissingModelPricing(error: unknown) {
-  return Boolean(error && typeof error === 'object' && 'code' in error && (error as { code?: unknown }).code === 'model_pricing_missing');
-}
-
 export function isRetryableProviderFailure(error: unknown) {
   const status = providerStatus(error);
-  return isMissingModelPricing(error) || status === 408 || status === 409 || status === 429 || (status !== null && status >= 500) ||
-    (status === 400 && error instanceof ModelProviderError && error.fallbackEligible) ||
+  return isMissingModelPricing(error) || isDeadlineExceeded(error) || status === 408 || status === 409 || status === 429 || (status !== null && status >= 500) ||
+    ((status === 400 || status === 404) && error instanceof ModelProviderError && error.fallbackEligible) ||
     (status === null && isTransientNetworkError(error));
 }
 
 function isRetryableFallbackFailure(error: unknown) {
   const status = providerStatus(error);
-  return isMissingModelPricing(error) || status === 408 || status === 409 || status === 429 ||
+  return isMissingModelPricing(error) || isDeadlineExceeded(error) || status === 408 || status === 409 || status === 429 ||
     (status !== null && status >= 500) ||
-    (status === 400 && error instanceof ModelProviderError && error.fallbackEligible) ||
+    ((status === 400 || status === 404) && error instanceof ModelProviderError && error.fallbackEligible) ||
     (status === null && isTransientNetworkError(error));
 }
 
@@ -51,12 +63,13 @@ export function getSafeFallbackModels(
   if (!configured('google') && !configured('xai') && !configured('groq')) return [];
   const primaryGemini = primary.provider === 'google' ? primary.model : '';
   const secondaryGemini: Record<string, string[]> = {
-    'gemini-3.5-flash-lite': ['google/gemini-4-hydrogen'],
-    'gemini-4-hydrogen': ['google/gemini-3.5-flash-lite'],
+    'gemini-3.5-flash-lite': ['google/gemini-3.8-flash'],
+    'gemini-3.8-flash': ['google/gemini-3.5-flash-lite'],
+    'gemini-4-hydrogen': ['google/gemini-3.8-flash', 'google/gemini-3.5-flash-lite'],
   };
   const externalFallbackAllowed = Number.isFinite(estimatedInputTokens) && estimatedInputTokens < maxGroqFallbackInputTokens;
   const candidates: string[] = [
-    ...(secondaryGemini[primaryGemini] || ['google/gemini-3.5-flash-lite']),
+    ...(secondaryGemini[primaryGemini] || ['google/gemini-3.8-flash', 'google/gemini-3.5-flash-lite']),
     ...(externalFallbackAllowed && configured('xai') ? ['xai/grok-3', 'xai/grok-3-mini'] : []),
     ...(externalFallbackAllowed && configured('groq') ? ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b'] : []),
   ];
@@ -66,7 +79,11 @@ export function getSafeFallbackModels(
       const fallback = resolveModel(candidate);
       const key = `${fallback.provider}/${fallback.model}`;
       const entry = getModelProviderStatus().find(model => model.provider === fallback.provider && model.model === fallback.model);
-      if (!['google', 'xai', 'groq'].includes(fallback.provider) || !configured(fallback.provider) || seen.has(key) || !entry ||
+      const checkedAt = entry?.health_checked_at ? Date.parse(entry.health_checked_at) : Number.NaN;
+      const healthStatusCode = entry?.health_status_code;
+      const transientHealthFailure = healthStatusCode === 404 || healthStatusCode === 408 || healthStatusCode === 429 || (typeof healthStatusCode === 'number' && healthStatusCode >= 500);
+      const recentlyUnavailable = entry?.health_status === 'unavailable' && transientHealthFailure && Number.isFinite(checkedAt) && Date.now() - checkedAt < 60_000;
+      if (!['google', 'xai', 'groq'].includes(fallback.provider) || !configured(fallback.provider) || seen.has(key) || !entry || recentlyUnavailable ||
           (requiredCapability && !entry.capabilities.includes(requiredCapability))) return [];
       seen.add(key);
       return [key];
@@ -91,7 +108,7 @@ function safeErrorStatus(error: unknown) {
 
 function isCrossProviderFirstFailure(error: unknown) {
   const status = providerStatus(error);
-  return status === 408 || status === 429 || (status !== null && status >= 500) ||
+  return status === 404 || status === 408 || status === 429 || (status !== null && status >= 500) ||
     (status === null && isTransientNetworkError(error));
 }
 
@@ -135,7 +152,8 @@ export async function generateWithExplicitFallback<T>(
     } catch { /* Ignore unsupported fallback IDs; never send unvalidated model names upstream. */ }
   }
   const maxFallbackAttempts = Math.max(0, Math.min(6, Math.trunc(options.maxFallbackAttempts ?? (Array.isArray(fallbackModel) ? candidates.length : 1))));
-  const maxTransientRetries = Math.max(0, Math.min(3, Math.trunc(options.maxTransientRetries ?? 2)));
+  // Rotate immediately instead of retrying the same model after quota, overload, deadline, or model-ID failures.
+  const maxTransientRetries = Math.max(0, Math.min(3, Math.trunc(options.maxTransientRetries ?? 0)));
   const baseRetryDelayMs = Math.max(50, Math.min(2_000, Math.trunc(options.baseRetryDelayMs ?? 450)));
   const delay = options.delayFn || ((ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms)));
   const runWithRetry = async (modelId: string) => {
@@ -144,7 +162,10 @@ export async function generateWithExplicitFallback<T>(
       try { return await generate(modelId); }
       catch (error) {
         lastError = error;
-        if (!isRetryableProviderFailure(error) || attempt >= maxTransientRetries || !shouldFallbackOnError(error)) throw error;
+        // A Gemini deadline is not useful to retry on the same model: immediately
+        // hand the request to the fast-model fallback instead of repeating a 504.
+        const status = providerStatus(error);
+        if (isDeadlineExceeded(error) || status === 404 || status === 429 || status === 503 || status === 504 || (status === 400 && error instanceof ModelProviderError && error.fallbackEligible) || !isRetryableProviderFailure(error) || attempt >= maxTransientRetries || !shouldFallbackOnError(error)) throw error;
         const delayMs = Math.min(4_000, baseRetryDelayMs * (2 ** attempt));
         logFallbackEvent('bram.ai.overload_retry', { model: modelId, attempt: attempt + 1, status_code: safeErrorStatus(error), delay_ms: delayMs });
         await delay(delayMs);

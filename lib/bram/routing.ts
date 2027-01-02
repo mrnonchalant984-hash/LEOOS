@@ -1,4 +1,4 @@
-import { getDefaultTextModel, resolveModel } from '../ai/model-catalog.ts';
+import { getAutoChatModel, getAutoCodingModel, getDefaultTextModel, resolveModel } from '../ai/model-catalog.ts';
 export type BramRoute = {
   intent: 'conversation' | 'edit' | 'architecture' | 'debug' | 'quality' | 'research' | 'browser_check' | 'publish';
   complexity: 'low' | 'medium' | 'high';
@@ -8,12 +8,10 @@ export type BramRoute = {
   reason: string;
 };
 const COMPLEX = /\b(?:architecture|architect|multi[- ]file|refactor|root cause|debug|investigate|security audit|safety audit|quality audit|threat model|migration|orchestrat|system design)\b/i;
-const EDIT = /\b(?:build|create|implement|write|edit|update|modify|fix|repair|refactor)\b/i;
+const EDIT = /\b(?:build|create|implement|generate|scaffold|write|edit|update|modify|fix|repair|refactor)\b/i;
 const CHECK = /\b(?:test|verify|audit|inspect|review|check|validate|lint|typecheck|browser check)\b/i;
 const PUBLISH = /\b(?:deploy|publish|release|production)\b/i;
 const RESEARCH = /\b(?:research|latest|current|compare|sources|news)\b/i;
-const approvedLiteModel = 'google/gemini-3.5-flash-lite';
-const approvedFastModel = 'google/gemini-3.5-flash-lite';
 // An unapproved model ID is never selected by automatic routing.
 export function routeBramRequest(message: string, explicitModel?: string): BramRoute {
   const text = message.trim();
@@ -33,10 +31,13 @@ export function routeBramRequest(message: string, explicitModel?: string): BramR
     const resolved = resolveModel(explicitModel);
     return { intent, complexity, model: resolved.provider + '/' + resolved.model, specialistRole, reasoningFallback: false, reason: 'User-selected approved model' };
   }
-  const codingIntent = ['edit', 'debug', 'architecture', 'publish'].includes(intent);
-  const model = codingIntent ? getDefaultTextModel('coding') : approvedFastModel;
+  const implementationIntent = EDIT.test(text);
+  const codingIntent = implementationIntent;
+  const model = intent === 'architecture' && !implementationIntent
+    ? getDefaultTextModel('reasoning')
+    : codingIntent ? getAutoCodingModel() : getAutoChatModel();
   const resolved = resolveModel(model);
   const reasoningFallback = false;
   return { intent, complexity, model: resolved.provider + '/' + resolved.model, specialistRole, reasoningFallback,
-    reason: codingIntent ? 'Software engineering work routed to the configured Gemini coding model.' : complexity === 'low' ? 'Simple conversation routed to Gemini Flash-Lite.' : 'Research, analysis and ordinary questions routed to Gemini Flash-Lite.' };
+    reason: intent === 'architecture' && !implementationIntent ? 'Pure architectural analysis uses the reasoning route when entitled; implementation requests stay on Gemini 3.8 Flash.' : codingIntent ? 'Software engineering work routed to Gemini 3.8 Flash for fast code generation; Deep Reasoning uses the explicitly selected reasoning model.' : complexity === 'low' ? 'Simple conversation routed to Gemini Flash-Lite.' : 'Research, analysis and ordinary questions routed to Gemini Flash-Lite.' };
 }
