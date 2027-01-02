@@ -8,7 +8,7 @@ export type BramRoute = {
   reason: string;
 };
 const COMPLEX = /\b(?:architecture|architect|multi[- ]file|refactor|root cause|debug|investigate|security audit|safety audit|quality audit|threat model|migration|orchestrat|system design)\b/i;
-const EDIT = /\b(?:build|create|implement|write|edit|update|modify|fix|repair|refactor)\b/i;
+const EDIT = /\b(?:build|create|implement|generate|scaffold|write|edit|update|modify|fix|repair|refactor)\b/i;
 const CHECK = /\b(?:test|verify|audit|inspect|review|check|validate|lint|typecheck|browser check)\b/i;
 const PUBLISH = /\b(?:deploy|publish|release|production)\b/i;
 const RESEARCH = /\b(?:research|latest|current|compare|sources|news)\b/i;
