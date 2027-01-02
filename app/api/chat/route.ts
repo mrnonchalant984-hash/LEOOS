@@ -1530,7 +1530,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           allowProjectReview: reviewRequest || buildMode || repairRequest,
           allowEngineeringWorkflowUpdates: buildMode || repairRequest,
           registerWorkspaceTools: Boolean(hasActiveProject || workspaceToolsRequested || workspaceMutationIntent || codeSaveFollowUp || workspaceEditIntent || selectedElement || buildMode || workspaceBuildRequest || repairRequest),
-          allowWorkspaceReads: workspaceToolsRequested && hasActiveProject,
+          allowWorkspaceReads: Boolean((workspaceToolsRequested && hasActiveProject) || workspaceBuildRequest || buildMode),
           allowWorkspaceWrites: Boolean(workspaceMutationIntent || codeSaveFollowUp || workspaceEditIntent || selectedElement || buildMode || workspaceBuildRequest || repairRequest),
           allowDeployment: explicitDeploymentIntent && Boolean(project_id || activeProjectId),
           allowRepositoryAccess: repositoryWorkflow,
