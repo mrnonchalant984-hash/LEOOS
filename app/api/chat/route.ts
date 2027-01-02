@@ -686,10 +686,8 @@ export async function POST(req: NextRequest) {
     const reviewRequest = Boolean(ctx && !customAgent && /\b(?:code review|review (?:my |the |this )?(?:project|code|workspace|repository|app|website)|audit (?:my |the |this )?(?:project|code|workspace|repository|app|website)|security (?:review|audit))\b/i.test(message));
     const workspaceMutationIntent = !customAgent && isWorkspaceMutationIntent(message);
     const hasActiveProject = typeof activeProjectId === 'string' && PROJECT_ID_RE.test(activeProjectId);
-    // A brand-new website MVP can be generated and persisted in one bounded tool call.
-    // Existing-project edits and game builds retain their full engineering workflow.
-    // New-project builds use the same inspect/plan/save/verify/preview tool workflow as edits.
-    const fastInitialBuildMode = Boolean(buildMode && !hasActiveProject && requestedProjectType !== 'game' && !explicitDeploymentIntent);
+    // New web projects save a bounded first MVP immediately; existing-project edits and non-web project types retain their appropriate engineering workflow.
+    const fastInitialBuildMode = Boolean(buildMode && !hasActiveProject && ['website', 'web_app', 'saas'].includes(requestedProjectType || '') && !explicitDeploymentIntent);
     // Preview requests are operational workspace actions even when the user says
     // "trigger" or "run" rather than "create". Force the matching existing
     // preview tool so Bram cannot answer from a stale capability description.
