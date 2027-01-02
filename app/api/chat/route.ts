@@ -2185,11 +2185,11 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
             projectContext: { projectId: checkpoint.projectId, projectName: checkpoint.projectName },
             files: checkpoint.savedFiles,
             savedFiles: checkpoint.savedFiles,
-            previewReady: true,
+            previewReady: false,
           } : { previewReady: false }),
         });
         close();
-      }, 46_000);
+      }, 48_000);
       void responsePromise.then(async response => {
         try {
           const rawBody = await response.text();
@@ -2234,6 +2234,7 @@ const outcome = await generateWithExplicitFallback(selectedModel, fallbackModels
     cancel() {
       streamClosed = true;
       if (heartbeat) clearInterval(heartbeat);
+      if (deadlineTimer) clearTimeout(deadlineTimer);
     },
   });
   return new Response(stream, {
