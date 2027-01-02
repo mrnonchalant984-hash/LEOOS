@@ -19,4 +19,5 @@ test('workspace progress frames are reflected in the chat activity label', async
   const widget = await readFile(new URL('../components/LEOWidget.tsx', import.meta.url), 'utf8');
   assert.match(widget, /frameType === ["']progress["']/);
   assert.match(widget, /setActivityLabel\(frame\.status\)/);
+  assert.match(widget, /frame\.checkpointSaved === true/);
 });
