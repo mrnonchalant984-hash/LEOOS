@@ -1562,6 +1562,10 @@ export function LEOWidget({ full = false, initialSessionId = "", embedded = fals
             let frame: Record<string, any>;
             try { frame = JSON.parse(trimmed); } catch { return; }
             const frameType = String(frame.type || eventName || "").toLowerCase();
+            if (frameType === "progress" || eventName === "progress") {
+              if (typeof frame.status === "string" && frame.status.trim()) setActivityLabel(frame.status);
+              return;
+            }
             if (frameType === "done" || frameType === "result" || eventName === "done" || eventName === "result") {
               streamResult = frame;
               if (frame.previewReady === true && typeof frame.projectId === "string" && /^[0-9a-f-]{36}$/i.test(frame.projectId)) {
