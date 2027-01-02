@@ -13,7 +13,6 @@ const CHECK = /\b(?:test|verify|audit|inspect|review|check|validate|lint|typeche
 const PUBLISH = /\b(?:deploy|publish|release|production)\b/i;
 const RESEARCH = /\b(?:research|latest|current|compare|sources|news)\b/i;
 const approvedLiteModel = 'google/gemini-3.5-flash-lite';
-const approvedFastModel = 'google/gemini-3.8-flash';
 // An unapproved model ID is never selected by automatic routing.
 export function routeBramRequest(message: string, explicitModel?: string): BramRoute {
   const text = message.trim();
