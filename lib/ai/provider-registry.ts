@@ -54,7 +54,8 @@ export function isGoogleProviderFallbackEligible(provider: ModelProvider, status
   // A model-not-found 404 is model-specific: rotate to a verified catalog model.
   // Other 404s and INVALID_ARGUMENT (400) remain non-retryable configuration errors.
   const missingModel = status === 404 && /model.{0,40}(?:not found|does not exist|unknown)|(?:not found|does not exist).{0,40}model/i.test(message);
-  return provider === 'google' && (missingModel || status === 408 || status === 429 || (status !== null && status >= 500));
+  const contextOverflow = status === 400 && /context.{0,32}(?:overflow|window|length|limit)|(?:prompt|input|request).{0,32}(?:too long|too large|exceeds? (?:the )?(?:context|token)|token limit)|maximum.{0,24}tokens/i.test(message);
+  return provider === 'google' && (missingModel || contextOverflow || status === 408 || status === 429 || (status !== null && status >= 500));
 }
 
 const GEMINI_SCHEMA_KEYS = new Set([
@@ -217,8 +218,8 @@ async function withProviderError<T>(provider: ModelProvider, model: string, requ
           : safeStatus === 429 ? 'reached a rate or quota limit'
             : safeStatus >= 500 ? 'is temporarily unavailable'
               : 'rejected the generation request';
-    const fallbackEligible = isGoogleProviderFallbackEligible(provider, safeStatus, diagnostic);
     const diagnostic = safeProviderDiagnostic(error);
+    const fallbackEligible = isGoogleProviderFallbackEligible(provider, safeStatus, diagnostic);
     const rawResponseBody = await getRawProviderResponseBody(error);
     const providerDiagnostic = { provider, modelId: model, httpStatus: safeStatus, errorMessage: diagnostic };
     console.error(JSON.stringify({ event: 'bram.provider.request_failed', provider, model, status_code: safeStatus, error_type: error instanceof Error ? error.name : 'unknown', upstream_error: diagnostic }));
