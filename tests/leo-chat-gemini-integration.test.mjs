@@ -59,7 +59,7 @@ test('Bram autonomously executes explicit research and website-build requests wi
   assert.ok(route.includes("webResearchWorkflow ? 'web_research'"));
   assert.ok(route.includes("buildMode ? 'save_project_files'"));
   assert.match(route, /REQUEST-SCOPED EXECUTION TOOLS \(authoritative for this turn\)/);
-  assert.match(route, /maxToolCalls: fastInitialBuildMode \? 1 : 24/);
+  assert.match(route, /maxToolCalls: fastInitialBuildMode \? 1 : selectedTool \? 1 : buildMode \? 24 : 16/);
   assert.match(toolOrchestrator, /if \(options\?\.allowWebResearch\)/);
   assert.match(toolOrchestrator, /name: 'web_research'/);
 });
