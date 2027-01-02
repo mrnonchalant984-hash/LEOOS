@@ -500,7 +500,7 @@ async function generateGroqTextWithTools(
     const calls = assistant?.tool_calls || [];
     if (!calls.length) {
       const requiredTool = nextRequiredToolName();
-      if (requiredTool && requiredToolRetryCount < 2) {
+      if (requiredTool && requiredToolRetryCount < 1) {
         requiredToolRetryCount += 1;
         messages.push({ role: 'user', content: `The required operation ${requiredTool} has not run yet. Call that exact registered function now with valid arguments. Do not answer or claim completion before the required tool returns.` });
         await persist('required_tool_call_retry');
@@ -762,7 +762,7 @@ async function generateTextWithToolsUnchecked(
     }
     if (!calls.length) {
       const requiredTool = nextRequiredToolName();
-      if (requiredTool && requiredToolRetryCount < 2) {
+      if (requiredTool && requiredToolRetryCount < 1) {
         requiredToolRetryCount += 1;
         contents.push({ role: 'user', parts: [{ text: `The required operation ${requiredTool} has not run yet. Call that exact registered function now with valid arguments. Do not answer or claim completion before the required tool returns.` }] });
         await persistCheckpoint('required_tool_call_retry');
