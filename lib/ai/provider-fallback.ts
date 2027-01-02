@@ -32,7 +32,7 @@ function isTransientNetworkError(error: unknown) {
 export function isRetryableProviderFailure(error: unknown) {
   const status = providerStatus(error);
   return isDeadlineExceeded(error) || status === 408 || status === 409 || status === 429 || (status !== null && status >= 500) ||
-    (status === 400 && error instanceof ModelProviderError && error.fallbackEligible) ||
+    ((status === 400 || status === 404) && error instanceof ModelProviderError && error.fallbackEligible) ||
     (status === null && isTransientNetworkError(error));
 }
 
@@ -40,7 +40,7 @@ function isRetryableFallbackFailure(error: unknown) {
   const status = providerStatus(error);
   return isDeadlineExceeded(error) || status === 408 || status === 409 || status === 429 ||
     (status !== null && status >= 500) ||
-    (status === 400 && error instanceof ModelProviderError && error.fallbackEligible) ||
+    ((status === 400 || status === 404) && error instanceof ModelProviderError && error.fallbackEligible) ||
     (status === null && isTransientNetworkError(error));
 }
 
