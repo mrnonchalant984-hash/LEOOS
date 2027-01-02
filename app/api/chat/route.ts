@@ -1311,7 +1311,7 @@ BRAM SPECIALIST ORCHESTRATION: You are Bram, the single central orchestrator. Fo
           : mode === 'deep'
             ? 8192
             : 0,
-        maxToolTurns: fastInitialBuildMode ? 1 : 12,
+        maxToolTurns: fastInitialBuildMode ? 2 : 12,
         skipToolResultSynthesis: fastInitialBuildMode,
         maxToolCalls: fastInitialBuildMode ? 1 : 24,
         onProviderError: async (diagnostic: BramProviderDiagnostic) => {
