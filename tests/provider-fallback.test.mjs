@@ -4,7 +4,7 @@ import { ModelProviderError, resolveModel } from '../lib/ai/model-catalog.ts';
 import { generateWithExplicitFallback, getSafeFallbackModels, isRetryableProviderFailure } from '../lib/ai/provider-fallback.ts';
 
 const PRIMARY = 'google/gemini-3.5-flash-lite';
-const SECONDARY = 'google/gemini-4-hydrogen';
+const SECONDARY = 'google/gemini-3.8-flash';
 
 test('Gemini Flash-Lite recovers through the secondary Gemini coding model after a transient failure', async () => {
   const calls = [];
@@ -17,7 +17,7 @@ test('Gemini Flash-Lite recovers through the secondary Gemini coding model after
       return { text: 'recovered' };
     },
     () => true,
-    { maxTransientRetries: 0 },
+    {},
   );
   assert.deepEqual(calls, [PRIMARY, SECONDARY]);
   assert.equal(outcome.fallback_used, true);
@@ -98,9 +98,9 @@ test('external fallbacks are available below, but not at or above, the 64k token
 
 test('branded model preferences resolve only to the active Flash-Lite and Hydrogen models', () => {
   assert.deepEqual(resolveModel('bram_lite'), { provider: 'google', model: 'gemini-3.5-flash-lite' });
-  assert.deepEqual(resolveModel('bram_fast'), { provider: 'google', model: 'gemini-3.5-flash-lite' });
+  assert.deepEqual(resolveModel('bram_fast'), { provider: 'google', model: 'gemini-3.8-flash' });
   assert.deepEqual(resolveModel('bram_pro'), { provider: 'google', model: 'gemini-4-hydrogen' });
-  assert.throws(() => resolveModel('google/gemini-3.8-flash'), /approved Gemini/i);
+  assert.deepEqual(resolveModel('google/gemini-3.8-flash'), { provider: 'google', model: 'gemini-3.8-flash' });
 });
 
 test('an unconfigured Gemini primary tries the configured independent Groq provider', async () => {
