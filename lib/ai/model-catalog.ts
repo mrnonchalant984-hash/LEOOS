@@ -154,9 +154,24 @@ export function getDefaultTextModel(mode: 'chat' | 'reasoning' | 'research' | 'c
   return 'google/gemini-3.5-flash-lite';
 }
 
+function isRecentlyUnavailableGemini(model: string) {
+  const health = modelHealth.get(model);
+  const checkedAt = health ? Date.parse(health.checkedAt) : Number.NaN;
+  return health?.status === 'unavailable' && Number.isFinite(checkedAt) && Date.now() - checkedAt < 60_000;
+}
+
+export function getAutoChatModel() {
+  if (!configuredProvider('google')) throw new ModelProviderError('Gemini is not configured. Set GEMINI_API_KEY, GOOGLE_GENERATIVE_AI_API_KEY, or GOOGLE_API_KEY before using Bram chat.', 503);
+  return isRecentlyUnavailableGemini('gemini-3.5-flash-lite') && !isRecentlyUnavailableGemini('gemini-3.8-flash')
+    ? 'google/gemini-3.8-flash'
+    : 'google/gemini-3.5-flash-lite';
+}
+
 export function getAutoCodingModel() {
   if (!configuredProvider('google')) throw new ModelProviderError('Gemini is not configured. Set GEMINI_API_KEY, GOOGLE_GENERATIVE_AI_API_KEY, or GOOGLE_API_KEY before using Bram chat.', 503);
-  return 'google/gemini-3.8-flash';
+  return isRecentlyUnavailableGemini('gemini-3.8-flash') && !isRecentlyUnavailableGemini('gemini-3.5-flash-lite')
+    ? 'google/gemini-3.5-flash-lite'
+    : 'google/gemini-3.8-flash';
 }
 
 export function isProviderConfigured(provider: ModelProvider) { return configuredProvider(provider); }
