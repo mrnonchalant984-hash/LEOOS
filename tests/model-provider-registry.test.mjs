@@ -7,6 +7,7 @@ test('Gemini transient errors are eligible for fallback while auth and invalid r
   for (const status of [408, 429, 500, 503, 504]) assert.equal(isGoogleProviderFallbackEligible('google', status), true);
   for (const status of [400, 401, 403, 404]) assert.equal(isGoogleProviderFallbackEligible('google', status), false);
   assert.equal(isGoogleProviderFallbackEligible('google', 400, 'prompt exceeds the context window'), true);
+  assert.equal(isGoogleProviderFallbackEligible('google', 400, 'Fallback tool definitions exceed the reserved provider context budget.'), true);
   assert.equal(isGoogleProviderFallbackEligible('google', 404, 'models/gemini-test not found for API version'), true);
   assert.equal(isGoogleProviderFallbackEligible('groq', 400), false);
 });
